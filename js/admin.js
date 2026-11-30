@@ -257,7 +257,7 @@
       price: 150000,
       sold: 0,
       maxSlot: 3,
-      image: 'https://wiki.multitheftauto.com/images/Vehicle_411.jpg',
+      image: 'https://assets.open.mp/assets/images/vehiclePictures/Vehicle_411.jpg',
     });
     renderVehiclesEditor();
   });

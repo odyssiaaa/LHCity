@@ -357,7 +357,6 @@
             <div class="relative h-48 w-full overflow-hidden bg-[#0d0d18]">
               <img
                 src="${escapeHtml(vehicle.image || VEHICLE_FALLBACK_IMG)}"
-                referrerpolicy="no-referrer"
                 onerror="this.onerror=null;this.src='${VEHICLE_FALLBACK_IMG}';"
                 alt="${escapeHtml(vehicle.name)}"
                 loading="lazy"
