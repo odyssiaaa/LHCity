@@ -8,6 +8,7 @@
   const SESSION_KEY = 'lhc_admin_session';
   const CATEGORIES = ['Super Car', 'SUV & Offroad', 'Kendaraan Darat', 'Air Vehicle', 'Boats'];
   const STAFF_COLORS = ['purple', 'indigo', 'fuchsia', 'amber', 'emerald'];
+  const STAFF_DIVISIONS = ['Founder', 'Management', 'Developer', 'Admin', 'Staff & Helper'];
 
   let cmsData = {
     server: { name: 'LogHorizon City', ip: '95.135.92.147', port: 5032, discordUrl: 'https://discord.gg/GHypKuzwf' },
@@ -391,16 +392,18 @@
           <input type="text" maxlength="3" data-s-idx="${idx}" data-s-field="initials" value="${escapeHtml(s.initials)}" class="s-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white uppercase" />
         </div>
         <div class="md:col-span-2">
-          <label class="block text-[11px] text-gray-400 mb-1">Jabatan / Role</label>
-          <input type="text" data-s-idx="${idx}" data-s-field="role" value="${escapeHtml(s.role)}" class="s-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white" />
+          <label class="block text-[11px] text-gray-400 mb-1">Division</label>
+          <select data-s-idx="${idx}" data-s-field="division" class="s-input w-full px-3 py-2 rounded-lg bg-[#0d0d18] border border-white/15 text-sm text-white">
+            ${STAFF_DIVISIONS.map((d) => `<option value="${d}" ${(s.division || 'Staff & Helper') === d ? 'selected' : ''}>${d}</option>`).join('')}
+          </select>
+        </div>
+        <div class="md:col-span-3">
+          <label class="block text-[11px] text-gray-400 mb-1">Role / Sub-jabatan</label>
+          <input type="text" placeholder="cth: Head Admin" data-s-idx="${idx}" data-s-field="role" value="${escapeHtml(s.role)}" class="s-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white" />
         </div>
         <div class="md:col-span-3">
           <label class="block text-[11px] text-gray-400 mb-1">Nama Staff</label>
           <input type="text" data-s-idx="${idx}" data-s-field="name" value="${escapeHtml(s.name)}" class="s-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white" />
-        </div>
-        <div class="md:col-span-3">
-          <label class="block text-[11px] text-gray-400 mb-1">Deskripsi Tugas</label>
-          <input type="text" data-s-idx="${idx}" data-s-field="description" value="${escapeHtml(s.description)}" class="s-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white" />
         </div>
         <div class="md:col-span-2">
           <label class="block text-[11px] text-gray-400 mb-1">Warna Badge</label>
@@ -434,10 +437,10 @@
   document.getElementById('add-staff-btn')?.addEventListener('click', () => {
     cmsData.staff.push({
       initials: 'ST',
-      role: 'Moderator',
+      division: 'Staff & Helper',
+      role: 'Community Helper',
       name: 'Staff_Baru',
-      description: 'Pengawasan komunitas & bantuan warga',
-      color: 'purple',
+      color: 'emerald',
     });
     renderStaffEditor();
   });

@@ -656,6 +656,7 @@
     const container = document.getElementById('staff-grid');
     if (!container) return;
 
+    const divisionsOrder = ['Founder', 'Management', 'Developer', 'Admin', 'Staff & Helper'];
     const colorMap = {
       purple: {
         grad: 'from-purple-600 to-indigo-600',
@@ -684,21 +685,48 @@
       },
     };
 
-    container.innerHTML = (siteData.staff || [])
-      .map((member) => {
-        const theme = colorMap[member.color] || colorMap.purple;
+    const staffList = Array.isArray(siteData.staff) ? siteData.staff : [];
+
+    container.innerHTML = divisionsOrder
+      .map((division) => {
+        const members = staffList.filter((m) => (m.division || 'Staff & Helper') === division);
+        if (members.length === 0) return '';
+
+        const cardsHtml = members
+          .map((member) => {
+            const theme = colorMap[member.color] || colorMap.purple;
+            return `
+            <div class="glass-card rounded-2xl p-6 text-center w-full sm:w-[calc(50%-0.75rem)] lg:w-[270px]">
+              <div class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br ${theme.grad} p-0.5 mb-4">
+                <div class="w-full h-full rounded-[14px] bg-lh-card flex items-center justify-center font-display text-2xl font-bold ${theme.text}">
+                  ${escapeHtml(member.initials || 'LH')}
+                </div>
+              </div>
+              <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${theme.badge} mb-2">
+                ${escapeHtml(member.role || division)}
+              </span>
+              <h3 class="font-bold text-lg text-white">${escapeHtml(member.name)}</h3>
+              ${
+                member.description
+                  ? `<p class="text-xs text-gray-400 mt-1">${escapeHtml(member.description)}</p>`
+                  : ''
+              }
+            </div>`;
+          })
+          .join('');
+
         return `
-        <div class="glass-card rounded-2xl p-6 text-center">
-          <div class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br ${theme.grad} p-0.5 mb-4">
-            <div class="w-full h-full rounded-[14px] bg-lh-card flex items-center justify-center font-display text-2xl font-bold ${theme.text}">
-              ${escapeHtml(member.initials || 'LH')}
-            </div>
+        <div class="space-y-6">
+          <div class="flex items-center justify-center gap-4">
+            <span class="h-px w-12 sm:w-20 bg-gradient-to-r from-transparent to-purple-500/50"></span>
+            <h3 class="font-display text-lg sm:text-xl font-bold tracking-[0.22em] text-purple-300 uppercase">
+              ${escapeHtml(division)}
+            </h3>
+            <span class="h-px w-12 sm:w-20 bg-gradient-to-l from-transparent to-purple-500/50"></span>
           </div>
-          <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${theme.badge} mb-2">
-            ${escapeHtml(member.role)}
-          </span>
-          <h3 class="font-bold text-lg text-white">${escapeHtml(member.name)}</h3>
-          <p class="text-xs text-gray-400 mt-1">${escapeHtml(member.description)}</p>
+          <div class="flex flex-wrap justify-center gap-6">
+            ${cardsHtml}
+          </div>
         </div>`;
       })
       .join('');
