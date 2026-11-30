@@ -1,14 +1,8 @@
 /**
- * LogHorizon City — Admin Login Verification Endpoint (Vercel Serverless)
+ * LogHorizon City — Multi-Admin Login Verification Endpoint (Vercel Serverless)
  */
 
-const crypto = require('crypto');
-
-function signToken(payload, secret) {
-  const encoded = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url');
-  const sig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
-  return `${encoded}.${sig}`;
-}
+const { getAdminAccounts, signToken } = require('./_auth');
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -29,29 +23,27 @@ module.exports = async function handler(req, res) {
   const username = String((body && body.username) || '').trim();
   const password = String((body && body.password) || '');
 
-  const validUser = process.env.ADMIN_USERNAME || 'odyssia';
-  const validPass = process.env.ADMIN_PASSWORD || 'farrelap';
+  const accounts = getAdminAccounts();
+  const matchedAdmin = accounts.find(
+    (acc) => acc.username === username && acc.password === password
+  );
 
-  if (username !== validUser || password !== validPass) {
+  if (!matchedAdmin) {
     return res.status(401).json({
       success: false,
       message: 'Nama Admin atau Password salah. Silakan periksa kembali.',
     });
   }
 
-  const secret = process.env.ADMIN_SESSION_SECRET || `${validPass}:lhc-cms-secret`;
-  const token = signToken(
-    {
-      username: validUser,
-      iat: Date.now(),
-      exp: Date.now() + 12 * 60 * 60 * 1000, // 12 jam
-    },
-    secret
-  );
+  const token = signToken({
+    username: matchedAdmin.username,
+    iat: Date.now(),
+    exp: Date.now() + 12 * 60 * 60 * 1000, // 12 jam
+  });
 
   return res.status(200).json({
     success: true,
-    username: validUser,
+    username: matchedAdmin.username,
     token,
   });
 };

@@ -3,38 +3,12 @@
  * Memperbarui data/site-data.json langsung ke repositori odyssiaaa/LHCity (branch main)
  */
 
-const crypto = require('crypto');
+const { verifyToken } = require('./_auth');
 
 const GITHUB_OWNER = 'odyssiaaa';
 const GITHUB_REPO = 'LHCity';
 const FILE_PATH = 'data/site-data.json';
 const TARGET_BRANCH = 'main';
-
-function verifyToken(token, secret, expectedUser) {
-  if (!token || typeof token !== 'string' || !token.includes('.')) {
-    return false;
-  }
-
-  const [encoded, sig] = token.split('.');
-  if (!encoded || !sig) return false;
-
-  const expectedSig = crypto.createHmac('sha256', secret).update(encoded).digest('base64url');
-  const sigBuf = Buffer.from(sig);
-  const expectedBuf = Buffer.from(expectedSig);
-
-  if (sigBuf.length !== expectedBuf.length || !crypto.timingSafeEqual(sigBuf, expectedBuf)) {
-    return false;
-  }
-
-  try {
-    const payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
-    if (!payload || payload.username !== expectedUser) return false;
-    if (!payload.exp || Date.now() > payload.exp) return false;
-    return true;
-  } catch {
-    return false;
-  }
-}
 
 module.exports = async function handler(req, res) {
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
@@ -42,10 +16,6 @@ module.exports = async function handler(req, res) {
   if (req.method !== 'POST') {
     return res.status(405).json({ success: false, message: 'Method not allowed. Use POST.' });
   }
-
-  const validUser = process.env.ADMIN_USERNAME || 'odyssia';
-  const validPass = process.env.ADMIN_PASSWORD || 'farrelap';
-  const secret = process.env.ADMIN_SESSION_SECRET || `${validPass}:lhc-cms-secret`;
 
   const authHeader = req.headers.authorization || '';
   const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
@@ -60,7 +30,9 @@ module.exports = async function handler(req, res) {
   }
 
   const token = bearerToken || (body && body.token) || '';
-  if (!verifyToken(token, secret, validUser)) {
+  const adminUsername = verifyToken(token);
+
+  if (!adminUsername) {
     return res.status(401).json({
       success: false,
       message: 'Sesi admin tidak valid atau sudah kedaluwarsa. Silakan login ulang.',
@@ -109,12 +81,12 @@ module.exports = async function handler(req, res) {
     const existingFile = await getRes.json();
     const contentBase64 = Buffer.from(JSON.stringify(siteData, null, 2) + '\n', 'utf8').toString('base64');
 
-    // 2. Commit & Push pembaruan ke GitHub
+    // 2. Commit & Push pembaruan ke GitHub atas nama admin yang login
     const putRes = await fetch(apiUrl, {
       method: 'PUT',
       headers: ghHeaders,
       body: JSON.stringify({
-        message: `CMS Update: site-data.json by ${validUser}`,
+        message: `CMS Update: site-data.json by ${adminUsername}`,
         content: contentBase64,
         sha: existingFile.sha,
         branch: TARGET_BRANCH,
@@ -131,7 +103,7 @@ module.exports = async function handler(req, res) {
 
     return res.status(200).json({
       success: true,
-      message: 'Perubahan berhasil disimpan ke GitHub & sedang di-publish ke website!',
+      message: `Perubahan oleh ${adminUsername} berhasil disimpan ke GitHub & sedang di-publish ke website!`,
       commitSha: putResult.commit && putResult.commit.sha,
       commitUrl: putResult.commit && putResult.commit.html_url,
     });
