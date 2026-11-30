@@ -12,6 +12,7 @@
 
   let cmsData = {
     server: { name: 'LogHorizon City', ip: '95.135.92.147', port: 5032, discordUrl: 'https://discord.gg/GHypKuzwf' },
+    announcement: { active: true, text: '', link: '#cara-main' },
     downloads: { pcClientUrl: '', androidLauncherUrl: '', voicePluginUrl: '' },
     gallery: [],
     vehicles: [],
@@ -167,11 +168,14 @@
   }
 
   function renderAllTabs() {
-    // Tab 1: Server & Downloads
+    // Tab 1: Server, Announcement & Downloads
     document.getElementById('srv-name').value = cmsData.server?.name || '';
     document.getElementById('srv-ip').value = cmsData.server?.ip || '';
     document.getElementById('srv-port').value = cmsData.server?.port || 5032;
     document.getElementById('srv-discord').value = cmsData.server?.discordUrl || '';
+    document.getElementById('ann-active').checked = cmsData.announcement?.active !== false;
+    document.getElementById('ann-text').value = cmsData.announcement?.text || '';
+    document.getElementById('ann-link').value = cmsData.announcement?.link || '#cara-main';
     document.getElementById('dl-pc-url').value = cmsData.downloads?.pcClientUrl || '';
     document.getElementById('dl-android-url').value = cmsData.downloads?.androidLauncherUrl || '';
     document.getElementById('dl-voice-url').value = cmsData.downloads?.voicePluginUrl || '';
@@ -513,12 +517,17 @@
         return;
       }
 
-      // Sinkronkan input Tab 1 (Pengaturan Server & Download Center)
+      // Sinkronkan input Tab 1 (Pengaturan Server, Announcement & Download Center)
       cmsData.server = {
         name: document.getElementById('srv-name').value.trim() || 'LogHorizon City',
         ip: document.getElementById('srv-ip').value.trim() || '95.135.92.147',
         port: Number(document.getElementById('srv-port').value) || 5032,
         discordUrl: document.getElementById('srv-discord').value.trim() || 'https://discord.gg/GHypKuzwf',
+      };
+      cmsData.announcement = {
+        active: Boolean(document.getElementById('ann-active').checked),
+        text: document.getElementById('ann-text').value.trim(),
+        link: document.getElementById('ann-link').value.trim() || '#cara-main',
       };
       cmsData.downloads = {
         pcClientUrl: document.getElementById('dl-pc-url').value.trim() || '#',

@@ -110,6 +110,7 @@
     }
 
     applyServerInfo();
+    applyAnnouncement();
     applyDownloadLinks();
     renderJoinSteps();
     renderRules();
@@ -117,6 +118,32 @@
     renderGallery();
     renderFaq();
     renderStaff();
+  }
+
+  function applyAnnouncement() {
+    const bar = document.getElementById('announcement-bar');
+    const linkEl = document.getElementById('announcement-link');
+    const textEl = document.getElementById('announcement-text');
+    const heroEl = document.getElementById('beranda');
+    if (!bar || !linkEl || !textEl) return;
+
+    const ann = siteData.announcement;
+    if (!ann || ann.active === false || !ann.text) {
+      bar.classList.add('hidden');
+      if (heroEl) {
+        heroEl.classList.remove('pt-12', 'md:pt-18');
+        heroEl.classList.add('pt-28', 'md:pt-36');
+      }
+      return;
+    }
+
+    textEl.textContent = ann.text;
+    linkEl.setAttribute('href', ann.link || '#cara-main');
+    bar.classList.remove('hidden');
+    if (heroEl) {
+      heroEl.classList.remove('pt-28', 'md:pt-36');
+      heroEl.classList.add('pt-12', 'md:pt-18');
+    }
   }
 
   function renderJoinSteps() {

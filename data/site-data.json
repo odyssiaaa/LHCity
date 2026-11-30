@@ -5,6 +5,11 @@
     "port": 5032,
     "discordUrl": "https://discord.gg/GHypKuzwf"
   },
+  "announcement": {
+    "active": true,
+    "text": "🔥 SELAMAT DATANG DI LOGHORIZON CITY! Pemain baru dapat langsung mengklaim Starterpack Gratis di Bandara!",
+    "link": "#cara-main"
+  },
   "downloads": {
     "pcClientUrl": "https://sa-mp.mp/",
     "androidLauncherUrl": "https://play.google.com/store/apps/details?id=ru.unisamp_mobile.launcher",
