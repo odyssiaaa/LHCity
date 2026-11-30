@@ -421,32 +421,25 @@
   ],
   "staff": [
     {
-      "initials": "FH",
+      "initials": "AL",
       "role": "Founder",
-      "name": "Shiroe_Horizon",
-      "description": "Visi Kota, Kebijakan Komunitas & Manajemen Eksekutif",
+      "name": "Allegrio",
+      "description": "Co-Founder LogHorizon City",
       "color": "purple"
     },
     {
-      "initials": "LD",
-      "role": "Lead Developer",
-      "name": "Kuro_Dev",
-      "description": "Pawn Gamemode, Optimasi Sinkronisasi & Keamanan Server",
+      "initials": "AB",
+      "role": "Founder",
+      "name": "Abbasta",
+      "description": "Co-Founder LogHorizon City",
       "color": "indigo"
     },
     {
-      "initials": "HA",
-      "role": "Head Admin",
-      "name": "Akatsuki_Ryu",
-      "description": "Pengawasan Fraksi, Penegakan Rules & Audit In-Game",
+      "initials": "OD",
+      "role": "Founder",
+      "name": "odyssia",
+      "description": "Co-Founder LogHorizon City",
       "color": "fuchsia"
-    },
-    {
-      "initials": "SH",
-      "role": "Staff & Helper",
-      "name": "Tim Moderator LHC",
-      "description": "Bantuan Warga Baru, Tiket Support & Patroli Harian",
-      "color": "emerald"
     }
   ]
 }
