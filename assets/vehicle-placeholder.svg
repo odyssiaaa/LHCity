@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="640" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#11101e"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="accentGrad" x1="160" y1="120" x2="480" y2="240" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#c084fc"/>
+      <stop offset="100%" stop-color="#6366f1"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="360" fill="url(#bgGrad)"/>
+  <circle cx="320" cy="175" r="110" fill="#9333ea" fill-opacity="0.12"/>
+  <path d="M150 220 L190 165 C202 148 220 140 242 140 L375 140 C398 140 416 149 432 166 L485 182 C500 187 510 198 510 214 L510 232 L145 232 Z" stroke="url(#accentGrad)" stroke-width="6" stroke-linejoin="round" fill="#18162b"/>
+  <circle cx="220" cy="234" r="28" fill="#07070d" stroke="#c084fc" stroke-width="6"/>
+  <circle cx="220" cy="234" r="10" fill="#c084fc"/>
+  <circle cx="430" cy="234" r="28" fill="#07070d" stroke="#c084fc" stroke-width="6"/>
+  <circle cx="430" cy="234" r="10" fill="#c084fc"/>
+  <text x="320" y="305" text-anchor="middle" fill="#a855f7" font-family="sans-serif" font-size="14" font-weight="700" letter-spacing="3">LOGHORIZON CITY GARAGE</text>
+</svg>

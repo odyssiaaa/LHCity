@@ -1,0 +1,844 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LogHorizon City — Official SA-MP Roleplay Portal (PC & Android)</title>
+  <meta name="description" content="Portal resmi LogHorizon City, server GTA San Andreas Multiplayer (SA-MP) Roleplay cross-platform PC & Android. Gabung sekarang di 95.135.92.147:5032!" />
+
+  <!-- Favicon -->
+  <link rel="icon" type="image/png" href="./assets/logo.png" />
+  <link rel="alternate icon" type="image/svg+xml" href="./assets/logo-fallback.svg" />
+
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            lh: {
+              bg: '#07070d',
+              card: '#11101e',
+              purple: '#9333ea',
+              violet: '#a855f7',
+              indigo: '#4f46e5',
+              glow: '#c084fc',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body class="bg-lh-bg text-gray-100 antialiased selection:bg-purple-600/40 selection:text-white">
+
+  <!-- Ambient Background Glows -->
+  <div class="fixed inset-0 pointer-events-none -z-10 overflow-hidden bg-cyber-grid">
+    <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[820px] h-[520px] rounded-full bg-purple-700/20 blur-[140px]"></div>
+    <div class="absolute top-[42%] -left-32 w-[460px] h-[460px] rounded-full bg-indigo-700/15 blur-[130px]"></div>
+    <div class="absolute bottom-0 right-0 w-[520px] h-[420px] rounded-full bg-fuchsia-700/10 blur-[140px]"></div>
+  </div>
+
+  <!-- =====================================================================
+       1. NAVBAR FIXED
+       ===================================================================== -->
+  <header id="navbar" class="fixed top-0 inset-x-0 z-50 transition-all duration-300">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <div class="flex items-center justify-between h-20">
+        <!-- Brand Logo -->
+        <a href="#beranda" class="flex items-center gap-3 group">
+          <img
+            src="./assets/logo.png"
+            onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+            alt="Logo LogHorizon City"
+            class="h-11 w-11 object-contain rounded-lg transition-transform duration-300 group-hover:scale-105"
+          />
+          <div class="flex flex-col leading-none">
+            <span class="font-display text-xl font-bold tracking-wider text-white">LOGHORIZON CITY</span>
+            <span class="text-[11px] font-semibold tracking-[0.2em] text-purple-400 uppercase">SA-MP Cross-Platform</span>
+          </div>
+        </a>
+
+        <!-- Desktop Menu -->
+        <nav class="hidden lg:flex items-center gap-6 text-sm font-medium text-gray-300">
+          <a href="#beranda" class="nav-link hover:text-purple-400 transition-colors">Beranda</a>
+          <a href="#cara-main" class="nav-link hover:text-purple-400 transition-colors">Cara Main</a>
+          <a href="#spesifikasi" class="nav-link hover:text-purple-400 transition-colors">Spesifikasi</a>
+          <a href="#peraturan" class="nav-link hover:text-purple-400 transition-colors">Peraturan</a>
+          <a href="#donasi" class="nav-link hover:text-purple-400 transition-colors">Katalog Donasi</a>
+          <a href="#faq" class="nav-link hover:text-purple-400 transition-colors">FAQ</a>
+          <a href="#tim" class="nav-link hover:text-purple-400 transition-colors">Tim Kami</a>
+        </nav>
+
+        <!-- Discord CTA & Mobile Toggle -->
+        <div class="flex items-center gap-3">
+          <a
+            href="https://discord.gg/GHypKuzwf"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="hidden sm:inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-sm font-semibold shadow-lg shadow-purple-700/30 transition-all duration-200 hover:-translate-y-0.5"
+          >
+            <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028z"/>
+            </svg>
+            Gabung Discord
+          </a>
+
+          <button
+            id="mobile-menu-btn"
+            type="button"
+            aria-label="Buka menu navigasi"
+            class="lg:hidden p-2.5 rounded-xl glass-card text-gray-200 hover:text-white"
+          >
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Dropdown Menu -->
+      <div id="mobile-menu" class="hidden lg:hidden pb-5 pt-2 border-t border-purple-500/20">
+        <div class="flex flex-col gap-2 text-sm font-medium">
+          <a href="#beranda" class="mobile-nav-link px-3 py-2 rounded-lg hover:bg-purple-500/15">Beranda</a>
+          <a href="#cara-main" class="mobile-nav-link px-3 py-2 rounded-lg hover:bg-purple-500/15">Cara Main</a>
+          <a href="#spesifikasi" class="mobile-nav-link px-3 py-2 rounded-lg hover:bg-purple-500/15">Spesifikasi</a>
+          <a href="#peraturan" class="mobile-nav-link px-3 py-2 rounded-lg hover:bg-purple-500/15">Peraturan</a>
+          <a href="#donasi" class="mobile-nav-link px-3 py-2 rounded-lg hover:bg-purple-500/15">Katalog Donasi</a>
+          <a href="#faq" class="mobile-nav-link px-3 py-2 rounded-lg hover:bg-purple-500/15">FAQ</a>
+          <a href="#tim" class="mobile-nav-link px-3 py-2 rounded-lg hover:bg-purple-500/15">Tim Kami</a>
+          <a href="https://discord.gg/GHypKuzwf" target="_blank" rel="noopener noreferrer" class="mt-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 text-center font-semibold text-white">
+            Gabung Discord Resmi
+          </a>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ===================================================================
+         1. HERO SECTION
+         =================================================================== -->
+    <section id="beranda" class="relative pt-32 pb-20 lg:pt-40 lg:pb-28 px-4 sm:px-6 lg:px-8">
+      <div class="max-w-5xl mx-auto text-center">
+        <!-- Main Server Logo -->
+        <div class="flex justify-center mb-6">
+          <img
+            src="./assets/logo.png"
+            onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+            alt="LogHorizon City Emblem"
+            class="w-40 h-40 sm:w-48 sm:h-48 object-contain hero-logo-float"
+          />
+        </div>
+
+        <!-- Live Server Status Badge -->
+        <div class="inline-flex items-center gap-3 px-4 py-2 rounded-full glass-card mb-6 text-xs sm:text-sm">
+          <span class="relative flex h-3 w-3">
+            <span id="status-ping-ring" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span id="status-dot" class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+          </span>
+          <span id="status-label" class="font-semibold text-emerald-400 uppercase tracking-wider">Memeriksa Status...</span>
+          <span class="text-gray-500">|</span>
+          <span id="status-players" class="font-mono font-bold text-white">-- / -- Pemain</span>
+          <span class="hidden sm:inline text-gray-500">|</span>
+          <span id="status-ping" class="hidden sm:inline font-mono text-purple-300">-- ms</span>
+        </div>
+
+        <!-- Headline -->
+        <h1 class="font-display text-4xl sm:text-6xl lg:text-7xl font-bold tracking-tight text-gradient-purple mb-5">
+          LOGHORIZON CITY
+        </h1>
+        <p class="max-w-2xl mx-auto text-base sm:text-lg text-gray-300 leading-relaxed mb-8">
+          Pengalaman <span class="text-purple-300 font-semibold">GTA San Andreas Multiplayer Roleplay</span> generasi baru dengan fitur ekonomi dinamis, Voice Chat terintegrasi, dan dukungan penuh <span class="text-white font-semibold">Cross-Platform PC &amp; Android</span>.
+        </p>
+
+        <!-- Server IP & Action Buttons -->
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-4 mb-10">
+          <!-- Copy IP Button -->
+          <button
+            id="copy-ip-btn"
+            type="button"
+            data-ip="95.135.92.147:5032"
+            class="w-full sm:w-auto inline-flex items-center justify-center gap-3 px-6 py-3.5 rounded-xl glass-card hover:bg-purple-600/20 text-white font-semibold transition-all duration-200 group cursor-pointer"
+          >
+            <svg class="w-5 h-5 text-purple-400 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
+            </svg>
+            <span>Salin IP: <code class="font-mono text-purple-300">95.135.92.147:5032</code></span>
+          </button>
+
+          <!-- Direct Connect Button -->
+          <a
+            href="samp://95.135.92.147:5032"
+            class="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold shadow-xl shadow-purple-700/30 transition-all duration-200 hover:-translate-y-0.5"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            Direct Connect
+          </a>
+        </div>
+
+        <!-- Quick Highlights -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl mx-auto text-left">
+          <div class="glass-card rounded-xl p-4">
+            <div class="text-xs text-purple-400 font-semibold uppercase">Platform</div>
+            <div class="text-sm sm:text-base font-bold text-white mt-0.5">PC &amp; Android</div>
+          </div>
+          <div class="glass-card rounded-xl p-4">
+            <div class="text-xs text-purple-400 font-semibold uppercase">Klien SA-MP</div>
+            <div class="text-sm sm:text-base font-bold text-white mt-0.5">0.3.DL / 0.3.7</div>
+          </div>
+          <div class="glass-card rounded-xl p-4">
+            <div class="text-xs text-purple-400 font-semibold uppercase">Audio Sistem</div>
+            <div class="text-sm sm:text-base font-bold text-white mt-0.5">SA-MP Voice Ready</div>
+          </div>
+          <div class="glass-card rounded-xl p-4">
+            <div class="text-xs text-purple-400 font-semibold uppercase">Region Server</div>
+            <div class="text-sm sm:text-base font-bold text-white mt-0.5">Asia / Indonesia</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         2. PANDUAN CEPAT (QUICK START 5 LANGKAH)
+         =================================================================== -->
+    <section id="cara-main" class="py-20 px-4 sm:px-6 lg:px-8">
+      <div class="max-w-7xl mx-auto">
+        <div class="text-center mb-14 reveal">
+          <span class="text-xs font-bold tracking-[0.25em] text-purple-400 uppercase">Panduan Cepat</span>
+          <h2 class="font-display text-3xl sm:text-4xl font-bold text-white mt-2">5 Langkah Masuk ke Kota</h2>
+          <p class="text-gray-400 mt-2 max-w-xl mx-auto text-sm sm:text-base">
+            Ikuti panduan singkat ini untuk mulai berpetualang di LogHorizon City melalui PC maupun Android.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
+          <!-- Step 1 -->
+          <div class="glass-card rounded-2xl p-6 relative overflow-hidden reveal">
+            <div class="flex items-center justify-between mb-4">
+              <span class="w-10 h-10 rounded-xl bg-purple-600/25 border border-purple-500/40 flex items-center justify-center font-display font-bold text-lg text-purple-300">01</span>
+              <svg class="w-6 h-6 text-purple-400/70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+            </div>
+            <h3 class="font-bold text-white text-base mb-2">Unduh GTA SA &amp; Klien</h3>
+            <p class="text-xs sm:text-sm text-gray-400 leading-relaxed">
+              Siapkan GTA SA Clean dan pasang klien <strong class="text-gray-200">SA-MP 0.3.DL</strong> (PC) atau <strong class="text-gray-200">SA-MP Launcher</strong> (Android).
+            </p>
+          </div>
+
+          <!-- Step 2 -->
+          <div class="glass-card rounded-2xl p-6 relative overflow-hidden reveal">
+            <div class="flex items-center justify-between mb-4">
+              <span class="w-10 h-10 rounded-xl bg-purple-600/25 border border-purple-500/40 flex items-center justify-center font-display font-bold text-lg text-purple-300">02</span>
+              <svg class="w-6 h-6 text-purple-400/70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M17 8h2a2 2 0 012 2v6a2 2 0 01-2 2h-2v4l-4-4H9a1.994 1.994 0 01-1.414-.586m0 0L11 14h4a2 2 0 002-2V6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2v4l.586-.586z"/></svg>
+            </div>
+            <h3 class="font-bold text-white text-base mb-2">Gabung Discord Resmi</h3>
+            <p class="text-xs sm:text-sm text-gray-400 leading-relaxed">
+              Masuk ke server Discord <strong class="text-gray-200">LogHorizon City</strong> untuk verifikasi warga, info update, dan akses komunitas.
+            </p>
+          </div>
+
+          <!-- Step 3 -->
+          <div class="glass-card rounded-2xl p-6 relative overflow-hidden reveal">
+            <div class="flex items-center justify-between mb-4">
+              <span class="w-10 h-10 rounded-xl bg-purple-600/25 border border-purple-500/40 flex items-center justify-center font-display font-bold text-lg text-purple-300">03</span>
+              <svg class="w-6 h-6 text-purple-400/70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M10 6H5a2 2 0 00-2 2v9a2 2 0 002 2h14a2 2 0 002-2V8a2 2 0 00-2-2h-5m-4 0V5a2 2 0 114 0v1m-4 0a2 2 0 104 0"/></svg>
+            </div>
+            <h3 class="font-bold text-white text-base mb-2">Daftar Akun UCP</h3>
+            <p class="text-xs sm:text-sm text-gray-400 leading-relaxed">
+              Registrasikan akun <strong class="text-gray-200">User Control Panel (UCP)</strong> Anda secara otomatis melalui bot pendaftaran di Discord.
+            </p>
+          </div>
+
+          <!-- Step 4 -->
+          <div class="glass-card rounded-2xl p-6 relative overflow-hidden reveal">
+            <div class="flex items-center justify-between mb-4">
+              <span class="w-10 h-10 rounded-xl bg-purple-600/25 border border-purple-500/40 flex items-center justify-center font-display font-bold text-lg text-purple-300">04</span>
+              <svg class="w-6 h-6 text-purple-400/70" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"/></svg>
+            </div>
+            <h3 class="font-bold text-white text-base mb-2">Pasang SA-MP Voice</h3>
+            <p class="text-xs sm:text-sm text-gray-400 leading-relaxed">
+              Instal plugin <strong class="text-gray-200">SA-MP Voice</strong> (atau aktifkan di launcher Android) agar komunikasi proximity di kota lancar.
+            </p>
+          </div>
+
+          <!-- Step 5 -->
+          <div class="glass-card rounded-2xl p-6 relative overflow-hidden reveal border-purple-500/40">
+            <div class="flex items-center justify-between mb-4">
+              <span class="w-10 h-10 rounded-xl bg-gradient-to-br from-purple-600 to-indigo-600 flex items-center justify-center font-display font-bold text-lg text-white">05</span>
+              <svg class="w-6 h-6 text-purple-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            </div>
+            <h3 class="font-bold text-white text-base mb-2">Masuk ke Kota!</h3>
+            <p class="text-xs sm:text-sm text-gray-400 leading-relaxed">
+              Masukkan IP <code class="text-purple-300 font-mono">95.135.92.147:5032</code> ke favorit SA-MP Anda, buat karakter IC, dan mulai roleplay!
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         3. SPESIFIKASI PERANGKAT (PC & ANDROID)
+         =================================================================== -->
+    <section id="spesifikasi" class="py-20 px-4 sm:px-6 lg:px-8 bg-black/25">
+      <div class="max-w-5xl mx-auto">
+        <div class="text-center mb-14 reveal">
+          <span class="text-xs font-bold tracking-[0.25em] text-purple-400 uppercase">Kompatibilitas</span>
+          <h2 class="font-display text-3xl sm:text-4xl font-bold text-white mt-2">Spesifikasi Minimum Perangkat</h2>
+          <p class="text-gray-400 mt-2 text-sm sm:text-base">
+            Dioptimalkan agar ringan dimainkan di PC kentang maupun smartphone Android kelas menengah.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <!-- PC Specs -->
+          <div class="glass-card rounded-2xl p-7 reveal">
+            <div class="flex items-center gap-4 mb-6">
+              <div class="w-12 h-12 rounded-xl bg-purple-600/20 border border-purple-500/30 flex items-center justify-center text-purple-300">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"/></svg>
+              </div>
+              <div>
+                <h3 class="font-display text-2xl font-bold text-white">PC / Desktop</h3>
+                <p class="text-xs text-purple-300">Klien SA-MP 0.3.DL R1 + Voice Plugin</p>
+              </div>
+            </div>
+            <dl class="space-y-3.5 text-sm">
+              <div class="flex justify-between items-center py-2 border-b border-white/10">
+                <dt class="text-gray-400">Sistem Operasi</dt>
+                <dd class="font-semibold text-white">Windows 7 / 10 / 11 (64-bit)</dd>
+              </div>
+              <div class="flex justify-between items-center py-2 border-b border-white/10">
+                <dt class="text-gray-400">Prosesor (CPU)</dt>
+                <dd class="font-semibold text-white">Intel Core i3 / AMD Ryzen 3</dd>
+              </div>
+              <div class="flex justify-between items-center py-2 border-b border-white/10">
+                <dt class="text-gray-400">Memori (RAM)</dt>
+                <dd class="font-semibold text-white">Minimal 4 GB RAM</dd>
+              </div>
+              <div class="flex justify-between items-center py-2">
+                <dt class="text-gray-400">Penyimpanan</dt>
+                <dd class="font-semibold text-white">6 GB Ruang Kosong (SSD/HDD)</dd>
+              </div>
+            </dl>
+          </div>
+
+          <!-- Android Specs -->
+          <div class="glass-card rounded-2xl p-7 reveal">
+            <div class="flex items-center gap-4 mb-6">
+              <div class="w-12 h-12 rounded-xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-300">
+                <svg class="w-7 h-7" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+              </div>
+              <div>
+                <h3 class="font-display text-2xl font-bold text-white">Android Mobile</h3>
+                <p class="text-xs text-indigo-300">SA-MP Launcher (Support Voice &amp; Cache)</p>
+              </div>
+            </div>
+            <dl class="space-y-3.5 text-sm">
+              <div class="flex justify-between items-center py-2 border-b border-white/10">
+                <dt class="text-gray-400">Sistem Operasi</dt>
+                <dd class="font-semibold text-white">Android 9.0 (Pie) atau lebih baru</dd>
+              </div>
+              <div class="flex justify-between items-center py-2 border-b border-white/10">
+                <dt class="text-gray-400">Chipset</dt>
+                <dd class="font-semibold text-white">Snapdragon 665 / Helio G85+</dd>
+              </div>
+              <div class="flex justify-between items-center py-2 border-b border-white/10">
+                <dt class="text-gray-400">Memori (RAM)</dt>
+                <dd class="font-semibold text-white">Minimal 3 GB (Disarankan 4 GB+)</dd>
+              </div>
+              <div class="flex justify-between items-center py-2">
+                <dt class="text-gray-400">Penyimpanan</dt>
+                <dd class="font-semibold text-white">4.5 GB Ruang Kosong Internal</dd>
+              </div>
+            </dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         4. PERATURAN SERVER INTERAKTIF (TABBED UI)
+         =================================================================== -->
+    <section id="peraturan" class="py-20 px-4 sm:px-6 lg:px-8">
+      <div class="max-w-5xl mx-auto">
+        <div class="text-center mb-10 reveal">
+          <span class="text-xs font-bold tracking-[0.25em] text-purple-400 uppercase">Regulasi Warga</span>
+          <h2 class="font-display text-3xl sm:text-4xl font-bold text-white mt-2">Peraturan &amp; Istilah Roleplay</h2>
+          <p class="text-gray-400 mt-2 text-sm sm:text-base">
+            Pahami aturan dasar kota agar pengalaman bermain tetap adil, seru, dan imersif bagi seluruh warga.
+          </p>
+        </div>
+
+        <!-- Tabs Navigation -->
+        <div class="flex flex-wrap justify-center gap-3 mb-8 reveal" role="tablist">
+          <button type="button" class="tab-btn active px-5 py-2.5 rounded-xl glass-card text-sm font-semibold transition-all cursor-pointer" data-tab="city-rules">
+            City Rules
+          </button>
+          <button type="button" class="tab-btn px-5 py-2.5 rounded-xl glass-card text-sm font-semibold text-gray-300 hover:text-white transition-all cursor-pointer" data-tab="kriminal">
+            Kriminal &amp; Robbery
+          </button>
+          <button type="button" class="tab-btn px-5 py-2.5 rounded-xl glass-card text-sm font-semibold text-gray-300 hover:text-white transition-all cursor-pointer" data-tab="kamus-rp">
+            Kamus Istilah RP
+          </button>
+        </div>
+
+        <!-- Tab Panels -->
+        <div class="glass-card rounded-2xl p-6 sm:p-8 reveal">
+          <!-- Panel 1: City Rules -->
+          <div id="tab-city-rules" class="tab-panel space-y-4">
+            <div class="flex items-start gap-4 p-4 rounded-xl bg-white/5 border border-white/10">
+              <span class="px-2.5 py-1 rounded-lg bg-purple-600/30 text-purple-300 font-mono text-xs font-bold">01</span>
+              <div>
+                <h4 class="font-bold text-white">Hargai Sesama Pemain &amp; Staff</h4>
+                <p class="text-sm text-gray-400 mt-1">Dilarang keras melakukan SARA, ujaran kebencian, pelecehan OOC, atau toxic berlebihan di chat OOC maupun Discord.</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-4 p-4 rounded-xl bg-white/5 border border-white/10">
+              <span class="px-2.5 py-1 rounded-lg bg-purple-600/30 text-purple-300 font-mono text-xs font-bold">02</span>
+              <div>
+                <h4 class="font-bold text-white">Zona Hijau (Greenzone / Safezone)</h4>
+                <p class="text-sm text-gray-400 mt-1">Area Rumah Sakit, Kantor Polisi, Balai Kota, dan Spawn Awal adalah zona bebas kriminal. Dilarang merampok, menculik, atau menembak di area ini.</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-4 p-4 rounded-xl bg-white/5 border border-white/10">
+              <span class="px-2.5 py-1 rounded-lg bg-purple-600/30 text-purple-300 font-mono text-xs font-bold">03</span>
+              <div>
+                <h4 class="font-bold text-white">Larangan Cheat, Mod Ilegal &amp; Bug Abuse</h4>
+                <p class="text-sm text-gray-400 mt-1">Penggunaan Cleo cheat, aimbot, speedhack, maupun eksploitasi bug akan langsung dikenakan sanksi Ban Permanen tanpa toleransi.</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-4 p-4 rounded-xl bg-white/5 border border-white/10">
+              <span class="px-2.5 py-1 rounded-lg bg-purple-600/30 text-purple-300 font-mono text-xs font-bold">04</span>
+              <div>
+                <h4 class="font-bold text-white">Wajib Menggunakan Roleplay (/me &amp; /do)</h4>
+                <p class="text-sm text-gray-400 mt-1">Setiap aksi penting (mengeluarkan senjata, memperbaiki kendaraan, transaksi ilegal) wajib disertai deskripsi RP yang jelas.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel 2: Kriminal & Robbery -->
+          <div id="tab-kriminal" class="tab-panel hidden space-y-4">
+            <div class="flex items-start gap-4 p-4 rounded-xl bg-white/5 border border-white/10">
+              <span class="px-2.5 py-1 rounded-lg bg-rose-600/30 text-rose-300 font-mono text-xs font-bold">KR-01</span>
+              <div>
+                <h4 class="font-bold text-white">Syarat Minimal Polisi Bertugas</h4>
+                <p class="text-sm text-gray-400 mt-1">Perampokan warga minimal terdapat 2 anggota SAPD online, sedangkan perampokan bank/toko besar minimal 4 anggota SAPD online.</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-4 p-4 rounded-xl bg-white/5 border border-white/10">
+              <span class="px-2.5 py-1 rounded-lg bg-rose-600/30 text-rose-300 font-mono text-xs font-bold">KR-02</span>
+              <div>
+                <h4 class="font-bold text-white">Batas Maksimal Rampasan</h4>
+                <p class="text-sm text-gray-400 mt-1">Pelaku robbery hanya boleh mengambil maksimal 50% uang tunai di kantong korban atau maksimal Rp 250.000, dan dilarang memaksa korban ke ATM.</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-4 p-4 rounded-xl bg-white/5 border border-white/10">
+              <span class="px-2.5 py-1 rounded-lg bg-rose-600/30 text-rose-300 font-mono text-xs font-bold">KR-03</span>
+              <div>
+                <h4 class="font-bold text-white">Cooldown Aksi Kriminal</h4>
+                <p class="text-sm text-gray-400 mt-1">Setelah melakukan perampokan sukses atau gagal, kelompok yang sama wajib menunggu cooldown 45 menit sebelum memulai aksi kriminal baru.</p>
+              </div>
+            </div>
+            <div class="flex items-start gap-4 p-4 rounded-xl bg-white/5 border border-white/10">
+              <span class="px-2.5 py-1 rounded-lg bg-rose-600/30 text-rose-300 font-mono text-xs font-bold">KR-04</span>
+              <div>
+                <h4 class="font-bold text-white">No Newbie Killing</h4>
+                <p class="text-sm text-gray-400 mt-1">Warga baru (Level 1–2 atau memiliki tanda Newbie) dilindungi dari aksi perampokan dan pembunuhan tanpa alasan RP yang sangat mendesak.</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel 3: Kamus Istilah RP -->
+          <div id="tab-kamus-rp" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div class="p-4 rounded-xl bg-white/5 border border-white/10">
+              <h4 class="font-bold text-purple-300">RDM (Random Deathmatch)</h4>
+              <p class="text-sm text-gray-400 mt-1">Membunuh atau menyerang pemain lain secara acak tanpa alasan dan alur Roleplay yang jelas.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-white/5 border border-white/10">
+              <h4 class="font-bold text-purple-300">VDM (Vehicle Deathmatch)</h4>
+              <p class="text-sm text-gray-400 mt-1">Menggunakan kendaraan sebagai senjata untuk menabrak atau melindas pemain lain tanpa alasan RP yang valid.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-white/5 border border-white/10">
+              <h4 class="font-bold text-purple-300">Metagaming (MG)</h4>
+              <p class="text-sm text-gray-400 mt-1">Menggunakan informasi dari luar game (OOC seperti Discord, livestream, atau nametag di atas kepala) untuk keuntungan di dalam game (IC).</p>
+            </div>
+            <div class="p-4 rounded-xl bg-white/5 border border-white/10">
+              <h4 class="font-bold text-purple-300">Powergaming (PG)</h4>
+              <p class="text-sm text-gray-400 mt-1">Melakukan tindakan yang tidak masuk akal di dunia nyata atau memaksakan kehendak RP kepada lawan tanpa memberi kesempatan membalas.</p>
+            </div>
+            <div class="p-4 rounded-xl bg-white/5 border border-white/10 md:col-span-2">
+              <h4 class="font-bold text-purple-300">Combat Logging (Refuse RP)</h4>
+              <p class="text-sm text-gray-400 mt-1">Keluar dari game (/q) secara sengaja untuk menghindari situasi Roleplay, seperti saat sedang dikejar polisi, dirampok, atau dalam kondisi sekarat.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         5. KATALOG DONASI KENDARAAN (PREVIEW FOTO, SLOT & ORDER VIA DISCORD)
+         =================================================================== -->
+    <section id="donasi" class="py-20 px-4 sm:px-6 lg:px-8 bg-black/25">
+      <div class="max-w-7xl mx-auto">
+        <div class="text-center mb-10 reveal">
+          <span class="text-xs font-bold tracking-[0.25em] text-purple-400 uppercase">Showroom Eksklusif</span>
+          <h2 class="font-display text-3xl sm:text-4xl font-bold text-white mt-2">Katalog Donasi Kendaraan</h2>
+          <p class="text-gray-400 mt-2 max-w-2xl mx-auto text-sm sm:text-base">
+            Pilih kendaraan impian Anda dengan kuota slot terbatas. Klik <strong class="text-purple-300">Beli via Discord</strong> untuk menyalin format pemesanan dan langsung membuat tiket di Discord resmi kami.
+          </p>
+        </div>
+
+        <!-- Search Bar & Category Filters -->
+        <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 mb-10 reveal">
+          <!-- Category Filters -->
+          <div class="flex flex-wrap justify-center lg:justify-start gap-2.5">
+            <button type="button" class="filter-btn active px-4 py-2 rounded-xl glass-card text-xs sm:text-sm font-semibold cursor-pointer" data-filter="Semua">
+              Semua
+            </button>
+            <button type="button" class="filter-btn px-4 py-2 rounded-xl glass-card text-xs sm:text-sm font-semibold text-gray-300 hover:text-white cursor-pointer" data-filter="Super Car">
+              Super Car
+            </button>
+            <button type="button" class="filter-btn px-4 py-2 rounded-xl glass-card text-xs sm:text-sm font-semibold text-gray-300 hover:text-white cursor-pointer" data-filter="SUV & Offroad">
+              SUV &amp; Offroad
+            </button>
+            <button type="button" class="filter-btn px-4 py-2 rounded-xl glass-card text-xs sm:text-sm font-semibold text-gray-300 hover:text-white cursor-pointer" data-filter="Kendaraan Darat">
+              Kendaraan Darat
+            </button>
+            <button type="button" class="filter-btn px-4 py-2 rounded-xl glass-card text-xs sm:text-sm font-semibold text-gray-300 hover:text-white cursor-pointer" data-filter="Air Vehicle">
+              Air Vehicle
+            </button>
+            <button type="button" class="filter-btn px-4 py-2 rounded-xl glass-card text-xs sm:text-sm font-semibold text-gray-300 hover:text-white cursor-pointer" data-filter="Boats">
+              Boats
+            </button>
+          </div>
+
+          <!-- Search Input -->
+          <div class="relative w-full lg:w-72 shrink-0">
+            <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/>
+            </svg>
+            <input
+              id="catalog-search"
+              type="search"
+              placeholder="Cari nama kendaraan..."
+              class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-black/50 border border-purple-500/25 focus:border-purple-500 focus:outline-none text-sm text-white placeholder-gray-500"
+            />
+          </div>
+        </div>
+
+        <!-- Catalog Grid (Rendered by js/app.js from js/catalog.js) -->
+        <div id="donation-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+          <!-- Cards populated dynamically -->
+        </div>
+
+        <!-- Empty Search State -->
+        <div id="catalog-empty" class="hidden text-center py-12 glass-card rounded-2xl">
+          <p class="text-gray-300 font-semibold">Kendaraan tidak ditemukan.</p>
+          <p class="text-xs text-gray-500 mt-1">Coba kata kunci lain atau pilih kategori "Semua".</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         6. FAQ ACCORDION & JAJARAN STAFF
+         =================================================================== -->
+    <section id="faq" class="py-20 px-4 sm:px-6 lg:px-8">
+      <div class="max-w-4xl mx-auto">
+        <div class="text-center mb-12 reveal">
+          <span class="text-xs font-bold tracking-[0.25em] text-purple-400 uppercase">Bantuan Teknis</span>
+          <h2 class="font-display text-3xl sm:text-4xl font-bold text-white mt-2">Pertanyaan Umum (FAQ)</h2>
+          <p class="text-gray-400 mt-2 text-sm sm:text-base">
+            Solusi cepat untuk kendala teknis pemain SA-MP PC maupun Android.
+          </p>
+        </div>
+
+        <div class="space-y-3.5 reveal" id="faq-accordion">
+          <div class="accordion-item glass-card rounded-2xl">
+            <button type="button" class="accordion-trigger w-full flex items-center justify-between p-5 text-left font-semibold text-white cursor-pointer">
+              <span>Bagaimana cara bermain LogHorizon City di HP Android?</span>
+              <svg class="accordion-chevron w-5 h-5 text-purple-400 transition-transform duration-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="accordion-content">
+              <div class="accordion-inner px-5 pb-5 text-sm text-gray-400 leading-relaxed">
+                Unduh aplikasi <strong class="text-gray-200">SA-MP Launcher</strong> resmi dari Play Store atau tautan di Discord kami, unduh data cache Lite/Full melalui launcher, lalu tambahkan IP <code class="text-purple-300 font-mono">95.135.92.147:5032</code> pada tab Favorites.
+              </div>
+            </div>
+          </div>
+
+          <div class="accordion-item glass-card rounded-2xl">
+            <button type="button" class="accordion-trigger w-full flex items-center justify-between p-5 text-left font-semibold text-white cursor-pointer">
+              <span>Kenapa suara pemain lain tidak terdengar (Voice Chat)?</span>
+              <svg class="accordion-chevron w-5 h-5 text-purple-400 transition-transform duration-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="accordion-content">
+              <div class="accordion-inner px-5 pb-5 text-sm text-gray-400 leading-relaxed">
+                Untuk pengguna PC, pastikan plugin <strong class="text-gray-200">SA-MP Voice (sampvoice.asi)</strong> dan folder <code class="font-mono text-gray-200">sampvoice</code> sudah terpasang di direktori GTA SA serta tekan <kbd class="px-1.5 py-0.5 bg-white/10 rounded text-xs">F11</kbd> di game untuk mengatur mikrofon. Untuk Android, aktifkan opsi Voice Chat di pengaturan launcher.
+              </div>
+            </div>
+          </div>
+
+          <div class="accordion-item glass-card rounded-2xl">
+            <button type="button" class="accordion-trigger w-full flex items-center justify-between p-5 text-left font-semibold text-white cursor-pointer">
+              <span>Apakah pemain PC dan Android bisa bertemu dalam satu kota?</span>
+              <svg class="accordion-chevron w-5 h-5 text-purple-400 transition-transform duration-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="accordion-content">
+              <div class="accordion-inner px-5 pb-5 text-sm text-gray-400 leading-relaxed">
+                Ya! LogHorizon City mendukung penuh fitur <strong class="text-gray-200">Cross-Platform</strong> sehingga pemain PC (SA-MP 0.3.DL / 0.3.7) dan Android berada di server yang sama secara real-time.
+              </div>
+            </div>
+          </div>
+
+          <div class="accordion-item glass-card rounded-2xl">
+            <button type="button" class="accordion-trigger w-full flex items-center justify-between p-5 text-left font-semibold text-white cursor-pointer">
+              <span>Bagaimana cara memesan kendaraan donasi via tiket Discord?</span>
+              <svg class="accordion-chevron w-5 h-5 text-purple-400 transition-transform duration-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+            </button>
+            <div class="accordion-content">
+              <div class="accordion-inner px-5 pb-5 text-sm text-gray-400 leading-relaxed">
+                Pilih kendaraan yang Anda inginkan di bagian <strong class="text-gray-200">Katalog Donasi</strong>, klik tombol <strong class="text-purple-300">Beli via Discord</strong>, lalu isi Nama Akun UCP dan Nama Karakter (IC) Anda. Klik <strong class="text-gray-200">Salin Format &amp; Buka Discord</strong>, kemudian tempel (paste) format tersebut di channel tiket donasi Discord kami untuk diproses oleh admin.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Jajaran Staff -->
+    <section id="tim" class="py-20 px-4 sm:px-6 lg:px-8 bg-black/25">
+      <div class="max-w-7xl mx-auto">
+        <div class="text-center mb-14 reveal">
+          <span class="text-xs font-bold tracking-[0.25em] text-purple-400 uppercase">Struktur Manajemen</span>
+          <h2 class="font-display text-3xl sm:text-4xl font-bold text-white mt-2">Tim Pengelola LogHorizon City</h2>
+          <p class="text-gray-400 mt-2 text-sm sm:text-base">
+            Dikelola oleh tim berpengalaman yang berdedikasi menjaga kestabilan server dan kenyamanan komunitas.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          <!-- Founder -->
+          <div class="glass-card rounded-2xl p-6 text-center reveal">
+            <div class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-purple-600 to-indigo-600 p-0.5 mb-4">
+              <div class="w-full h-full rounded-[14px] bg-lh-card flex items-center justify-center font-display text-2xl font-bold text-purple-300">
+                FH
+              </div>
+            </div>
+            <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-purple-500/20 text-purple-300 border border-purple-500/30 mb-2">
+              Founder
+            </span>
+            <h3 class="font-bold text-lg text-white">Shiroe_Horizon</h3>
+            <p class="text-xs text-gray-400 mt-1">Visi Kota, Kebijakan Komunitas &amp; Manajemen Eksekutif</p>
+          </div>
+
+          <!-- Lead Developer -->
+          <div class="glass-card rounded-2xl p-6 text-center reveal">
+            <div class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-indigo-500 to-cyan-500 p-0.5 mb-4">
+              <div class="w-full h-full rounded-[14px] bg-lh-card flex items-center justify-center font-display text-2xl font-bold text-indigo-300">
+                LD
+              </div>
+            </div>
+            <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 mb-2">
+              Lead Developer
+            </span>
+            <h3 class="font-bold text-lg text-white">Kuro_Dev</h3>
+            <p class="text-xs text-gray-400 mt-1">Pawn Gamemode, Optimasi Sinkronisasi &amp; Keamanan Server</p>
+          </div>
+
+          <!-- Head Admin -->
+          <div class="glass-card rounded-2xl p-6 text-center reveal">
+            <div class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-fuchsia-500 to-purple-600 p-0.5 mb-4">
+              <div class="w-full h-full rounded-[14px] bg-lh-card flex items-center justify-center font-display text-2xl font-bold text-fuchsia-300">
+                HA
+              </div>
+            </div>
+            <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-fuchsia-500/20 text-fuchsia-300 border border-fuchsia-500/30 mb-2">
+              Head Admin
+            </span>
+            <h3 class="font-bold text-lg text-white">Akatsuki_Ryu</h3>
+            <p class="text-xs text-gray-400 mt-1">Pengawasan Fraksi, Penegakan Rules &amp; Audit In-Game</p>
+          </div>
+
+          <!-- Staff & Helper -->
+          <div class="glass-card rounded-2xl p-6 text-center reveal">
+            <div class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 p-0.5 mb-4">
+              <div class="w-full h-full rounded-[14px] bg-lh-card flex items-center justify-center font-display text-2xl font-bold text-emerald-300">
+                SH
+              </div>
+            </div>
+            <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 mb-2">
+              Staff &amp; Helper
+            </span>
+            <h3 class="font-bold text-lg text-white">Tim Moderator LHC</h3>
+            <p class="text-xs text-gray-400 mt-1">Bantuan Warga Baru, Tiket Support &amp; Patroli Harian</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ===================================================================
+       7. FOOTER & STUDIO CREDITS
+       =================================================================== -->
+  <footer class="border-t border-purple-500/20 bg-[#05050a] pt-14 pb-10 px-4 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto">
+      <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-8 pb-10 border-b border-white/10">
+        <!-- Brand & Copyright -->
+        <div class="flex items-center gap-4">
+          <img
+            src="./assets/logo.png"
+            onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+            alt="LogHorizon City Logo"
+            class="h-12 w-12 object-contain"
+          />
+          <div>
+            <div class="font-display text-xl font-bold text-white tracking-wide">LOGHORIZON CITY</div>
+            <p class="text-xs text-gray-400 mt-0.5">&copy; <span id="current-year">2026</span> LogHorizon City Roleplay. Seluruh hak cipta dilindungi.</p>
+          </div>
+        </div>
+
+        <!-- Studio Credit Badge (Modern Technical Edge Style) -->
+        <a
+          href="https://loghorizonstudio.web.id/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="group inline-flex items-center gap-3.5 px-4 py-2.5 rounded-xl bg-white/[0.03] hover:bg-purple-500/10 border border-white/10 hover:border-purple-500/40 transition-all duration-200"
+        >
+          <img
+            src="./assets/studio-logo.png"
+            onerror="this.style.display='none'"
+            alt="LogHorizon Studio"
+            class="w-7 h-7 object-contain rounded bg-white p-0.5"
+          />
+          <div class="text-left">
+            <div class="flex items-center gap-2 text-[11px] font-mono text-emerald-400 uppercase tracking-wider">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              Systems Operational &bull; Edge Verified
+            </div>
+            <div class="text-xs sm:text-sm font-semibold text-gray-200 group-hover:text-purple-300 transition-colors">
+              Web Architecture &amp; Powered by <span class="text-white underline decoration-purple-500/60 underline-offset-4">LogHorizon Studio</span>
+            </div>
+          </div>
+        </a>
+      </div>
+
+      <!-- Rockstar Games Disclaimer -->
+      <div class="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-gray-500">
+        <p class="text-center sm:text-left leading-relaxed max-w-3xl">
+          Disclaimer: LogHorizon City tidak berafiliasi dengan atau disponsori oleh Rockstar Games, Take-Two Interactive, maupun SA-MP Team. Grand Theft Auto dan Grand Theft Auto: San Andreas adalah merek dagang terdaftar milik Take-Two Interactive Software, Inc.
+        </p>
+        <div class="flex items-center gap-4 shrink-0">
+          <a href="#peraturan" class="hover:text-purple-400 transition-colors">Peraturan</a>
+          <a href="#donasi" class="hover:text-purple-400 transition-colors">Donasi</a>
+          <a href="https://discord.gg/GHypKuzwf" target="_blank" rel="noopener noreferrer" class="hover:text-purple-400 transition-colors">Discord</a>
+        </div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================
+       MODAL KONFIRMASI ORDER VIA DISCORD
+       =================================================================== -->
+  <div id="order-modal" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm" aria-hidden="true">
+    <div class="modal-panel glass-card w-full max-w-lg rounded-2xl p-6 sm:p-7 relative max-h-[90vh] overflow-y-auto">
+      <button id="close-modal-btn" type="button" aria-label="Tutup modal" class="absolute top-4 right-4 z-10 p-2 rounded-lg text-gray-400 hover:text-white hover:bg-white/10 transition-colors cursor-pointer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+
+      <div class="mb-4">
+        <span class="text-xs font-bold uppercase tracking-wider text-purple-400">Konfirmasi Order Donasi</span>
+        <h3 id="modal-vehicle-name" class="font-display text-2xl font-bold text-white mt-0.5">Nama Kendaraan</h3>
+      </div>
+
+      <!-- Preview Foto & Info Kendaraan -->
+      <div class="rounded-xl overflow-hidden border border-white/10 bg-black/40 mb-5">
+        <div class="relative h-44 w-full bg-[#0d0d18]">
+          <img
+            id="modal-vehicle-image"
+            src="./assets/vehicle-placeholder.svg"
+            onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';"
+            alt="Preview Kendaraan"
+            class="w-full h-full object-cover"
+          />
+          <span id="modal-vehicle-category" class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-black/70 text-purple-300 border border-purple-500/40 backdrop-blur-md">
+            Kategori
+          </span>
+        </div>
+        <div class="p-4 flex items-center justify-between gap-4">
+          <div>
+            <div class="text-xs text-gray-400">Harga Paket</div>
+            <div id="modal-vehicle-price" class="text-xl font-extrabold text-gradient-purple">Rp 0</div>
+          </div>
+          <div class="text-right">
+            <div class="text-xs text-gray-400">Status Ketersediaan</div>
+            <div id="modal-vehicle-slot" class="text-xs font-bold text-emerald-400 mt-0.5">TERISI: 0/3 SLOT</div>
+          </div>
+        </div>
+      </div>
+
+      <form id="discord-order-form" class="space-y-4">
+        <div>
+          <label for="ucp-name" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Nama Akun UCP</label>
+          <input
+            type="text"
+            id="ucp-name"
+            name="ucpName"
+            required
+            placeholder="Contoh: shiroe_ucp"
+            class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white placeholder-gray-500"
+          />
+        </div>
+
+        <div>
+          <label for="character-name" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Nama Karakter (IC)</label>
+          <input
+            type="text"
+            id="character-name"
+            name="characterName"
+            required
+            placeholder="Format Firstname_Lastname (cth: Alex_Mercer)"
+            class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white placeholder-gray-500"
+          />
+        </div>
+
+        <p id="order-error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg p-3"></p>
+
+        <div class="p-3 rounded-xl bg-purple-600/10 border border-purple-500/25 text-xs text-gray-300 leading-relaxed">
+          Format pemesanan akan disalin otomatis ke clipboard Anda. Setelah diarahkan ke Discord, silakan buka tiket donasi dan tempel (<kbd class="px-1.5 py-0.5 bg-white/10 rounded">Ctrl+V</kbd> / Paste) pesan tersebut.
+        </div>
+
+        <button
+          type="submit"
+          class="w-full inline-flex items-center justify-center gap-2 py-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-purple-700/30 transition-all cursor-pointer"
+        >
+          <svg class="w-4 h-4 fill-current" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028z"/>
+          </svg>
+          Salin Format &amp; Buka Discord
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast-container fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl glass-card border-purple-500/40 shadow-2xl">
+    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+    <span id="toast-message" class="text-sm font-medium text-white">IP Server berhasil disalin!</span>
+  </div>
+
+  <!-- Catalog Data & Main Script -->
+  <script src="./js/catalog.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>

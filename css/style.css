@@ -1,0 +1,174 @@
+/* ==========================================================================
+   LogHorizon City — Custom Gaming Dark-Mode & Glassmorphism Stylesheet
+   Web Architecture & Powered by LogHorizon Studio
+   ========================================================================== */
+
+:root {
+  --bg-primary: #07070d;
+  --bg-secondary: #0d0d18;
+  --accent-violet: #9333ea;
+  --accent-purple: #c084fc;
+  --accent-indigo: #4f46e5;
+  --glass-bg: rgba(17, 16, 30, 0.65);
+  --glass-border: rgba(168, 85, 247, 0.22);
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-primary);
+  color: #f3f4f6;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+  background-color: var(--bg-primary);
+}
+
+.font-display {
+  font-family: 'Rajdhani', 'Orbitron', sans-serif;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #07070d;
+}
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, #9333ea, #4f46e5);
+  border-radius: 9999px;
+}
+
+/* Subtle Cyber Grid Background */
+.bg-cyber-grid {
+  background-image:
+    linear-gradient(to right, rgba(147, 51, 234, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(147, 51, 234, 0.06) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+
+/* Glassmorphism Card */
+.glass-card {
+  background: var(--glass-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+              border-color 0.3s ease,
+              box-shadow 0.3s ease;
+}
+
+.glass-card:hover {
+  border-color: rgba(192, 132, 252, 0.5);
+  box-shadow: 0 12px 40px rgba(147, 51, 234, 0.18);
+}
+
+/* Navbar Scrolled State */
+.navbar-scrolled {
+  background: rgba(7, 7, 13, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid rgba(168, 85, 247, 0.2);
+  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
+}
+
+/* Hero Logo Floating & Glow */
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+.hero-logo-float {
+  animation: floatSlow 5s ease-in-out infinite;
+  filter: drop-shadow(0 0 28px rgba(147, 51, 234, 0.5));
+}
+
+/* Gradient Text */
+.text-gradient-purple {
+  background: linear-gradient(135deg, #ffffff 0%, #e9d5ff 45%, #a855f7 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Tab & Filter Button Active State */
+.tab-btn.active,
+.filter-btn.active {
+  background: linear-gradient(135deg, #9333ea 0%, #4f46e5 100%);
+  color: #ffffff;
+  border-color: rgba(192, 132, 252, 0.6);
+  box-shadow: 0 0 20px rgba(147, 51, 234, 0.35);
+}
+
+/* Accordion Animation */
+.accordion-content {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows 0.3s ease;
+}
+
+.accordion-item.open .accordion-content {
+  grid-template-rows: 1fr;
+}
+
+.accordion-inner {
+  overflow: hidden;
+}
+
+.accordion-item.open .accordion-chevron {
+  transform: rotate(180deg);
+}
+
+/* Scroll Reveal */
+.reveal {
+  opacity: 0;
+  transform: translateY(22px);
+  transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.reveal.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Modal Backdrop & Panel */
+.modal-backdrop {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease;
+}
+
+.modal-backdrop.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.modal-panel {
+  transform: scale(0.95) translateY(12px);
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.modal-backdrop.open .modal-panel {
+  transform: scale(1) translateY(0);
+}
+
+/* Toast Notification */
+.toast-container {
+  transform: translateY(20px);
+  opacity: 0;
+  pointer-events: none;
+  transition: all 0.3s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.toast-container.show {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
+}
