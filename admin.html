@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Admin CMS — LogHorizon City</title>
+  <link rel="icon" type="image/png" href="./assets/logo.png" />
+  <link rel="alternate icon" type="image/svg+xml" href="./assets/logo-fallback.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            lh: { bg: '#07070d', card: '#11101e', purple: '#9333ea', violet: '#a855f7', indigo: '#4f46e5' }
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="stylesheet" href="./css/style.css" />
+</head>
+<body class="bg-lh-bg text-gray-100 antialiased min-h-screen">
+
+  <!-- Ambient Background -->
+  <div class="fixed inset-0 pointer-events-none -z-10 overflow-hidden bg-cyber-grid">
+    <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[780px] h-[480px] rounded-full bg-purple-700/20 blur-[140px]"></div>
+    <div class="absolute bottom-0 right-0 w-[480px] h-[380px] rounded-full bg-indigo-700/15 blur-[130px]"></div>
+  </div>
+
+  <!-- =====================================================================
+       LOGIN VIEW
+       ===================================================================== -->
+  <section id="login-view" class="min-h-screen flex items-center justify-center p-4">
+    <div class="glass-card w-full max-w-md rounded-2xl p-7 sm:p-8">
+      <div class="text-center mb-6">
+        <img
+          src="./assets/logo.png"
+          onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+          alt="LogHorizon City Logo"
+          class="w-16 h-16 mx-auto object-contain mb-3"
+        />
+        <span class="text-[11px] font-bold tracking-[0.25em] text-purple-400 uppercase">Content Management System</span>
+        <h1 class="font-display text-3xl font-bold text-white mt-1">Admin Login</h1>
+        <p class="text-xs text-gray-400 mt-1">Masuk untuk mengelola konten website LogHorizon City.</p>
+      </div>
+
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label for="admin-username" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Nama Admin</label>
+          <input
+            type="text"
+            id="admin-username"
+            required
+            autocomplete="username"
+            placeholder="Masukkan nama admin"
+            class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white placeholder-gray-500"
+          />
+        </div>
+
+        <div>
+          <label for="admin-password" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Password</label>
+          <input
+            type="password"
+            id="admin-password"
+            required
+            autocomplete="current-password"
+            placeholder="Masukkan password"
+            class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white placeholder-gray-500"
+          />
+        </div>
+
+        <p id="login-error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg p-3"></p>
+
+        <button
+          id="login-submit-btn"
+          type="submit"
+          class="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-purple-700/30 transition-all cursor-pointer"
+        >
+          Masuk ke Dashboard
+        </button>
+      </form>
+    </div>
+  </section>
+
+  <!-- =====================================================================
+       DASHBOARD VIEW
+       ===================================================================== -->
+  <div id="dashboard-view" class="hidden min-h-screen flex flex-col">
+    <!-- Top Bar -->
+    <header class="sticky top-0 z-40 navbar-scrolled">
+      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <img
+            src="./assets/logo.png"
+            onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+            alt="Logo"
+            class="h-10 w-10 object-contain"
+          />
+          <div>
+            <div class="font-display text-lg sm:text-xl font-bold text-white leading-none">LOGHORIZON CMS</div>
+            <div class="text-[11px] text-purple-300 mt-0.5">Admin: <span id="logged-admin-name" class="font-semibold text-white">odyssia</span></div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <button
+            id="publish-btn"
+            type="button"
+            class="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-emerald-700/25 transition-all cursor-pointer"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+            <span>Simpan &amp; Publish ke Website</span>
+          </button>
+
+          <button
+            id="logout-btn"
+            type="button"
+            class="px-3.5 py-2.5 rounded-xl glass-card hover:bg-rose-500/20 hover:border-rose-500/40 text-xs sm:text-sm font-semibold text-gray-200 hover:text-rose-300 transition-colors cursor-pointer"
+          >
+            Logout
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1">
+      <!-- Status Banner -->
+      <div id="cms-status-banner" class="hidden mb-6 p-4 rounded-xl text-sm font-medium border"></div>
+
+      <!-- CMS Tabs -->
+      <div class="flex flex-wrap gap-2.5 mb-8">
+        <button type="button" class="cms-tab-btn tab-btn active px-4 py-2.5 rounded-xl glass-card text-xs sm:text-sm font-semibold cursor-pointer" data-cms-tab="server">
+          1. Pengaturan Server
+        </button>
+        <button type="button" class="cms-tab-btn tab-btn px-4 py-2.5 rounded-xl glass-card text-xs sm:text-sm font-semibold text-gray-300 hover:text-white cursor-pointer" data-cms-tab="catalog">
+          2. Katalog Donasi
+        </button>
+        <button type="button" class="cms-tab-btn tab-btn px-4 py-2.5 rounded-xl glass-card text-xs sm:text-sm font-semibold text-gray-300 hover:text-white cursor-pointer" data-cms-tab="rules">
+          3. Peraturan &amp; Kamus RP
+        </button>
+        <button type="button" class="cms-tab-btn tab-btn px-4 py-2.5 rounded-xl glass-card text-xs sm:text-sm font-semibold text-gray-300 hover:text-white cursor-pointer" data-cms-tab="faq-staff">
+          4. FAQ &amp; Daftar Staff
+        </button>
+      </div>
+
+      <!-- TAB 1: PENGATURAN SERVER -->
+      <div id="cms-tab-server" class="cms-tab-panel glass-card rounded-2xl p-6 space-y-5">
+        <h2 class="font-display text-2xl font-bold text-white">Pengaturan Identitas Server</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+          <div>
+            <label for="srv-name" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Nama Server</label>
+            <input id="srv-name" type="text" class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white" />
+          </div>
+          <div>
+            <label for="srv-discord" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Link Discord Resmi</label>
+            <input id="srv-discord" type="url" class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white" />
+          </div>
+          <div>
+            <label for="srv-ip" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">IP Server</label>
+            <input id="srv-ip" type="text" class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white font-mono" />
+          </div>
+          <div>
+            <label for="srv-port" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Port Server</label>
+            <input id="srv-port" type="number" class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white font-mono" />
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: MANAJEMEN KATALOG DONASI -->
+      <div id="cms-tab-catalog" class="cms-tab-panel hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div>
+            <h2 class="font-display text-2xl font-bold text-white">Manajemen Katalog Kendaraan</h2>
+            <p class="text-xs text-gray-400">Kosongkan kolom Max Slot jika ingin menjadikannya <span class="text-emerald-400 font-semibold">Unlimited</span>.</p>
+          </div>
+          <button id="add-vehicle-btn" type="button" class="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-sm font-bold cursor-pointer">
+            + Tambah Kendaraan
+          </button>
+        </div>
+        <div id="admin-vehicles-list" class="space-y-3"></div>
+      </div>
+
+      <!-- TAB 3: PERATURAN & KAMUS RP -->
+      <div id="cms-tab-rules" class="cms-tab-panel hidden space-y-8">
+        <!-- City Rules -->
+        <div class="glass-card rounded-2xl p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display text-xl font-bold text-white">City Rules</h3>
+            <button type="button" class="add-rule-btn px-3 py-1.5 rounded-lg bg-purple-600/80 hover:bg-purple-500 text-xs font-bold text-white cursor-pointer" data-rule-group="cityRules">+ Tambah</button>
+          </div>
+          <div id="admin-cityRules-list" class="space-y-3"></div>
+        </div>
+
+        <!-- Criminal Rules -->
+        <div class="glass-card rounded-2xl p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display text-xl font-bold text-white">Kriminal &amp; Robbery</h3>
+            <button type="button" class="add-rule-btn px-3 py-1.5 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-xs font-bold text-white cursor-pointer" data-rule-group="criminalRules">+ Tambah</button>
+          </div>
+          <div id="admin-criminalRules-list" class="space-y-3"></div>
+        </div>
+
+        <!-- Kamus Istilah RP -->
+        <div class="glass-card rounded-2xl p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display text-xl font-bold text-white">Kamus Istilah RP</h3>
+            <button type="button" class="add-rule-btn px-3 py-1.5 rounded-lg bg-indigo-600/80 hover:bg-indigo-500 text-xs font-bold text-white cursor-pointer" data-rule-group="rpGlossary">+ Tambah</button>
+          </div>
+          <div id="admin-rpGlossary-list" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <!-- TAB 4: FAQ & DAFTAR STAFF -->
+      <div id="cms-tab-faq-staff" class="cms-tab-panel hidden space-y-8">
+        <!-- FAQ -->
+        <div class="glass-card rounded-2xl p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display text-xl font-bold text-white">Daftar FAQ</h3>
+            <button id="add-faq-btn" type="button" class="px-3 py-1.5 rounded-lg bg-purple-600/80 hover:bg-purple-500 text-xs font-bold text-white cursor-pointer">+ Tambah FAQ</button>
+          </div>
+          <div id="admin-faq-list" class="space-y-3"></div>
+        </div>
+
+        <!-- Staff -->
+        <div class="glass-card rounded-2xl p-6 space-y-4">
+          <div class="flex items-center justify-between">
+            <h3 class="font-display text-xl font-bold text-white">Daftar Tim Staff</h3>
+            <button id="add-staff-btn" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600/80 hover:bg-indigo-500 text-xs font-bold text-white cursor-pointer">+ Tambah Staff</button>
+          </div>
+          <div id="admin-staff-list" class="space-y-3"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="toast-container fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl glass-card border-purple-500/40 shadow-2xl">
+    <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+    <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
+  </div>
+
+  <script src="./js/admin.js"></script>
+</body>
+</html>

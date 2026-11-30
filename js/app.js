@@ -6,18 +6,38 @@
 (() => {
   'use strict';
 
-  const DISCORD_INVITE_URL = 'https://discord.gg/GHypKuzwf';
   const VEHICLE_FALLBACK_IMG = './assets/vehicle-placeholder.svg';
+
+  let siteData = {
+    server: {
+      name: 'LogHorizon City',
+      ip: '95.135.92.147',
+      port: 5032,
+      discordUrl: 'https://discord.gg/GHypKuzwf',
+    },
+    vehicles: [],
+    rules: { cityRules: [], criminalRules: [], rpGlossary: [] },
+    faq: [],
+    staff: [],
+  };
 
   // =========================================================================
   // HELPERS
   // =========================================================================
+  const escapeHtml = (str) =>
+    String(str ?? '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+
   const formatRupiah = (num) =>
     new Intl.NumberFormat('id-ID', {
       style: 'currency',
       currency: 'IDR',
       maximumFractionDigits: 0,
-    }).format(num);
+    }).format(Number(num) || 0);
 
   let toastTimer = null;
   function showToast(message) {
@@ -59,11 +79,7 @@
 
   window.addEventListener('scroll', () => {
     if (!navbar) return;
-    if (window.scrollY > 24) {
-      navbar.classList.add('navbar-scrolled');
-    } else {
-      navbar.classList.remove('navbar-scrolled');
-    }
+    navbar.classList.toggle('navbar-scrolled', window.scrollY > 24);
   });
 
   if (mobileMenuBtn && mobileMenu) {
@@ -79,7 +95,54 @@
   }
 
   // =========================================================================
-  // 2. LIVE SA-MP SERVER STATUS (/api/status)
+  // 2. LOAD DATA DINAMIS (data/site-data.json)
+  // =========================================================================
+  async function loadSiteData() {
+    try {
+      const res = await fetch(`./data/site-data.json?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) throw new Error('Gagal memuat site-data.json');
+      const json = await res.json();
+      if (json && typeof json === 'object') {
+        siteData = { ...siteData, ...json };
+      }
+    } catch (err) {
+      console.error('CMS Data load error:', err);
+    }
+
+    applyServerInfo();
+    renderRules();
+    renderVehicleCatalog();
+    renderFaq();
+    renderStaff();
+  }
+
+  function applyServerInfo() {
+    const srv = siteData.server || {};
+    const name = srv.name || 'LogHorizon City';
+    const ipPort = `${srv.ip || '95.135.92.147'}:${srv.port || 5032}`;
+    const discordUrl = srv.discordUrl || 'https://discord.gg/GHypKuzwf';
+
+    const navName = document.getElementById('nav-server-name');
+    const heroName = document.getElementById('hero-server-name');
+    const copyBtn = document.getElementById('copy-ip-btn');
+    const heroIpText = document.getElementById('hero-ip-text');
+    const directBtn = document.getElementById('direct-connect-btn');
+    const step5Ip = document.getElementById('step5-ip-text');
+
+    if (navName) navName.textContent = name.toUpperCase();
+    if (heroName) heroName.textContent = name.toUpperCase();
+    if (copyBtn) copyBtn.setAttribute('data-ip', ipPort);
+    if (heroIpText) heroIpText.textContent = ipPort;
+    if (directBtn) directBtn.setAttribute('href', `samp://${ipPort}`);
+    if (step5Ip) step5Ip.textContent = ipPort;
+
+    document.querySelectorAll('.discord-link').forEach((el) => {
+      el.setAttribute('href', discordUrl);
+    });
+  }
+
+  // =========================================================================
+  // 3. LIVE SA-MP SERVER STATUS (/api/status)
   // =========================================================================
   async function fetchServerStatus() {
     const dot = document.getElementById('status-dot');
@@ -114,19 +177,16 @@
         if (pingEl) pingEl.textContent = 'Timeout';
       }
     } catch {
+      const srv = siteData.server || {};
       dot.className = 'relative inline-flex rounded-full h-3 w-3 bg-amber-400';
       ring.className = 'hidden';
-      label.textContent = '95.135.92.147:5032';
+      label.textContent = `${srv.ip || '95.135.92.147'}:${srv.port || 5032}`;
       label.className = 'font-semibold text-amber-300 uppercase tracking-wider';
       playersEl.textContent = 'Query Serverless Aktif di Vercel';
-      if (pingEl) pingEl.textContent = 'UDP :5032';
+      if (pingEl) pingEl.textContent = `UDP :${srv.port || 5032}`;
     }
   }
 
-  fetchServerStatus();
-  setInterval(fetchServerStatus, 30000);
-
-  // Copy IP Button
   const copyIpBtn = document.getElementById('copy-ip-btn');
   if (copyIpBtn) {
     copyIpBtn.addEventListener('click', () => {
@@ -136,15 +196,70 @@
   }
 
   // =========================================================================
-  // 3. PERATURAN SERVER TABBED UI
+  // 4. PERATURAN SERVER TABBED UI
   // =========================================================================
+  function renderRules() {
+    const rules = siteData.rules || {};
+    const cityContainer = document.getElementById('tab-city-rules');
+    const criminalContainer = document.getElementById('tab-kriminal');
+    const glossaryContainer = document.getElementById('tab-kamus-rp');
+
+    if (cityContainer) {
+      cityContainer.innerHTML = (rules.cityRules || [])
+        .map(
+          (r, idx) => `
+        <div class="flex items-start gap-4 p-4 rounded-xl bg-white/5 border border-white/10">
+          <span class="px-2.5 py-1 rounded-lg bg-purple-600/30 text-purple-300 font-mono text-xs font-bold">${escapeHtml(
+            r.code || String(idx + 1).padStart(2, '0')
+          )}</span>
+          <div>
+            <h4 class="font-bold text-white">${escapeHtml(r.title)}</h4>
+            <p class="text-sm text-gray-400 mt-1">${escapeHtml(r.description)}</p>
+          </div>
+        </div>`
+        )
+        .join('');
+    }
+
+    if (criminalContainer) {
+      criminalContainer.innerHTML = (rules.criminalRules || [])
+        .map(
+          (r, idx) => `
+        <div class="flex items-start gap-4 p-4 rounded-xl bg-white/5 border border-white/10">
+          <span class="px-2.5 py-1 rounded-lg bg-rose-600/30 text-rose-300 font-mono text-xs font-bold">${escapeHtml(
+            r.code || `KR-${String(idx + 1).padStart(2, '0')}`
+          )}</span>
+          <div>
+            <h4 class="font-bold text-white">${escapeHtml(r.title)}</h4>
+            <p class="text-sm text-gray-400 mt-1">${escapeHtml(r.description)}</p>
+          </div>
+        </div>`
+        )
+        .join('');
+    }
+
+    if (glossaryContainer) {
+      const list = rules.rpGlossary || [];
+      glossaryContainer.innerHTML = list
+        .map(
+          (r, idx) => `
+        <div class="p-4 rounded-xl bg-white/5 border border-white/10 ${
+          idx === list.length - 1 && list.length % 2 === 1 ? 'md:col-span-2' : ''
+        }">
+          <h4 class="font-bold text-purple-300">${escapeHtml(r.title)}</h4>
+          <p class="text-sm text-gray-400 mt-1">${escapeHtml(r.description)}</p>
+        </div>`
+        )
+        .join('');
+    }
+  }
+
   const tabBtns = document.querySelectorAll('.tab-btn');
   const tabPanels = document.querySelectorAll('.tab-panel');
 
   tabBtns.forEach((btn) => {
     btn.addEventListener('click', () => {
       const target = btn.getAttribute('data-tab');
-
       tabBtns.forEach((b) => {
         b.classList.remove('active');
         b.classList.add('text-gray-300');
@@ -153,19 +268,14 @@
       btn.classList.remove('text-gray-300');
 
       tabPanels.forEach((panel) => {
-        if (panel.id === `tab-${target}`) {
-          panel.classList.remove('hidden');
-        } else {
-          panel.classList.add('hidden');
-        }
+        panel.classList.toggle('hidden', panel.id !== `tab-${target}`);
       });
     });
   });
 
   // =========================================================================
-  // 4. KATALOG DONASI KENDARAAN (FILTER, SEARCH, SLOT & DISCORD ORDER)
+  // 5. KATALOG DONASI KENDARAAN (FILTER, SEARCH, SLOT & DISCORD ORDER)
   // =========================================================================
-  const vehicles = Array.isArray(window.VEHICLE_CATALOG) ? window.VEHICLE_CATALOG : [];
   const donationGrid = document.getElementById('donation-grid');
   const catalogEmpty = document.getElementById('catalog-empty');
   const filterBtns = document.querySelectorAll('.filter-btn');
@@ -178,9 +288,8 @@
     const sold = Number(vehicle.sold) || 0;
     const maxSlot = vehicle.maxSlot;
 
-    if (maxSlot === null || maxSlot === undefined) {
+    if (maxSlot === null || maxSlot === undefined || maxSlot === '') {
       return {
-        isUnlimited: true,
         isSoldOut: false,
         badgeHtml: `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">UNLIMITED SLOT</span>`,
         modalText: 'UNLIMITED SLOT',
@@ -189,15 +298,15 @@
       };
     }
 
-    const isSoldOut = sold >= maxSlot;
-    const pct = Math.min(100, Math.round((sold / maxSlot) * 100));
+    const maxNum = Number(maxSlot);
+    const isSoldOut = sold >= maxNum;
+    const pct = Math.min(100, Math.round((sold / maxNum) * 100));
 
     if (isSoldOut) {
       return {
-        isUnlimited: false,
         isSoldOut: true,
-        badgeHtml: `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-rose-500/20 text-rose-400 border border-rose-500/40">SOLD OUT (${sold}/${maxSlot})</span>`,
-        modalText: `SOLD OUT (${sold}/${maxSlot})`,
+        badgeHtml: `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-rose-500/20 text-rose-400 border border-rose-500/40">SOLD OUT (${sold}/${maxNum})</span>`,
+        modalText: `SOLD OUT (${sold}/${maxNum})`,
         modalClass: 'text-xs font-bold text-rose-400 mt-0.5',
         progressHtml: `
           <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-2">
@@ -207,10 +316,9 @@
     }
 
     return {
-      isUnlimited: false,
       isSoldOut: false,
-      badgeHtml: `<span class="text-[11px] font-bold uppercase tracking-wider text-purple-300">TERISI: ${sold}/${maxSlot} SLOT</span>`,
-      modalText: `TERISI: ${sold}/${maxSlot} SLOT`,
+      badgeHtml: `<span class="text-[11px] font-bold uppercase tracking-wider text-purple-300">TERISI: ${sold}/${maxNum} SLOT</span>`,
+      modalText: `TERISI: ${sold}/${maxNum} SLOT`,
       modalClass: 'text-xs font-bold text-purple-300 mt-0.5',
       progressHtml: `
         <div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-2">
@@ -221,11 +329,12 @@
 
   function renderVehicleCatalog() {
     if (!donationGrid) return;
-
+    const vehicles = Array.isArray(siteData.vehicles) ? siteData.vehicles : [];
     const query = searchQuery.trim().toLowerCase();
+
     const filtered = vehicles.filter((v) => {
       const matchCat = activeCategory === 'Semua' || v.category === activeCategory;
-      const matchSearch = !query || v.name.toLowerCase().includes(query);
+      const matchSearch = !query || String(v.name).toLowerCase().includes(query);
       return matchCat && matchSearch;
     });
 
@@ -245,32 +354,26 @@
           slot.isSoldOut ? 'opacity-80' : ''
         }">
           <div>
-            <!-- Vehicle Image Preview -->
             <div class="relative h-48 w-full overflow-hidden bg-[#0d0d18]">
               <img
-                src="${vehicle.image}"
+                src="${escapeHtml(vehicle.image || VEHICLE_FALLBACK_IMG)}"
                 referrerpolicy="no-referrer"
                 onerror="this.onerror=null;this.src='${VEHICLE_FALLBACK_IMG}';"
-                alt="${vehicle.name}"
+                alt="${escapeHtml(vehicle.name)}"
                 loading="lazy"
                 class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
               />
               <div class="absolute inset-0 bg-gradient-to-t from-[#07070d]/90 via-transparent to-transparent"></div>
               <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-black/70 text-purple-300 border border-purple-500/40 backdrop-blur-md">
-                ${vehicle.category}
+                ${escapeHtml(vehicle.category)}
               </span>
             </div>
 
-            <!-- Vehicle Details -->
             <div class="p-5">
-              <div class="flex items-start justify-between gap-2">
-                <h3 class="font-display text-2xl font-bold text-white leading-tight">${vehicle.name}</h3>
-              </div>
+              <h3 class="font-display text-2xl font-bold text-white leading-tight">${escapeHtml(vehicle.name)}</h3>
               <div class="mt-2">
                 <span class="text-2xl font-extrabold text-gradient-purple">${formatRupiah(vehicle.price)}</span>
               </div>
-
-              <!-- Slot Indicator -->
               <div class="mt-4 pt-3 border-t border-white/10">
                 ${slot.badgeHtml}
                 ${slot.progressHtml}
@@ -278,12 +381,11 @@
             </div>
           </div>
 
-          <!-- Action Button -->
           <div class="px-5 pb-5">
             <button
               type="button"
               ${slot.isSoldOut ? 'disabled' : ''}
-              data-vehicle-id="${vehicle.id}"
+              data-vehicle-id="${escapeHtml(vehicle.id)}"
               class="order-vehicle-btn w-full py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 ${
                 slot.isSoldOut
                   ? 'bg-white/5 text-gray-500 border border-white/10 cursor-not-allowed'
@@ -329,10 +431,8 @@
     });
   }
 
-  renderVehicleCatalog();
-
   // =========================================================================
-  // 5. MODAL KONFIRMASI ORDER DISCORD
+  // 6. MODAL KONFIRMASI ORDER DISCORD
   // =========================================================================
   const orderModal = document.getElementById('order-modal');
   const closeModalBtn = document.getElementById('close-modal-btn');
@@ -342,6 +442,7 @@
   let selectedVehicle = null;
 
   function openOrderModal(vehicleId) {
+    const vehicles = Array.isArray(siteData.vehicles) ? siteData.vehicles : [];
     selectedVehicle = vehicles.find((v) => v.id === vehicleId) || null;
     if (!selectedVehicle || !orderModal) return;
 
@@ -350,7 +451,7 @@
 
     const imgEl = document.getElementById('modal-vehicle-image');
     if (imgEl) {
-      imgEl.src = selectedVehicle.image;
+      imgEl.src = selectedVehicle.image || VEHICLE_FALLBACK_IMG;
       imgEl.alt = selectedVehicle.name;
     }
 
@@ -406,8 +507,11 @@
         return;
       }
 
+      const srvName = (siteData.server && siteData.server.name) || 'LogHorizon City';
+      const discordUrl = (siteData.server && siteData.server.discordUrl) || 'https://discord.gg/GHypKuzwf';
+
       const formattedOrder = [
-        '=== ORDER DONASI LOGHORIZON CITY ===',
+        `=== ORDER DONASI ${srvName.toUpperCase()} ===`,
         `Kendaraan : ${selectedVehicle.name} (${selectedVehicle.category})`,
         `Harga     : ${formatRupiah(selectedVehicle.price)}`,
         `Nama UCP  : ${ucpName}`,
@@ -420,29 +524,95 @@
         'Format order disalin! Mengarahkan ke Discord resmi...'
       );
 
-      window.open(DISCORD_INVITE_URL, '_blank', 'noopener,noreferrer');
+      window.open(discordUrl, '_blank', 'noopener,noreferrer');
       closeOrderModal();
     });
   }
 
   // =========================================================================
-  // 6. FAQ ACCORDION
+  // 7. FAQ ACCORDION & STAFF
   // =========================================================================
-  document.querySelectorAll('.accordion-trigger').forEach((trigger) => {
-    trigger.addEventListener('click', () => {
-      const item = trigger.closest('.accordion-item');
-      if (!item) return;
-      const isOpen = item.classList.contains('open');
+  function renderFaq() {
+    const container = document.getElementById('faq-accordion');
+    if (!container) return;
 
-      document.querySelectorAll('.accordion-item').forEach((el) => el.classList.remove('open'));
-      if (!isOpen) {
-        item.classList.add('open');
-      }
+    container.innerHTML = (siteData.faq || [])
+      .map(
+        (item) => `
+      <div class="accordion-item glass-card rounded-2xl">
+        <button type="button" class="accordion-trigger w-full flex items-center justify-between p-5 text-left font-semibold text-white cursor-pointer">
+          <span>${escapeHtml(item.question)}</span>
+          <svg class="accordion-chevron w-5 h-5 text-purple-400 transition-transform duration-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+        </button>
+        <div class="accordion-content">
+          <div class="accordion-inner px-5 pb-5 text-sm text-gray-400 leading-relaxed">
+            ${escapeHtml(item.answer)}
+          </div>
+        </div>
+      </div>`
+      )
+      .join('');
+
+    container.querySelectorAll('.accordion-trigger').forEach((trigger) => {
+      trigger.addEventListener('click', () => {
+        const item = trigger.closest('.accordion-item');
+        if (!item) return;
+        const isOpen = item.classList.contains('open');
+        container.querySelectorAll('.accordion-item').forEach((el) => el.classList.remove('open'));
+        if (!isOpen) item.classList.add('open');
+      });
     });
-  });
+  }
+
+  function renderStaff() {
+    const container = document.getElementById('staff-grid');
+    if (!container) return;
+
+    const colorMap = {
+      purple: {
+        grad: 'from-purple-600 to-indigo-600',
+        text: 'text-purple-300',
+        badge: 'bg-purple-500/20 text-purple-300 border-purple-500/30',
+      },
+      indigo: {
+        grad: 'from-indigo-500 to-cyan-500',
+        text: 'text-indigo-300',
+        badge: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30',
+      },
+      fuchsia: {
+        grad: 'from-fuchsia-500 to-purple-600',
+        text: 'text-fuchsia-300',
+        badge: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/30',
+      },
+      emerald: {
+        grad: 'from-emerald-500 to-teal-600',
+        text: 'text-emerald-300',
+        badge: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+      },
+    };
+
+    container.innerHTML = (siteData.staff || [])
+      .map((member) => {
+        const theme = colorMap[member.color] || colorMap.purple;
+        return `
+        <div class="glass-card rounded-2xl p-6 text-center">
+          <div class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br ${theme.grad} p-0.5 mb-4">
+            <div class="w-full h-full rounded-[14px] bg-lh-card flex items-center justify-center font-display text-2xl font-bold ${theme.text}">
+              ${escapeHtml(member.initials || 'LH')}
+            </div>
+          </div>
+          <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${theme.badge} mb-2">
+            ${escapeHtml(member.role)}
+          </span>
+          <h3 class="font-bold text-lg text-white">${escapeHtml(member.name)}</h3>
+          <p class="text-xs text-gray-400 mt-1">${escapeHtml(member.description)}</p>
+        </div>`;
+      })
+      .join('');
+  }
 
   // =========================================================================
-  // 7. SCROLL REVEAL & FOOTER YEAR
+  // 8. INIT, SCROLL REVEAL & FOOTER YEAR
   // =========================================================================
   const yearEl = document.getElementById('current-year');
   if (yearEl) yearEl.textContent = String(new Date().getFullYear());
@@ -458,6 +628,10 @@
     },
     { threshold: 0.12 }
   );
-
   document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+
+  loadSiteData().then(() => {
+    fetchServerStatus();
+    setInterval(fetchServerStatus, 30000);
+  });
 })();
