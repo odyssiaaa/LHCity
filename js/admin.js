@@ -19,6 +19,8 @@
     rules: { cityRules: [], criminalRules: [], rpGlossary: [] },
     faq: [],
     staff: [],
+    factions: [],
+    badsideImport: { status: 'Open Import', title: 'Open Import Family & Badside', description: '', tracks: ['Gangster', 'Motorcycle Club (MC)', 'Cartel', 'Mafia'] },
   };
 
   const escapeHtml = (str) =>
@@ -187,6 +189,7 @@
     renderFaqEditor();
     renderStaffEditor();
     renderGalleryEditor();
+    renderFactionsEditor();
   }
 
   // Tab 2: Vehicles
@@ -504,6 +507,53 @@
     renderGalleryEditor();
   });
 
+  // Tab 6: Instansi Legal & Badside Import
+  function renderFactionsEditor() {
+    const b = cmsData.badsideImport || {};
+    document.getElementById('badside-status').value = b.status || 'Open Import';
+    document.getElementById('badside-title').value = b.title || 'Open Import Family & Badside';
+    document.getElementById('badside-desc').value = b.description || '';
+
+    const container = document.getElementById('admin-factions-list');
+    if (!container) return;
+    const list = Array.isArray(cmsData.factions) ? cmsData.factions : [];
+
+    container.innerHTML = list
+      .map(
+        (f, idx) => `
+      <div class="p-4 rounded-xl bg-black/35 border border-white/10 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+        <div class="md:col-span-3">
+          <label class="block text-[11px] text-gray-400 mb-1">Nama Instansi</label>
+          <input type="text" data-fac-idx="${idx}" data-fac-field="name" value="${escapeHtml(f.name)}" class="fac-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white" />
+        </div>
+        <div class="md:col-span-4">
+          <label class="block text-[11px] text-gray-400 mb-1">Deskripsi</label>
+          <input type="text" data-fac-idx="${idx}" data-fac-field="description" value="${escapeHtml(f.description)}" class="fac-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white" />
+        </div>
+        <div class="md:col-span-3">
+          <label class="block text-[11px] text-gray-400 mb-1">Status</label>
+          <select data-fac-idx="${idx}" data-fac-field="status" class="fac-input w-full px-3 py-2 rounded-lg bg-[#0d0d18] border border-white/15 text-sm text-white">
+            <option value="Open Recruitment" ${f.status === 'Open Recruitment' ? 'selected' : ''}>Open Recruitment</option>
+            <option value="Tutup" ${f.status === 'Tutup' ? 'selected' : ''}>Tutup</option>
+          </select>
+        </div>
+        <div class="md:col-span-2">
+          <label class="block text-[11px] text-gray-400 mb-1">Kuota</label>
+          <input type="text" data-fac-idx="${idx}" data-fac-field="quota" value="${escapeHtml(f.quota || 'Terbuka')}" class="fac-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white" />
+        </div>
+      </div>`
+      )
+      .join('');
+
+    container.querySelectorAll('.fac-input').forEach((el) => {
+      el.addEventListener('input', () => {
+        const idx = Number(el.getAttribute('data-fac-idx'));
+        const field = el.getAttribute('data-fac-field');
+        if (cmsData.factions[idx]) cmsData.factions[idx][field] = el.value;
+      });
+    });
+  }
+
   // =========================================================================
   // SAVE & PUBLISH TO GITHUB / VERCEL
   // =========================================================================
@@ -533,6 +583,12 @@
         pcClientUrl: document.getElementById('dl-pc-url').value.trim() || '#',
         androidLauncherUrl: document.getElementById('dl-android-url').value.trim() || '#',
         voicePluginUrl: document.getElementById('dl-voice-url').value.trim() || '#',
+      };
+      cmsData.badsideImport = {
+        ...(cmsData.badsideImport || { tracks: ['Gangster', 'Motorcycle Club (MC)', 'Cartel', 'Mafia'] }),
+        status: document.getElementById('badside-status').value,
+        title: document.getElementById('badside-title').value.trim() || 'Open Import Family & Badside',
+        description: document.getElementById('badside-desc').value.trim(),
       };
 
       const originalHtml = publishBtn.innerHTML;

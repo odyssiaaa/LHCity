@@ -469,5 +469,74 @@
       "name": "odyssia",
       "color": "fuchsia"
     }
-  ]
+  ],
+  "factions": [
+    {
+      "id": "police",
+      "icon": "police",
+      "name": "Police (Kepolisian)",
+      "description": "Menjaga keamanan, ketertiban, dan penegakan hukum kota.",
+      "status": "Open Recruitment",
+      "quota": "Terbuka"
+    },
+    {
+      "id": "government",
+      "icon": "government",
+      "name": "Government (Pemerintahan)",
+      "description": "Mengatur kebijakan publik, perizinan, dan tata kelola kota.",
+      "status": "Open Recruitment",
+      "quota": "Terbuka"
+    },
+    {
+      "id": "ems",
+      "icon": "ems",
+      "name": "EMS (Medis & Rumah Sakit)",
+      "description": "Layanan darurat medis, penyelamatan, dan kesehatan warga.",
+      "status": "Open Recruitment",
+      "quota": "Terbuka"
+    },
+    {
+      "id": "transportation",
+      "icon": "transport",
+      "name": "Transportation (Transportasi)",
+      "description": "Mengoperasikan layanan angkutan umum dan logistik kota.",
+      "status": "Open Recruitment",
+      "quota": "Terbuka"
+    },
+    {
+      "id": "bengkel",
+      "icon": "mechanic",
+      "name": "Bengkel (Mekanik)",
+      "description": "Layanan perbaikan, perawatan, dan modifikasi kendaraan warga.",
+      "status": "Open Recruitment",
+      "quota": "Terbuka"
+    },
+    {
+      "id": "restaurant",
+      "icon": "restaurant",
+      "name": "Restaurant (Restoran)",
+      "description": "Menyediakan kebutuhan pangan, minuman, dan pusat kuliner kota.",
+      "status": "Open Recruitment",
+      "quota": "Terbuka"
+    },
+    {
+      "id": "military",
+      "icon": "military",
+      "name": "Military (Tentara / Militer)",
+      "description": "Pertahanan wilayah, keamanan nasional, dan operasi taktis tingkat tinggi.",
+      "status": "Open Recruitment",
+      "quota": "Terbuka"
+    }
+  ],
+  "badsideImport": {
+    "status": "Open Import",
+    "title": "Open Import Family & Badside",
+    "description": "LogHorizon City membuka pendaftaran dan import resmi untuk 4 jalur organisasi Badside. Bawa kelompokmu dan bangun dominasi jalanan di kota!",
+    "tracks": [
+      "Gangster",
+      "Motorcycle Club (MC)",
+      "Cartel",
+      "Mafia"
+    ]
+  }
 }

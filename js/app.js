@@ -115,6 +115,8 @@
     renderJoinSteps();
     renderRules();
     renderVehicleCatalog();
+    renderFactions();
+    renderBadsideImport();
     renderGallery();
     renderFaq();
     renderStaff();
@@ -611,6 +613,133 @@
       window.open(discordUrl, '_blank', 'noopener,noreferrer');
       closeOrderModal();
     });
+  }
+
+  // =========================================================================
+  // 6A. KARIR INSTANSI LEGAL & IMPORT BADSIDE
+  // =========================================================================
+  function renderFactions() {
+    const container = document.getElementById('factions-grid');
+    if (!container) return;
+
+    const discordUrl = (siteData.server && siteData.server.discordUrl) || 'https://discord.gg/GHypKuzwf';
+    const factions = Array.isArray(siteData.factions) ? siteData.factions : [];
+
+    const iconMap = {
+      police: `<svg class="w-6 h-6 text-blue-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>`,
+      government: `<svg class="w-6 h-6 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11m16-11v11M8 14v3m4-3v3m4-3v3"/></svg>`,
+      ems: `<svg class="w-6 h-6 text-rose-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>`,
+      transport: `<svg class="w-6 h-6 text-cyan-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>`,
+      mechanic: `<svg class="w-6 h-6 text-orange-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>`,
+      restaurant: `<svg class="w-6 h-6 text-yellow-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 6v6m0 0v6m0-6h6m-6 0H6"/></svg>`,
+      military: `<svg class="w-6 h-6 text-emerald-300" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>`,
+    };
+
+    container.innerHTML = factions
+      .map((f) => {
+        const isOpen = (f.status || 'Open Recruitment').toLowerCase().includes('open');
+        const statusBadge = isOpen
+          ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+          : 'bg-rose-500/20 text-rose-300 border-rose-500/40';
+
+        return `
+        <div class="glass-card rounded-2xl p-5 flex flex-col justify-between gap-4">
+          <div>
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <div class="w-11 h-11 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
+                ${iconMap[f.icon] || iconMap.police}
+              </div>
+              <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider border ${statusBadge}">
+                ${escapeHtml(f.status || 'Open Recruitment')}
+              </span>
+            </div>
+            <h3 class="font-display text-xl font-bold text-white">${escapeHtml(f.name)}</h3>
+            <p class="text-xs text-gray-400 mt-1.5 leading-relaxed">${escapeHtml(f.description)}</p>
+            ${
+              f.quota
+                ? `<div class="mt-3 text-[11px] font-mono text-purple-300">Kuota: <strong class="text-white">${escapeHtml(
+                    f.quota
+                  )}</strong></div>`
+                : ''
+            }
+          </div>
+
+          <a
+            href="${escapeHtml(discordUrl)}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="min-h-[44px] w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl font-bold text-xs transition-all ${
+              isOpen
+                ? 'bg-purple-600/25 hover:bg-purple-600/40 border border-purple-500/40 text-purple-200'
+                : 'bg-white/5 border border-white/10 text-gray-500 pointer-events-none'
+            }"
+          >
+            ${isOpen ? 'Daftar di Discord &rarr;' : 'Pendaftaran Ditutup'}
+          </a>
+        </div>`;
+      })
+      .join('');
+  }
+
+  function renderBadsideImport() {
+    const container = document.getElementById('badside-import-card');
+    if (!container) return;
+
+    const discordUrl = (siteData.server && siteData.server.discordUrl) || 'https://discord.gg/GHypKuzwf';
+    const b = siteData.badsideImport || {
+      status: 'Open Import',
+      title: 'Open Import Family & Badside',
+      description:
+        'LogHorizon City membuka pendaftaran dan import resmi untuk 4 jalur organisasi Badside.',
+      tracks: ['Gangster', 'Motorcycle Club (MC)', 'Cartel', 'Mafia'],
+    };
+
+    const isOpen = (b.status || 'Open Import').toLowerCase().includes('open');
+    const statusBadge = isOpen
+      ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+      : 'bg-gray-500/20 text-gray-300 border-gray-500/40';
+
+    const tracksHtml = (b.tracks || [])
+      .map(
+        (t) =>
+          `<span class="px-3.5 py-1.5 rounded-full text-xs font-bold tracking-wide bg-gradient-to-r from-rose-600/25 to-purple-600/25 border border-rose-500/40 text-rose-200">${escapeHtml(
+            t
+          )}</span>`
+      )
+      .join('');
+
+    container.innerHTML = `
+      <div class="glass-card rounded-2xl p-6 sm:p-8 border-rose-500/35 bg-gradient-to-r from-rose-950/35 via-[#11101e] to-purple-950/35">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
+          <div class="space-y-3">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span class="px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${statusBadge}">
+                ${escapeHtml(b.status || 'Open Import')}
+              </span>
+              <span class="text-xs font-semibold uppercase tracking-widest text-purple-300">Badside Factions</span>
+            </div>
+            <h3 class="font-display text-2xl sm:text-3xl font-bold text-white">${escapeHtml(b.title)}</h3>
+            <p class="text-xs sm:text-sm text-gray-300 max-w-2xl leading-relaxed">${escapeHtml(b.description)}</p>
+            <div class="flex flex-wrap gap-2 pt-1">
+              ${tracksHtml}
+            </div>
+          </div>
+
+          <a
+            href="${escapeHtml(discordUrl)}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="min-h-[48px] shrink-0 inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl font-bold text-sm transition-all ${
+              isOpen
+                ? 'bg-gradient-to-r from-rose-600 to-purple-600 hover:from-rose-500 hover:to-purple-500 text-white shadow-lg shadow-rose-700/25'
+                : 'bg-white/5 border border-white/10 text-gray-500 pointer-events-none'
+            }"
+          >
+            ${isOpen ? 'Ajukan Import di Discord &rarr;' : 'Import Sedang Tutup'}
+          </a>
+        </div>
+      </div>
+    `;
   }
 
   // =========================================================================
