@@ -8,7 +8,7 @@
  * - price    : Harga dalam Rupiah (angka, contoh: 250000)
  * - sold     : Jumlah slot yang sudah terisi (default: 0)
  * - maxSlot  : Kuota maksimal slot (angka, atau null jika Unlimited)
- * - image    : URL foto kendaraan (otomatis fallback ke ./assets/vehicle-placeholder.svg jika gagal muat)
+ * - image    : URL foto kendaraan dari Multi Theft Auto Wiki (otomatis fallback ke ./assets/vehicle-placeholder.svg jika gagal muat)
  */
 
 window.VEHICLE_CATALOG = [
@@ -22,7 +22,7 @@ window.VEHICLE_CATALOG = [
     price: 350000,
     sold: 0,
     maxSlot: 3,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/9/9e/Infernus-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_411.jpg',
   },
   {
     id: 'turismo',
@@ -31,7 +31,7 @@ window.VEHICLE_CATALOG = [
     price: 320000,
     sold: 0,
     maxSlot: 5,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/7/75/Turismo-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_451.jpg',
   },
   {
     id: 'bullet',
@@ -40,7 +40,7 @@ window.VEHICLE_CATALOG = [
     price: 310000,
     sold: 0,
     maxSlot: 3,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/3/3e/Bullet-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_541.jpg',
   },
   {
     id: 'cheetah',
@@ -49,7 +49,7 @@ window.VEHICLE_CATALOG = [
     price: 290000,
     sold: 0,
     maxSlot: 3,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/f/f1/Cheetah-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_415.jpg',
   },
   {
     id: 'banshee',
@@ -58,7 +58,7 @@ window.VEHICLE_CATALOG = [
     price: 275000,
     sold: 0,
     maxSlot: 3,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/4/48/Banshee-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_429.jpg',
   },
   {
     id: 'super-gt',
@@ -67,7 +67,7 @@ window.VEHICLE_CATALOG = [
     price: 265000,
     sold: 0,
     maxSlot: 3,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/8/87/SuperGT-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_506.jpg',
   },
   {
     id: 'hotring-racer',
@@ -76,7 +76,7 @@ window.VEHICLE_CATALOG = [
     price: 300000,
     sold: 0,
     maxSlot: 3,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/4/45/HotringRacer-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_494.jpg',
   },
   {
     id: 'zr-350',
@@ -85,7 +85,7 @@ window.VEHICLE_CATALOG = [
     price: 240000,
     sold: 0,
     maxSlot: 3,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/4/44/ZR-350-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_477.jpg',
   },
   {
     id: 'buffalo',
@@ -94,7 +94,7 @@ window.VEHICLE_CATALOG = [
     price: 220000,
     sold: 0,
     maxSlot: 3,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/1/14/Buffalo-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_402.jpg',
   },
 
   // =========================================================================
@@ -107,7 +107,7 @@ window.VEHICLE_CATALOG = [
     price: 230000,
     sold: 0,
     maxSlot: 6,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/9/9f/Patriot-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_470.jpg',
   },
   {
     id: 'sandking',
@@ -116,7 +116,7 @@ window.VEHICLE_CATALOG = [
     price: 250000,
     sold: 0,
     maxSlot: 3,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/9/9a/Sandking-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_495.jpg',
   },
   {
     id: 'fbi-rancher',
@@ -125,7 +125,7 @@ window.VEHICLE_CATALOG = [
     price: 260000,
     sold: 0,
     maxSlot: 3,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/3/3c/FBIRancher-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_490.jpg',
   },
   {
     id: 'bf-injection',
@@ -134,7 +134,7 @@ window.VEHICLE_CATALOG = [
     price: 165000,
     sold: 0,
     maxSlot: 3,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/5/50/BFInjection-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_424.jpg',
   },
   {
     id: 'mesa',
@@ -143,7 +143,7 @@ window.VEHICLE_CATALOG = [
     price: 150000,
     sold: 0,
     maxSlot: 3,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/6/63/Mesa-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_500.jpg',
   },
   {
     id: 'quadbike',
@@ -152,7 +152,7 @@ window.VEHICLE_CATALOG = [
     price: 115000,
     sold: 0,
     maxSlot: 3,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/6/67/Quad-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_471.jpg',
   },
 
   // =========================================================================
@@ -165,7 +165,7 @@ window.VEHICLE_CATALOG = [
     price: 210000,
     sold: 0,
     maxSlot: 3,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/1/12/Hotknife-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_434.jpg',
   },
   {
     id: 'bloodring-banger',
@@ -174,7 +174,7 @@ window.VEHICLE_CATALOG = [
     price: 195000,
     sold: 0,
     maxSlot: 3,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/4/4c/BloodringBanger-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_504.jpg',
   },
   {
     id: 'kart',
@@ -183,7 +183,7 @@ window.VEHICLE_CATALOG = [
     price: 120000,
     sold: 0,
     maxSlot: 3,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/d/dc/Kart-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_571.jpg',
   },
   {
     id: 'journey',
@@ -192,7 +192,7 @@ window.VEHICLE_CATALOG = [
     price: 175000,
     sold: 0,
     maxSlot: 5,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/0/0a/Journey-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_508.jpg',
   },
   {
     id: 'roadtrain',
@@ -201,7 +201,7 @@ window.VEHICLE_CATALOG = [
     price: 225000,
     sold: 0,
     maxSlot: 5,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/4/45/Roadtrain-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_515.jpg',
   },
   {
     id: 'taxi',
@@ -210,7 +210,7 @@ window.VEHICLE_CATALOG = [
     price: 130000,
     sold: 0,
     maxSlot: 5,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/3/3c/Taxi-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_420.jpg',
   },
   {
     id: 'club',
@@ -219,7 +219,7 @@ window.VEHICLE_CATALOG = [
     price: 110000,
     sold: 0,
     maxSlot: null,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/e/ec/Club-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_589.jpg',
   },
   {
     id: 'euros',
@@ -228,7 +228,7 @@ window.VEHICLE_CATALOG = [
     price: 160000,
     sold: 0,
     maxSlot: null,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/e/e1/Euros-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_587.jpg',
   },
   {
     id: 'vincent',
@@ -237,7 +237,7 @@ window.VEHICLE_CATALOG = [
     price: 100000,
     sold: 0,
     maxSlot: null,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/f/f2/Vincent-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_540.jpg',
   },
 
   // =========================================================================
@@ -250,7 +250,7 @@ window.VEHICLE_CATALOG = [
     price: 330000,
     sold: 0,
     maxSlot: 5,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/6/63/Maverick-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_487.jpg',
   },
   {
     id: 'shamal',
@@ -259,7 +259,7 @@ window.VEHICLE_CATALOG = [
     price: 350000,
     sold: 0,
     maxSlot: 3,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/6/6a/Shamal-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_519.jpg',
   },
 
   // =========================================================================
@@ -272,7 +272,7 @@ window.VEHICLE_CATALOG = [
     price: 145000,
     sold: 0,
     maxSlot: null,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/2/2c/Tropic-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_454.jpg',
   },
   {
     id: 'speeder',
@@ -281,7 +281,7 @@ window.VEHICLE_CATALOG = [
     price: 135000,
     sold: 0,
     maxSlot: null,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/b/b7/Speeder-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_452.jpg',
   },
   {
     id: 'squalo',
@@ -290,7 +290,7 @@ window.VEHICLE_CATALOG = [
     price: 155000,
     sold: 0,
     maxSlot: null,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/c/c8/Squalo-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_446.jpg',
   },
   {
     id: 'jetmax',
@@ -299,6 +299,6 @@ window.VEHICLE_CATALOG = [
     price: 170000,
     sold: 0,
     maxSlot: null,
-    image: 'https://static.wikia.nocookie.net/gtawiki/images/c/c3/Jetmax-GTASA-front.jpg',
+    image: 'https://wiki.multitheftauto.com/images/Vehicle_493.jpg',
   },
 ];

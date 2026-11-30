@@ -249,6 +249,7 @@
             <div class="relative h-48 w-full overflow-hidden bg-[#0d0d18]">
               <img
                 src="${vehicle.image}"
+                referrerpolicy="no-referrer"
                 onerror="this.onerror=null;this.src='${VEHICLE_FALLBACK_IMG}';"
                 alt="${vehicle.name}"
                 loading="lazy"
