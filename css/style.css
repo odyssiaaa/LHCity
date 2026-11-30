@@ -4,17 +4,18 @@
    ========================================================================== */
 
 :root {
-  --bg-primary: #07070d;
-  --bg-secondary: #0d0d18;
-  --accent-violet: #9333ea;
-  --accent-purple: #c084fc;
-  --accent-indigo: #4f46e5;
-  --glass-bg: rgba(17, 16, 30, 0.65);
-  --glass-border: rgba(168, 85, 247, 0.22);
+  --bg-primary: #09090b;
+  --bg-secondary: #111114;
+  --accent-violet: #8b5cf6;
+  --accent-purple: #a78bfa;
+  --accent-indigo: #6366f1;
+  --glass-bg: rgba(24, 24, 27, 0.75);
+  --glass-border: rgba(255, 255, 255, 0.1);
 }
 
 html {
   scroll-behavior: smooth;
+  overflow-x: hidden;
   background-color: var(--bg-primary);
   color: #f3f4f6;
 }
@@ -68,10 +69,10 @@ body {
 
 /* Navbar Scrolled State */
 .navbar-scrolled {
-  background: rgba(7, 7, 13, 0.88);
+  background: rgba(9, 9, 11, 0.88);
   backdrop-filter: blur(18px);
   -webkit-backdrop-filter: blur(18px);
-  border-bottom: 1px solid rgba(168, 85, 247, 0.2);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
   box-shadow: 0 4px 30px rgba(0, 0, 0, 0.5);
 }
 
@@ -101,10 +102,10 @@ body {
 /* Tab & Filter Button Active State */
 .tab-btn.active,
 .filter-btn.active {
-  background: linear-gradient(135deg, #9333ea 0%, #4f46e5 100%);
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
   color: #ffffff;
-  border-color: rgba(192, 132, 252, 0.6);
-  box-shadow: 0 0 20px rgba(147, 51, 234, 0.35);
+  border-color: rgba(167, 139, 250, 0.6);
+  box-shadow: 0 0 20px rgba(99, 102, 241, 0.35);
 }
 
 /* Accordion Animation */

@@ -76,11 +76,25 @@
   const navbar = document.getElementById('navbar');
   const mobileMenuBtn = document.getElementById('mobile-menu-btn');
   const mobileMenu = document.getElementById('mobile-menu');
+  const backToTopBtn = document.getElementById('back-to-top-btn');
 
   window.addEventListener('scroll', () => {
-    if (!navbar) return;
-    navbar.classList.toggle('navbar-scrolled', window.scrollY > 24);
+    if (navbar) {
+      navbar.classList.toggle('navbar-scrolled', window.scrollY > 24);
+    }
+    if (backToTopBtn) {
+      const show = window.scrollY > 400;
+      backToTopBtn.classList.toggle('opacity-0', !show);
+      backToTopBtn.classList.toggle('pointer-events-none', !show);
+      backToTopBtn.classList.toggle('translate-y-3', !show);
+    }
   });
+
+  if (backToTopBtn) {
+    backToTopBtn.addEventListener('click', () => {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  }
 
   if (mobileMenuBtn && mobileMenu) {
     mobileMenuBtn.addEventListener('click', () => {
@@ -437,7 +451,7 @@
       .map((vehicle) => {
         const slot = getSlotMeta(vehicle);
         return `
-        <div class="glass-card rounded-2xl overflow-hidden flex flex-col justify-between group ${
+        <div class="glass-card h-full rounded-2xl overflow-hidden flex flex-col justify-between group ${
           slot.isSoldOut ? 'opacity-80' : ''
         }">
           <div>
@@ -643,7 +657,7 @@
           : 'bg-rose-500/20 text-rose-300 border-rose-500/40';
 
         return `
-        <div class="glass-card rounded-2xl p-5 flex flex-col justify-between gap-4">
+        <div class="glass-card rounded-2xl p-5 flex flex-col justify-between gap-4 w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(25%-0.9375rem)]">
           <div>
             <div class="flex items-center justify-between gap-2 mb-3">
               <div class="w-11 h-11 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center shrink-0">
@@ -849,7 +863,7 @@
       .map((member) => {
         const theme = colorMap[member.color] || colorMap.purple;
         return `
-        <div class="glass-card rounded-2xl p-6 text-center">
+        <div class="glass-card h-full rounded-2xl p-6 text-center">
           <div class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br ${theme.grad} p-0.5 mb-4">
             <div class="w-full h-full rounded-[14px] bg-lh-card flex items-center justify-center font-display text-2xl font-bold ${theme.text}">
               ${escapeHtml(member.initials || 'LH')}
@@ -879,7 +893,7 @@
       .map((head) => {
         const theme = colorMap[head.color] || colorMap.indigo;
         return `
-        <div class="glass-card rounded-2xl p-6 text-center">
+        <div class="glass-card h-full rounded-2xl p-6 text-center">
           <div class="text-[11px] font-bold tracking-[0.18em] text-gray-400 uppercase mb-3">Divisi ${escapeHtml(
             head.division
           )}</div>
@@ -928,7 +942,7 @@
       .slice(0, 3)
       .map((divName) => {
         return `
-        <div class="rounded-2xl p-5 border-2 border-dashed border-purple-500/35 bg-purple-950/15 text-center flex flex-col justify-between gap-3">
+        <div class="rounded-2xl h-full p-5 border-2 border-dashed border-purple-500/35 bg-purple-950/15 text-center flex flex-col justify-between gap-3">
           <div>
             <span class="text-[11px] font-bold tracking-[0.2em] text-purple-300 uppercase">Open Recruitment</span>
             <h4 class="font-bold text-base text-white mt-1">Divisi ${escapeHtml(divName)}</h4>
