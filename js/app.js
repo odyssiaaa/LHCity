@@ -687,27 +687,28 @@
     const staffList = Array.isArray(siteData.staff) ? siteData.staff : [];
     const discordUrl = (siteData.server && siteData.server.discordUrl) || 'https://discord.gg/GHypKuzwf';
 
-    // Level 1: Founder
+    // Baris 1: FOUNDER (3 Kartu Sejajar)
     const founders = staffList.filter((m) => (m.division || '') === 'Founder');
     const foundersHtml = founders
       .map((member) => {
         const theme = colorMap[member.color] || colorMap.purple;
         return `
-        <div class="glass-card rounded-2xl p-6 text-center w-full sm:w-[calc(50%-0.75rem)] lg:w-[270px]">
+        <div class="glass-card rounded-2xl p-6 text-center">
           <div class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br ${theme.grad} p-0.5 mb-4">
             <div class="w-full h-full rounded-[14px] bg-lh-card flex items-center justify-center font-display text-2xl font-bold ${theme.text}">
               ${escapeHtml(member.initials || 'LH')}
             </div>
           </div>
           <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${theme.badge} mb-2">
-            ${escapeHtml(member.role || 'Founder')}
+            FOUNDER
           </span>
           <h3 class="font-bold text-lg text-white">${escapeHtml(member.name)}</h3>
+          <p class="text-xs text-gray-400 mt-1">${escapeHtml(member.role || 'Founder LogHorizon City')}</p>
         </div>`;
       })
       .join('');
 
-    // Level 2 & 3: Kepala Divisi + Anggota Divisi / Open Recruitment
+    // Baris 2: KEPALA DIVISI / MANAGEMENT (3 Kartu Sejajar)
     const defaultHeads = [
       { division: 'Developer', initials: 'OD', name: 'odyssia', role: 'Lead Developer', color: 'indigo' },
       { division: 'Admin', initials: 'AL', name: 'Allegrio', role: 'Head Admin', color: 'amber' },
@@ -718,100 +719,113 @@
         ? siteData.divisionHeads
         : defaultHeads;
 
-    const branchesHtml = divisionHeads
+    const headsHtml = divisionHeads
       .map((head) => {
         const theme = colorMap[head.color] || colorMap.indigo;
-        const members = staffList.filter((m) => m.division === head.division);
-
-        const level3Html =
-          members.length > 0
-            ? members
-                .map((m) => {
-                  const mTheme = colorMap[m.color] || theme;
-                  return `
-                  <div class="glass-card rounded-xl p-4 flex items-center gap-3.5 text-left">
-                    <div class="w-11 h-11 rounded-xl bg-gradient-to-br ${mTheme.grad} p-0.5 shrink-0">
-                      <div class="w-full h-full rounded-[10px] bg-lh-card flex items-center justify-center font-display text-sm font-bold ${mTheme.text}">
-                        ${escapeHtml(m.initials || 'LH')}
-                      </div>
-                    </div>
-                    <div class="min-w-0">
-                      <div class="font-bold text-sm text-white truncate">${escapeHtml(m.name)}</div>
-                      <div class="text-[11px] font-semibold ${mTheme.text} uppercase tracking-wider truncate">${escapeHtml(
-                        m.role || head.division
-                      )}</div>
-                    </div>
-                  </div>`;
-                })
-                .join('')
-            : `
-            <div class="rounded-xl p-5 border-2 border-dashed border-purple-500/35 bg-purple-950/15 text-center space-y-2.5">
-              <div class="text-xs font-bold tracking-[0.2em] text-purple-300 uppercase">OPEN RECRUITMENT</div>
-              <p class="text-[11px] text-gray-400">Slot divisi ${escapeHtml(head.division)} sedang dibuka.</p>
-              <a
-                href="${escapeHtml(discordUrl)}"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-purple-600/25 hover:bg-purple-600/40 border border-purple-500/40 text-xs font-semibold text-purple-200 transition-all"
-              >
-                Daftar via Discord &rarr;
-              </a>
-            </div>`;
-
         return `
-        <div class="flex flex-col items-center">
-          <!-- Garis turun dari cabang horizontal -->
-          <div class="org-line-v h-6 hidden md:block"></div>
-
-          <!-- Level 2: Kepala Divisi -->
-          <div class="glass-card rounded-2xl p-5 text-center w-full border-t-2 border-purple-500/50">
-            <div class="text-[10px] font-bold tracking-[0.2em] text-gray-400 uppercase mb-3">Divisi ${escapeHtml(
-              head.division
-            )}</div>
-            <div class="w-14 h-14 mx-auto rounded-xl bg-gradient-to-br ${theme.grad} p-0.5 mb-3">
-              <div class="w-full h-full rounded-[10px] bg-lh-card flex items-center justify-center font-display text-lg font-bold ${theme.text}">
-                ${escapeHtml(head.initials)}
-              </div>
+        <div class="glass-card rounded-2xl p-6 text-center">
+          <div class="text-[11px] font-bold tracking-[0.18em] text-gray-400 uppercase mb-3">Divisi ${escapeHtml(
+            head.division
+          )}</div>
+          <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br ${theme.grad} p-0.5 mb-3.5">
+            <div class="w-full h-full rounded-[14px] bg-lh-card flex items-center justify-center font-display text-xl font-bold ${theme.text}">
+              ${escapeHtml(head.initials)}
             </div>
-            <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${theme.badge} mb-1.5">
-              ${escapeHtml(head.role)}
-            </span>
-            <h4 class="font-bold text-base text-white">${escapeHtml(head.name)}</h4>
           </div>
+          <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${theme.badge} mb-2">
+            ${escapeHtml(head.role)}
+          </span>
+          <h3 class="font-bold text-lg text-white">${escapeHtml(head.name)}</h3>
+        </div>`;
+      })
+      .join('');
 
-          <!-- Garis penghubung ke Level 3 -->
-          <div class="org-line-v h-6"></div>
+    // Baris 3: DIVISI TIM & OPEN RECRUITMENT
+    const extraMembers = staffList.filter((m) => (m.division || '') !== 'Founder');
+    const coreDivisions = ['Developer', 'Admin', 'Staff & Helper'];
 
-          <!-- Level 3: Anggota Divisi / Open Recruitment -->
-          <div class="w-full space-y-3">
-            ${level3Html}
+    const extraMemberCards = extraMembers
+      .map((m) => {
+        const theme = colorMap[m.color] || colorMap.purple;
+        return `
+        <div class="glass-card rounded-2xl p-5 flex items-center gap-4 text-left">
+          <div class="w-12 h-12 rounded-xl bg-gradient-to-br ${theme.grad} p-0.5 shrink-0">
+            <div class="w-full h-full rounded-[10px] bg-lh-card flex items-center justify-center font-display text-base font-bold ${theme.text}">
+              ${escapeHtml(m.initials || 'LH')}
+            </div>
+          </div>
+          <div class="min-w-0">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Divisi ${escapeHtml(
+              m.division || 'Staff & Helper'
+            )}</div>
+            <h4 class="font-bold text-base text-white truncate">${escapeHtml(m.name)}</h4>
+            <span class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${theme.badge}">
+              ${escapeHtml(m.role || m.division)}
+            </span>
           </div>
         </div>`;
       })
       .join('');
 
+    const openRecruitmentCards = coreDivisions
+      .filter((divName) => !extraMembers.some((m) => m.division === divName))
+      .slice(0, 3)
+      .map((divName) => {
+        return `
+        <div class="rounded-2xl p-5 border-2 border-dashed border-purple-500/35 bg-purple-950/15 text-center flex flex-col justify-between gap-3">
+          <div>
+            <span class="text-[11px] font-bold tracking-[0.2em] text-purple-300 uppercase">Open Recruitment</span>
+            <h4 class="font-bold text-base text-white mt-1">Divisi ${escapeHtml(divName)}</h4>
+            <p class="text-xs text-gray-400 mt-1">Bergabunglah membantu perkembangan komunitas LogHorizon City.</p>
+          </div>
+          <a
+            href="${escapeHtml(discordUrl)}"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-purple-600/25 hover:bg-purple-600/40 border border-purple-500/40 text-xs font-bold text-purple-200 transition-all"
+          >
+            Daftar via Discord &rarr;
+          </a>
+        </div>`;
+      })
+      .join('');
+
     container.innerHTML = `
-      <!-- LEVEL 1: FOUNDER -->
-      <div class="space-y-6">
+      <!-- BARIS 1: FOUNDER -->
+      <div class="space-y-5">
         <div class="flex items-center justify-center gap-4">
-          <span class="h-px w-12 sm:w-20 bg-gradient-to-r from-transparent to-purple-500/50"></span>
-          <h3 class="font-display text-lg sm:text-xl font-bold tracking-[0.22em] text-purple-300 uppercase">FOUNDER</h3>
-          <span class="h-px w-12 sm:w-20 bg-gradient-to-l from-transparent to-purple-500/50"></span>
+          <span class="h-px w-10 sm:w-20 bg-gradient-to-r from-transparent to-purple-500/50"></span>
+          <h3 class="font-display text-base sm:text-xl font-bold tracking-[0.22em] text-purple-300 uppercase">FOUNDER</h3>
+          <span class="h-px w-10 sm:w-20 bg-gradient-to-l from-transparent to-purple-500/50"></span>
         </div>
-        <div class="flex flex-wrap justify-center gap-6">
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
           ${foundersHtml}
         </div>
       </div>
 
-      <!-- GARIS PENGHUBUNG LEVEL 1 -> LEVEL 2 -->
-      <div class="flex flex-col items-center -my-2">
-        <div class="org-line-v h-8"></div>
-        <div class="org-branch-h w-2/3 hidden md:block"></div>
+      <!-- BARIS 2: KEPALA DIVISI / MANAGEMENT -->
+      <div class="space-y-5">
+        <div class="flex items-center justify-center gap-4">
+          <span class="h-px w-10 sm:w-20 bg-gradient-to-r from-transparent to-indigo-500/50"></span>
+          <h3 class="font-display text-base sm:text-xl font-bold tracking-[0.22em] text-indigo-300 uppercase">KEPALA DIVISI</h3>
+          <span class="h-px w-10 sm:w-20 bg-gradient-to-l from-transparent to-indigo-500/50"></span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          ${headsHtml}
+        </div>
       </div>
 
-      <!-- LEVEL 2 & 3: CABANG KEPALA DIVISI & ANGGOTA -->
-      <div class="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8 items-start">
-        ${branchesHtml}
+      <!-- BARIS 3: DIVISI TIM & OPEN RECRUITMENT -->
+      <div class="space-y-5">
+        <div class="flex items-center justify-center gap-4">
+          <span class="h-px w-10 sm:w-20 bg-gradient-to-r from-transparent to-emerald-500/50"></span>
+          <h3 class="font-display text-base sm:text-xl font-bold tracking-[0.22em] text-emerald-300 uppercase">ANGGOTA TIM &amp; REKRUTMEN</h3>
+          <span class="h-px w-10 sm:w-20 bg-gradient-to-l from-transparent to-emerald-500/50"></span>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
+          ${extraMemberCards}
+          ${openRecruitmentCards}
+        </div>
       </div>
     `;
   }
