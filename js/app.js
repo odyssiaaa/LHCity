@@ -367,13 +367,13 @@
           slot.isSoldOut ? 'opacity-80' : ''
         }">
           <div>
-            <div class="relative aspect-video w-full overflow-hidden bg-[radial-gradient(circle_at_center,_rgba(147,51,234,0.22)_0%,_#0b0a14_75%)]">
+            <div class="relative aspect-video w-full overflow-hidden bg-gradient-to-b from-slate-800/60 to-slate-950">
               <img
                 src="${escapeHtml(vehicle.image || VEHICLE_FALLBACK_IMG)}"
                 onerror="this.onerror=null;this.src='${VEHICLE_FALLBACK_IMG}';"
                 alt="${escapeHtml(vehicle.name)}"
                 loading="lazy"
-                class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+                class="w-full h-full object-contain p-4 transition-transform duration-500 group-hover:scale-105"
               />
               <div class="absolute inset-0 bg-gradient-to-t from-[#07070d]/90 via-transparent to-transparent"></div>
               <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-black/70 text-purple-300 border border-purple-500/40 backdrop-blur-md">

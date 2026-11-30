@@ -524,7 +524,7 @@
           </p>
         </div>
 
-        <div id="gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 reveal">
+        <div id="gallery-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 reveal">
           <!-- Populated dynamically from data/site-data.json -->
         </div>
       </div>
@@ -642,13 +642,13 @@
 
       <!-- Preview Foto & Info Kendaraan -->
       <div class="rounded-xl overflow-hidden border border-white/10 bg-black/40 mb-5">
-        <div class="relative aspect-video w-full overflow-hidden bg-[radial-gradient(circle_at_center,_rgba(147,51,234,0.22)_0%,_#0b0a14_75%)]">
+        <div class="relative aspect-video w-full overflow-hidden bg-gradient-to-b from-slate-800/60 to-slate-950">
           <img
             id="modal-vehicle-image"
             src="./assets/vehicle-placeholder.svg"
             onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';"
             alt="Preview Kendaraan"
-            class="w-full h-full object-cover"
+            class="w-full h-full object-contain p-4"
           />
           <span id="modal-vehicle-category" class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-black/70 text-purple-300 border border-purple-500/40 backdrop-blur-md">
             Kategori
