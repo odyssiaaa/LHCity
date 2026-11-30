@@ -110,10 +110,23 @@
     }
 
     applyServerInfo();
+    applyDownloadLinks();
     renderRules();
     renderVehicleCatalog();
+    renderGallery();
     renderFaq();
     renderStaff();
+  }
+
+  function applyDownloadLinks() {
+    const dl = siteData.downloads || {};
+    const pcBtn = document.getElementById('dl-samp-pc');
+    const androidBtn = document.getElementById('dl-samp-android');
+    const voiceBtn = document.getElementById('dl-samp-voice');
+
+    if (pcBtn && dl.pcClientUrl) pcBtn.setAttribute('href', dl.pcClientUrl);
+    if (androidBtn && dl.androidLauncherUrl) androidBtn.setAttribute('href', dl.androidLauncherUrl);
+    if (voiceBtn && dl.voicePluginUrl) voiceBtn.setAttribute('href', dl.voicePluginUrl);
   }
 
   function applyServerInfo() {
@@ -354,13 +367,13 @@
           slot.isSoldOut ? 'opacity-80' : ''
         }">
           <div>
-            <div class="relative h-48 w-full overflow-hidden bg-[#0d0d18]">
+            <div class="relative aspect-video w-full overflow-hidden bg-[radial-gradient(circle_at_center,_rgba(147,51,234,0.22)_0%,_#0b0a14_75%)]">
               <img
                 src="${escapeHtml(vehicle.image || VEHICLE_FALLBACK_IMG)}"
                 onerror="this.onerror=null;this.src='${VEHICLE_FALLBACK_IMG}';"
                 alt="${escapeHtml(vehicle.name)}"
                 loading="lazy"
-                class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
               />
               <div class="absolute inset-0 bg-gradient-to-t from-[#07070d]/90 via-transparent to-transparent"></div>
               <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider bg-black/70 text-purple-300 border border-purple-500/40 backdrop-blur-md">
@@ -385,7 +398,7 @@
               type="button"
               ${slot.isSoldOut ? 'disabled' : ''}
               data-vehicle-id="${escapeHtml(vehicle.id)}"
-              class="order-vehicle-btn w-full py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 ${
+              class="order-vehicle-btn min-h-[44px] w-full py-3 rounded-xl font-bold text-sm transition-all flex items-center justify-center gap-2 ${
                 slot.isSoldOut
                   ? 'bg-white/5 text-gray-500 border border-white/10 cursor-not-allowed'
                   : 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-lg shadow-purple-700/25 cursor-pointer'
@@ -526,6 +539,37 @@
       window.open(discordUrl, '_blank', 'noopener,noreferrer');
       closeOrderModal();
     });
+  }
+
+  // =========================================================================
+  // 6B. GALERI SHOWCASE KOTA
+  // =========================================================================
+  function renderGallery() {
+    const container = document.getElementById('gallery-grid');
+    if (!container) return;
+
+    const items = Array.isArray(siteData.gallery) ? siteData.gallery : [];
+    container.innerHTML = items
+      .map(
+        (item) => `
+      <div class="glass-card rounded-2xl overflow-hidden group">
+        <div class="relative aspect-video w-full overflow-hidden bg-[radial-gradient(circle_at_center,_rgba(147,51,234,0.22)_0%,_#0b0a14_75%)]">
+          <img
+            src="${escapeHtml(item.image || VEHICLE_FALLBACK_IMG)}"
+            onerror="this.onerror=null;this.src='${VEHICLE_FALLBACK_IMG}';"
+            alt="${escapeHtml(item.title)}"
+            loading="lazy"
+            class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
+          />
+          <div class="absolute inset-0 bg-gradient-to-t from-[#07070d]/90 via-transparent to-transparent"></div>
+        </div>
+        <div class="p-4">
+          <h3 class="font-bold text-white text-base">${escapeHtml(item.title)}</h3>
+          <p class="text-xs text-gray-400 mt-1 leading-relaxed">${escapeHtml(item.caption)}</p>
+        </div>
+      </div>`
+      )
+      .join('');
   }
 
   // =========================================================================

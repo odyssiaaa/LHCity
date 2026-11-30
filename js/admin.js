@@ -11,6 +11,8 @@
 
   let cmsData = {
     server: { name: 'LogHorizon City', ip: '95.135.92.147', port: 5032, discordUrl: 'https://discord.gg/GHypKuzwf' },
+    downloads: { pcClientUrl: '', androidLauncherUrl: '', voicePluginUrl: '' },
+    gallery: [],
     vehicles: [],
     rules: { cityRules: [], criminalRules: [], rpGlossary: [] },
     faq: [],
@@ -164,11 +166,14 @@
   }
 
   function renderAllTabs() {
-    // Tab 1: Server
+    // Tab 1: Server & Downloads
     document.getElementById('srv-name').value = cmsData.server?.name || '';
     document.getElementById('srv-ip').value = cmsData.server?.ip || '';
     document.getElementById('srv-port').value = cmsData.server?.port || 5032;
     document.getElementById('srv-discord').value = cmsData.server?.discordUrl || '';
+    document.getElementById('dl-pc-url').value = cmsData.downloads?.pcClientUrl || '';
+    document.getElementById('dl-android-url').value = cmsData.downloads?.androidLauncherUrl || '';
+    document.getElementById('dl-voice-url').value = cmsData.downloads?.voicePluginUrl || '';
 
     renderVehiclesEditor();
     renderRulesEditor('cityRules', true);
@@ -176,6 +181,7 @@
     renderRulesEditor('rpGlossary', false);
     renderFaqEditor();
     renderStaffEditor();
+    renderGalleryEditor();
   }
 
   // Tab 2: Vehicles
@@ -436,6 +442,61 @@
     renderStaffEditor();
   });
 
+  // Tab 5: Galeri Kota
+  function renderGalleryEditor() {
+    const container = document.getElementById('admin-gallery-list');
+    if (!container) return;
+    const list = Array.isArray(cmsData.gallery) ? cmsData.gallery : [];
+
+    container.innerHTML = list
+      .map(
+        (g, idx) => `
+      <div class="glass-card rounded-xl p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+        <div class="md:col-span-3">
+          <label class="block text-[11px] text-gray-400 mb-1">Judul Lokasi</label>
+          <input type="text" data-g-idx="${idx}" data-g-field="title" value="${escapeHtml(g.title)}" class="g-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white" />
+        </div>
+        <div class="md:col-span-4">
+          <label class="block text-[11px] text-gray-400 mb-1">Deskripsi Singkat</label>
+          <input type="text" data-g-idx="${idx}" data-g-field="caption" value="${escapeHtml(g.caption)}" class="g-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white" />
+        </div>
+        <div class="md:col-span-4">
+          <label class="block text-[11px] text-gray-400 mb-1">URL Foto</label>
+          <input type="url" data-g-idx="${idx}" data-g-field="image" value="${escapeHtml(g.image)}" class="g-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white" />
+        </div>
+        <div class="md:col-span-1 flex justify-end">
+          <button type="button" data-g-del="${idx}" class="g-del-btn px-3 py-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 text-xs font-bold cursor-pointer">Hapus</button>
+        </div>
+      </div>`
+      )
+      .join('');
+
+    container.querySelectorAll('.g-input').forEach((el) => {
+      el.addEventListener('input', () => {
+        const idx = Number(el.getAttribute('data-g-idx'));
+        const field = el.getAttribute('data-g-field');
+        if (cmsData.gallery[idx]) cmsData.gallery[idx][field] = el.value;
+      });
+    });
+
+    container.querySelectorAll('.g-del-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        cmsData.gallery.splice(Number(btn.getAttribute('data-g-del')), 1);
+        renderGalleryEditor();
+      });
+    });
+  }
+
+  document.getElementById('add-gallery-btn')?.addEventListener('click', () => {
+    if (!Array.isArray(cmsData.gallery)) cmsData.gallery = [];
+    cmsData.gallery.push({
+      title: 'Lokasi Baru',
+      caption: 'Deskripsi singkat suasana kota...',
+      image: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=900&q=80',
+    });
+    renderGalleryEditor();
+  });
+
   // =========================================================================
   // SAVE & PUBLISH TO GITHUB / VERCEL
   // =========================================================================
@@ -449,12 +510,17 @@
         return;
       }
 
-      // Sinkronkan input Tab 1 (Pengaturan Server)
+      // Sinkronkan input Tab 1 (Pengaturan Server & Download Center)
       cmsData.server = {
         name: document.getElementById('srv-name').value.trim() || 'LogHorizon City',
         ip: document.getElementById('srv-ip').value.trim() || '95.135.92.147',
         port: Number(document.getElementById('srv-port').value) || 5032,
         discordUrl: document.getElementById('srv-discord').value.trim() || 'https://discord.gg/GHypKuzwf',
+      };
+      cmsData.downloads = {
+        pcClientUrl: document.getElementById('dl-pc-url').value.trim() || '#',
+        androidLauncherUrl: document.getElementById('dl-android-url').value.trim() || '#',
+        voicePluginUrl: document.getElementById('dl-voice-url').value.trim() || '#',
       };
 
       const originalHtml = publishBtn.innerHTML;

@@ -5,6 +5,33 @@
     "port": 5032,
     "discordUrl": "https://discord.gg/GHypKuzwf"
   },
+  "downloads": {
+    "pcClientUrl": "https://sa-mp.mp/",
+    "androidLauncherUrl": "https://play.google.com/store/apps/details?id=ru.unisamp_mobile.launcher",
+    "voicePluginUrl": "https://github.com/CyberMor/sampvoice/releases"
+  },
+  "gallery": [
+    {
+      "title": "Pusat Kota Los Santos",
+      "caption": "Distrik bisnis & balai kota dengan mapping modern dan pencahayaan malam.",
+      "image": "https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=900&q=80"
+    },
+    {
+      "title": "Dermaga & Pelabuhan",
+      "caption": "Area aktivitas kapal, pemancingan, dan jalur perdagangan maritim warga.",
+      "image": "https://images.unsplash.com/photo-1477959858617-67f85cf4f1df?auto=format&fit=crop&w=900&q=80"
+    },
+    {
+      "title": "Jalan Tol & Street Race",
+      "caption": "Jalur lintasan malam favorit komunitas otomotif dan kolektor supercar.",
+      "image": "https://images.unsplash.com/photo-1514565131-fce0801e5785?auto=format&fit=crop&w=900&q=80"
+    },
+    {
+      "title": "Distrik Hiburan Malam",
+      "caption": "Tempat berkumpul warga, event komunitas, dan roleplay santai.",
+      "image": "https://images.unsplash.com/photo-1513635269975-59663e0ac1ad?auto=format&fit=crop&w=900&q=80"
+    }
+  ],
   "vehicles": [
     {
       "id": "infernus",
