@@ -10,6 +10,40 @@
     "androidLauncherUrl": "https://play.google.com/store/apps/details?id=ru.unisamp_mobile.launcher",
     "voicePluginUrl": "https://github.com/CyberMor/sampvoice/releases"
   },
+  "joinSteps": [
+    {
+      "step": "01",
+      "icon": "discord",
+      "title": "Wajib Gabung Discord Resmi",
+      "description": "Langkah pertama, kamu wajib bergabung ke server Discord resmi LogHorizon City sebagai pusat informasi, komunitas, dan akses pendaftaran akun.",
+      "ctaLabel": "Buka Discord",
+      "ctaUrl": "https://discord.gg/GHypKuzwf"
+    },
+    {
+      "step": "02",
+      "icon": "verify",
+      "title": "Verifikasi Akun Discord",
+      "description": "Setelah masuk ke server Discord, segera lakukan verifikasi diri di channel verifikasi untuk membuka seluruh akses saluran warga dan fitur bot pendaftaran."
+    },
+    {
+      "step": "03",
+      "icon": "ucp",
+      "title": "Buat Akun UCP (Create UCP)",
+      "description": "Masuk ke channel pendaftaran UCP dan ikuti instruksi dari bot resmi kami untuk membuat akun UCP (User Control Panel) serta mendapatkan kode PIN verifikasi."
+    },
+    {
+      "step": "04",
+      "icon": "connect",
+      "title": "Connect melalui SA-MP Launcher",
+      "description": "Buka SA-MP Launcher di Android atau klien SA-MP 0.3.DL di PC, masukkan IP server 95.135.92.147:5032 dengan nama akun UCP-mu, lalu klik Connect untuk masuk ke kota."
+    },
+    {
+      "step": "05",
+      "icon": "character",
+      "title": "Buat Karakter & Mulai Berpetualang",
+      "description": "Setelah berhasil terhubung dan memasukkan sandi UCP di dalam game, buat identitas karakter pertamamu (Nama_Belakang, tanggal lahir, dan asal), lalu mulai kisah roleplay-mu di LogHorizon City!"
+    }
+  ],
   "gallery": [
     {
       "title": "Pusat Kota Los Santos",
