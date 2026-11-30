@@ -7,7 +7,7 @@
 
   const SESSION_KEY = 'lhc_admin_session';
   const CATEGORIES = ['Super Car', 'SUV & Offroad', 'Kendaraan Darat', 'Air Vehicle', 'Boats'];
-  const STAFF_COLORS = ['purple', 'indigo', 'fuchsia', 'emerald'];
+  const STAFF_COLORS = ['purple', 'indigo', 'fuchsia', 'amber', 'emerald'];
 
   let cmsData = {
     server: { name: 'LogHorizon City', ip: '95.135.92.147', port: 5032, discordUrl: 'https://discord.gg/GHypKuzwf' },

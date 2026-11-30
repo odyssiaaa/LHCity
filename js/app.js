@@ -672,6 +672,11 @@
         text: 'text-fuchsia-300',
         badge: 'bg-fuchsia-500/20 text-fuchsia-300 border-fuchsia-500/30',
       },
+      amber: {
+        grad: 'from-amber-500 to-rose-500',
+        text: 'text-amber-300',
+        badge: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+      },
       emerald: {
         grad: 'from-emerald-500 to-teal-600',
         text: 'text-emerald-300',

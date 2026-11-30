@@ -421,25 +421,25 @@
   ],
   "staff": [
     {
-      "initials": "AL",
-      "role": "Founder",
-      "name": "Allegrio",
-      "description": "Co-Founder LogHorizon City",
-      "color": "purple"
-    },
-    {
-      "initials": "AB",
-      "role": "Founder",
-      "name": "Abbasta",
-      "description": "Co-Founder LogHorizon City",
+      "initials": "OD",
+      "role": "Lead Developer",
+      "name": "odyssia",
+      "description": "Pawn Gamemode, Optimasi Sinkronisasi & Web Architecture",
       "color": "indigo"
     },
     {
-      "initials": "OD",
-      "role": "Founder",
-      "name": "odyssia",
-      "description": "Co-Founder LogHorizon City",
-      "color": "fuchsia"
+      "initials": "AL",
+      "role": "Head Admin",
+      "name": "Allegrio",
+      "description": "Pengawasan Fraksi, Penegakan Rules & Audit In-Game",
+      "color": "amber"
+    },
+    {
+      "initials": "AB",
+      "role": "Staff & Helper",
+      "name": "Abbasta",
+      "description": "Bantuan Warga Baru, Tiket Support & Patroli Harian",
+      "color": "emerald"
     }
   ]
 }
