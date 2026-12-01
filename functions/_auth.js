@@ -27,6 +27,15 @@ export function getAdminAccounts(env = {}) {
   return accounts;
 }
 
+export function getAdminDiscordIds(env = {}) {
+  const raw = String(env.ADMIN_DISCORD_IDS || '').trim();
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean);
+}
+
 function toBase64Url(bytes) {
   let binary = '';
   const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
@@ -54,6 +63,10 @@ export function utf8ToBase64(str) {
     binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
   }
   return btoa(binary);
+}
+
+export function utf8ToBase64Url(str) {
+  return toBase64Url(encoder.encode(str));
 }
 
 async function getHmacKey(env = {}) {
@@ -96,6 +109,12 @@ export async function verifyToken(token, env = {}) {
     const payload = JSON.parse(decoder.decode(fromBase64Url(encodedPayload)));
     if (!payload || !payload.username || !payload.exp || Date.now() > payload.exp) {
       return null;
+    }
+
+    if (payload.authType === 'discord') {
+      const adminIds = getAdminDiscordIds(env);
+      const isAllowedDiscord = adminIds.includes(String(payload.discordId || ''));
+      return isAllowedDiscord ? payload.username : null;
     }
 
     const validAccounts = getAdminAccounts(env);

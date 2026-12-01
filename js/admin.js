@@ -65,7 +65,22 @@
   function getSession() {
     try {
       const raw = sessionStorage.getItem(SESSION_KEY);
-      return raw ? JSON.parse(raw) : null;
+      if (raw) return JSON.parse(raw);
+
+      // Dukungan SSO dari Discord Admin Login di localStorage
+      const discordRaw = localStorage.getItem('lhc_discord_session');
+      if (discordRaw) {
+        const dSession = JSON.parse(discordRaw);
+        if (dSession && dSession.isAdmin && dSession.cmsToken) {
+          const sso = {
+            token: dSession.cmsToken,
+            username: (dSession.discordUser && (dSession.discordUser.displayName || dSession.discordUser.username)) || 'Discord Admin',
+          };
+          setSession(sso);
+          return sso;
+        }
+      }
+      return null;
     } catch {
       return null;
     }
@@ -408,13 +423,17 @@
           <label class="block text-[11px] text-gray-400 mb-1">Role / Sub-jabatan</label>
           <input type="text" placeholder="cth: Head Admin" data-s-idx="${idx}" data-s-field="role" value="${escapeHtml(s.role)}" class="s-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white" />
         </div>
-        <div class="md:col-span-3">
+        <div class="md:col-span-2">
           <label class="block text-[11px] text-gray-400 mb-1">Nama Staff</label>
           <input type="text" data-s-idx="${idx}" data-s-field="name" value="${escapeHtml(s.name)}" class="s-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white" />
         </div>
         <div class="md:col-span-2">
-          <label class="block text-[11px] text-gray-400 mb-1">Warna Badge</label>
-          <select data-s-idx="${idx}" data-s-field="color" class="s-input w-full px-3 py-2 rounded-lg bg-[#0d0d18] border border-white/15 text-sm text-white">
+          <label class="block text-[11px] text-gray-400 mb-1">Discord User ID</label>
+          <input type="text" placeholder="123456789012345678" data-s-idx="${idx}" data-s-field="discordId" value="${escapeHtml(s.discordId || '')}" class="s-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white font-mono" />
+        </div>
+        <div class="md:col-span-1">
+          <label class="block text-[11px] text-gray-400 mb-1">Warna</label>
+          <select data-s-idx="${idx}" data-s-field="color" class="s-input w-full px-3 py-2 rounded-lg bg-[#0d0d18] border border-white/15 text-xs text-white">
             ${STAFF_COLORS.map((c) => `<option value="${c}" ${s.color === c ? 'selected' : ''}>${c}</option>`).join('')}
           </select>
         </div>
@@ -447,6 +466,7 @@
       division: 'Staff & Helper',
       role: 'Community Helper',
       name: 'Staff_Baru',
+      discordId: '',
       color: 'emerald',
     });
     renderStaffEditor();

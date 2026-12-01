@@ -7,6 +7,11 @@
   'use strict';
 
   const VEHICLE_FALLBACK_IMG = './assets/vehicle-placeholder.svg';
+  const DISCORD_SESSION_KEY = 'lhc_discord_session';
+  const ADMIN_SESSION_KEY = 'lhc_admin_session';
+
+  let discordAvatars = {};
+  let currentDiscordSession = null;
 
   let siteData = {
     server: {
@@ -109,15 +114,133 @@
   }
 
   // =========================================================================
-  // 2. LOAD DATA DINAMIS (data/site-data.json)
+  // 1B. DISCORD OAUTH2 SESSION (OPSIONAL)
+  // =========================================================================
+  function parseBase64UrlJson(b64url) {
+    const b64 = b64url.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64url.length + 3) % 4);
+    const binary = atob(b64);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+
+  function initDiscordAuth() {
+    if (window.location.hash && window.location.hash.startsWith('#discord_auth=')) {
+      try {
+        const encoded = window.location.hash.slice('#discord_auth='.length);
+        const payload = parseBase64UrlJson(encoded);
+        if (payload && payload.discordUser) {
+          localStorage.setItem(DISCORD_SESSION_KEY, JSON.stringify(payload));
+          if (payload.isAdmin && payload.cmsToken) {
+            sessionStorage.setItem(
+              ADMIN_SESSION_KEY,
+              JSON.stringify({
+                token: payload.cmsToken,
+                username: payload.discordUser.displayName || payload.discordUser.username,
+              })
+            );
+          }
+          showToast(`Selamat datang, ${payload.discordUser.displayName || payload.discordUser.username}!`);
+        }
+      } catch {
+        showToast('Gagal memproses sesi Discord.');
+      }
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('auth_error')) {
+      showToast('Login Discord dibatalkan atau belum dikonfigurasi.');
+      params.delete('auth_error');
+      const cleanSearch = params.toString();
+      history.replaceState(null, '', window.location.pathname + (cleanSearch ? `?${cleanSearch}` : ''));
+    }
+
+    try {
+      const raw = localStorage.getItem(DISCORD_SESSION_KEY);
+      currentDiscordSession = raw ? JSON.parse(raw) : null;
+    } catch {
+      currentDiscordSession = null;
+    }
+
+    renderDiscordAuthUI();
+  }
+
+  function renderDiscordAuthUI() {
+    const loginBtn = document.getElementById('discord-login-btn');
+    const profileWrapper = document.getElementById('discord-profile-wrapper');
+    const navAvatar = document.getElementById('discord-nav-avatar');
+    const navName = document.getElementById('discord-nav-name');
+    const adminLink = document.getElementById('discord-admin-link');
+    const mobileLogin = document.getElementById('mobile-discord-login');
+    const mobileAdmin = document.getElementById('mobile-discord-admin');
+
+    const user = currentDiscordSession && currentDiscordSession.discordUser;
+    const isAdmin = Boolean(currentDiscordSession && currentDiscordSession.isAdmin);
+
+    if (user) {
+      if (loginBtn) loginBtn.classList.add('hidden');
+      if (profileWrapper) profileWrapper.classList.remove('hidden');
+      if (navAvatar) navAvatar.src = user.avatarUrl || './assets/logo-fallback.svg';
+      if (navName) navName.textContent = user.displayName || user.username;
+      if (adminLink) adminLink.classList.toggle('hidden', !isAdmin);
+      if (mobileLogin) mobileLogin.classList.add('hidden');
+      if (mobileAdmin) mobileAdmin.classList.toggle('hidden', !isAdmin);
+    } else {
+      if (loginBtn) loginBtn.classList.remove('hidden');
+      if (profileWrapper) profileWrapper.classList.add('hidden');
+      if (adminLink) adminLink.classList.add('hidden');
+      if (mobileLogin) mobileLogin.classList.remove('hidden');
+      if (mobileAdmin) mobileAdmin.classList.add('hidden');
+    }
+  }
+
+  const profileBtn = document.getElementById('discord-profile-btn');
+  const profileDropdown = document.getElementById('discord-nav-dropdown');
+  const discordLogoutBtn = document.getElementById('discord-logout-btn');
+
+  if (profileBtn && profileDropdown) {
+    profileBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      profileDropdown.classList.toggle('hidden');
+    });
+    document.addEventListener('click', () => {
+      profileDropdown.classList.add('hidden');
+    });
+  }
+
+  if (discordLogoutBtn) {
+    discordLogoutBtn.addEventListener('click', () => {
+      localStorage.removeItem(DISCORD_SESSION_KEY);
+      sessionStorage.removeItem(ADMIN_SESSION_KEY);
+      currentDiscordSession = null;
+      renderDiscordAuthUI();
+      showToast('Berhasil logout dari akun Discord.');
+    });
+  }
+
+  // =========================================================================
+  // 2. LOAD DATA DINAMIS (data/site-data.json & /api/discord-avatars)
   // =========================================================================
   async function loadSiteData() {
     try {
-      const res = await fetch(`./data/site-data.json?t=${Date.now()}`, { cache: 'no-store' });
-      if (!res.ok) throw new Error('Gagal memuat site-data.json');
-      const json = await res.json();
-      if (json && typeof json === 'object') {
-        siteData = { ...siteData, ...json };
+      const [dataRes, avatarsRes] = await Promise.allSettled([
+        fetch(`./data/site-data.json?t=${Date.now()}`, { cache: 'no-store' }),
+        fetch('/api/discord-avatars'),
+      ]);
+
+      if (dataRes.status === 'fulfilled' && dataRes.value.ok) {
+        const json = await dataRes.value.json();
+        if (json && typeof json === 'object') {
+          siteData = { ...siteData, ...json };
+        }
+      }
+
+      if (avatarsRes.status === 'fulfilled' && avatarsRes.value.ok) {
+        const avJson = await avatarsRes.value.json();
+        if (avJson && avJson.avatars) {
+          discordAvatars = avJson.avatars;
+        }
       }
     } catch (err) {
       console.error('CMS Data load error:', err);
@@ -609,15 +732,20 @@
 
       const srvName = (siteData.server && siteData.server.name) || 'LogHorizon City';
       const discordUrl = (siteData.server && siteData.server.discordUrl) || 'https://discord.gg/GHypKuzwf';
+      const loggedUser = currentDiscordSession && currentDiscordSession.discordUser;
 
-      const formattedOrder = [
+      const orderLines = [
         `=== ORDER DONASI ${srvName.toUpperCase()} ===`,
         `Kendaraan : ${selectedVehicle.name} (${selectedVehicle.category})`,
         `Harga     : ${formatRupiah(selectedVehicle.price)}`,
         `Nama UCP  : ${ucpName}`,
         `Nama IC   : ${characterName}`,
-        '====================================',
-      ].join('\n');
+      ];
+      if (loggedUser) {
+        orderLines.push(`Discord   : @${loggedUser.username} (ID: ${loggedUser.id})`);
+      }
+      orderLines.push('====================================');
+      const formattedOrder = orderLines.join('\n');
 
       await copyToClipboard(
         formattedOrder,
@@ -857,6 +985,31 @@
     const staffList = Array.isArray(siteData.staff) ? siteData.staff : [];
     const discordUrl = (siteData.server && siteData.server.discordUrl) || 'https://discord.gg/GHypKuzwf';
 
+    // Helper render avatar PP Discord dengan fallback inisial
+    const renderAvatarBox = (member, theme, sizeClasses, innerRounded, textClass) => {
+      const avatarUrl = member.discordId ? discordAvatars[String(member.discordId).trim()] : '';
+      if (avatarUrl) {
+        return `
+        <div class="${sizeClasses} mx-auto rounded-full bg-gradient-to-br ${theme.grad} p-0.5 mb-4 overflow-hidden">
+          <img
+            src="${escapeHtml(avatarUrl)}"
+            alt="${escapeHtml(member.name)}"
+            onerror="this.style.display='none';this.nextElementSibling.style.display='flex';"
+            class="w-full h-full rounded-full object-cover"
+          />
+          <div style="display:none" class="w-full h-full rounded-full bg-lh-card items-center justify-center font-display font-bold ${textClass}">
+            ${escapeHtml(member.initials || 'LH')}
+          </div>
+        </div>`;
+      }
+      return `
+      <div class="${sizeClasses} mx-auto rounded-2xl bg-gradient-to-br ${theme.grad} p-0.5 mb-4">
+        <div class="w-full h-full ${innerRounded} bg-lh-card flex items-center justify-center font-display font-bold ${textClass}">
+          ${escapeHtml(member.initials || 'LH')}
+        </div>
+      </div>`;
+    };
+
     // Baris 1: FOUNDER (3 Kartu Sejajar)
     const founders = staffList.filter((m) => (m.division || '') === 'Founder');
     const foundersHtml = founders
@@ -864,11 +1017,7 @@
         const theme = colorMap[member.color] || colorMap.purple;
         return `
         <div class="glass-card h-full rounded-2xl p-6 text-center">
-          <div class="w-20 h-20 mx-auto rounded-2xl bg-gradient-to-br ${theme.grad} p-0.5 mb-4">
-            <div class="w-full h-full rounded-[14px] bg-lh-card flex items-center justify-center font-display text-2xl font-bold ${theme.text}">
-              ${escapeHtml(member.initials || 'LH')}
-            </div>
-          </div>
+          ${renderAvatarBox(member, theme, 'w-20 h-20', 'rounded-[14px]', `text-2xl ${theme.text}`)}
           <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${theme.badge} mb-2">
             FOUNDER
           </span>
@@ -880,9 +1029,9 @@
 
     // Baris 2: KEPALA DIVISI / MANAGEMENT (3 Kartu Sejajar)
     const defaultHeads = [
-      { division: 'Developer', initials: 'OD', name: 'odyssia', role: 'Lead Developer', color: 'indigo' },
-      { division: 'Admin', initials: 'AL', name: 'Allegrio', role: 'Head Admin', color: 'amber' },
-      { division: 'Staff & Helper', initials: 'AB', name: 'Abbasta', role: 'Head Staff & Helper', color: 'emerald' },
+      { division: 'Developer', initials: 'OD', name: 'odyssia', role: 'Lead Developer', color: 'indigo', discordId: '' },
+      { division: 'Admin', initials: 'AL', name: 'Allegrio', role: 'Head Admin', color: 'amber', discordId: '' },
+      { division: 'Staff & Helper', initials: 'AB', name: 'Abbasta', role: 'Head Staff & Helper', color: 'emerald', discordId: '' },
     ];
     const divisionHeads =
       Array.isArray(siteData.divisionHeads) && siteData.divisionHeads.length > 0
@@ -897,11 +1046,7 @@
           <div class="text-[11px] font-bold tracking-[0.18em] text-gray-400 uppercase mb-3">Divisi ${escapeHtml(
             head.division
           )}</div>
-          <div class="w-16 h-16 mx-auto rounded-2xl bg-gradient-to-br ${theme.grad} p-0.5 mb-3.5">
-            <div class="w-full h-full rounded-[14px] bg-lh-card flex items-center justify-center font-display text-xl font-bold ${theme.text}">
-              ${escapeHtml(head.initials)}
-            </div>
-          </div>
+          ${renderAvatarBox(head, theme, 'w-16 h-16', 'rounded-[14px]', `text-xl ${theme.text}`)}
           <span class="inline-block px-3 py-1 rounded-full text-[11px] font-bold uppercase tracking-wider border ${theme.badge} mb-2">
             ${escapeHtml(head.role)}
           </span>
@@ -917,13 +1062,18 @@
     const extraMemberCards = extraMembers
       .map((m) => {
         const theme = colorMap[m.color] || colorMap.purple;
+        const mAvatarUrl = m.discordId ? discordAvatars[String(m.discordId).trim()] : '';
+        const smallAvatarHtml = mAvatarUrl
+          ? `<div class="w-12 h-12 rounded-full bg-gradient-to-br ${theme.grad} p-0.5 shrink-0 overflow-hidden">
+               <img src="${escapeHtml(mAvatarUrl)}" alt="${escapeHtml(m.name)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" class="w-full h-full rounded-full object-cover" />
+               <div style="display:none" class="w-full h-full rounded-full bg-lh-card items-center justify-center font-display text-base font-bold ${theme.text}">${escapeHtml(m.initials || 'LH')}</div>
+             </div>`
+          : `<div class="w-12 h-12 rounded-xl bg-gradient-to-br ${theme.grad} p-0.5 shrink-0">
+               <div class="w-full h-full rounded-[10px] bg-lh-card flex items-center justify-center font-display text-base font-bold ${theme.text}">${escapeHtml(m.initials || 'LH')}</div>
+             </div>`;
         return `
         <div class="glass-card rounded-2xl p-5 flex items-center gap-4 text-left">
-          <div class="w-12 h-12 rounded-xl bg-gradient-to-br ${theme.grad} p-0.5 shrink-0">
-            <div class="w-full h-full rounded-[10px] bg-lh-card flex items-center justify-center font-display text-base font-bold ${theme.text}">
-              ${escapeHtml(m.initials || 'LH')}
-            </div>
-          </div>
+          ${smallAvatarHtml}
           <div class="min-w-0">
             <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Divisi ${escapeHtml(
               m.division || 'Staff & Helper'
@@ -1019,6 +1169,7 @@
   );
   document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
 
+  initDiscordAuth();
   loadSiteData().then(() => {
     fetchServerStatus();
     setInterval(fetchServerStatus, 30000);
