@@ -60,7 +60,7 @@
        NAVBAR (SINGLE-ROW)
        ===================================================================== -->
   <header id="navbar" class="fixed top-0 inset-x-0 z-50 transition-colors duration-200">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+    <div class="max-w-7xl mx-auto px-4">
       <div class="flex items-center justify-between h-20 gap-3 flex-nowrap">
         <!-- Brand -->
         <a href="#beranda" class="flex items-center gap-2.5 shrink-0 whitespace-nowrap">
@@ -68,24 +68,22 @@
             src="./assets/logo.png"
             onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
             alt="Logo LogHorizon City"
-            class="h-10 w-10 object-contain shrink-0"
+            class="h-9 w-9 object-contain shrink-0"
           />
           <div class="flex flex-col leading-none whitespace-nowrap">
-            <span id="nav-server-name" class="font-display text-lg xl:text-xl font-bold tracking-wider text-white uppercase">LOGHORIZON CITY</span>
-            <span class="text-[10px] font-semibold tracking-[0.18em] text-indigo-400 uppercase">SA-MP Cross-Platform</span>
+            <span id="nav-server-name" class="font-display text-base lg:text-lg font-bold tracking-wider text-white uppercase">LOGHORIZON CITY</span>
+            <span class="text-[10px] font-semibold tracking-[0.15em] text-indigo-400 uppercase">SA-MP Cross-Platform</span>
           </div>
         </a>
 
-        <!-- Desktop Nav -->
-        <nav class="hidden lg:flex items-center gap-4 xl:gap-6 text-xs xl:text-sm font-medium text-zinc-300 whitespace-nowrap">
+        <!-- Desktop Nav (6 Link Inti) -->
+        <nav class="hidden lg:flex items-center gap-5 xl:gap-6 text-xs lg:text-sm font-medium text-zinc-300 whitespace-nowrap">
           <a href="#beranda" class="nav-link whitespace-nowrap hover:text-white transition-colors">Beranda</a>
           <a href="#cara-main" class="nav-link whitespace-nowrap hover:text-white transition-colors">Cara Main</a>
-          <a href="#spesifikasi" class="nav-link whitespace-nowrap hover:text-white transition-colors">Spesifikasi</a>
           <a href="#peraturan" class="nav-link whitespace-nowrap hover:text-white transition-colors">Peraturan</a>
           <a href="#donasi" class="nav-link whitespace-nowrap hover:text-white transition-colors">Katalog Donasi</a>
-          <a href="#karir" class="nav-link whitespace-nowrap hover:text-white transition-colors">Karir &amp; Faction</a>
-          <a href="#faq" class="nav-link whitespace-nowrap hover:text-white transition-colors">FAQ</a>
-          <a href="#tim" class="nav-link whitespace-nowrap hover:text-white transition-colors">Tim Kami</a>
+          <a href="#karir" class="nav-link whitespace-nowrap hover:text-white transition-colors">Faction &amp; Karir</a>
+          <a href="#tim" class="nav-link whitespace-nowrap hover:text-white transition-colors">Tim &amp; FAQ</a>
         </nav>
 
         <!-- Auth, Discord CTA & Mobile Toggle -->
@@ -250,6 +248,45 @@
           >
             <span>Gabung Discord</span>
           </a>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         MENGENAL GTA SA-MP & DUNIA ROLEPLAY
+         =================================================================== -->
+    <section id="tentang-rp" class="py-16 md:py-24 px-4 sm:px-6 lg:px-8 border-t border-white/5">
+      <div class="max-w-7xl mx-auto">
+        <div class="text-center mb-12">
+          <span class="text-xs font-bold tracking-[0.2em] text-indigo-400 uppercase">Pengenalan Pemula</span>
+          <h2 class="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold text-white mt-1.5">Mengenal GTA SA-MP &amp; Dunia Roleplay</h2>
+          <p class="text-zinc-400 mt-2 text-sm sm:text-base">Pahami dasar permainan sebelum memulai kehidupan barumu di kota.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+          <div class="pro-card rounded-2xl p-6">
+            <span class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-300 font-display font-bold text-lg mb-4">01</span>
+            <h3 class="font-display text-xl font-bold text-white mb-2">Apa itu GTA SA-MP?</h3>
+            <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+              Modifikasi multiplayer gratis untuk GTA San Andreas yang memungkinkan ratusan pemain bertemu dalam satu kota secara online, baik dari PC maupun Android.
+            </p>
+          </div>
+
+          <div class="pro-card rounded-2xl p-6">
+            <span class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-300 font-display font-bold text-lg mb-4">02</span>
+            <h3 class="font-display text-xl font-bold text-white mb-2">Konsep Roleplay (IC vs OOC)</h3>
+            <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+              <strong class="text-zinc-200">In-Character (IC)</strong> adalah peran karaktermu di dalam kota (polisi, dokter, mekanik, atau warga), sedangkan <strong class="text-zinc-200">Out-Of-Character (OOC)</strong> adalah dirimu di dunia nyata.
+            </p>
+          </div>
+
+          <div class="pro-card rounded-2xl p-6">
+            <span class="inline-flex items-center justify-center w-10 h-10 rounded-xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-300 font-display font-bold text-lg mb-4">03</span>
+            <h3 class="font-display text-xl font-bold text-white mb-2">Kebebasan Ekonomi &amp; Karir</h3>
+            <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">
+              Setiap warga memulai dari nol—bekerja mengumpulkan uang, membeli kendaraan atau properti, hingga membangun organisasi dan bisnis sendiri.
+            </p>
+          </div>
         </div>
       </div>
     </section>

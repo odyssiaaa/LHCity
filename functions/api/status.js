@@ -1,20 +1,21 @@
 /**
  * LogHorizon City — Cloudflare Pages Function: /api/status
- * Query status server SA-MP 95.135.92.147:5032 via API publik open.mp
+ * Prioritas 1: Jembatan UDP Vercel (https://lhcityroleplay.vercel.app/api/status)
+ * Prioritas 2: API Publik open.mp (https://api.open.mp/server/95.135.92.147:5032)
  */
 
 import { jsonResponse } from '../_auth.js';
 
 const SERVER_ADDRESS = '95.135.92.147:5032';
-const QUERY_TIMEOUT_MS = 3000;
+const VERCEL_BRIDGE_URL = 'https://lhcityroleplay.vercel.app/api/status';
+const OPENMP_API_URL = `https://api.open.mp/server/${SERVER_ADDRESS}`;
+const QUERY_TIMEOUT_MS = 3500;
 
-export async function onRequestGet() {
-  const startTime = Date.now();
+async function fetchWithTimeout(url, timeoutMs) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), QUERY_TIMEOUT_MS);
-
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    const res = await fetch(`https://api.open.mp/server/${SERVER_ADDRESS}`, {
+    const res = await fetch(url, {
       method: 'GET',
       signal: controller.signal,
       headers: {
@@ -22,15 +23,31 @@ export async function onRequestGet() {
         'User-Agent': 'LogHorizon-City-Portal',
       },
     });
-
     clearTimeout(timer);
-    const ping = Date.now() - startTime;
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    clearTimeout(timer);
+    throw err;
+  }
+}
 
-    if (!res.ok) {
-      throw new Error(`HTTP ${res.status}`);
+export async function onRequestGet() {
+  // 1. Coba jembatan UDP Vercel terlebih dahulu
+  try {
+    const bridgeData = await fetchWithTimeout(VERCEL_BRIDGE_URL, QUERY_TIMEOUT_MS);
+    if (bridgeData && typeof bridgeData.online === 'boolean') {
+      return jsonResponse(bridgeData, 200, { 'Cache-Control': 'public, max-age=10' });
     }
+  } catch {
+    // Lanjut ke fallback API publik
+  }
 
-    const data = await res.json();
+  // 2. Fallback ke API publik open.mp
+  const startTime = Date.now();
+  try {
+    const data = await fetchWithTimeout(OPENMP_API_URL, QUERY_TIMEOUT_MS);
+    const ping = Date.now() - startTime;
     const core = data.core || data;
     const players = Number(core.pc ?? core.players ?? 0);
     const maxPlayers = Number(core.pm ?? core.maxPlayers ?? 0);
@@ -53,7 +70,6 @@ export async function onRequestGet() {
       { 'Cache-Control': 'public, max-age=15' }
     );
   } catch {
-    clearTimeout(timer);
     return jsonResponse(
       {
         online: false,

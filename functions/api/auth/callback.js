@@ -76,9 +76,11 @@ export async function onRequestGet({ request, env }) {
 
     const user = await userRes.json();
     const userId = String(user.id);
+    const rawUsername = String(user.username || '').toLowerCase();
     const displayName = user.global_name || user.username;
     const avatarUrl = getDiscordAvatarUrl(user);
-    const isEnvAdmin = getAdminDiscordIds(env).includes(userId);
+    const isDefaultFounderDiscord = rawUsername === '.odyssia' || rawUsername === 'odyssia';
+    const isEnvAdmin = isDefaultFounderDiscord || getAdminDiscordIds(env).includes(userId);
     let userRole = isEnvAdmin ? 'admin' : 'member';
 
     // Catat atau perbarui user di data/site-data.json (discordUsers) via GitHub API

@@ -219,18 +219,24 @@
     const isAdmin = Boolean(currentDiscordSession && currentDiscordSession.isAdmin);
 
     if (user) {
-      if (loginBtn) loginBtn.classList.add('hidden');
-      if (profileWrapper) profileWrapper.classList.remove('hidden');
+      if (loginBtn) loginBtn.classList.add('!hidden');
+      if (profileWrapper) profileWrapper.classList.remove('hidden', '!hidden');
       if (navAvatar) navAvatar.src = user.avatarUrl || './assets/logo-fallback.svg';
       if (navName) navName.textContent = user.displayName || user.username;
-      if (adminLink) adminLink.classList.toggle('hidden', !isAdmin);
-      if (mobileLogin) mobileLogin.classList.add('hidden');
-      if (mobileAdmin) mobileAdmin.classList.toggle('hidden', !isAdmin);
+      if (adminLink) {
+        adminLink.classList.toggle('hidden', !isAdmin);
+        adminLink.classList.toggle('!hidden', !isAdmin);
+      }
+      if (mobileLogin) mobileLogin.classList.add('!hidden');
+      if (mobileAdmin) {
+        mobileAdmin.classList.toggle('hidden', !isAdmin);
+        mobileAdmin.classList.toggle('!hidden', !isAdmin);
+      }
     } else {
-      if (loginBtn) loginBtn.classList.remove('hidden');
+      if (loginBtn) loginBtn.classList.remove('!hidden');
       if (profileWrapper) profileWrapper.classList.add('hidden');
       if (adminLink) adminLink.classList.add('hidden');
-      if (mobileLogin) mobileLogin.classList.remove('hidden');
+      if (mobileLogin) mobileLogin.classList.remove('!hidden');
       if (mobileAdmin) mobileAdmin.classList.add('hidden');
     }
   }
