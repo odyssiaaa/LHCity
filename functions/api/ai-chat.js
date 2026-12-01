@@ -9,8 +9,31 @@ import {
   verifyTokenPayload,
 } from '../_auth.js';
 
-const GEMINI_ENDPOINT =
-  'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-4-hydrogen'];
+
+async function callGeminiWithFallback(apiKey, payload) {
+  let lastError = 'Gagal menghubungi Gemini API.';
+
+  for (const model of GEMINI_MODELS) {
+    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    try {
+      const res = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        return { ok: true, status: res.status, data, model };
+      }
+      lastError = (data && data.error && data.error.message) || `HTTP ${res.status} (${model})`;
+    } catch (err) {
+      lastError = err.message || `Network error (${model})`;
+    }
+  }
+
+  return { ok: false, status: 502, message: lastError };
+}
 
 async function loadSiteDataFallback(request, env) {
   try {
@@ -142,40 +165,29 @@ Tugasmu: baca perintah admin, modifikasi objek JSON siteData sesuai permintaan d
 Pastikan seluruh properti wajib (server, announcement, downloads, joinSteps, vehicles, rules, factions, badsideImport, gallery, faq, staff, divisionHeads, discordUsers) tetap utuh.`;
 
     try {
-      const geminiRes = await fetch(`${GEMINI_ENDPOINT}?key=${encodeURIComponent(apiKey)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: adminSystemPrompt }] },
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: `DATA SITE SAAT INI (JSON):\n${JSON.stringify(siteData)}\n\nPERINTAH ADMIN:\n${message}`,
-                },
-              ],
-            },
-          ],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.2,
+      const geminiResult = await callGeminiWithFallback(apiKey, {
+        systemInstruction: { parts: [{ text: adminSystemPrompt }] },
+        contents: [
+          {
+            role: 'user',
+            parts: [
+              {
+                text: `DATA SITE SAAT INI (JSON):\n${JSON.stringify(siteData)}\n\nPERINTAH ADMIN:\n${message}`,
+              },
+            ],
           },
-        }),
+        ],
+        generationConfig: {
+          responseMimeType: 'application/json',
+          temperature: 0.2,
+        },
       });
 
-      const geminiJson = await geminiRes.json();
-      if (!geminiRes.ok) {
-        return jsonResponse(
-          {
-            success: false,
-            message: (geminiJson.error && geminiJson.error.message) || 'Gagal menghubungi Gemini API.',
-          },
-          geminiRes.status
-        );
+      if (!geminiResult.ok) {
+        return jsonResponse({ success: false, message: geminiResult.message }, geminiResult.status);
       }
 
-      const rawText = geminiJson.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      const rawText = geminiResult.data.candidates?.[0]?.content?.parts?.[0]?.text || '';
       const parsed = JSON.parse(rawText);
 
       if (!parsed || !parsed.updatedData || typeof parsed.updatedData !== 'object' || !Array.isArray(parsed.updatedData.vehicles)) {
@@ -196,32 +208,21 @@ Pastikan seluruh properti wajib (server, announcement, downloads, joinSteps, veh
   // MODE PUBLIC: LOGHORIZON AI GUIDE
   // =========================================================================
   try {
-    const geminiRes = await fetch(`${GEMINI_ENDPOINT}?key=${encodeURIComponent(apiKey)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: buildPublicSystemPrompt(siteData) }] },
-        contents: [{ role: 'user', parts: [{ text: message }] }],
-        generationConfig: {
-          temperature: 0.5,
-          maxOutputTokens: 600,
-        },
-      }),
+    const geminiResult = await callGeminiWithFallback(apiKey, {
+      systemInstruction: { parts: [{ text: buildPublicSystemPrompt(siteData) }] },
+      contents: [{ role: 'user', parts: [{ text: message }] }],
+      generationConfig: {
+        temperature: 0.5,
+        maxOutputTokens: 600,
+      },
     });
 
-    const geminiJson = await geminiRes.json();
-    if (!geminiRes.ok) {
-      return jsonResponse(
-        {
-          success: false,
-          message: (geminiJson.error && geminiJson.error.message) || 'Gagal menghubungi Gemini API.',
-        },
-        geminiRes.status
-      );
+    if (!geminiResult.ok) {
+      return jsonResponse({ success: false, message: geminiResult.message }, geminiResult.status);
     }
 
     const reply =
-      geminiJson.candidates?.[0]?.content?.parts?.[0]?.text ||
+      geminiResult.data.candidates?.[0]?.content?.parts?.[0]?.text ||
       'Maaf, saya belum bisa memproses pertanyaan itu saat ini.';
 
     return jsonResponse({ success: true, reply });
