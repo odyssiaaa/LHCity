@@ -247,6 +247,7 @@
     }
 
     applyServerInfo();
+    syncDiscordRoleFromSiteData();
     applyAnnouncement();
     applyDownloadLinks();
     renderJoinSteps();
@@ -338,6 +339,21 @@
     if (pcBtn && dl.pcClientUrl) pcBtn.setAttribute('href', dl.pcClientUrl);
     if (androidBtn && dl.androidLauncherUrl) androidBtn.setAttribute('href', dl.androidLauncherUrl);
     if (voiceBtn && dl.voicePluginUrl) voiceBtn.setAttribute('href', dl.voicePluginUrl);
+  }
+
+  function syncDiscordRoleFromSiteData() {
+    if (!currentDiscordSession || !currentDiscordSession.discordUser) return;
+    const uid = String(currentDiscordSession.discordUser.id);
+    const matched = (siteData.discordUsers || []).find((u) => String(u.id) === uid);
+    if (matched) {
+      const updatedIsAdmin = matched.role === 'admin' || Boolean(currentDiscordSession.isAdmin && currentDiscordSession.cmsToken);
+      if (currentDiscordSession.isAdmin !== updatedIsAdmin) {
+        currentDiscordSession.isAdmin = updatedIsAdmin;
+        currentDiscordSession.discordUser.role = updatedIsAdmin ? 'admin' : 'member';
+        localStorage.setItem(DISCORD_SESSION_KEY, JSON.stringify(currentDiscordSession));
+        renderDiscordAuthUI();
+      }
+    }
   }
 
   function applyServerInfo() {

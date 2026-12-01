@@ -3,7 +3,13 @@
  * Memperbarui data/site-data.json langsung ke repositori odyssiaaa/LHCity (branch main)
  */
 
-import { jsonResponse, utf8ToBase64, verifyToken } from '../_auth.js';
+import {
+  base64ToUtf8,
+  getAdminDiscordIds,
+  jsonResponse,
+  utf8ToBase64,
+  verifyTokenPayload,
+} from '../_auth.js';
 
 const GITHUB_OWNER = 'odyssiaaa';
 const GITHUB_REPO = 'LHCity';
@@ -22,9 +28,9 @@ export async function onRequestPost({ request, env }) {
   }
 
   const token = bearerToken || (body && body.token) || '';
-  const adminUsername = await verifyToken(token, env);
+  const tokenPayload = await verifyTokenPayload(token, env);
 
-  if (!adminUsername) {
+  if (!tokenPayload) {
     return jsonResponse(
       {
         success: false,
@@ -76,13 +82,39 @@ export async function onRequestPost({ request, env }) {
     }
 
     const existingFile = await getRes.json();
+
+    // Jika login via Discord, verifikasi ulang hak akses admin dari ADMIN_DISCORD_IDS atau site-data.json
+    if (tokenPayload.authType === 'discord') {
+      const discordId = String(tokenPayload.discordId || '');
+      const isEnvAdmin = getAdminDiscordIds(env).includes(discordId);
+      let isDbAdmin = false;
+
+      try {
+        const currentJson = JSON.parse(base64ToUtf8(existingFile.content));
+        const matched = (currentJson.discordUsers || []).find((u) => String(u.id) === discordId);
+        isDbAdmin = Boolean(matched && matched.role === 'admin');
+      } catch {
+        isDbAdmin = false;
+      }
+
+      if (!isEnvAdmin && !isDbAdmin) {
+        return jsonResponse(
+          {
+            success: false,
+            message: 'Akses ditolak. Role Discord Anda bukan Admin.',
+          },
+          403
+        );
+      }
+    }
+
     const contentBase64 = utf8ToBase64(JSON.stringify(siteData, null, 2) + '\n');
 
     const putRes = await fetch(apiUrl, {
       method: 'PUT',
       headers: ghHeaders,
       body: JSON.stringify({
-        message: `CMS Update: site-data.json by ${adminUsername}`,
+        message: `CMS Update: site-data.json by ${tokenPayload.username}`,
         content: contentBase64,
         sha: existingFile.sha,
         branch: TARGET_BRANCH,
@@ -102,7 +134,7 @@ export async function onRequestPost({ request, env }) {
 
     return jsonResponse({
       success: true,
-      message: `Perubahan oleh ${adminUsername} berhasil disimpan ke GitHub & sedang di-publish ke website!`,
+      message: `Perubahan oleh ${tokenPayload.username} berhasil disimpan ke GitHub & sedang di-publish ke website!`,
       commitSha: putResult.commit && putResult.commit.sha,
       commitUrl: putResult.commit && putResult.commit.html_url,
     });

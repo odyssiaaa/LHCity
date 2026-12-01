@@ -65,6 +65,16 @@ export function utf8ToBase64(str) {
   return btoa(binary);
 }
 
+export function base64ToUtf8(b64) {
+  const clean = String(b64 || '').replace(/\s+/g, '');
+  const binary = atob(clean);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return decoder.decode(bytes);
+}
+
 export function utf8ToBase64Url(str) {
   return toBase64Url(encoder.encode(str));
 }
@@ -87,7 +97,7 @@ export async function signToken(payload, env = {}) {
   return `${encodedPayload}.${toBase64Url(signature)}`;
 }
 
-export async function verifyToken(token, env = {}) {
+export async function verifyTokenPayload(token, env = {}) {
   if (!token || typeof token !== 'string' || !token.includes('.')) {
     return null;
   }
@@ -112,17 +122,20 @@ export async function verifyToken(token, env = {}) {
     }
 
     if (payload.authType === 'discord') {
-      const adminIds = getAdminDiscordIds(env);
-      const isAllowedDiscord = adminIds.includes(String(payload.discordId || ''));
-      return isAllowedDiscord ? payload.username : null;
+      return payload;
     }
 
     const validAccounts = getAdminAccounts(env);
     const isAllowed = validAccounts.some((acc) => acc.username === payload.username);
-    return isAllowed ? payload.username : null;
+    return isAllowed ? payload : null;
   } catch {
     return null;
   }
+}
+
+export async function verifyToken(token, env = {}) {
+  const payload = await verifyTokenPayload(token, env);
+  return payload ? payload.username : null;
 }
 
 export function jsonResponse(data, status = 200, extraHeaders = {}) {

@@ -1,9 +1,21 @@
 /**
  * LogHorizon City — Cloudflare Pages Function: /api/auth/callback
- * Menukar OAuth2 code, memeriksa ADMIN_DISCORD_IDS, dan membuat sesi Discord + CMS Admin
+ * Menukar OAuth2 code, mencatat/memperbarui user di data/site-data.json (discordUsers),
+ * dan membuat token sesi CMS jika role === 'admin' atau ada di ADMIN_DISCORD_IDS
  */
 
-import { getAdminDiscordIds, signToken, utf8ToBase64Url } from '../../_auth.js';
+import {
+  base64ToUtf8,
+  getAdminDiscordIds,
+  signToken,
+  utf8ToBase64,
+  utf8ToBase64Url,
+} from '../../_auth.js';
+
+const GITHUB_OWNER = 'odyssiaaa';
+const GITHUB_REPO = 'LHCity';
+const FILE_PATH = 'data/site-data.json';
+const TARGET_BRANCH = 'main';
 
 function getDiscordAvatarUrl(user) {
   if (user.avatar) {
@@ -63,16 +75,81 @@ export async function onRequestGet({ request, env }) {
     }
 
     const user = await userRes.json();
-    const adminIds = getAdminDiscordIds(env);
-    const isAdmin = adminIds.includes(String(user.id));
+    const userId = String(user.id);
+    const displayName = user.global_name || user.username;
+    const avatarUrl = getDiscordAvatarUrl(user);
+    const isEnvAdmin = getAdminDiscordIds(env).includes(userId);
+    let userRole = isEnvAdmin ? 'admin' : 'member';
 
+    // Catat atau perbarui user di data/site-data.json (discordUsers) via GitHub API
+    if (env.GITHUB_TOKEN) {
+      const apiUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${FILE_PATH}`;
+      const ghHeaders = {
+        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'LogHorizon-City-OAuth',
+        'Content-Type': 'application/json',
+      };
+
+      try {
+        const getRes = await fetch(`${apiUrl}?ref=${TARGET_BRANCH}`, {
+          method: 'GET',
+          headers: ghHeaders,
+        });
+
+        if (getRes.ok) {
+          const existingFile = await getRes.json();
+          const siteData = JSON.parse(base64ToUtf8(existingFile.content));
+          if (!Array.isArray(siteData.discordUsers)) {
+            siteData.discordUsers = [];
+          }
+
+          const nowIso = new Date().toISOString();
+          const existingUser = siteData.discordUsers.find((u) => String(u.id) === userId);
+
+          if (existingUser) {
+            existingUser.username = displayName;
+            existingUser.avatar = avatarUrl;
+            existingUser.lastLogin = nowIso;
+            if (isEnvAdmin) {
+              existingUser.role = 'admin';
+            }
+            userRole = existingUser.role === 'admin' ? 'admin' : 'member';
+          } else {
+            siteData.discordUsers.push({
+              id: userId,
+              username: displayName,
+              avatar: avatarUrl,
+              role: userRole,
+              lastLogin: nowIso,
+            });
+          }
+
+          await fetch(apiUrl, {
+            method: 'PUT',
+            headers: ghHeaders,
+            body: JSON.stringify({
+              message: `Auth: Update Discord user login (${user.username})`,
+              content: utf8ToBase64(JSON.stringify(siteData, null, 2) + '\n'),
+              sha: existingFile.sha,
+              branch: TARGET_BRANCH,
+            }),
+          });
+        }
+      } catch {
+        // Tetap lanjutkan login meskipun pencatatan GitHub gagal sementara
+      }
+    }
+
+    const isAdmin = userRole === 'admin' || isEnvAdmin;
     let cmsToken = null;
     if (isAdmin) {
       cmsToken = await signToken(
         {
-          username: user.global_name || user.username,
-          discordId: String(user.id),
+          username: displayName,
+          discordId: userId,
           authType: 'discord',
+          role: 'admin',
           iat: Date.now(),
           exp: Date.now() + 12 * 60 * 60 * 1000,
         },
@@ -82,10 +159,11 @@ export async function onRequestGet({ request, env }) {
 
     const sessionPayload = {
       discordUser: {
-        id: String(user.id),
+        id: userId,
         username: user.username,
-        displayName: user.global_name || user.username,
-        avatarUrl: getDiscordAvatarUrl(user),
+        displayName,
+        avatarUrl,
+        role: isAdmin ? 'admin' : 'member',
       },
       isAdmin,
       cmsToken,

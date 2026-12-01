@@ -21,6 +21,7 @@
     staff: [],
     factions: [],
     badsideImport: { status: 'Open Import', title: 'Open Import Family & Badside', description: '', tracks: ['Gangster', 'Motorcycle Club (MC)', 'Cartel', 'Mafia'] },
+    discordUsers: [],
   };
 
   const escapeHtml = (str) =>
@@ -205,6 +206,7 @@
     renderStaffEditor();
     renderGalleryEditor();
     renderFactionsEditor();
+    renderDiscordUsersEditor();
   }
 
   // Tab 2: Vehicles
@@ -570,6 +572,71 @@
         const idx = Number(el.getAttribute('data-fac-idx'));
         const field = el.getAttribute('data-fac-field');
         if (cmsData.factions[idx]) cmsData.factions[idx][field] = el.value;
+      });
+    });
+  }
+
+  // Tab 7: Manajemen User & Role Discord
+  function renderDiscordUsersEditor() {
+    const container = document.getElementById('admin-discord-users-list');
+    if (!container) return;
+
+    const users = Array.isArray(cmsData.discordUsers) ? cmsData.discordUsers : [];
+    if (users.length === 0) {
+      container.innerHTML = `
+        <div class="p-6 rounded-xl bg-black/35 border border-white/10 text-center text-sm text-gray-400">
+          Belum ada user yang login menggunakan Discord. User akan otomatis tercatat di sini setelah melakukan Login Discord di halaman utama.
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = users
+      .map(
+        (u, idx) => `
+      <div class="p-4 rounded-xl bg-black/35 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3.5 min-w-0">
+          <img
+            src="${escapeHtml(u.avatar || './assets/logo-fallback.svg')}"
+            onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+            alt="${escapeHtml(u.username)}"
+            class="w-11 h-11 rounded-full object-cover border border-purple-500/40 shrink-0"
+          />
+          <div class="min-w-0">
+            <div class="font-bold text-sm text-white truncate">${escapeHtml(u.username)}</div>
+            <div class="text-[11px] font-mono text-purple-300 truncate">ID: ${escapeHtml(u.id)}</div>
+            <div class="text-[10px] text-gray-500 mt-0.5">Login terakhir: ${
+              u.lastLogin ? new Date(u.lastLogin).toLocaleString('id-ID') : '-'
+            }</div>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3 shrink-0">
+          <select data-du-idx="${idx}" class="du-role-select px-3 py-2 rounded-lg bg-[#0d0d18] border border-white/15 text-xs sm:text-sm font-semibold text-white">
+            <option value="member" ${u.role !== 'admin' ? 'selected' : ''}>Member</option>
+            <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
+          </select>
+          <button type="button" data-du-del="${idx}" class="du-del-btn px-3 py-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 text-xs font-bold cursor-pointer">
+            Hapus
+          </button>
+        </div>
+      </div>`
+      )
+      .join('');
+
+    container.querySelectorAll('.du-role-select').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        const idx = Number(sel.getAttribute('data-du-idx'));
+        if (cmsData.discordUsers[idx]) {
+          cmsData.discordUsers[idx].role = sel.value === 'admin' ? 'admin' : 'member';
+        }
+      });
+    });
+
+    container.querySelectorAll('.du-del-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-du-del'));
+        cmsData.discordUsers.splice(idx, 1);
+        renderDiscordUsersEditor();
       });
     });
   }

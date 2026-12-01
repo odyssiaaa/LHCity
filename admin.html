@@ -152,6 +152,9 @@
         <button type="button" class="cms-tab-btn tab-btn px-4 py-2.5 rounded-xl glass-card text-xs sm:text-sm font-semibold text-gray-300 hover:text-white cursor-pointer" data-cms-tab="factions">
           6. Instansi &amp; Badside
         </button>
+        <button type="button" class="cms-tab-btn tab-btn px-4 py-2.5 rounded-xl glass-card text-xs sm:text-sm font-semibold text-gray-300 hover:text-white cursor-pointer" data-cms-tab="discord-users">
+          7. User &amp; Role Discord
+        </button>
       </div>
 
       <!-- TAB 1: PENGATURAN SERVER -->
@@ -331,6 +334,19 @@
             </div>
           </div>
           <div id="admin-factions-list" class="space-y-3"></div>
+        </div>
+      </div>
+
+      <!-- TAB 7: MANAJEMEN USER & ROLE DISCORD -->
+      <div id="cms-tab-discord-users" class="cms-tab-panel hidden space-y-5">
+        <div class="glass-card rounded-2xl p-6 space-y-4">
+          <div>
+            <h2 class="font-display text-2xl font-bold text-white">Manajemen User &amp; Role Discord</h2>
+            <p class="text-xs text-gray-400 mt-1">
+              Daftar pengguna yang pernah login menggunakan Discord. Ubah role ke <strong class="text-purple-300">Admin</strong> lalu klik <strong class="text-emerald-300">Simpan &amp; Publish</strong> untuk memberikan akses ke Admin Panel.
+            </p>
+          </div>
+          <div id="admin-discord-users-list" class="space-y-3"></div>
         </div>
       </div>
     </main>
