@@ -131,6 +131,13 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ success: false, message: 'Pesan tidak boleh kosong.' }, 400);
   }
 
+  if (mode === 'public' && message.length > 500) {
+    return jsonResponse(
+      { success: false, message: 'Pertanyaan maksimal 500 karakter.' },
+      400
+    );
+  }
+
   const siteData = (body && body.currentSiteData) || (await loadSiteDataFallback(request, env)) || {};
 
   // =========================================================================

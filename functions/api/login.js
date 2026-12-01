@@ -16,6 +16,16 @@ export async function onRequestPost({ request, env }) {
   const password = String((body && body.password) || '');
 
   const accounts = getAdminAccounts(env);
+  if (accounts.length === 0) {
+    return jsonResponse(
+      {
+        success: false,
+        message: 'ADMIN_USERNAME dan ADMIN_PASSWORD belum dikonfigurasi di Cloudflare Pages Environment Variables.',
+      },
+      500
+    );
+  }
+
   const matchedAdmin = accounts.find(
     (acc) => acc.username === username && acc.password === password
   );

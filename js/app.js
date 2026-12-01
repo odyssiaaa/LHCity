@@ -663,6 +663,17 @@
     document.getElementById('modal-vehicle-slot').textContent = slot.modalText;
     document.getElementById('order-error').classList.add('hidden');
 
+    const autofillEl = document.getElementById('modal-discord-autofill');
+    const loggedUser = currentDiscordSession && currentDiscordSession.discordUser;
+    if (autofillEl) {
+      if (loggedUser) {
+        autofillEl.textContent = `Akun Discord terdeteksi: @${loggedUser.username} (otomatis disertakan dalam tiket)`;
+        autofillEl.classList.remove('hidden');
+      } else {
+        autofillEl.classList.add('hidden');
+      }
+    }
+
     modal.classList.add('open');
     modal.setAttribute('aria-hidden', 'false');
     document.body.style.overflow = 'hidden';

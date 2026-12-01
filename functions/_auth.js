@@ -6,22 +6,13 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
 export function getAdminAccounts(env = {}) {
-  const accounts = [
-    { username: 'odyssia', password: 'farrelap' },
-    { username: 'baskak', password: 'abbas1001' },
-    { username: 'Allegrio', password: 'panteknasklenglacur123' },
-  ];
+  const accounts = [];
 
   if (env.ADMIN_USERNAME && env.ADMIN_PASSWORD) {
-    const existing = accounts.find((a) => a.username === env.ADMIN_USERNAME);
-    if (existing) {
-      existing.password = env.ADMIN_PASSWORD;
-    } else {
-      accounts.push({
-        username: env.ADMIN_USERNAME,
-        password: env.ADMIN_PASSWORD,
-      });
-    }
+    accounts.push({
+      username: String(env.ADMIN_USERNAME).trim(),
+      password: String(env.ADMIN_PASSWORD),
+    });
   }
 
   return accounts;
