@@ -333,14 +333,25 @@
     if (directBtn) directBtn.setAttribute('href', `samp://${ipPort}`);
 
     const heroVideoEl = document.getElementById('hero-bg-video');
+    const muteBtn = document.getElementById('hero-mute-btn');
+    const muteLabel = document.getElementById('hero-mute-label');
     if (heroVideoEl) {
       if (srv.heroVideoActive && srv.heroVideoUrl) {
         if (heroVideoEl.getAttribute('src') !== srv.heroVideoUrl) {
           heroVideoEl.src = srv.heroVideoUrl;
         }
         heroVideoEl.classList.remove('hidden');
+        if (muteBtn) muteBtn.classList.remove('hidden');
       } else {
         heroVideoEl.classList.add('hidden');
+        if (muteBtn) muteBtn.classList.add('hidden');
+      }
+      if (muteBtn && !muteBtn.dataset.bound) {
+        muteBtn.dataset.bound = '1';
+        muteBtn.addEventListener('click', () => {
+          heroVideoEl.muted = !heroVideoEl.muted;
+          if (muteLabel) muteLabel.textContent = heroVideoEl.muted ? 'Unmute Video' : 'Mute Video';
+        });
       }
     }
 
