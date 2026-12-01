@@ -403,8 +403,18 @@
 
     if (!dot || !label || !playersEl) return;
 
+    const srv = siteData.server || {};
+    const ipPort = `${srv.ip || '95.135.92.147'}:${srv.port || 5032}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 4000);
+
     try {
-      const res = await fetch('/api/status', { cache: 'no-store' });
+      const res = await fetch('/api/status', {
+        cache: 'no-store',
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+
       const contentType = res.headers.get('content-type') || '';
       if (!res.ok || !contentType.includes('application/json')) {
         throw new Error('Serverless endpoint unavailable');
@@ -421,18 +431,18 @@
       } else {
         dot.className = 'relative inline-flex rounded-full h-3 w-3 bg-rose-500';
         ring.className = 'hidden';
-        label.textContent = 'SERVER OFFLINE';
+        label.textContent = `SERVER OFFLINE • ${ipPort}`;
         label.className = 'font-semibold text-rose-400 uppercase tracking-wider';
         playersEl.textContent = '0 / 0 Pemain';
-        if (pingEl) pingEl.textContent = 'Timeout';
+        if (pingEl) pingEl.textContent = 'Offline';
       }
     } catch {
-      const srv = siteData.server || {};
-      dot.className = 'relative inline-flex rounded-full h-3 w-3 bg-amber-400';
+      clearTimeout(timer);
+      dot.className = 'relative inline-flex rounded-full h-3 w-3 bg-rose-500';
       ring.className = 'hidden';
-      label.textContent = `${srv.ip || '95.135.92.147'}:${srv.port || 5032}`;
-      label.className = 'font-semibold text-amber-300 uppercase tracking-wider';
-      playersEl.textContent = 'Query Edge Aktif di Cloudflare';
+      label.textContent = `SERVER OFFLINE • ${ipPort}`;
+      label.className = 'font-semibold text-rose-400 uppercase tracking-wider';
+      playersEl.textContent = '0 / 0 Pemain';
       if (pingEl) pingEl.textContent = `UDP :${srv.port || 5032}`;
     }
   }
@@ -1194,30 +1204,34 @@
   let lenisInstance = null;
 
   function initLenisAndGsap() {
-    if (typeof window.Lenis === 'function') {
-      lenisInstance = new window.Lenis({
-        duration: 1.15,
-        smoothWheel: true,
-        touchMultiplier: 1.5,
-      });
-
-      if (window.gsap && window.ScrollTrigger) {
-        window.gsap.registerPlugin(window.ScrollTrigger);
-        lenisInstance.on('scroll', window.ScrollTrigger.update);
-        window.gsap.ticker.add((time) => {
-          lenisInstance.raf(time * 1000);
+    try {
+      if (typeof window.Lenis === 'function') {
+        lenisInstance = new window.Lenis({
+          duration: 1.15,
+          smoothWheel: true,
+          touchMultiplier: 1.5,
         });
-        window.gsap.ticker.lagSmoothing(0);
-      } else {
-        const rafLoop = (time) => {
-          lenisInstance.raf(time);
+
+        if (window.gsap && window.ScrollTrigger) {
+          window.gsap.registerPlugin(window.ScrollTrigger);
+          lenisInstance.on('scroll', window.ScrollTrigger.update);
+          window.gsap.ticker.add((time) => {
+            lenisInstance.raf(time * 1000);
+          });
+          window.gsap.ticker.lagSmoothing(0);
+        } else {
+          const rafLoop = (time) => {
+            lenisInstance.raf(time);
+            requestAnimationFrame(rafLoop);
+          };
           requestAnimationFrame(rafLoop);
-        };
-        requestAnimationFrame(rafLoop);
+        }
       }
+    } catch (err) {
+      console.warn('Lenis init skipped:', err);
     }
 
-    // Smooth anchor navigation via Lenis
+    // Smooth anchor navigation via Lenis / fallback
     document.querySelectorAll('a[href^="#"]').forEach((anchor) => {
       anchor.addEventListener('click', (e) => {
         const href = anchor.getAttribute('href');
@@ -1234,80 +1248,108 @@
     });
 
     // GSAP Hero Entrance & Ambient Parallax
-    if (window.gsap) {
-      window.gsap.from('.hero-anim', {
-        y: 26,
-        opacity: 0,
-        scale: 0.97,
-        duration: 0.75,
-        stagger: 0.09,
-        ease: 'power3.out',
-        clearProps: 'transform,opacity',
-      });
-
-      if (window.ScrollTrigger) {
-        window.gsap.to('.ambient-glow', {
-          yPercent: -18,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: 'body',
-            start: 'top top',
-            end: 'bottom bottom',
-            scrub: 1.2,
-          },
+    try {
+      if (window.gsap) {
+        window.gsap.from('.hero-anim', {
+          y: 26,
+          opacity: 0,
+          scale: 0.97,
+          duration: 0.75,
+          stagger: 0.09,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
         });
+
+        if (window.ScrollTrigger) {
+          window.gsap.to('.ambient-glow', {
+            yPercent: -18,
+            ease: 'none',
+            scrollTrigger: {
+              trigger: 'body',
+              start: 'top top',
+              end: 'bottom bottom',
+              scrub: 1.2,
+            },
+          });
+        }
       }
+    } catch (err) {
+      console.warn('GSAP hero init skipped:', err);
     }
   }
 
   function runScrollReveals() {
-    if (!window.gsap || !window.ScrollTrigger) return;
+    try {
+      if (!window.gsap || !window.ScrollTrigger) return;
+      window.gsap.registerPlugin(window.ScrollTrigger);
 
-    document.querySelectorAll('.reveal').forEach((el) => {
-      window.gsap.from(el, {
-        y: 24,
-        opacity: 0,
-        duration: 0.65,
-        ease: 'power2.out',
-        clearProps: 'transform,opacity',
-        scrollTrigger: {
-          trigger: el,
-          start: 'top 88%',
-          once: true,
-        },
+      document.querySelectorAll('.reveal').forEach((el) => {
+        window.gsap.from(el, {
+          y: 24,
+          opacity: 0,
+          duration: 0.65,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: el,
+            start: 'top 90%',
+            once: true,
+          },
+        });
       });
-    });
 
-    window.ScrollTrigger.refresh();
+      window.ScrollTrigger.refresh();
+    } catch (err) {
+      console.warn('GSAP scroll reveal skipped:', err);
+    }
   }
 
   function initMotionMicroInteractions() {
-    if (!window.Motion || !window.Motion.animate) return;
-    const { animate, spring } = window.Motion;
-    const springOpt = typeof spring === 'function' ? spring({ stiffness: 420, damping: 24 }) : 'ease-out';
+    try {
+      if (!window.Motion || !window.Motion.animate) return;
+      const { animate, spring } = window.Motion;
+      const springOpt = typeof spring === 'function' ? spring({ stiffness: 420, damping: 24 }) : 'ease-out';
 
-    document.querySelectorAll('.motion-btn, .tab-btn, .filter-btn').forEach((el) => {
-      el.addEventListener('mouseenter', () => {
-        animate(el, { scale: 1.03 }, { duration: 0.2, easing: springOpt });
+      document.querySelectorAll('.motion-btn, .tab-btn, .filter-btn').forEach((el) => {
+        el.addEventListener('mouseenter', () => {
+          animate(el, { scale: 1.03 }, { duration: 0.2, easing: springOpt });
+        });
+        el.addEventListener('mouseleave', () => {
+          animate(el, { scale: 1 }, { duration: 0.2, easing: springOpt });
+        });
+        el.addEventListener('mousedown', () => {
+          animate(el, { scale: 0.96 }, { duration: 0.1 });
+        });
+        el.addEventListener('mouseup', () => {
+          animate(el, { scale: 1.03 }, { duration: 0.15, easing: springOpt });
+        });
       });
-      el.addEventListener('mouseleave', () => {
-        animate(el, { scale: 1 }, { duration: 0.2, easing: springOpt });
-      });
-      el.addEventListener('mousedown', () => {
-        animate(el, { scale: 0.96 }, { duration: 0.1 });
-      });
-      el.addEventListener('mouseup', () => {
-        animate(el, { scale: 1.03 }, { duration: 0.15, easing: springOpt });
-      });
-    });
+    } catch (err) {
+      console.warn('Motion micro-interactions skipped:', err);
+    }
   }
 
-  initLenisAndGsap();
-  initMotionMicroInteractions();
-  initDiscordAuth();
-  loadSiteData().then(() => {
-    runScrollReveals();
+  async function bootstrapPortal() {
+    try {
+      initDiscordAuth();
+    } catch (err) {
+      console.warn('Discord auth init error:', err);
+    }
+
+    // Prioritas utama: muat & render data dinamis + status server tanpa bergantung pada library animasi
+    await loadSiteData();
     fetchServerStatus();
     setInterval(fetchServerStatus, 30000);
-  });
+
+    // Jalankan animasi secara terpisah agar tidak pernah memblokir render data
+    initLenisAndGsap();
+    initMotionMicroInteractions();
+    runScrollReveals();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootstrapPortal);
+  } else {
+    bootstrapPortal();
+  }
 })();
