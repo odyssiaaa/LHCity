@@ -283,7 +283,7 @@
       ring.className = 'hidden';
       label.textContent = `${srv.ip || '95.135.92.147'}:${srv.port || 5032}`;
       label.className = 'font-semibold text-amber-300 uppercase tracking-wider';
-      playersEl.textContent = 'Query Serverless Aktif di Vercel';
+      playersEl.textContent = 'Query Edge Aktif di Cloudflare';
       if (pingEl) pingEl.textContent = `UDP :${srv.port || 5032}`;
     }
   }

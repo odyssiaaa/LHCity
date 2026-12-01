@@ -1,0 +1,117 @@
+/**
+ * LogHorizon City — Cloudflare Edge Web Crypto Auth & UTF-8 Base64 Helper
+ */
+
+const encoder = new TextEncoder();
+const decoder = new TextDecoder();
+
+export function getAdminAccounts(env = {}) {
+  const accounts = [
+    { username: 'odyssia', password: 'farrelap' },
+    { username: 'baskak', password: 'abbas1001' },
+    { username: 'Allegrio', password: 'panteknasklenglacur123' },
+  ];
+
+  if (env.ADMIN_USERNAME && env.ADMIN_PASSWORD) {
+    const existing = accounts.find((a) => a.username === env.ADMIN_USERNAME);
+    if (existing) {
+      existing.password = env.ADMIN_PASSWORD;
+    } else {
+      accounts.push({
+        username: env.ADMIN_USERNAME,
+        password: env.ADMIN_PASSWORD,
+      });
+    }
+  }
+
+  return accounts;
+}
+
+function toBase64Url(bytes) {
+  let binary = '';
+  const arr = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes);
+  for (let i = 0; i < arr.length; i += 1) {
+    binary += String.fromCharCode(arr[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function fromBase64Url(b64url) {
+  const b64 = b64url.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64url.length + 3) % 4);
+  const binary = atob(b64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+export function utf8ToBase64(str) {
+  const bytes = encoder.encode(str);
+  let binary = '';
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
+async function getHmacKey(env = {}) {
+  const secret = env.ADMIN_SESSION_SECRET || 'loghorizon-city-multi-admin-secret-key';
+  return crypto.subtle.importKey(
+    'raw',
+    encoder.encode(secret),
+    { name: 'HMAC', hash: 'SHA-256' },
+    false,
+    ['sign', 'verify']
+  );
+}
+
+export async function signToken(payload, env = {}) {
+  const key = await getHmacKey(env);
+  const encodedPayload = toBase64Url(encoder.encode(JSON.stringify(payload)));
+  const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(encodedPayload));
+  return `${encodedPayload}.${toBase64Url(signature)}`;
+}
+
+export async function verifyToken(token, env = {}) {
+  if (!token || typeof token !== 'string' || !token.includes('.')) {
+    return null;
+  }
+
+  const [encodedPayload, encodedSig] = token.split('.');
+  if (!encodedPayload || !encodedSig) return null;
+
+  try {
+    const key = await getHmacKey(env);
+    const sigBytes = fromBase64Url(encodedSig);
+    const isValid = await crypto.subtle.verify(
+      'HMAC',
+      key,
+      sigBytes,
+      encoder.encode(encodedPayload)
+    );
+    if (!isValid) return null;
+
+    const payload = JSON.parse(decoder.decode(fromBase64Url(encodedPayload)));
+    if (!payload || !payload.username || !payload.exp || Date.now() > payload.exp) {
+      return null;
+    }
+
+    const validAccounts = getAdminAccounts(env);
+    const isAllowed = validAccounts.some((acc) => acc.username === payload.username);
+    return isAllowed ? payload.username : null;
+  } catch {
+    return null;
+  }
+}
+
+export function jsonResponse(data, status = 200, extraHeaders = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      ...extraHeaders,
+    },
+  });
+}
