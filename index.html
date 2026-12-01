@@ -429,6 +429,10 @@
           <input
             id="catalog-search"
             type="search"
+            autocomplete="off"
+            autocorrect="off"
+            autocapitalize="off"
+            spellcheck="false"
             placeholder="Cari nama kendaraan..."
             class="w-full lg:w-72 px-4 py-2.5 rounded-xl bg-[#111114] border border-white/10 focus:border-indigo-500 focus:outline-none text-sm text-white placeholder-zinc-500"
           />
@@ -686,12 +690,16 @@
         <button type="button" class="ai-quick-btn px-2.5 py-1 rounded-full bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/30 text-[11px] text-indigo-200 cursor-pointer" data-prompt="Daftar harga mobil donasi?">Daftar harga mobil donasi?</button>
       </div>
 
-      <form id="ai-chat-form" class="p-3 border-t border-white/10 flex items-center gap-2 bg-[#09090b]/80">
+      <form id="ai-chat-form" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" class="p-3 border-t border-white/10 flex items-center gap-2 bg-[#09090b]/80">
         <input
           id="ai-chat-input"
           type="text"
           maxlength="500"
           required
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="off"
+          spellcheck="false"
           placeholder="Tanya seputar kota (maks. 500 karakter)..."
           class="flex-1 px-3 py-2 rounded-xl bg-[#111114] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white placeholder-zinc-500"
         />
