@@ -198,8 +198,17 @@
     <!-- ===================================================================
          HERO SECTION (FOKUS & BERSIH)
          =================================================================== -->
-    <section id="beranda" class="pt-14 pb-20 md:pt-20 md:pb-24 px-4 sm:px-6 lg:px-8">
-      <div class="max-w-4xl mx-auto text-center">
+    <section id="beranda" class="relative overflow-hidden pt-14 pb-20 md:pt-20 md:pb-24 px-4 sm:px-6 lg:px-8">
+      <!-- Optional Hero Background Video -->
+      <video
+        id="hero-bg-video"
+        autoplay
+        muted
+        loop
+        playsinline
+        class="hidden absolute inset-0 w-full h-full object-cover opacity-30 pointer-events-none -z-10"
+      ></video>
+      <div class="max-w-4xl mx-auto text-center relative z-10">
         <div class="flex justify-center mb-6">
           <img
             src="./assets/logo.png"

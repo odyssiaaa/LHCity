@@ -3,7 +3,9 @@
     "name": "LogHorizon City",
     "ip": "95.135.92.147",
     "port": 5032,
-    "discordUrl": "https://discord.gg/GHypKuzwf"
+    "discordUrl": "https://discord.gg/GHypKuzwf",
+    "heroVideoActive": false,
+    "heroVideoUrl": ""
   },
   "announcement": {
     "active": true,

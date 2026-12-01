@@ -215,6 +215,9 @@
     document.getElementById('srv-ip').value = cmsData.server?.ip || '';
     document.getElementById('srv-port').value = cmsData.server?.port || 5032;
     document.getElementById('srv-discord').value = cmsData.server?.discordUrl || '';
+    document.getElementById('srv-video-active').checked = Boolean(cmsData.server?.heroVideoActive);
+    document.getElementById('srv-video-url').value = cmsData.server?.heroVideoUrl || '';
+    updateAdminVideoPreview(cmsData.server?.heroVideoUrl || '');
     document.getElementById('ann-active').checked = cmsData.announcement?.active !== false;
     document.getElementById('ann-text').value = cmsData.announcement?.text || '';
     document.getElementById('ann-link').value = cmsData.announcement?.link || '#cara-main';
@@ -674,7 +677,100 @@
     const session = getSession();
     if (!session || !session.token) {
       clearSession();
-      enterDashboard();
+      // =========================================================================
+  // UPLOAD VIDEO BACKGROUND HERO KE GITHUB (/api/upload-video)
+  // =========================================================================
+  function updateAdminVideoPreview(url) {
+    const videoEl = document.getElementById('admin-video-preview');
+    const emptyEl = document.getElementById('admin-video-empty');
+    if (!videoEl || !emptyEl) return;
+
+    if (url && url.trim()) {
+      videoEl.src = url.trim();
+      videoEl.classList.remove('hidden');
+      emptyEl.classList.add('hidden');
+    } else {
+      videoEl.removeAttribute('src');
+      videoEl.classList.add('hidden');
+      emptyEl.classList.remove('hidden');
+    }
+  }
+
+  const videoUrlInput = document.getElementById('srv-video-url');
+  if (videoUrlInput) {
+    videoUrlInput.addEventListener('input', (e) => updateAdminVideoPreview(e.target.value));
+  }
+
+  const uploadVideoBtn = document.getElementById('upload-video-btn');
+  if (uploadVideoBtn) {
+    uploadVideoBtn.addEventListener('click', async () => {
+      const fileInput = document.getElementById('hero-video-file');
+      const statusEl = document.getElementById('upload-video-status');
+      const barWrap = document.getElementById('upload-video-bar-wrap');
+      const bar = document.getElementById('upload-video-bar');
+      const session = getSession();
+
+      if (!session || !session.token) {
+        clearSession();
+        enterDashboard();
+        return;
+      }
+
+      const file = fileInput && fileInput.files && fileInput.files[0];
+      if (!file) {
+        showToast('Pilih file video .mp4 atau .webm terlebih dahulu.');
+        return;
+      }
+
+      if (file.size > 20 * 1024 * 1024) {
+        statusEl.textContent = '❌ Ukuran file melebihi batas maksimal 20 MB.';
+        statusEl.classList.remove('hidden');
+        return;
+      }
+
+      uploadVideoBtn.disabled = true;
+      uploadVideoBtn.textContent = 'Mengunggah...';
+      statusEl.textContent = `Mengunggah ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB) ke GitHub...`;
+      statusEl.classList.remove('hidden');
+      barWrap.classList.remove('hidden');
+      bar.style.width = '55%';
+
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('token', session.token);
+
+        const res = await fetch('/api/upload-video', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${session.token}` },
+          body: formData,
+        });
+
+        const result = await res.json();
+        if (!res.ok || !result.success) {
+          throw new Error(result.message || 'Gagal mengunggah video.');
+        }
+
+        bar.style.width = '100%';
+        statusEl.textContent = '✅ Video berhasil diunggah! Menyimpan konfigurasi site-data.json...';
+        document.getElementById('srv-video-url').value = result.videoUrl;
+        document.getElementById('srv-video-active').checked = true;
+        updateAdminVideoPreview(result.videoUrl);
+
+        await saveAndPublishCms(true);
+        statusEl.textContent = `✅ Video aktif & dipublish: ${result.videoUrl}`;
+      } catch (err) {
+        bar.style.width = '0%';
+        statusEl.textContent = `❌ ${err.message}`;
+        showToast('Gagal mengunggah video.');
+      } finally {
+        uploadVideoBtn.disabled = false;
+        uploadVideoBtn.textContent = 'Upload Video ke Server';
+      }
+    });
+  }
+
+  enterDashboard();
       return false;
     }
 
@@ -684,6 +780,8 @@
         ip: document.getElementById('srv-ip').value.trim() || '95.135.92.147',
         port: Number(document.getElementById('srv-port').value) || 5032,
         discordUrl: document.getElementById('srv-discord').value.trim() || 'https://discord.gg/GHypKuzwf',
+        heroVideoActive: Boolean(document.getElementById('srv-video-active').checked),
+        heroVideoUrl: document.getElementById('srv-video-url').value.trim(),
       };
       cmsData.announcement = {
         active: Boolean(document.getElementById('ann-active').checked),
@@ -722,7 +820,100 @@
       const result = await res.json();
       if (res.status === 401) {
         clearSession();
+        // =========================================================================
+  // UPLOAD VIDEO BACKGROUND HERO KE GITHUB (/api/upload-video)
+  // =========================================================================
+  function updateAdminVideoPreview(url) {
+    const videoEl = document.getElementById('admin-video-preview');
+    const emptyEl = document.getElementById('admin-video-empty');
+    if (!videoEl || !emptyEl) return;
+
+    if (url && url.trim()) {
+      videoEl.src = url.trim();
+      videoEl.classList.remove('hidden');
+      emptyEl.classList.add('hidden');
+    } else {
+      videoEl.removeAttribute('src');
+      videoEl.classList.add('hidden');
+      emptyEl.classList.remove('hidden');
+    }
+  }
+
+  const videoUrlInput = document.getElementById('srv-video-url');
+  if (videoUrlInput) {
+    videoUrlInput.addEventListener('input', (e) => updateAdminVideoPreview(e.target.value));
+  }
+
+  const uploadVideoBtn = document.getElementById('upload-video-btn');
+  if (uploadVideoBtn) {
+    uploadVideoBtn.addEventListener('click', async () => {
+      const fileInput = document.getElementById('hero-video-file');
+      const statusEl = document.getElementById('upload-video-status');
+      const barWrap = document.getElementById('upload-video-bar-wrap');
+      const bar = document.getElementById('upload-video-bar');
+      const session = getSession();
+
+      if (!session || !session.token) {
+        clearSession();
         enterDashboard();
+        return;
+      }
+
+      const file = fileInput && fileInput.files && fileInput.files[0];
+      if (!file) {
+        showToast('Pilih file video .mp4 atau .webm terlebih dahulu.');
+        return;
+      }
+
+      if (file.size > 20 * 1024 * 1024) {
+        statusEl.textContent = '❌ Ukuran file melebihi batas maksimal 20 MB.';
+        statusEl.classList.remove('hidden');
+        return;
+      }
+
+      uploadVideoBtn.disabled = true;
+      uploadVideoBtn.textContent = 'Mengunggah...';
+      statusEl.textContent = `Mengunggah ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB) ke GitHub...`;
+      statusEl.classList.remove('hidden');
+      barWrap.classList.remove('hidden');
+      bar.style.width = '55%';
+
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('token', session.token);
+
+        const res = await fetch('/api/upload-video', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${session.token}` },
+          body: formData,
+        });
+
+        const result = await res.json();
+        if (!res.ok || !result.success) {
+          throw new Error(result.message || 'Gagal mengunggah video.');
+        }
+
+        bar.style.width = '100%';
+        statusEl.textContent = '✅ Video berhasil diunggah! Menyimpan konfigurasi site-data.json...';
+        document.getElementById('srv-video-url').value = result.videoUrl;
+        document.getElementById('srv-video-active').checked = true;
+        updateAdminVideoPreview(result.videoUrl);
+
+        await saveAndPublishCms(true);
+        statusEl.textContent = `✅ Video aktif & dipublish: ${result.videoUrl}`;
+      } catch (err) {
+        bar.style.width = '0%';
+        statusEl.textContent = `❌ ${err.message}`;
+        showToast('Gagal mengunggah video.');
+      } finally {
+        uploadVideoBtn.disabled = false;
+        uploadVideoBtn.textContent = 'Upload Video ke Server';
+      }
+    });
+  }
+
+  enterDashboard();
         throw new Error(result.message || 'Sesi berakhir. Silakan login ulang.');
       }
 
@@ -809,6 +1000,99 @@
       } finally {
         aiSubmit.disabled = false;
         aiSubmit.textContent = '✨ Jalankan Perintah AI & Publish';
+      }
+    });
+  }
+
+  // =========================================================================
+  // UPLOAD VIDEO BACKGROUND HERO KE GITHUB (/api/upload-video)
+  // =========================================================================
+  function updateAdminVideoPreview(url) {
+    const videoEl = document.getElementById('admin-video-preview');
+    const emptyEl = document.getElementById('admin-video-empty');
+    if (!videoEl || !emptyEl) return;
+
+    if (url && url.trim()) {
+      videoEl.src = url.trim();
+      videoEl.classList.remove('hidden');
+      emptyEl.classList.add('hidden');
+    } else {
+      videoEl.removeAttribute('src');
+      videoEl.classList.add('hidden');
+      emptyEl.classList.remove('hidden');
+    }
+  }
+
+  const videoUrlInput = document.getElementById('srv-video-url');
+  if (videoUrlInput) {
+    videoUrlInput.addEventListener('input', (e) => updateAdminVideoPreview(e.target.value));
+  }
+
+  const uploadVideoBtn = document.getElementById('upload-video-btn');
+  if (uploadVideoBtn) {
+    uploadVideoBtn.addEventListener('click', async () => {
+      const fileInput = document.getElementById('hero-video-file');
+      const statusEl = document.getElementById('upload-video-status');
+      const barWrap = document.getElementById('upload-video-bar-wrap');
+      const bar = document.getElementById('upload-video-bar');
+      const session = getSession();
+
+      if (!session || !session.token) {
+        clearSession();
+        enterDashboard();
+        return;
+      }
+
+      const file = fileInput && fileInput.files && fileInput.files[0];
+      if (!file) {
+        showToast('Pilih file video .mp4 atau .webm terlebih dahulu.');
+        return;
+      }
+
+      if (file.size > 20 * 1024 * 1024) {
+        statusEl.textContent = '❌ Ukuran file melebihi batas maksimal 20 MB.';
+        statusEl.classList.remove('hidden');
+        return;
+      }
+
+      uploadVideoBtn.disabled = true;
+      uploadVideoBtn.textContent = 'Mengunggah...';
+      statusEl.textContent = `Mengunggah ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB) ke GitHub...`;
+      statusEl.classList.remove('hidden');
+      barWrap.classList.remove('hidden');
+      bar.style.width = '55%';
+
+      try {
+        const formData = new FormData();
+        formData.append('file', file);
+        formData.append('token', session.token);
+
+        const res = await fetch('/api/upload-video', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${session.token}` },
+          body: formData,
+        });
+
+        const result = await res.json();
+        if (!res.ok || !result.success) {
+          throw new Error(result.message || 'Gagal mengunggah video.');
+        }
+
+        bar.style.width = '100%';
+        statusEl.textContent = '✅ Video berhasil diunggah! Menyimpan konfigurasi site-data.json...';
+        document.getElementById('srv-video-url').value = result.videoUrl;
+        document.getElementById('srv-video-active').checked = true;
+        updateAdminVideoPreview(result.videoUrl);
+
+        await saveAndPublishCms(true);
+        statusEl.textContent = `✅ Video aktif & dipublish: ${result.videoUrl}`;
+      } catch (err) {
+        bar.style.width = '0%';
+        statusEl.textContent = `❌ ${err.message}`;
+        showToast('Gagal mengunggah video.');
+      } finally {
+        uploadVideoBtn.disabled = false;
+        uploadVideoBtn.textContent = 'Upload Video ke Server';
       }
     });
   }

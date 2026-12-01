@@ -332,6 +332,18 @@
     if (heroIpText) heroIpText.textContent = ipPort;
     if (directBtn) directBtn.setAttribute('href', `samp://${ipPort}`);
 
+    const heroVideoEl = document.getElementById('hero-bg-video');
+    if (heroVideoEl) {
+      if (srv.heroVideoActive && srv.heroVideoUrl) {
+        if (heroVideoEl.getAttribute('src') !== srv.heroVideoUrl) {
+          heroVideoEl.src = srv.heroVideoUrl;
+        }
+        heroVideoEl.classList.remove('hidden');
+      } else {
+        heroVideoEl.classList.add('hidden');
+      }
+    }
+
     document.querySelectorAll('.discord-link').forEach((el) => el.setAttribute('href', discordUrl));
   }
 
