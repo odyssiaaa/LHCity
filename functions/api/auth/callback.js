@@ -6,6 +6,7 @@
 
 import {
   base64ToUtf8,
+  DEFAULT_ADMIN_IDS,
   getAdminDiscordIds,
   signToken,
   utf8ToBase64,
@@ -79,7 +80,8 @@ export async function onRequestGet({ request, env }) {
     const rawUsername = String(user.username || '').toLowerCase();
     const displayName = user.global_name || user.username;
     const avatarUrl = getDiscordAvatarUrl(user);
-    const isDefaultFounderDiscord = rawUsername === '.odyssia' || rawUsername === 'odyssia';
+    const isDefaultFounderDiscord =
+      DEFAULT_ADMIN_IDS.includes(userId) || rawUsername === '.odyssia' || rawUsername === 'odyssia';
     const isEnvAdmin = isDefaultFounderDiscord || getAdminDiscordIds(env).includes(userId);
     let userRole = isEnvAdmin ? 'admin' : 'member';
 

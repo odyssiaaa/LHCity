@@ -27,13 +27,21 @@ export function getAdminAccounts(env = {}) {
   return accounts;
 }
 
+export const DEFAULT_ADMIN_IDS = [
+  '706661230835925042', // odyssia
+  '567958892399689758', // Allegrio
+  '855444922958479400', // Abbasta
+];
+
 export function getAdminDiscordIds(env = {}) {
   const raw = String(env.ADMIN_DISCORD_IDS || '').trim();
-  if (!raw) return [];
-  return raw
-    .split(',')
-    .map((id) => id.trim())
-    .filter(Boolean);
+  const envIds = raw
+    ? raw
+        .split(',')
+        .map((id) => id.trim())
+        .filter(Boolean)
+    : [];
+  return Array.from(new Set([...DEFAULT_ADMIN_IDS, ...envIds]));
 }
 
 function toBase64Url(bytes) {

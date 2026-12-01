@@ -431,7 +431,7 @@
       "name": "odyssia",
       "role": "Lead Developer",
       "color": "indigo",
-      "discordId": ""
+      "discordId": "706661230835925042"
     },
     {
       "division": "Admin",
@@ -439,7 +439,7 @@
       "name": "Allegrio",
       "role": "Head Admin",
       "color": "amber",
-      "discordId": ""
+      "discordId": "567958892399689758"
     },
     {
       "division": "Staff & Helper",
@@ -447,7 +447,7 @@
       "name": "Abbasta",
       "role": "Head Staff & Helper",
       "color": "emerald",
-      "discordId": ""
+      "discordId": "855444922958479400"
     }
   ],
   "staff": [
@@ -457,7 +457,7 @@
       "role": "Founder LogHorizon City",
       "name": "Allegrio",
       "color": "purple",
-      "discordId": ""
+      "discordId": "567958892399689758"
     },
     {
       "initials": "AB",
@@ -465,7 +465,7 @@
       "role": "Founder LogHorizon City",
       "name": "Abbasta",
       "color": "indigo",
-      "discordId": ""
+      "discordId": "855444922958479400"
     },
     {
       "initials": "OD",
@@ -473,7 +473,7 @@
       "role": "Founder LogHorizon City",
       "name": "odyssia",
       "color": "fuchsia",
-      "discordId": ""
+      "discordId": "706661230835925042"
     }
   ],
   "factions": [
