@@ -9,11 +9,17 @@ import {
   verifyTokenPayload,
 } from '../_auth.js';
 
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3.8-flash'];
+const GEMINI_MODELS = [
+  'gemini-2.5-flash-lite',
+  'gemini-2.5-flash',
+  'gemini-2.0-flash',
+  'gemini-3.8-flash',
+];
 
 async function callGeminiWithFallback(apiKey, payload) {
   let lastError = 'Gagal menghubungi Gemini API.';
   let lastStatus = 502;
+  let busyCount = 0;
 
   for (const model of GEMINI_MODELS) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -28,10 +34,17 @@ async function callGeminiWithFallback(apiKey, payload) {
         return { ok: true, status: res.status, data, model };
       }
       lastStatus = res.status;
+      if (res.status === 503 || res.status === 429) {
+        busyCount += 1;
+      }
       lastError = (data && data.error && data.error.message) || `HTTP ${res.status} (${model})`;
     } catch (err) {
       lastError = err.message || `Network error (${model})`;
     }
+  }
+
+  if (busyCount === GEMINI_MODELS.length) {
+    lastError = 'Asisten AI sedang melayani banyak warga saat ini, silakan kirim ulang pesanmu dalam beberapa detik.';
   }
 
   return { ok: false, status: lastStatus, error: lastError };
