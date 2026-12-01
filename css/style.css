@@ -127,16 +127,9 @@ body {
   transform: rotate(180deg);
 }
 
-/* Scroll Reveal */
+/* Scroll Reveal (GSAP-safe: visible by default so dynamic content never gets stuck at opacity: 0) */
 .reveal {
-  opacity: 0;
-  transform: translateY(22px);
-  transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.reveal.visible {
   opacity: 1;
-  transform: translateY(0);
 }
 
 /* Modal Backdrop & Panel */

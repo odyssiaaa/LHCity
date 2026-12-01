@@ -56,52 +56,52 @@
 
   <!-- Ambient Background Glows -->
   <div class="fixed inset-0 pointer-events-none -z-10 overflow-hidden bg-cyber-grid">
-    <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[820px] h-[520px] rounded-full bg-purple-700/20 blur-[140px]"></div>
-    <div class="absolute top-[42%] -left-32 w-[460px] h-[460px] rounded-full bg-indigo-700/15 blur-[130px]"></div>
-    <div class="absolute bottom-0 right-0 w-[520px] h-[420px] rounded-full bg-fuchsia-700/10 blur-[140px]"></div>
+    <div class="ambient-glow absolute -top-40 left-1/2 -translate-x-1/2 w-[820px] h-[520px] rounded-full bg-purple-700/20 blur-[140px]"></div>
+    <div class="ambient-glow absolute top-[42%] -left-32 w-[460px] h-[460px] rounded-full bg-indigo-700/15 blur-[130px]"></div>
+    <div class="ambient-glow absolute bottom-0 right-0 w-[520px] h-[420px] rounded-full bg-fuchsia-700/10 blur-[140px]"></div>
   </div>
 
   <!-- =====================================================================
-       1. NAVBAR FIXED
+       1. NAVBAR FIXED (SINGLE-ROW CLEAN)
        ===================================================================== -->
   <header id="navbar" class="fixed top-0 inset-x-0 z-50 transition-all duration-300">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex items-center justify-between h-20">
+      <div class="flex items-center justify-between h-20 gap-3 flex-nowrap">
         <!-- Brand Logo -->
-        <a href="#beranda" class="flex items-center gap-3 group">
+        <a href="#beranda" class="flex items-center gap-2.5 group shrink-0 whitespace-nowrap">
           <img
             src="./assets/logo.png"
             onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
             alt="Logo LogHorizon City"
-            class="h-11 w-11 object-contain rounded-lg transition-transform duration-300 group-hover:scale-105"
+            class="h-10 w-10 object-contain rounded-lg transition-transform duration-300 group-hover:scale-105 shrink-0"
           />
-          <div class="flex flex-col leading-none">
-            <span id="nav-server-name" class="font-display text-xl font-bold tracking-wider text-white uppercase">LOGHORIZON CITY</span>
-            <span class="text-[11px] font-semibold tracking-[0.2em] text-purple-400 uppercase">SA-MP Cross-Platform</span>
+          <div class="flex flex-col leading-none whitespace-nowrap">
+            <span id="nav-server-name" class="font-display text-lg xl:text-xl font-bold tracking-wider text-white uppercase">LOGHORIZON CITY</span>
+            <span class="text-[10px] font-semibold tracking-[0.18em] text-purple-400 uppercase">SA-MP Cross-Platform</span>
           </div>
         </a>
 
         <!-- Desktop Menu -->
-        <nav class="hidden lg:flex items-center gap-6 text-sm font-medium text-gray-300">
-          <a href="#beranda" class="nav-link hover:text-purple-400 transition-colors">Beranda</a>
-          <a href="#cara-main" class="nav-link hover:text-purple-400 transition-colors">Cara Main</a>
-          <a href="#spesifikasi" class="nav-link hover:text-purple-400 transition-colors">Spesifikasi</a>
-          <a href="#peraturan" class="nav-link hover:text-purple-400 transition-colors">Peraturan</a>
-          <a href="#donasi" class="nav-link hover:text-purple-400 transition-colors">Katalog Donasi</a>
-          <a href="#karir" class="nav-link hover:text-purple-400 transition-colors">Karir &amp; Faction</a>
-          <a href="#faq" class="nav-link hover:text-purple-400 transition-colors">FAQ</a>
-          <a href="#tim" class="nav-link hover:text-purple-400 transition-colors">Tim Kami</a>
+        <nav class="hidden lg:flex items-center gap-4 xl:gap-6 text-xs xl:text-sm font-medium text-gray-300 whitespace-nowrap">
+          <a href="#beranda" class="nav-link whitespace-nowrap hover:text-purple-400 transition-colors">Beranda</a>
+          <a href="#cara-main" class="nav-link whitespace-nowrap hover:text-purple-400 transition-colors">Cara Main</a>
+          <a href="#spesifikasi" class="nav-link whitespace-nowrap hover:text-purple-400 transition-colors">Spesifikasi</a>
+          <a href="#peraturan" class="nav-link whitespace-nowrap hover:text-purple-400 transition-colors">Peraturan</a>
+          <a href="#donasi" class="nav-link whitespace-nowrap hover:text-purple-400 transition-colors">Katalog Donasi</a>
+          <a href="#karir" class="nav-link whitespace-nowrap hover:text-purple-400 transition-colors">Karir &amp; Faction</a>
+          <a href="#faq" class="nav-link whitespace-nowrap hover:text-purple-400 transition-colors">FAQ</a>
+          <a href="#tim" class="nav-link whitespace-nowrap hover:text-purple-400 transition-colors">Tim Kami</a>
         </nav>
 
         <!-- Discord CTA, Optional OAuth2 Login & Mobile Toggle -->
-        <div class="flex items-center gap-2.5">
+        <div class="flex items-center gap-2 shrink-0 whitespace-nowrap">
           <!-- Optional Login Discord Button (Shown when logged out) -->
           <a
             id="discord-login-btn"
             href="/api/auth/discord"
-            class="hidden sm:inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl glass-card hover:bg-indigo-600/20 border-indigo-500/30 text-indigo-200 hover:text-white text-xs sm:text-sm font-semibold transition-all duration-200"
+            class="hidden sm:inline-flex items-center gap-1.5 px-3 py-2 rounded-xl glass-card hover:bg-indigo-600/20 border-indigo-500/30 text-indigo-200 hover:text-white text-xs font-semibold transition-all duration-200 whitespace-nowrap"
           >
-            <svg class="w-4 h-4 fill-current text-indigo-300" viewBox="0 0 24 24" aria-hidden="true">
+            <svg class="w-3.5 h-3.5 fill-current text-indigo-300 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
               <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028z"/>
             </svg>
             <span>Login Discord</span>
@@ -112,11 +112,11 @@
             <button
               id="discord-profile-btn"
               type="button"
-              class="inline-flex items-center gap-2.5 pl-2 pr-3 py-1.5 rounded-xl glass-card hover:border-purple-500/50 text-xs sm:text-sm font-semibold text-white cursor-pointer"
+              class="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1.5 rounded-xl glass-card hover:border-purple-500/50 text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
             >
-              <img id="discord-nav-avatar" src="./assets/logo-fallback.svg" alt="PP Discord" class="w-7 h-7 rounded-full object-cover border border-purple-400/50" />
-              <span id="discord-nav-name" class="max-w-[110px] truncate">User</span>
-              <svg class="w-3.5 h-3.5 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+              <img id="discord-nav-avatar" src="./assets/logo-fallback.svg" alt="PP Discord" class="w-7 h-7 rounded-full object-cover border border-purple-400/50 shrink-0" />
+              <span id="discord-nav-name" class="max-w-[96px] truncate">User</span>
+              <svg class="w-3.5 h-3.5 text-gray-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
             </button>
             <div id="discord-nav-dropdown" class="hidden absolute right-0 mt-2 w-48 rounded-xl glass-card border border-white/15 p-1.5 shadow-2xl z-50">
               <a
@@ -142,7 +142,7 @@
             href="https://discord.gg/GHypKuzwf"
             target="_blank"
             rel="noopener noreferrer"
-            class="discord-link hidden md:inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-sm font-semibold shadow-lg shadow-purple-700/30 transition-all duration-200 hover:-translate-y-0.5"
+            class="discord-link hidden md:inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-xs font-semibold shadow-lg shadow-indigo-700/30 transition-all duration-200 hover:-translate-y-0.5 whitespace-nowrap motion-btn"
           >
             Gabung Discord
           </a>
@@ -209,20 +209,20 @@
     <!-- ===================================================================
          1. HERO SECTION
          =================================================================== -->
-    <section id="beranda" class="relative pt-12 pb-16 md:pt-18 md:pb-24 px-4 sm:px-6 lg:px-8">
+    <section id="beranda" class="relative pt-28 pb-20 px-4 sm:px-6 lg:px-8">
       <div class="max-w-5xl mx-auto text-center">
         <!-- Main Server Logo -->
-        <div class="flex justify-center mb-6">
+        <div class="hero-anim flex justify-center mb-6">
           <img
             src="./assets/logo.png"
             onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
             alt="LogHorizon City Emblem"
-            class="w-40 h-40 sm:w-48 sm:h-48 object-contain hero-logo-float"
+            class="w-36 h-36 sm:w-44 sm:h-44 object-contain hero-logo-float"
           />
         </div>
 
         <!-- Live Server Status Badge -->
-        <div class="inline-flex items-center gap-3 px-4 py-2 rounded-full glass-card mb-6 text-xs sm:text-sm">
+        <div class="hero-anim inline-flex items-center gap-3 px-4 py-2 rounded-full glass-card mb-6 text-xs sm:text-sm">
           <span class="relative flex h-3 w-3">
             <span id="status-ping-ring" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
             <span id="status-dot" class="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
@@ -235,23 +235,23 @@
         </div>
 
         <!-- Headline -->
-        <h1 id="hero-server-name" class="font-display text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-gradient-purple mb-5 uppercase">
-          LOGHORIZON CITY
+        <h1 id="hero-server-name" class="hero-anim font-display text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight text-gradient-purple mb-4 uppercase">
+          BANGUN KISAHMU DI KOTA
         </h1>
-        <p class="max-w-2xl mx-auto text-sm sm:text-lg text-gray-300 leading-relaxed mb-8">
-          Pengalaman <span class="text-purple-300 font-semibold">GTA San Andreas Multiplayer Roleplay</span> generasi baru dengan fitur ekonomi dinamis, Voice Chat terintegrasi, dan dukungan penuh <span class="text-white font-semibold">Cross-Platform PC &amp; Android</span>.
+        <p class="hero-anim max-w-2xl mx-auto text-sm sm:text-lg text-gray-300 leading-relaxed mb-8">
+          Pengalaman <span class="text-purple-300 font-semibold">GTA San Andreas Multiplayer Roleplay</span> generasi baru dengan ekonomi dinamis, Voice Chat terintegrasi, dan dukungan penuh <span class="text-white font-semibold">Cross-Platform PC &amp; Android</span>.
         </p>
 
         <!-- Server IP & Action Buttons -->
-        <div class="flex flex-col sm:flex-row items-center justify-center gap-4 mb-10">
+        <div class="hero-anim flex flex-col sm:flex-row items-center justify-center gap-4 mb-10">
           <!-- Copy IP Button -->
           <button
             id="copy-ip-btn"
             type="button"
             data-ip="95.135.92.147:5032"
-            class="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-3 px-6 py-3.5 rounded-xl glass-card hover:bg-purple-600/20 text-white text-sm sm:text-base font-semibold transition-all duration-200 group cursor-pointer"
+            class="motion-btn w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-3 px-6 py-3.5 rounded-xl glass-card hover:bg-purple-600/20 text-white text-sm sm:text-base font-semibold transition-all duration-200 group cursor-pointer whitespace-nowrap"
           >
-            <svg class="w-5 h-5 text-purple-400 group-hover:scale-110 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="w-5 h-5 text-purple-400 group-hover:scale-110 transition-transform shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/>
             </svg>
             <span>Salin IP: <code id="hero-ip-text" class="font-mono text-purple-300">95.135.92.147:5032</code></span>
@@ -261,18 +261,18 @@
           <a
             id="direct-connect-btn"
             href="samp://95.135.92.147:5032"
-            class="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white text-sm sm:text-base font-bold shadow-xl shadow-purple-700/30 transition-all duration-200 hover:-translate-y-0.5"
+            class="motion-btn w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2.5 px-7 py-3.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-sm sm:text-base font-bold shadow-xl shadow-indigo-700/30 transition-all duration-200 whitespace-nowrap"
           >
-            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
             </svg>
-            Direct Connect
+            <span>Direct Connect</span>
           </a>
         </div>
 
         <!-- Quick Highlights -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl mx-auto text-left">
+        <div class="hero-anim grid grid-cols-2 sm:grid-cols-4 gap-3 max-w-3xl mx-auto text-left">
           <div class="glass-card rounded-xl p-4">
             <div class="text-xs text-purple-400 font-semibold uppercase">Platform</div>
             <div class="text-sm sm:text-base font-bold text-white mt-0.5">PC &amp; Android</div>
@@ -296,7 +296,7 @@
     <!-- ===================================================================
          2. PANDUAN CEPAT (QUICK START 5 LANGKAH)
          =================================================================== -->
-    <section id="cara-main" class="py-16 md:py-24 px-4 sm:px-6 lg:px-8">
+    <section id="cara-main" class="py-20 md:py-28 px-4 sm:px-6 lg:px-8">
       <div class="max-w-7xl mx-auto">
         <div class="text-center mb-14 reveal">
           <span class="text-xs font-bold tracking-[0.25em] text-purple-400 uppercase">Panduan Cepat</span>
@@ -421,7 +421,7 @@
     <!-- ===================================================================
          3. SPESIFIKASI PERANGKAT (PC & ANDROID)
          =================================================================== -->
-    <section id="spesifikasi" class="py-16 md:py-24 px-4 sm:px-6 lg:px-8 bg-black/25">
+    <section id="spesifikasi" class="py-20 md:py-28 px-4 sm:px-6 lg:px-8 bg-black/25">
       <div class="max-w-5xl mx-auto">
         <div class="text-center mb-14 reveal">
           <span class="text-xs font-bold tracking-[0.25em] text-purple-400 uppercase">Kompatibilitas</span>
@@ -500,7 +500,7 @@
     <!-- ===================================================================
          4. PERATURAN SERVER INTERAKTIF (TABBED UI)
          =================================================================== -->
-    <section id="peraturan" class="py-16 md:py-24 px-4 sm:px-6 lg:px-8">
+    <section id="peraturan" class="py-20 md:py-28 px-4 sm:px-6 lg:px-8">
       <div class="max-w-5xl mx-auto">
         <div class="text-center mb-10 reveal">
           <span class="text-xs font-bold tracking-[0.25em] text-purple-400 uppercase">Regulasi Warga</span>
@@ -535,7 +535,7 @@
     <!-- ===================================================================
          5. KATALOG DONASI KENDARAAN (PREVIEW FOTO, SLOT & ORDER VIA DISCORD)
          =================================================================== -->
-    <section id="donasi" class="py-16 md:py-24 px-4 sm:px-6 lg:px-8 bg-black/25">
+    <section id="donasi" class="py-20 md:py-28 px-4 sm:px-6 lg:px-8 bg-black/25">
       <div class="max-w-7xl mx-auto">
         <div class="text-center mb-10 reveal">
           <span class="text-xs font-bold tracking-[0.25em] text-purple-400 uppercase">Showroom Eksklusif</span>
@@ -650,7 +650,7 @@
     <!-- ===================================================================
          5A. KARIR INSTANSI & FACTION KOTA (7 LEGAL FACTIONS + BADSIDE IMPORT)
          =================================================================== -->
-    <section id="karir" class="py-16 md:py-24 px-4 sm:px-6 lg:px-8">
+    <section id="karir" class="py-20 md:py-28 px-4 sm:px-6 lg:px-8">
       <div class="max-w-7xl mx-auto">
         <div class="text-center mb-12 reveal">
           <span class="inline-block px-3.5 py-1 rounded-full text-xs font-bold tracking-[0.2em] text-emerald-300 bg-emerald-500/15 border border-emerald-500/30 uppercase mb-3">
@@ -677,7 +677,7 @@
     <!-- ===================================================================
          5B. GALERI SHOWCASE KOTA (SUASANA LOGHORIZON CITY)
          =================================================================== -->
-    <section id="galeri" class="py-16 md:py-24 px-4 sm:px-6 lg:px-8">
+    <section id="galeri" class="py-20 md:py-28 px-4 sm:px-6 lg:px-8">
       <div class="max-w-7xl mx-auto">
         <div class="text-center mb-12 reveal">
           <span class="text-xs font-bold tracking-[0.25em] text-purple-400 uppercase">City Showcase</span>
@@ -696,7 +696,7 @@
     <!-- ===================================================================
          6. FAQ ACCORDION & JAJARAN STAFF
          =================================================================== -->
-    <section id="faq" class="py-16 md:py-24 px-4 sm:px-6 lg:px-8">
+    <section id="faq" class="py-20 md:py-28 px-4 sm:px-6 lg:px-8">
       <div class="max-w-4xl mx-auto">
         <div class="text-center mb-12 reveal">
           <span class="text-xs font-bold tracking-[0.25em] text-purple-400 uppercase">Bantuan Teknis</span>
@@ -713,7 +713,7 @@
     </section>
 
     <!-- Jajaran Staff -->
-    <section id="tim" class="py-16 md:py-24 px-4 sm:px-6 lg:px-8 bg-black/25">
+    <section id="tim" class="py-20 md:py-28 px-4 sm:px-6 lg:px-8 bg-black/25">
       <div class="max-w-7xl mx-auto">
         <div class="text-center mb-14 reveal">
           <span class="text-xs font-bold tracking-[0.25em] text-purple-400 uppercase">Struktur Manajemen</span>
@@ -890,6 +890,12 @@
     <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
     <span id="toast-message" class="text-sm font-medium text-white">IP Server berhasil disalin!</span>
   </div>
+
+  <!-- Smooth Scroll, GSAP ScrollTrigger & Motion One CDNs -->
+  <script src="https://unpkg.com/lenis@1.1.18/dist/lenis.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/motion@11.11.13/dist/motion.min.js"></script>
 
   <!-- Main Script -->
   <script src="./js/app.js"></script>
