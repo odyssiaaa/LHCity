@@ -9,10 +9,11 @@ import {
   verifyTokenPayload,
 } from '../_auth.js';
 
-const GEMINI_MODELS = ['gemini-3.8-flash', 'gemini-4-hydrogen'];
+const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-3.8-flash'];
 
 async function callGeminiWithFallback(apiKey, payload) {
   let lastError = 'Gagal menghubungi Gemini API.';
+  let lastStatus = 502;
 
   for (const model of GEMINI_MODELS) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -26,13 +27,14 @@ async function callGeminiWithFallback(apiKey, payload) {
       if (res.ok) {
         return { ok: true, status: res.status, data, model };
       }
+      lastStatus = res.status;
       lastError = (data && data.error && data.error.message) || `HTTP ${res.status} (${model})`;
     } catch (err) {
       lastError = err.message || `Network error (${model})`;
     }
   }
 
-  return { ok: false, status: 502, message: lastError };
+  return { ok: false, status: lastStatus, error: lastError };
 }
 
 async function loadSiteDataFallback(request, env) {
@@ -108,10 +110,12 @@ ${rulesSummary}`;
 export async function onRequestPost({ request, env }) {
   const apiKey = env.GEMINI_API_KEY;
   if (!apiKey) {
+    const errMsg = 'GEMINI_API_KEY belum dikonfigurasi di Environment Variables Cloudflare.';
     return jsonResponse(
       {
         success: false,
-        message: 'GEMINI_API_KEY belum dikonfigurasi di Cloudflare Pages Environment Variables.',
+        error: errMsg,
+        message: errMsg,
       },
       500
     );
@@ -191,14 +195,17 @@ Pastikan seluruh properti wajib (server, announcement, downloads, joinSteps, veh
       });
 
       if (!geminiResult.ok) {
-        return jsonResponse({ success: false, message: geminiResult.message }, geminiResult.status);
+        return jsonResponse(
+          { success: false, error: geminiResult.error, message: geminiResult.error },
+          geminiResult.status
+        );
       }
 
       const rawText = geminiResult.data.candidates?.[0]?.content?.parts?.[0]?.text || '';
       const parsed = JSON.parse(rawText);
 
       if (!parsed || !parsed.updatedData || typeof parsed.updatedData !== 'object' || !Array.isArray(parsed.updatedData.vehicles)) {
-        return jsonResponse({ success: false, message: 'Respons AI tidak menghasilkan struktur site-data yang valid.' }, 500);
+        return jsonResponse({ success: false, error: 'Respons AI tidak menghasilkan struktur site-data yang valid.', message: 'Respons AI tidak menghasilkan struktur site-data yang valid.' }, 500);
       }
 
       return jsonResponse({
@@ -207,7 +214,7 @@ Pastikan seluruh properti wajib (server, announcement, downloads, joinSteps, veh
         updatedData: parsed.updatedData,
       });
     } catch (err) {
-      return jsonResponse({ success: false, message: `Kesalahan AI Copilot: ${err.message}` }, 500);
+      return jsonResponse({ success: false, error: err.message, message: `Kesalahan AI Copilot: ${err.message}` }, 500);
     }
   }
 
@@ -225,7 +232,10 @@ Pastikan seluruh properti wajib (server, announcement, downloads, joinSteps, veh
     });
 
     if (!geminiResult.ok) {
-      return jsonResponse({ success: false, message: geminiResult.message }, geminiResult.status);
+      return jsonResponse(
+        { success: false, error: geminiResult.error, message: geminiResult.error },
+        geminiResult.status
+      );
     }
 
     const reply =
@@ -234,6 +244,6 @@ Pastikan seluruh properti wajib (server, announcement, downloads, joinSteps, veh
 
     return jsonResponse({ success: true, reply });
   } catch (err) {
-    return jsonResponse({ success: false, message: `Kesalahan AI: ${err.message}` }, 500);
+    return jsonResponse({ success: false, error: err.message, message: `Kesalahan AI: ${err.message}` }, 500);
   }
 }

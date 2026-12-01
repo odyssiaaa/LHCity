@@ -1013,24 +1013,52 @@
       if (!q) return;
       appendMsg(q, true);
       const loadingEl = appendMsg('Sedang mengetik...', false);
+      const sendBtn = document.getElementById('ai-chat-send');
+      if (sendBtn) sendBtn.disabled = true;
+
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 12000);
 
       try {
         const res = await fetch('/api/ai-chat', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
           body: JSON.stringify({
             message: q,
             mode: 'public',
             currentSiteData: siteData,
           }),
         });
-        const data = await res.json();
-        loadingEl.textContent =
-          (data && data.reply) || (data && data.message) || 'Maaf, AI sedang sibuk.';
-      } catch {
-        loadingEl.textContent = 'Gagal terhubung ke LogHorizon AI. Silakan coba lagi.';
+        clearTimeout(timeoutId);
+
+        let data = null;
+        try {
+          data = await res.json();
+        } catch {
+          data = null;
+        }
+
+        if (!res.ok) {
+          const errText = (data && (data.error || data.message)) || `Server error (${res.status})`;
+          loadingEl.remove();
+          appendMsg(`Maaf, gagal memproses: ${errText}`, false);
+        } else {
+          loadingEl.textContent =
+            (data && data.reply) || (data && (data.error || data.message)) || 'Maaf, AI tidak memberikan jawaban.';
+        }
+      } catch (err) {
+        clearTimeout(timeoutId);
+        loadingEl.remove();
+        const reason =
+          err && err.name === 'AbortError'
+            ? 'Waktu tunggu habis (12 detik). Silakan coba lagi.'
+            : 'Gagal terhubung ke LogHorizon AI. Periksa koneksi Anda.';
+        appendMsg(reason, false);
+      } finally {
+        if (sendBtn) sendBtn.disabled = false;
+        messagesEl.scrollTop = messagesEl.scrollHeight;
       }
-      messagesEl.scrollTop = messagesEl.scrollHeight;
     };
 
     form.addEventListener('submit', (e) => {
