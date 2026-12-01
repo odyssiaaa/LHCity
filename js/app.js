@@ -7,8 +7,10 @@
   'use strict';
 
   const VEHICLE_FALLBACK_IMG = './assets/vehicle-placeholder.svg';
-  const DISCORD_SESSION_KEY = 'lhc_discord_session';
+  const USER_SESSION_KEY = 'lh_user_session';
+  const LEGACY_DISCORD_KEY = 'lhc_discord_session';
   const ADMIN_SESSION_KEY = 'lhc_admin_session';
+  const FOUNDER_DISCORD_IDS = ['706661230835925042', '567958892399689758', '855444922958479400'];
 
   let siteData = {
     server: {
@@ -133,7 +135,7 @@
   }
 
   // =========================================================================
-  // 2. DISCORD OAUTH2 SESSION (OPSIONAL)
+  // 2. CENTRALIZED AUTH STATE (lh_user_session)
   // =========================================================================
   function parseBase64UrlJson(b64url) {
     const b64 = b64url.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((b64url.length + 3) % 4);
@@ -143,12 +145,13 @@
     return JSON.parse(new TextDecoder().decode(bytes));
   }
 
-  function initDiscordAuth() {
+  function syncAuthState() {
     if (window.location.hash && window.location.hash.startsWith('#discord_auth=')) {
       try {
         const payload = parseBase64UrlJson(window.location.hash.slice('#discord_auth='.length));
         if (payload && payload.discordUser) {
-          localStorage.setItem(DISCORD_SESSION_KEY, JSON.stringify(payload));
+          localStorage.setItem(USER_SESSION_KEY, JSON.stringify(payload));
+          localStorage.removeItem(LEGACY_DISCORD_KEY);
           if (payload.isAdmin && payload.cmsToken) {
             sessionStorage.setItem(
               ADMIN_SESSION_KEY,
@@ -174,8 +177,14 @@
       history.replaceState(null, '', window.location.pathname + (clean ? `?${clean}` : ''));
     }
 
+    // Migrasi otomatis kunci lama jika ada
+    if (!localStorage.getItem(USER_SESSION_KEY) && localStorage.getItem(LEGACY_DISCORD_KEY)) {
+      localStorage.setItem(USER_SESSION_KEY, localStorage.getItem(LEGACY_DISCORD_KEY));
+      localStorage.removeItem(LEGACY_DISCORD_KEY);
+    }
+
     try {
-      const raw = localStorage.getItem(DISCORD_SESSION_KEY);
+      const raw = localStorage.getItem(USER_SESSION_KEY);
       currentDiscordSession = raw ? JSON.parse(raw) : null;
     } catch {
       currentDiscordSession = null;
@@ -197,11 +206,10 @@
 
     if (logoutBtn) {
       logoutBtn.addEventListener('click', () => {
-        localStorage.removeItem(DISCORD_SESSION_KEY);
+        localStorage.removeItem(USER_SESSION_KEY);
+        localStorage.removeItem(LEGACY_DISCORD_KEY);
         sessionStorage.removeItem(ADMIN_SESSION_KEY);
-        currentDiscordSession = null;
-        updateAuthUI();
-        showToast('Berhasil logout dari akun Discord.');
+        window.location.reload();
       });
     }
   }
@@ -216,13 +224,17 @@
     const mobileAdmin = document.getElementById('mobile-discord-admin');
 
     const user = currentDiscordSession && currentDiscordSession.discordUser;
-    const isAdmin = Boolean(currentDiscordSession && currentDiscordSession.isAdmin);
+    const uid = user ? String(user.id) : '';
+    const isAdmin = Boolean(
+      user &&
+        (currentDiscordSession.isAdmin ||
+          user.role === 'admin' ||
+          FOUNDER_DISCORD_IDS.includes(uid))
+    );
 
     if (user) {
-      if (loginBtn) {
-        loginBtn.style.display = 'none';
-        loginBtn.classList.add('hidden', '!hidden');
-      }
+      if (loginBtn) loginBtn.remove();
+      if (mobileLogin) mobileLogin.remove();
       if (profileWrapper) {
         profileWrapper.style.display = '';
         profileWrapper.classList.remove('hidden', '!hidden');
@@ -233,35 +245,17 @@
         adminLink.style.display = isAdmin ? '' : 'none';
         adminLink.classList.toggle('hidden', !isAdmin);
       }
-      if (mobileLogin) {
-        mobileLogin.style.display = 'none';
-        mobileLogin.classList.add('hidden', '!hidden');
-      }
       if (mobileAdmin) {
         mobileAdmin.style.display = isAdmin ? '' : 'none';
         mobileAdmin.classList.toggle('hidden', !isAdmin);
       }
     } else {
-      if (loginBtn) {
-        loginBtn.style.display = '';
-        loginBtn.classList.remove('hidden', '!hidden');
-      }
       if (profileWrapper) {
         profileWrapper.style.display = 'none';
         profileWrapper.classList.add('hidden');
       }
-      if (adminLink) {
-        adminLink.style.display = 'none';
-        adminLink.classList.add('hidden');
-      }
-      if (mobileLogin) {
-        mobileLogin.style.display = '';
-        mobileLogin.classList.remove('hidden', '!hidden');
-      }
-      if (mobileAdmin) {
-        mobileAdmin.style.display = 'none';
-        mobileAdmin.classList.add('hidden');
-      }
+      if (adminLink) adminLink.classList.add('hidden');
+      if (mobileAdmin) mobileAdmin.classList.add('hidden');
     }
   }
 
@@ -270,11 +264,14 @@
     const uid = String(currentDiscordSession.discordUser.id);
     const matched = (siteData.discordUsers || []).find((u) => String(u.id) === uid);
     if (matched) {
-      const isAdmin = matched.role === 'admin' || Boolean(currentDiscordSession.isAdmin && currentDiscordSession.cmsToken);
+      const isAdmin =
+        matched.role === 'admin' ||
+        FOUNDER_DISCORD_IDS.includes(uid) ||
+        Boolean(currentDiscordSession.isAdmin && currentDiscordSession.cmsToken);
       if (currentDiscordSession.isAdmin !== isAdmin) {
         currentDiscordSession.isAdmin = isAdmin;
         currentDiscordSession.discordUser.role = isAdmin ? 'admin' : 'member';
-        localStorage.setItem(DISCORD_SESSION_KEY, JSON.stringify(currentDiscordSession));
+        localStorage.setItem(USER_SESSION_KEY, JSON.stringify(currentDiscordSession));
         updateAuthUI();
       }
     }
@@ -956,13 +953,87 @@
   }
 
   // =========================================================================
+  // 5. FLOATING AI CHAT WIDGET (LOGHORIZON AI GUIDE)
+  // =========================================================================
+  function initAiChatWidget() {
+    const toggleBtn = document.getElementById('ai-chat-toggle');
+    const closeBtn = document.getElementById('ai-chat-close');
+    const chatWin = document.getElementById('ai-chat-window');
+    const form = document.getElementById('ai-chat-form');
+    const input = document.getElementById('ai-chat-input');
+    const messagesEl = document.getElementById('ai-chat-messages');
+
+    if (!toggleBtn || !chatWin || !form || !input || !messagesEl) return;
+
+    toggleBtn.addEventListener('click', () => {
+      chatWin.classList.toggle('hidden');
+      if (!chatWin.classList.contains('hidden')) input.focus();
+    });
+
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => chatWin.classList.add('hidden'));
+    }
+
+    const appendMsg = (text, isUser) => {
+      const div = document.createElement('div');
+      div.className = isUser
+        ? 'p-3 rounded-xl bg-indigo-600 text-white ml-6 text-xs sm:text-sm'
+        : 'p-3 rounded-xl bg-white/5 border border-white/10 text-zinc-200 mr-4 text-xs sm:text-sm leading-relaxed whitespace-pre-line';
+      div.textContent = text;
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return div;
+    };
+
+    const sendQuestion = async (question) => {
+      const q = question.trim();
+      if (!q) return;
+      appendMsg(q, true);
+      const loadingEl = appendMsg('Sedang mengetik...', false);
+
+      try {
+        const res = await fetch('/api/ai-chat', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            message: q,
+            mode: 'public',
+            currentSiteData: siteData,
+          }),
+        });
+        const data = await res.json();
+        loadingEl.textContent =
+          (data && data.reply) || (data && data.message) || 'Maaf, AI sedang sibuk.';
+      } catch {
+        loadingEl.textContent = 'Gagal terhubung ke LogHorizon AI. Silakan coba lagi.';
+      }
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+    };
+
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const val = input.value;
+      input.value = '';
+      sendQuestion(val);
+    });
+
+    document.querySelectorAll('.ai-quick-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const prompt = btn.getAttribute('data-prompt') || btn.textContent;
+        sendQuestion(prompt);
+      });
+    });
+  }
+
+  // =========================================================================
   // BOOTSTRAP
   // =========================================================================
   function init() {
+    syncAuthState();
     initNavigation();
-    initDiscordAuth();
     initCatalogControls();
     initOrderModal();
+    initAiChatWidget();
     loadSiteData().then(() => {
       fetchServerStatus();
       setInterval(fetchServerStatus, 30000);

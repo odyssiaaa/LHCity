@@ -643,10 +643,62 @@
     id="back-to-top-btn"
     type="button"
     aria-label="Kembali ke atas"
-    class="fixed bottom-6 right-6 z-40 w-11 h-11 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg flex items-center justify-center opacity-0 pointer-events-none translate-y-3 transition-all duration-200 cursor-pointer"
+    class="fixed bottom-6 left-6 z-40 w-11 h-11 rounded-xl pro-card hover:border-indigo-500/50 text-white shadow-lg flex items-center justify-center opacity-0 pointer-events-none translate-y-3 transition-all duration-200 cursor-pointer"
   >
     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
   </button>
+
+  <!-- Floating AI Widget: Tanya AI Kota -->
+  <div id="ai-widget-root" class="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-3">
+    <div id="ai-chat-window" class="hidden w-[calc(100vw-2rem)] sm:w-96 rounded-2xl pro-card border-indigo-500/40 shadow-2xl overflow-hidden flex flex-col max-h-[75vh]">
+      <div class="px-4 py-3 bg-indigo-950/60 border-b border-white/10 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
+          <div>
+            <div class="font-display text-sm font-bold text-white leading-none">LogHorizon AI Guide</div>
+            <div class="text-[10px] text-indigo-300 mt-0.5">Asisten Informasi Kota (Gemini AI)</div>
+          </div>
+        </div>
+        <button id="ai-chat-close" type="button" aria-label="Tutup AI Chat" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div id="ai-chat-messages" class="p-4 space-y-3 overflow-y-auto flex-1 text-xs sm:text-sm max-h-80">
+        <div class="p-3 rounded-xl bg-white/5 border border-white/10 text-zinc-200 leading-relaxed">
+          Halo warga! Ada yang bisa dibantu seputar cara main, starterpack Bandara, katalog kendaraan, atau pendaftaran faction di LogHorizon City?
+        </div>
+      </div>
+
+      <div class="px-3 pb-2 flex flex-wrap gap-1.5">
+        <button type="button" class="ai-quick-btn px-2.5 py-1 rounded-full bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/30 text-[11px] text-indigo-200 cursor-pointer" data-prompt="Cara daftar & main?">Cara daftar &amp; main?</button>
+        <button type="button" class="ai-quick-btn px-2.5 py-1 rounded-full bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/30 text-[11px] text-indigo-200 cursor-pointer" data-prompt="Klaim starterpack di mana?">Klaim starterpack di mana?</button>
+        <button type="button" class="ai-quick-btn px-2.5 py-1 rounded-full bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/30 text-[11px] text-indigo-200 cursor-pointer" data-prompt="Daftar harga mobil donasi?">Daftar harga mobil donasi?</button>
+      </div>
+
+      <form id="ai-chat-form" class="p-3 border-t border-white/10 flex items-center gap-2 bg-[#09090b]/80">
+        <input
+          id="ai-chat-input"
+          type="text"
+          required
+          placeholder="Tanya seputar kota..."
+          class="flex-1 px-3 py-2 rounded-xl bg-[#111114] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white placeholder-zinc-500"
+        />
+        <button id="ai-chat-send" type="submit" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer">
+          Kirim
+        </button>
+      </form>
+    </div>
+
+    <button
+      id="ai-chat-toggle"
+      type="button"
+      class="min-h-[46px] inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold shadow-xl shadow-indigo-900/40 transition-colors cursor-pointer"
+    >
+      <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+      <span>Tanya AI Kota</span>
+    </button>
+  </div>
 
   <!-- Toast -->
   <div id="toast" class="toast-container fixed bottom-20 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl pro-card border-indigo-500/40 shadow-2xl max-w-[calc(100vw-3rem)]">

@@ -6,6 +6,8 @@
   'use strict';
 
   const SESSION_KEY = 'lhc_admin_session';
+  const USER_SESSION_KEY = 'lh_user_session';
+  const LEGACY_DISCORD_KEY = 'lhc_discord_session';
   const DEFAULT_ADMIN_DISCORD_IDS = [
     '706661230835925042', // odyssia
     '567958892399689758', // Allegrio
@@ -73,14 +75,20 @@
       const raw = sessionStorage.getItem(SESSION_KEY);
       if (raw) return JSON.parse(raw);
 
-      // Dukungan SSO otomatis dari Discord Admin Login di localStorage
-      const discordRaw = localStorage.getItem('lhc_discord_session');
+      if (!localStorage.getItem(USER_SESSION_KEY) && localStorage.getItem(LEGACY_DISCORD_KEY)) {
+        localStorage.setItem(USER_SESSION_KEY, localStorage.getItem(LEGACY_DISCORD_KEY));
+        localStorage.removeItem(LEGACY_DISCORD_KEY);
+      }
+
+      // Dukungan SSO otomatis dari Discord Admin Login (lh_user_session)
+      const discordRaw = localStorage.getItem(USER_SESSION_KEY);
       if (discordRaw) {
         const dSession = JSON.parse(discordRaw);
         const uid = String(dSession?.discordUser?.id || '');
         const isFounderId = DEFAULT_ADMIN_DISCORD_IDS.includes(uid);
+        const isRoleAdmin = dSession?.discordUser?.role === 'admin';
 
-        if (dSession && (dSession.isAdmin || isFounderId) && dSession.cmsToken) {
+        if (dSession && (dSession.isAdmin || isRoleAdmin || isFounderId) && dSession.cmsToken) {
           const sso = {
             token: dSession.cmsToken,
             username:
@@ -162,8 +170,9 @@
   if (logoutBtn) {
     logoutBtn.addEventListener('click', () => {
       clearSession();
-      enterDashboard();
-      showToast('Anda telah logout.');
+      localStorage.removeItem(USER_SESSION_KEY);
+      localStorage.removeItem(LEGACY_DISCORD_KEY);
+      window.location.reload();
     });
   }
 
@@ -657,19 +666,19 @@
   }
 
   // =========================================================================
-  // SAVE & PUBLISH TO GITHUB / VERCEL
+  // SAVE & PUBLISH TO GITHUB / CLOUDFLARE PAGES
   // =========================================================================
   const publishBtn = document.getElementById('publish-btn');
-  if (publishBtn) {
-    publishBtn.addEventListener('click', async () => {
-      const session = getSession();
-      if (!session || !session.token) {
-        clearSession();
-        enterDashboard();
-        return;
-      }
 
-      // Sinkronkan input Tab 1 (Pengaturan Server, Announcement & Download Center)
+  async function saveAndPublishCms(syncFromInputs = true) {
+    const session = getSession();
+    if (!session || !session.token) {
+      clearSession();
+      enterDashboard();
+      return false;
+    }
+
+    if (syncFromInputs) {
       cmsData.server = {
         name: document.getElementById('srv-name').value.trim() || 'LogHorizon City',
         ip: document.getElementById('srv-ip').value.trim() || '95.135.92.147',
@@ -692,40 +701,114 @@
         title: document.getElementById('badside-title').value.trim() || 'Open Import Family & Badside',
         description: document.getElementById('badside-desc').value.trim(),
       };
+    }
 
-      const originalHtml = publishBtn.innerHTML;
+    const originalHtml = publishBtn ? publishBtn.innerHTML : '';
+    if (publishBtn) {
       publishBtn.disabled = true;
       publishBtn.textContent = 'Menyimpan ke GitHub...';
+    }
+
+    try {
+      const res = await fetch('/api/save-cms', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.token}`,
+        },
+        body: JSON.stringify({ data: cmsData }),
+      });
+
+      const result = await res.json();
+      if (res.status === 401) {
+        clearSession();
+        enterDashboard();
+        throw new Error(result.message || 'Sesi berakhir. Silakan login ulang.');
+      }
+
+      if (!res.ok || !result.success) {
+        throw new Error(result.message || 'Gagal menyimpan data CMS.');
+      }
+
+      showBanner('success', result.message);
+      showToast('Berhasil di-publish ke website!');
+      return true;
+    } catch (err) {
+      showBanner('error', err.message);
+      showToast('Gagal menyimpan perubahan.');
+      return false;
+    } finally {
+      if (publishBtn) {
+        publishBtn.disabled = false;
+        publishBtn.innerHTML = originalHtml;
+      }
+    }
+  }
+
+  if (publishBtn) {
+    publishBtn.addEventListener('click', () => saveAndPublishCms(true));
+  }
+
+  // =========================================================================
+  // AI CMS COPILOT (GEMINI 2.5 FLASH)
+  // =========================================================================
+  const aiForm = document.getElementById('ai-copilot-form');
+  const aiInput = document.getElementById('ai-copilot-input');
+  const aiSubmit = document.getElementById('ai-copilot-submit');
+  const aiLog = document.getElementById('ai-copilot-log');
+
+  document.querySelectorAll('.ai-copilot-example').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (aiInput) aiInput.value = btn.getAttribute('data-cmd') || '';
+    });
+  });
+
+  if (aiForm && aiInput && aiSubmit && aiLog) {
+    aiForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const command = aiInput.value.trim();
+      const session = getSession();
+      if (!command || !session || !session.token) return;
+
+      aiSubmit.disabled = true;
+      aiSubmit.textContent = 'AI sedang memproses...';
+      aiLog.classList.remove('hidden');
+      aiLog.textContent = 'Menghubungi Gemini AI CMS Copilot...';
 
       try {
-        const res = await fetch('/api/save-cms', {
+        const res = await fetch('/api/ai-chat', {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${session.token}`,
           },
-          body: JSON.stringify({ data: cmsData }),
+          body: JSON.stringify({
+            message: command,
+            mode: 'admin',
+            currentSiteData: cmsData,
+            adminToken: session.token,
+          }),
         });
 
         const result = await res.json();
-        if (res.status === 401) {
-          clearSession();
-          enterDashboard();
-          throw new Error(result.message || 'Sesi berakhir. Silakan login ulang.');
+        if (!res.ok || !result.success || !result.updatedData) {
+          throw new Error(result.message || 'Gagal menjalankan perintah AI.');
         }
 
-        if (!res.ok || !result.success) {
-          throw new Error(result.message || 'Gagal menyimpan data CMS.');
-        }
+        cmsData = result.updatedData;
+        renderAllTabs();
+        aiLog.textContent = `✅ ${result.reply}\nSedang menyimpan & mem-publish ke GitHub...`;
 
-        showBanner('success', result.message);
-        showToast('Berhasil di-publish ke website!');
+        const saved = await saveAndPublishCms(false);
+        if (saved) {
+          aiLog.textContent = `✅ ${result.reply}\n🚀 Perubahan berhasil di-publish ke GitHub!`;
+          aiInput.value = '';
+        }
       } catch (err) {
-        showBanner('error', err.message);
-        showToast('Gagal menyimpan perubahan.');
+        aiLog.textContent = `❌ ${err.message}`;
       } finally {
-        publishBtn.disabled = false;
-        publishBtn.innerHTML = originalHtml;
+        aiSubmit.disabled = false;
+        aiSubmit.textContent = '✨ Jalankan Perintah AI & Publish';
       }
     });
   }
