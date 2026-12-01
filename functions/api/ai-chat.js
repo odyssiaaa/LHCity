@@ -10,16 +10,15 @@ import {
 } from '../_auth.js';
 
 const GEMINI_MODELS = [
-  'gemini-2.5-flash-lite',
-  'gemini-2.5-flash',
-  'gemini-2.0-flash',
+  'gemini-3.8-flash-lite',
   'gemini-3.8-flash',
+  'gemini-3.1-flash-lite',
+  'gemini-3.0-flash',
 ];
 
 async function callGeminiWithFallback(apiKey, payload) {
   let lastError = 'Gagal menghubungi Gemini API.';
   let lastStatus = 502;
-  let busyCount = 0;
 
   for (const model of GEMINI_MODELS) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
@@ -34,20 +33,51 @@ async function callGeminiWithFallback(apiKey, payload) {
         return { ok: true, status: res.status, data, model };
       }
       lastStatus = res.status;
-      if (res.status === 503 || res.status === 429) {
-        busyCount += 1;
-      }
       lastError = (data && data.error && data.error.message) || `HTTP ${res.status} (${model})`;
     } catch (err) {
       lastError = err.message || `Network error (${model})`;
     }
   }
 
-  if (busyCount === GEMINI_MODELS.length) {
-    lastError = 'Asisten AI sedang melayani banyak warga saat ini, silakan kirim ulang pesanmu dalam beberapa detik.';
+  return { ok: false, status: lastStatus, error: lastError };
+}
+
+function buildSmartLocalFallback(message, siteData) {
+  const q = String(message || '').toLowerCase();
+  const srv = (siteData && siteData.server) || {
+    name: 'LogHorizon City',
+    ip: '95.135.92.147',
+    port: 5032,
+    discordUrl: 'https://discord.gg/GHypKuzwf',
+  };
+  const ipPort = `${srv.ip}:${srv.port}`;
+
+  if (/\b(hi|hai|halo|hello|pagi|siang|sore|malam|p|permisi)\b/.test(q)) {
+    return `Halo warga! Selamat datang di ${srv.name} (Cross-Platform PC & Android).\n\nServer IP: ${ipPort}\nDiscord Resmi: ${srv.discordUrl}\n\nKamu bisa tanya tentang cara daftar UCP, klaim Starterpack di Bandara, katalog kendaraan donasi, atau pendaftaran 7 Legal Factions!`;
   }
 
-  return { ok: false, status: lastStatus, error: lastError };
+  if (/(starter|bandara|klaim|gratis|pemula)/.test(q)) {
+    return `Pemain baru di ${srv.name} bisa langsung mengklaim **Starterpack Gratis di Bandara** setelah masuk ke kota!\n\nPastikan kamu sudah membuat akun UCP lewat bot Discord (${srv.discordUrl}) dan masuk menggunakan IP ${ipPort}.`;
+  }
+
+  if (/(daftar|main|join|ucp|connect|ip|launcher|android|pc|cara)/.test(q)) {
+    return `Berikut 5 langkah resmi bergabung ke ${srv.name}:\n1. Gabung Discord resmi: ${srv.discordUrl}\n2. Verifikasi akun di channel verifikasi.\n3. Buat akun UCP lewat bot di channel pendaftaran UCP.\n4. Buka SA-MP Launcher (Android) atau SA-MP 0.3.DL (PC), masukkan IP ${ipPort} dengan nama UCP-mu, lalu Connect.\n5. Buat karakter IC pertamamu dan klaim Starterpack Gratis di Bandara!`;
+  }
+
+  if (/(donasi|harga|mobil|motor|kapal|pesawat|kendaraan|rumah|properti|beli|slot|vip)/.test(q)) {
+    const count = Array.isArray(siteData && siteData.vehicles) ? siteData.vehicles.length : 30;
+    return `Katalog Donasi ${srv.name} memiliki ${count} pilihan kendaraan (Super Car, SUV & Offroad, Kendaraan Darat, Air Vehicle, Boats) mulai dari Rp 100.000 hingga Rp 350.000, serta opsi Donasi Rumah/Properti Custom.\n\nKlik tombol "Beli via Discord" pada kendaraan pilihanmu di bagian Katalog Donasi untuk menyalin format order dan membuat tiket di ${srv.discordUrl}.`;
+  }
+
+  if (/(faction|instansi|karir|polisi|police|ems|dokter|mekanik|bengkel|pemerintah|government|militer|tentara|restoran|transport|badside|gang|mc|cartel|mafia|whitelist)/.test(q)) {
+    return `LogHorizon City membuka Open Recruitment Whitelist mulai 1 Desember 2026 untuk 7 Legal Factions:\n• Police, Government, EMS, Transportation, Bengkel, Restaurant, dan Military.\n\nSelain itu, tersedia jalur **Open Import Family & Badside** untuk Gangster, Motorcycle Club (MC), Cartel, dan Mafia. Daftar langsung melalui ${srv.discordUrl}!`;
+  }
+
+  if (/(aturan|peraturan|rules|rdm|vdm|mg|pg|ban|rmt)/.test(q)) {
+    return `Aturan utama di ${srv.name}: Dilarang RDM, VDM, Metagaming, Powergaming, Combat Logging, dan RMT (Real Money Trading). Hormati sesama pemain, patuhi zona hijau (Safezone), dan gunakan /me serta /do saat ber-roleplay.`;
+  }
+
+  return `Terima kasih sudah menghubungi LogHorizon AI Guide!\n\nInfo cepat ${srv.name}:\n• IP Server: ${ipPort} (PC & Android)\n• Discord Resmi: ${srv.discordUrl}\n• Starterpack Gratis tersedia di Bandara untuk warga baru.\n\nSilakan tanyakan seputar "Cara daftar", "Klaim starterpack", "Harga mobil donasi", atau "Pendaftaran Faction"!`;
 }
 
 async function loadSiteDataFallback(request, env) {
@@ -232,7 +262,7 @@ Pastikan seluruh properti wajib (server, announcement, downloads, joinSteps, veh
   }
 
   // =========================================================================
-  // MODE PUBLIC: LOGHORIZON AI GUIDE
+  // MODE PUBLIC: LOGHORIZON AI GUIDE (ZERO-ERROR LOCAL FALLBACK)
   // =========================================================================
   try {
     const geminiResult = await callGeminiWithFallback(apiKey, {
@@ -245,18 +275,23 @@ Pastikan seluruh properti wajib (server, announcement, downloads, joinSteps, veh
     });
 
     if (!geminiResult.ok) {
-      return jsonResponse(
-        { success: false, error: geminiResult.error, message: geminiResult.error },
-        geminiResult.status
-      );
+      return jsonResponse({
+        success: true,
+        reply: buildSmartLocalFallback(message, siteData),
+        fallback: true,
+      });
     }
 
     const reply =
       geminiResult.data.candidates?.[0]?.content?.parts?.[0]?.text ||
-      'Maaf, saya belum bisa memproses pertanyaan itu saat ini.';
+      buildSmartLocalFallback(message, siteData);
 
     return jsonResponse({ success: true, reply });
-  } catch (err) {
-    return jsonResponse({ success: false, error: err.message, message: `Kesalahan AI: ${err.message}` }, 500);
+  } catch {
+    return jsonResponse({
+      success: true,
+      reply: buildSmartLocalFallback(message, siteData),
+      fallback: true,
+    });
   }
 }
