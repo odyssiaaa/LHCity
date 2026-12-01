@@ -387,7 +387,7 @@
     const srv = siteData.server || {};
     const ipPort = `${srv.ip || '95.135.92.147'}:${srv.port || 5032}`;
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 4000);
+    const timer = setTimeout(() => controller.abort(), 8500);
 
     try {
       const res = await fetch('/api/status', { cache: 'no-store', signal: controller.signal });
