@@ -6,6 +6,11 @@
   'use strict';
 
   const SESSION_KEY = 'lhc_admin_session';
+  const DEFAULT_ADMIN_DISCORD_IDS = [
+    '706661230835925042', // odyssia
+    '567958892399689758', // Allegrio
+    '855444922958479400', // Abbasta
+  ];
   const CATEGORIES = ['Super Car', 'SUV & Offroad', 'Kendaraan Darat', 'Air Vehicle', 'Boats'];
   const STAFF_COLORS = ['purple', 'indigo', 'fuchsia', 'amber', 'emerald'];
   const STAFF_DIVISIONS = ['Founder', 'Management', 'Developer', 'Admin', 'Staff & Helper'];
@@ -68,14 +73,20 @@
       const raw = sessionStorage.getItem(SESSION_KEY);
       if (raw) return JSON.parse(raw);
 
-      // Dukungan SSO dari Discord Admin Login di localStorage
+      // Dukungan SSO otomatis dari Discord Admin Login di localStorage
       const discordRaw = localStorage.getItem('lhc_discord_session');
       if (discordRaw) {
         const dSession = JSON.parse(discordRaw);
-        if (dSession && dSession.isAdmin && dSession.cmsToken) {
+        const uid = String(dSession?.discordUser?.id || '');
+        const isFounderId = DEFAULT_ADMIN_DISCORD_IDS.includes(uid);
+
+        if (dSession && (dSession.isAdmin || isFounderId) && dSession.cmsToken) {
           const sso = {
             token: dSession.cmsToken,
-            username: (dSession.discordUser && (dSession.discordUser.displayName || dSession.discordUser.username)) || 'Discord Admin',
+            username:
+              (dSession.discordUser &&
+                (dSession.discordUser.displayName || dSession.discordUser.username)) ||
+              'Discord Admin',
           };
           setSession(sso);
           return sso;
@@ -98,13 +109,17 @@
   async function enterDashboard() {
     const session = getSession();
     if (!session || !session.token) {
+      loginView.style.display = '';
       loginView.classList.remove('hidden');
+      dashboardView.style.display = 'none';
       dashboardView.classList.add('hidden');
       return;
     }
 
     document.getElementById('logged-admin-name').textContent = session.username || 'Admin';
+    loginView.style.display = 'none';
     loginView.classList.add('hidden');
+    dashboardView.style.display = '';
     dashboardView.classList.remove('hidden');
     await loadCmsData();
   }

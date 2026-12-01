@@ -181,7 +181,7 @@
       currentDiscordSession = null;
     }
 
-    renderDiscordAuthUI();
+    updateAuthUI();
 
     const profileBtn = document.getElementById('discord-profile-btn');
     const profileDropdown = document.getElementById('discord-nav-dropdown');
@@ -200,13 +200,13 @@
         localStorage.removeItem(DISCORD_SESSION_KEY);
         sessionStorage.removeItem(ADMIN_SESSION_KEY);
         currentDiscordSession = null;
-        renderDiscordAuthUI();
+        updateAuthUI();
         showToast('Berhasil logout dari akun Discord.');
       });
     }
   }
 
-  function renderDiscordAuthUI() {
+  function updateAuthUI() {
     const loginBtn = document.getElementById('discord-login-btn');
     const profileWrapper = document.getElementById('discord-profile-wrapper');
     const navAvatar = document.getElementById('discord-nav-avatar');
@@ -219,25 +219,49 @@
     const isAdmin = Boolean(currentDiscordSession && currentDiscordSession.isAdmin);
 
     if (user) {
-      if (loginBtn) loginBtn.classList.add('!hidden');
-      if (profileWrapper) profileWrapper.classList.remove('hidden', '!hidden');
+      if (loginBtn) {
+        loginBtn.style.display = 'none';
+        loginBtn.classList.add('hidden', '!hidden');
+      }
+      if (profileWrapper) {
+        profileWrapper.style.display = '';
+        profileWrapper.classList.remove('hidden', '!hidden');
+      }
       if (navAvatar) navAvatar.src = user.avatarUrl || './assets/logo-fallback.svg';
       if (navName) navName.textContent = user.displayName || user.username;
       if (adminLink) {
+        adminLink.style.display = isAdmin ? '' : 'none';
         adminLink.classList.toggle('hidden', !isAdmin);
-        adminLink.classList.toggle('!hidden', !isAdmin);
       }
-      if (mobileLogin) mobileLogin.classList.add('!hidden');
+      if (mobileLogin) {
+        mobileLogin.style.display = 'none';
+        mobileLogin.classList.add('hidden', '!hidden');
+      }
       if (mobileAdmin) {
+        mobileAdmin.style.display = isAdmin ? '' : 'none';
         mobileAdmin.classList.toggle('hidden', !isAdmin);
-        mobileAdmin.classList.toggle('!hidden', !isAdmin);
       }
     } else {
-      if (loginBtn) loginBtn.classList.remove('!hidden');
-      if (profileWrapper) profileWrapper.classList.add('hidden');
-      if (adminLink) adminLink.classList.add('hidden');
-      if (mobileLogin) mobileLogin.classList.remove('!hidden');
-      if (mobileAdmin) mobileAdmin.classList.add('hidden');
+      if (loginBtn) {
+        loginBtn.style.display = '';
+        loginBtn.classList.remove('hidden', '!hidden');
+      }
+      if (profileWrapper) {
+        profileWrapper.style.display = 'none';
+        profileWrapper.classList.add('hidden');
+      }
+      if (adminLink) {
+        adminLink.style.display = 'none';
+        adminLink.classList.add('hidden');
+      }
+      if (mobileLogin) {
+        mobileLogin.style.display = '';
+        mobileLogin.classList.remove('hidden', '!hidden');
+      }
+      if (mobileAdmin) {
+        mobileAdmin.style.display = 'none';
+        mobileAdmin.classList.add('hidden');
+      }
     }
   }
 
@@ -251,7 +275,7 @@
         currentDiscordSession.isAdmin = isAdmin;
         currentDiscordSession.discordUser.role = isAdmin ? 'admin' : 'member';
         localStorage.setItem(DISCORD_SESSION_KEY, JSON.stringify(currentDiscordSession));
-        renderDiscordAuthUI();
+        updateAuthUI();
       }
     }
   }
