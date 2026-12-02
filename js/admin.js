@@ -50,14 +50,30 @@
   };
 
   let toastTimer = null;
-  function showToast(msg) {
+  function showToast(msg, type = 'success') {
     const toast = document.getElementById('toast');
     const toastMsg = document.getElementById('toast-message');
     if (!toast || !toastMsg) return;
     toastMsg.textContent = msg;
+    const dot = toast.querySelector('span.rounded-full');
+    if (type === 'error') {
+      toast.classList.remove('border-purple-500/40');
+      toast.classList.add('border-rose-500/70', 'bg-rose-950/90');
+      if (dot) {
+        dot.classList.remove('bg-emerald-400');
+        dot.classList.add('bg-rose-400');
+      }
+    } else {
+      toast.classList.remove('border-rose-500/70', 'bg-rose-950/90');
+      toast.classList.add('border-purple-500/40');
+      if (dot) {
+        dot.classList.remove('bg-rose-400');
+        dot.classList.add('bg-emerald-400');
+      }
+    }
     toast.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('show'), 3200);
+    toastTimer = setTimeout(() => toast.classList.remove('show'), type === 'error' ? 4800 : 3200);
   }
 
   function showBanner(type, msg) {
@@ -1026,37 +1042,49 @@
     }
 
     try {
+      const payloadToSave = JSON.parse(JSON.stringify(cmsData));
+      delete payloadToSave._updatedAt;
+
       const res = await fetch('/api/save-cms', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${session.token}`,
         },
-        body: JSON.stringify({ data: cmsData }),
+        body: JSON.stringify({ data: payloadToSave }),
       });
 
-      const result = await res.json();
+      const rawText = await res.text();
+      let result = null;
+      try {
+        result = JSON.parse(rawText);
+      } catch {
+        result = null;
+      }
+
       if (res.status === 401) {
         clearSession();
         enterDashboard();
-        throw new Error(result.message || 'Sesi berakhir. Silakan login ulang.');
+        throw new Error((result && result.message) || 'Sesi berakhir. Silakan login ulang.');
       }
 
-      if (!res.ok || !result.success) {
-        throw new Error(result.message || 'Gagal menyimpan data CMS.');
+      if (!res.ok || !result || !result.success) {
+        throw new Error((result && result.message) || `Gagal menyimpan data CMS (HTTP ${res.status}).`);
       }
 
       setDirty(false);
       if (cmsSyncChannel) {
         cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: result._updatedAt || Date.now() });
       }
+      await loadCmsData();
       const successMsg = 'Perubahan berhasil disimpan ke Database D1 & langsung Live secara Real-Time!';
       showBanner('success', successMsg);
-      showToast(successMsg);
+      showToast(successMsg, 'success');
       return true;
     } catch (err) {
-      showBanner('error', err.message);
-      showToast('Gagal menyimpan perubahan.');
+      const errMsg = err.message || 'Gagal menyimpan perubahan ke Database D1.';
+      showBanner('error', errMsg);
+      showToast(errMsg, 'error');
       return false;
     } finally {
       if (publishBtn) {
@@ -1352,7 +1380,7 @@
       aiApplyBtn.disabled = true;
       aiApplyBtn.textContent = 'Menyimpan & Publish...';
 
-      cmsData = pendingAiUpdate.updatedData;
+      cmsData = JSON.parse(JSON.stringify(pendingAiUpdate.updatedData));
       renderAllTabs();
 
       const saved = await saveAndPublishCms(false);
@@ -1364,6 +1392,9 @@
         }
         if (aiInput) aiInput.value = '';
         pendingAiUpdate = null;
+      } else if (aiLog) {
+        aiLog.classList.remove('hidden');
+        aiLog.textContent = '❌ Gagal menyimpan perubahan ke Database D1. Periksa pesan error di atas (pastikan binding D1 "DB" aktif dan sesi admin valid).';
       }
 
       aiApplyBtn.disabled = false;
