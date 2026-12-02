@@ -1,6 +1,7 @@
 /**
  * LogHorizon City — Cloudflare Pages Function: /api/ai-chat
- * Mendukung mode "public" (LogHorizon AI Guide) dan mode "admin" (AI CMS Copilot)
+ * Multi-AI Free Failover Engine (Workers AI -> Gemini -> Groq -> OpenRouter -> Local Deterministic)
+ * dengan isolasi keamanan ketat antara mode "public" dan mode "admin".
  */
 
 import {
@@ -8,14 +9,15 @@ import {
   jsonResponse,
   verifyTokenPayload,
 } from '../_auth.js';
+import { getSiteDataFromDb } from '../_db.js';
 
-const GEMINI_MODELS = [
+const GEMINI_FREE_MODELS = [
   'gemini-2.5-flash-lite',
   'gemini-2.5-flash',
-  'gemini-3.8-flash-lite',
-  'gemini-3.8-flash',
   'gemini-2.0-flash',
 ];
+
+const PROVIDER_TIMEOUT_MS = 6000;
 
 function extractJsonFromText(rawText) {
   const cleaned = String(rawText || '')
@@ -47,14 +49,207 @@ function parseRupiahAmount(raw) {
   return digits;
 }
 
+function withTimeout(promise, ms, label) {
+  let timer;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Timeout ${Math.round(ms / 1000)}s (${label})`)), ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+}
+
+async function verifyAdminSession(request, body, siteData, env) {
+  const authHeader = request.headers.get('Authorization') || '';
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  const adminToken = bearer || String((body && body.adminToken) || '');
+
+  const tokenPayload = await verifyTokenPayload(adminToken, env);
+  if (!tokenPayload) {
+    return { ok: false, status: 401, message: 'Unauthorized: Sesi admin tidak valid atau sudah berakhir.' };
+  }
+
+  if (tokenPayload.authType === 'discord') {
+    const uid = String(tokenPayload.discordId || '');
+    const isEnvAdmin = getAdminDiscordIds(env).includes(uid);
+    let isDbAdmin = Boolean((siteData.discordUsers || []).find((u) => String(u.id) === uid && u.role === 'admin'));
+
+    if (!isEnvAdmin && !isDbAdmin && env.DB) {
+      try {
+        const row = await env.DB
+          .prepare('SELECT role FROM discord_users WHERE id = ? LIMIT 1')
+          .bind(uid)
+          .first();
+        isDbAdmin = Boolean(row && row.role === 'admin');
+      } catch {
+        // ignore
+      }
+    }
+
+    if (!isEnvAdmin && !isDbAdmin) {
+      return { ok: false, status: 403, message: 'Akses ditolak. Role Discord Anda bukan Admin.' };
+    }
+  }
+
+  return { ok: true, payload: tokenPayload };
+}
+
+// =========================================================================
+// MULTI-AI FREE FALLBACK CASCADE (WORKERS AI -> GEMINI -> GROQ -> OPENROUTER)
+// =========================================================================
+async function runMultiAiCascade({ systemPrompt, userPrompt, requireJson = false, isPublic = false, env = {} }) {
+  const errors = [];
+
+  // Provider 1: Cloudflare Workers AI (env.AI)
+  if (env.AI && typeof env.AI.run === 'function') {
+    const model = isPublic
+      ? '@cf/meta/llama-3.1-8b-instruct'
+      : '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+    try {
+      const res = await withTimeout(
+        env.AI.run(model, {
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          max_tokens: requireJson ? 4096 : 600,
+          temperature: requireJson ? 0.2 : 0.5,
+        }),
+        PROVIDER_TIMEOUT_MS,
+        'workers-ai'
+      );
+      const text = (res && (res.response || res.text)) || '';
+      if (text.trim()) {
+        return { ok: true, text: text.trim(), provider: `workers-ai:${model}` };
+      }
+      errors.push('workers-ai: empty response');
+    } catch (err) {
+      errors.push(`workers-ai: ${err.message}`);
+    }
+  }
+
+  // Provider 2: Google Gemini Free Series
+  if (env.GEMINI_API_KEY) {
+    for (const model of GEMINI_FREE_MODELS) {
+      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
+      try {
+        const generationConfig = {
+          temperature: requireJson ? 0.2 : 0.5,
+          ...(requireJson ? {} : { maxOutputTokens: 600 }),
+          ...(requireJson && !model.includes('2.0') ? { responseMimeType: 'application/json' } : {}),
+        };
+
+        const res = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal: controller.signal,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
+            generationConfig,
+          }),
+        });
+        const data = await res.json();
+        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        if (res.ok && text.trim()) {
+          return { ok: true, text: text.trim(), provider: `gemini:${model}` };
+        }
+        errors.push(`gemini:${model} (${res.status}): ${data?.error?.message || 'error'}`);
+      } catch (err) {
+        errors.push(`gemini:${model}: ${err.name === 'AbortError' ? 'Timeout 6s' : err.message}`);
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+  }
+
+  // Provider 3: Groq Free API (Opsional)
+  if (env.GROQ_API_KEY) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
+    try {
+      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${env.GROQ_API_KEY}`,
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: 'llama-3.3-70b-versatile',
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          temperature: requireJson ? 0.2 : 0.5,
+          max_tokens: requireJson ? 4096 : 600,
+          ...(requireJson ? { response_format: { type: 'json_object' } } : {}),
+        }),
+      });
+      const data = await res.json();
+      const text = data?.choices?.[0]?.message?.content || '';
+      if (res.ok && text.trim()) {
+        return { ok: true, text: text.trim(), provider: 'groq:llama-3.3-70b-versatile' };
+      }
+      errors.push(`groq (${res.status}): ${data?.error?.message || 'error'}`);
+    } catch (err) {
+      errors.push(`groq: ${err.name === 'AbortError' ? 'Timeout 6s' : err.message}`);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  // Provider 4: OpenRouter Free Models (Opsional)
+  if (env.OPENROUTER_API_KEY) {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
+    try {
+      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
+          'HTTP-Referer': 'https://logcity.web.id',
+          'X-Title': 'LogHorizon City AI',
+        },
+        signal: controller.signal,
+        body: JSON.stringify({
+          model: 'meta-llama/llama-3.3-70b-instruct:free',
+          messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ],
+          temperature: requireJson ? 0.2 : 0.5,
+          max_tokens: requireJson ? 4096 : 600,
+        }),
+      });
+      const data = await res.json();
+      const text = data?.choices?.[0]?.message?.content || '';
+      if (res.ok && text.trim()) {
+        return { ok: true, text: text.trim(), provider: 'openrouter:llama-3.3-70b-free' };
+      }
+      errors.push(`openrouter (${res.status}): ${data?.error?.message || 'error'}`);
+    } catch (err) {
+      errors.push(`openrouter: ${err.name === 'AbortError' ? 'Timeout 6s' : err.message}`);
+    } finally {
+      clearTimeout(timeoutId);
+    }
+  }
+
+  return { ok: false, errors };
+}
+
+// =========================================================================
+// PROVIDER 5: SMART LOCAL DETERMINISTIC ENGINE (ZERO-ERROR GUARANTEE)
+// =========================================================================
 function tryLocalAdminCommand(message, siteData) {
   const q = String(message || '').trim();
   const lower = q.toLowerCase();
   const cloned = JSON.parse(JSON.stringify(siteData));
 
   // 1. Mass update semua harga kendaraan
-  if (/(semua\s+(?:harga\s+)?kendaraan|kendaraan.*semua)/.test(lower) && /harga/.test(lower)) {
-    const amountMatch = lower.match(/(?:jadi|ke|=)\s*(?:rp\.?\s*)?(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta))?)/i);
+  if (/(semua|all|seluruh)/.test(lower) && /(kendaraan|mobil|vehicle)/.test(lower) && /harga/.test(lower)) {
+    const amountMatch = lower.match(/(?:jadi|menjadi|ke|=)\s*(?:rp\.?\s*)?(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta))?)/i);
     const price = amountMatch ? parseRupiahAmount(amountMatch[1]) : null;
     if (price !== null && price >= 0 && Array.isArray(cloned.vehicles)) {
       cloned.vehicles = cloned.vehicles.map((v) => ({ ...v, price }));
@@ -93,8 +288,19 @@ function tryLocalAdminCommand(message, siteData) {
     }
   }
 
-  // 4. Buka / Tutup faction spesifik (cth: "Tutup rekrutmen Police")
-  if (/(buka|open|tutup|close).*(rekrutmen|recruitment|faction|instansi)?/.test(lower) && Array.isArray(cloned.factions)) {
+  // 4. Buka / Tutup Import Badside
+  if (/badside|import/.test(lower) && /(buka|open|tutup|close)/.test(lower)) {
+    const isClose = /(tutup|close)/.test(lower);
+    if (!cloned.badsideImport) cloned.badsideImport = {};
+    cloned.badsideImport.status = isClose ? 'Tutup' : 'Open Import';
+    return {
+      reply: `Status Open Import Family & Badside diubah menjadi "${cloned.badsideImport.status}".`,
+      updatedData: cloned,
+    };
+  }
+
+  // 5. Buka / Tutup faction spesifik (cth: "Tutup rekrutmen Police")
+  if (/(buka|open|tutup|close)/.test(lower) && Array.isArray(cloned.factions)) {
     const matchedFaction = cloned.factions.find((f) => {
       const fname = String(f.name || '').toLowerCase();
       const fid = String(f.id || '').toLowerCase();
@@ -103,7 +309,7 @@ function tryLocalAdminCommand(message, siteData) {
     if (matchedFaction && !/kendaraan|mobil|motor|slot|harga/.test(lower)) {
       const isClose = /(tutup|close)/.test(lower);
       matchedFaction.status = isClose ? 'Tutup' : 'Open Recruitment';
-      const quotaMatch = q.match(/kuota(?:nya)?\s+(?:jadi|menjadi|=)\s+([^\.,]+)/i);
+      const quotaMatch = q.match(/kuota(?:nya)?\s+(?:jadi|menjadi|=)\s+([^.,]+)/i);
       if (quotaMatch) {
         matchedFaction.quota = quotaMatch[1].trim();
       } else if (isClose) {
@@ -116,7 +322,22 @@ function tryLocalAdminCommand(message, siteData) {
     }
   }
 
-  // 5. Ubah harga atau slot kendaraan spesifik
+  // 6. Ubah pengumuman / banner announcement
+  if (/(pengumuman|banner|announcement)/.test(lower)) {
+    if (!cloned.announcement) cloned.announcement = { active: true, text: '', link: '#cara-main' };
+    if (/(nonaktif|matikan|sembunyikan)/.test(lower)) {
+      cloned.announcement.active = false;
+      return { reply: 'Banner pengumuman dinonaktifkan.', updatedData: cloned };
+    }
+    const textMatch = q.match(/(?:jadi|menjadi|teks(?:\s*nya)?)\s+["']?(.+?)["']?$/i);
+    if (textMatch && textMatch[1]) {
+      cloned.announcement.active = true;
+      cloned.announcement.text = textMatch[1].trim();
+      return { reply: `Banner pengumuman diaktifkan: "${cloned.announcement.text}".`, updatedData: cloned };
+    }
+  }
+
+  // 7. Ubah harga atau slot kendaraan spesifik
   if (Array.isArray(cloned.vehicles)) {
     const matchedVeh = cloned.vehicles.find((v) => {
       const vname = String(v.name || '').toLowerCase();
@@ -150,48 +371,6 @@ function tryLocalAdminCommand(message, siteData) {
   return null;
 }
 
-async function callGeminiWithFallback(apiKey, payload, timeoutMs = 4000) {
-  let lastError = 'Gagal menghubungi Gemini API.';
-  let lastStatus = 502;
-
-  for (const model of GEMINI_MODELS) {
-    const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-    try {
-      const bodyPayload =
-        model.includes('2.0') && payload.generationConfig?.responseMimeType
-          ? {
-              ...payload,
-              generationConfig: {
-                ...payload.generationConfig,
-                responseMimeType: undefined,
-              },
-            }
-          : payload;
-
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        signal: controller.signal,
-        body: JSON.stringify(bodyPayload),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        return { ok: true, status: res.status, data, model };
-      }
-      lastStatus = res.status;
-      lastError = (data && data.error && data.error.message) || `HTTP ${res.status} (${model})`;
-    } catch (err) {
-      lastError = err.name === 'AbortError' ? `Timeout ${Math.round(timeoutMs / 1000)}s (${model})` : (err.message || `Network error (${model})`);
-    } finally {
-      clearTimeout(timeoutId);
-    }
-  }
-
-  return { ok: false, status: lastStatus, error: lastError };
-}
-
 function buildSmartLocalFallback(message, siteData) {
   const q = String(message || '').toLowerCase();
   const srv = (siteData && siteData.server) || {
@@ -203,34 +382,53 @@ function buildSmartLocalFallback(message, siteData) {
   const ipPort = `${srv.ip}:${srv.port}`;
 
   if (/\b(hi|hai|halo|hello|pagi|siang|sore|malam|p|permisi)\b/.test(q)) {
-    return `Halo warga! Selamat datang di ${srv.name} (Cross-Platform PC & Android).\n\nServer IP: ${ipPort}\nDiscord Resmi: ${srv.discordUrl}\n\nKamu bisa tanya tentang cara daftar UCP, klaim Starterpack di Bandara, katalog kendaraan donasi, atau pendaftaran 7 Legal Factions!`;
+    return `Halo warga! Selamat datang di **${srv.name}** (Cross-Platform PC & Android).\n\n* **IP Server:** ${ipPort}\n* **Discord Resmi:** ${srv.discordUrl}\n\nTanyakan seputar cara daftar UCP, starterpack Bandara, katalog donasi, atau pendaftaran faction!`;
   }
 
   if (/(starter|bandara|klaim|gratis|pemula)/.test(q)) {
-    return `Pemain baru di ${srv.name} bisa langsung mengklaim **Starterpack Gratis di Bandara** setelah masuk ke kota!\n\nPastikan kamu sudah membuat akun UCP lewat bot Discord (${srv.discordUrl}) dan masuk menggunakan IP ${ipPort}.`;
+    return `Pemain baru di **${srv.name}** dapat langsung mengklaim **Starterpack Gratis di Bandara** setelah masuk ke kota!\n\n* Pastikan sudah daftar UCP lewat bot Discord (${srv.discordUrl}) dan connect ke **${ipPort}**.`;
   }
 
   if (/(daftar|main|join|ucp|connect|ip|launcher|android|pc|cara)/.test(q)) {
-    return `Berikut 5 langkah resmi bergabung ke ${srv.name}:\n1. Gabung Discord resmi: ${srv.discordUrl}\n2. Verifikasi akun di channel verifikasi.\n3. Buat akun UCP lewat bot di channel pendaftaran UCP.\n4. Buka SA-MP Launcher (Android) atau SA-MP 0.3.DL (PC), masukkan IP ${ipPort} dengan nama UCP-mu, lalu Connect.\n5. Buat karakter IC pertamamu dan klaim Starterpack Gratis di Bandara!`;
+    return `Langkah bergabung ke **${srv.name}**:\n* Gabung Discord resmi (${srv.discordUrl}) dan verifikasi akun.\n* Buat akun UCP lewat bot Discord untuk mendapat PIN.\n* Connect ke IP **${ipPort}** lewat SA-MP Launcher (Android) atau SA-MP 0.3.DL (PC), lalu klaim **Starterpack Gratis di Bandara**.`;
   }
 
   if (/(donasi|harga|mobil|motor|kapal|pesawat|kendaraan|rumah|properti|beli|slot|vip)/.test(q)) {
-    const count = Array.isArray(siteData && siteData.vehicles) ? siteData.vehicles.length : 30;
-    return `Katalog Donasi ${srv.name} memiliki ${count} pilihan kendaraan (Super Car, SUV & Offroad, Kendaraan Darat, Air Vehicle, Boats) mulai dari Rp 100.000 hingga Rp 350.000, serta opsi Donasi Rumah/Properti Custom.\n\nKlik tombol "Beli via Discord" pada kendaraan pilihanmu di bagian Katalog Donasi untuk menyalin format order dan membuat tiket di ${srv.discordUrl}.`;
+    const vehicles = Array.isArray(siteData && siteData.vehicles) ? siteData.vehicles : [];
+    const matched = vehicles.find((v) => String(v.name || '').toLowerCase().length >= 3 && q.includes(String(v.name).toLowerCase()));
+    if (matched) {
+      const slotTxt = matched.maxSlot === null || matched.maxSlot === undefined ? 'Unlimited' : `${matched.sold}/${matched.maxSlot}`;
+      return `**${matched.name}** (${matched.category}) tersedia dengan donasi **Rp ${Number(matched.price).toLocaleString('id-ID')}** (Slot: ${slotTxt}). Pemesanan diproses lewat tiket di Discord (${srv.discordUrl}).`;
+    }
+    return `Katalog Donasi **${srv.name}** memiliki **${vehicles.length || 30} kendaraan** serta opsi Rumah/Properti Custom.\n\n* Klik **"Beli via Discord"** pada kendaraan pilihanmu untuk membuat tiket di ${srv.discordUrl}.`;
   }
 
   if (/(faction|instansi|karir|polisi|police|ems|dokter|mekanik|bengkel|pemerintah|government|militer|tentara|restoran|transport|badside|gang|mc|cartel|mafia|whitelist)/.test(q)) {
-    return `LogHorizon City membuka Open Recruitment Whitelist mulai 1 Desember 2026 untuk 7 Legal Factions:\n• Police, Government, EMS, Transportation, Bengkel, Restaurant, dan Military.\n\nSelain itu, tersedia jalur **Open Import Family & Badside** untuk Gangster, Motorcycle Club (MC), Cartel, dan Mafia. Daftar langsung melalui ${srv.discordUrl}!`;
+    const openFacs = ((siteData && siteData.factions) || [])
+      .filter((f) => f.status === 'Open Recruitment')
+      .map((f) => f.name.split(' ')[0]);
+    return `**7 Legal Factions** membuka Whitelist (sedang buka: ${openFacs.join(', ') || 'cek di website'}), serta tersedia **Open Import Family & Badside** (Gangster, MC, Cartel, Mafia).\n\n* Pengajuan diproses langsung lewat tiket Discord (${srv.discordUrl}).`;
   }
 
   if (/(aturan|peraturan|rules|rdm|vdm|mg|pg|ban|rmt)/.test(q)) {
-    return `Aturan utama di ${srv.name}: Dilarang RDM, VDM, Metagaming, Powergaming, Combat Logging, dan RMT (Real Money Trading). Hormati sesama pemain, patuhi zona hijau (Safezone), dan gunakan /me serta /do saat ber-roleplay.`;
+    return `Aturan utama **${srv.name}**: Dilarang keras RDM, VDM, Metagaming, Powergaming, Combat Logging, dan **RMT** (jual beli aset dengan uang asli). Semua donasi bersifat sukarela & **No Refund**.`;
   }
 
-  return `Terima kasih sudah menghubungi LogHorizon AI Guide!\n\nInfo cepat ${srv.name}:\n• IP Server: ${ipPort} (PC & Android)\n• Discord Resmi: ${srv.discordUrl}\n• Starterpack Gratis tersedia di Bandara untuk warga baru.\n\nSilakan tanyakan seputar "Cara daftar", "Klaim starterpack", "Harga mobil donasi", atau "Pendaftaran Faction"!`;
+  return `Info cepat **${srv.name}**:\n* **IP Server:** ${ipPort} (PC & Android)\n* **Discord:** ${srv.discordUrl}\n* **Starterpack Gratis** tersedia di Bandara untuk warga baru.`;
 }
 
-async function loadSiteDataFallback(request, env) {
+async function loadLatestSiteData(request, env, fallbackData = null) {
+  if (env.DB) {
+    try {
+      const dbData = await getSiteDataFromDb(env.DB, request, env);
+      if (dbData) return dbData;
+    } catch {
+      // ignore
+    }
+  }
+  if (fallbackData && typeof fallbackData === 'object') {
+    return fallbackData;
+  }
   try {
     const url = new URL(request.url);
     const dataUrl = `${url.origin}/data/site-data.json`;
@@ -241,18 +439,18 @@ async function loadSiteDataFallback(request, env) {
   } catch {
     // ignore
   }
-  return null;
+  return {};
 }
 
-function buildPublicSystemPrompt(siteData) {
-  const srv = (siteData && siteData.server) || {
+function buildPublicSystemPrompt(publicSiteData) {
+  const srv = (publicSiteData && publicSiteData.server) || {
     name: 'LogHorizon City',
     ip: '95.135.92.147',
     port: 5032,
     discordUrl: 'https://discord.gg/GHypKuzwf',
   };
 
-  const vehiclesSummary = ((siteData && siteData.vehicles) || [])
+  const vehiclesSummary = ((publicSiteData && publicSiteData.vehicles) || [])
     .map(
       (v) =>
         `- ${v.name} (${v.category}): Rp ${Number(v.price).toLocaleString('id-ID')} | Slot: ${
@@ -261,73 +459,52 @@ function buildPublicSystemPrompt(siteData) {
     )
     .join('\n');
 
-  const factionsSummary = ((siteData && siteData.factions) || [])
-    .map((f) => `- ${f.name}: ${f.status} (Kuota: ${f.quota || 'Terbuka'}) — ${f.description}`)
+  const factionsSummary = ((publicSiteData && publicSiteData.factions) || [])
+    .map((f) => `- ${f.name}: ${f.status} (Kuota: ${f.quota || 'Terbuka'})`)
     .join('\n');
 
-  const cityRules = ((siteData && siteData.rules && siteData.rules.cityRules) || [])
+  const cityRules = ((publicSiteData && publicSiteData.rules && publicSiteData.rules.cityRules) || [])
     .map((r) => `- [${r.code || 'RULE'}] ${r.title}: ${r.description}`)
     .join('\n');
-  const criminalRules = ((siteData && siteData.rules && siteData.rules.criminalRules) || [])
+  const criminalRules = ((publicSiteData && publicSiteData.rules && publicSiteData.rules.criminalRules) || [])
     .map((r) => `- [${r.code || 'KRIM'}] ${r.title}: ${r.description}`)
     .join('\n');
-  const glossaryRules = ((siteData && siteData.rules && siteData.rules.rpGlossary) || [])
+  const glossaryRules = ((publicSiteData && publicSiteData.rules && publicSiteData.rules.rpGlossary) || [])
     .map((r) => `- ${r.title}: ${r.description}`)
     .join('\n');
+  const faqSummary = ((publicSiteData && publicSiteData.faq) || [])
+    .map((f) => `- Q: ${f.question} A: ${f.answer}`)
+    .join('\n');
 
-  return `Kamu adalah "LogHorizon AI Guide", asisten resmi server GTA San Andreas Multiplayer (SA-MP) Roleplay ${srv.name} (Cross-Platform PC & Android).
-ATURAN FORMAT JAWABAN: Jawablah dengan singkat, padat, ramah, dan langsung ke inti (maksimal 3-4 kalimat atau poin pendek). Gunakan **teks tebal** seperlunya dan hindari paragraf panjang agar nyaman dibaca di kotak chat kecil.
-Kamu HANYA boleh menjawab pertanyaan berdasarkan informasi server di bawah ini dan DILARANG KERAS mengubah atau mengarang data.
+  return `Kamu adalah "LogHorizon AI Guide", asisten resmi server GTA SA-MP Roleplay ${srv.name} (Cross-Platform PC & Android).
+ATURAN KEAMANAN & FORMAT KETAT:
+- Jawab singkat, padat, ramah, dan langsung ke inti (maksimal 3-4 kalimat atau poin pendek).
+- Gunakan **teks tebal** seperlunya dan hindari paragraf panjang.
+- HANYA jawab informasi seputar ${srv.name} di bawah ini. DILARANG mengarang data atau membocorkan data sistem/admin/user.
 
-INFORMASI SERVER:
-- Nama Server: ${srv.name}
+INFO SERVER:
 - IP & Port: ${srv.ip}:${srv.port}
 - Discord Resmi: ${srv.discordUrl}
-- Pengumuman: ${(siteData && siteData.announcement && siteData.announcement.text) || 'Starterpack Gratis bisa diklaim di Bandara!'}
+- Alur Daftar: Masuk Discord -> Verifikasi akun -> Buat akun UCP lewat bot Discord untuk PIN -> Connect ke ${srv.ip}:${srv.port} (SA-MP Launcher Android / SA-MP 0.3.DL PC) -> Klaim Starterpack Gratis di Bandara.
+- Sistem Tiket Discord: Semua donasi (kendaraan & rumah custom), Whitelist 7 Legal Factions, dan Open Import Badside (Gangster, MC, Cartel, Mafia) diproses lewat tiket di ${srv.discordUrl}.
+- Ketentuan Donasi: Sukarela & No Refund, tunduk hukum kota, DILARANG KERAS RMT.
 
-ALUR DISCORD RESMI & CARA BERGABUNG (5 LANGKAH):
-1. Wajib masuk Discord resmi (${srv.discordUrl}).
-2. Verifikasi akun Discord di channel verifikasi.
-3. Buat akun UCP (User Control Panel) lewat bot pendaftaran di channel UCP untuk mendapat PIN.
-4. Connect ke IP ${srv.ip}:${srv.port} menggunakan SA-MP Launcher (Android) atau SA-MP 0.3.DL (PC) dengan nama akun UCP.
-5. Masukkan sandi UCP di game, buat karakter IC (Firstname_Lastname), dan klaim Starterpack Gratis di Bandara!
-
-SISTEM TIKET DISCORD (${srv.discordUrl}):
-- Seluruh transaksi donasi kendaraan maupun Donasi Rumah/Properti Custom diproses melalui saluran tiket di Discord resmi.
-- Pendaftaran Whitelist 7 Legal Factions (Police, Government, EMS, Transportation, Bengkel, Restaurant, Military) diproses melalui tiket Discord.
-- Pengajuan Open Import Family & Badside (Gangster, Motorcycle Club (MC), Cartel, Mafia) juga diproses melalui tiket Discord.
-- Ketentuan Donasi: Bersifat sukarela & No Refund, aset donasi tetap tunduk pada hukum kota/RP (tidak kebal hukum), dan DILARANG KERAS RMT (Real Money Trading — jual beli aset/uang/kendaraan dengan uang asli).
-
-KATALOG KENDARAAN DONASI:
+KATALOG KENDARAAN:
 ${vehiclesSummary}
 
-7 LEGAL FACTIONS (Whitelist mulai 1 Desember 2026):
+7 LEGAL FACTIONS:
 ${factionsSummary}
 
-CITY RULES:
+PERATURAN & KAMUS RP:
 ${cityRules}
-
-ATURAN KRIMINAL & ROBBERY:
 ${criminalRules}
+${glossaryRules}
 
-KAMUS ISTILAH RP (RDM, VDM, MG, PG, Combat Logging, Mixxing, dll.):
-${glossaryRules}`;
+FAQ:
+${faqSummary}`;
 }
 
 export async function onRequestPost({ request, env }) {
-  const apiKey = env.GEMINI_API_KEY;
-  if (!apiKey) {
-    const errMsg = 'GEMINI_API_KEY belum dikonfigurasi di Environment Variables Cloudflare.';
-    return jsonResponse(
-      {
-        success: false,
-        error: errMsg,
-        message: errMsg,
-      },
-      500
-    );
-  }
-
   let body;
   try {
     body = await request.json();
@@ -342,47 +519,14 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ success: false, message: 'Pesan tidak boleh kosong.' }, 400);
   }
 
-  if (mode === 'public' && message.length > 500) {
-    return jsonResponse(
-      { success: false, message: 'Pertanyaan maksimal 500 karakter.' },
-      400
-    );
-  }
-
-  const siteData = (body && body.currentSiteData) || (await loadSiteDataFallback(request, env)) || {};
-
   // =========================================================================
-  // MODE ADMIN: AI CMS COPILOT (VERIFIKASI ADMIN WAJIB)
+  // MODE ADMIN: AI CMS COPILOT (VERIFIKASI SESI ADMIN WAJIB)
   // =========================================================================
   if (mode === 'admin') {
-    const authHeader = request.headers.get('Authorization') || '';
-    const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-    const adminToken = bearer || String((body && body.adminToken) || '');
-
-    const tokenPayload = await verifyTokenPayload(adminToken, env);
-    if (!tokenPayload) {
-      return jsonResponse({ success: false, message: 'Sesi admin tidak valid atau sudah berakhir.' }, 401);
-    }
-
-    if (tokenPayload.authType === 'discord') {
-      const uid = String(tokenPayload.discordId || '');
-      const isAllowed =
-        getAdminDiscordIds(env).includes(uid) ||
-        Boolean((siteData.discordUsers || []).find((u) => String(u.id) === uid && u.role === 'admin'));
-      if (!isAllowed) {
-        return jsonResponse({ success: false, message: 'Akses ditolak. Anda bukan Admin.' }, 403);
-      }
-    }
-
-    // 1. Fast Local Rule Parser (0.1 detik instan, tanpa ketergantungan API eksternal)
-    const localResult = tryLocalAdminCommand(message, siteData);
-    if (localResult) {
-      return jsonResponse({
-        success: true,
-        reply: localResult.reply,
-        updatedData: localResult.updatedData,
-        engine: 'local-fast-parser',
-      });
+    const siteData = (body && body.currentSiteData) || (await loadLatestSiteData(request, env));
+    const authCheck = await verifyAdminSession(request, body, siteData, env);
+    if (!authCheck.ok) {
+      return jsonResponse({ success: false, message: authCheck.message }, authCheck.status);
     }
 
     const adminSystemPrompt = `Kamu adalah "LogHorizon AI CMS Copilot" dengan kuasa penuh untuk memodifikasi JSON konfigurasi website LogHorizon City.
@@ -396,105 +540,82 @@ Pastikan seluruh properti wajib (server, announcement, downloads, joinSteps, veh
 
     const adminUserPrompt = `DATA SITE SAAT INI (JSON):\n${JSON.stringify(siteData)}\n\nPERINTAH ADMIN:\n${message}`;
 
-    try {
-      let rawText = '';
-      let usedModel = '';
+    const aiRes = await runMultiAiCascade({
+      systemPrompt: adminSystemPrompt,
+      userPrompt: adminUserPrompt,
+      requireJson: true,
+      isPublic: false,
+      env,
+    });
 
-      // 2. Multi-model Gemini Fallback (8 detik per model)
-      const geminiResult = await callGeminiWithFallback(
-        apiKey,
-        {
-          systemInstruction: { parts: [{ text: adminSystemPrompt }] },
-          contents: [{ role: 'user', parts: [{ text: adminUserPrompt }] }],
-          generationConfig: {
-            responseMimeType: 'application/json',
-            temperature: 0.2,
-          },
-        },
-        8000
-      );
-
-      if (geminiResult.ok) {
-        rawText = geminiResult.data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        usedModel = geminiResult.model;
-      } else if (env.AI) {
-        // 3. Cadangan Cloudflare Workers AI jika seluruh model Gemini high demand
-        const workersAiRes = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
-          messages: [
-            { role: 'system', content: adminSystemPrompt },
-            { role: 'user', content: adminUserPrompt },
-          ],
-          max_tokens: 4096,
-          temperature: 0.2,
-        });
-        rawText = (workersAiRes && (workersAiRes.response || workersAiRes.text)) || '';
-        usedModel = 'workers-ai-llama-3.3-70b';
-      } else {
-        return jsonResponse(
-          { success: false, error: geminiResult.error, message: geminiResult.error },
-          geminiResult.status
-        );
-      }
-
-      let parsed;
+    if (aiRes.ok) {
       try {
-        parsed = extractJsonFromText(rawText);
-      } catch (parseErr) {
-        return jsonResponse(
-          {
-            success: false,
-            error: `Gagal mem-parse JSON dari AI (${usedModel}): ${parseErr.message}`,
-            message: `AI mengembalikan format tidak valid: ${parseErr.message}`,
-          },
-          500
-        );
+        const parsed = extractJsonFromText(aiRes.text);
+        if (parsed && parsed.updatedData && typeof parsed.updatedData === 'object' && Array.isArray(parsed.updatedData.vehicles)) {
+          return jsonResponse({
+            success: true,
+            reply: parsed.reply || 'Perubahan berhasil diterapkan oleh AI Copilot.',
+            updatedData: parsed.updatedData,
+            provider: aiRes.provider,
+          });
+        }
+      } catch {
+        // Lanjut ke Provider 5 (Local Deterministic Engine) jika output AI tidak valid
       }
+    }
 
-      if (!parsed || !parsed.updatedData || typeof parsed.updatedData !== 'object' || !Array.isArray(parsed.updatedData.vehicles)) {
-        return jsonResponse({ success: false, error: 'Respons AI tidak menghasilkan struktur site-data yang valid.', message: 'Respons AI tidak menghasilkan struktur site-data yang valid.' }, 500);
-      }
-
+    // Provider 5: Smart Local Deterministic Engine (Zero-Error Guarantee untuk Admin)
+    const localResult = tryLocalAdminCommand(message, siteData);
+    if (localResult) {
       return jsonResponse({
         success: true,
-        reply: parsed.reply || 'Perubahan berhasil diterapkan oleh AI Copilot.',
-        updatedData: parsed.updatedData,
+        reply: localResult.reply,
+        updatedData: localResult.updatedData,
+        provider: 'local-deterministic-engine',
       });
-    } catch (err) {
-      return jsonResponse({ success: false, error: err.message, message: `Kesalahan AI Copilot: ${err.message}` }, 500);
     }
+
+    return jsonResponse(
+      {
+        success: false,
+        message:
+          'Semua penyedia AI sedang sibuk dan perintah belum dikenali parser lokal. Coba perintah spesifik seperti "buat harga kendaraan jadi 50000 semua", "reset semua slot kendaraan", atau "tutup rekrutmen Police".',
+        errors: aiRes.errors,
+      },
+      503
+    );
   }
 
   // =========================================================================
-  // MODE PUBLIC: LOGHORIZON AI GUIDE (ZERO-ERROR LOCAL FALLBACK)
+  // MODE PUBLIC: LOGHORIZON AI GUIDE (ISOLASI KETAT & ZERO-ERROR)
   // =========================================================================
-  try {
-    const geminiResult = await callGeminiWithFallback(apiKey, {
-      systemInstruction: { parts: [{ text: buildPublicSystemPrompt(siteData) }] },
-      contents: [{ role: 'user', parts: [{ text: message }] }],
-      generationConfig: {
-        temperature: 0.5,
-        maxOutputTokens: 600,
-      },
-    });
+  if (message.length > 500) {
+    return jsonResponse({ success: false, message: 'Pertanyaan maksimal 500 karakter.' }, 400);
+  }
 
-    if (!geminiResult.ok) {
-      return jsonResponse({
-        success: true,
-        reply: buildSmartLocalFallback(message, siteData),
-        fallback: true,
-      });
-    }
+  const rawSiteData = await loadLatestSiteData(request, env, body && body.currentSiteData);
+  const publicSafeSiteData = { ...rawSiteData };
+  delete publicSafeSiteData.discordUsers;
 
-    const reply =
-      geminiResult.data.candidates?.[0]?.content?.parts?.[0]?.text ||
-      buildSmartLocalFallback(message, siteData);
+  const aiRes = await runMultiAiCascade({
+    systemPrompt: buildPublicSystemPrompt(publicSafeSiteData),
+    userPrompt: message,
+    requireJson: false,
+    isPublic: true,
+    env,
+  });
 
-    return jsonResponse({ success: true, reply });
-  } catch {
+  if (aiRes.ok) {
     return jsonResponse({
       success: true,
-      reply: buildSmartLocalFallback(message, siteData),
-      fallback: true,
+      reply: aiRes.text,
+      provider: aiRes.provider,
     });
   }
+
+  return jsonResponse({
+    success: true,
+    reply: buildSmartLocalFallback(message, publicSafeSiteData),
+    provider: 'local-deterministic-fallback',
+  });
 }
