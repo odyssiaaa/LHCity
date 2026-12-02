@@ -240,129 +240,234 @@ async function runMultiAiCascade({ systemPrompt, userPrompt, requireJson = false
 }
 
 // =========================================================================
-// PROVIDER 5: SMART LOCAL DETERMINISTIC ENGINE (ZERO-ERROR GUARANTEE)
+// SMART PATCH ENGINE & NATURAL LANGUAGE LOCAL PARSER
 // =========================================================================
+function applyPatchOperations(baseData, operations) {
+  const next = JSON.parse(JSON.stringify(baseData || {}));
+  if (!Array.isArray(operations)) return next;
+
+  for (const op of operations) {
+    if (!op || !op.action) continue;
+
+    switch (op.action) {
+      case 'set_all_vehicle_price': {
+        const price = Number(op.price);
+        if (Number.isFinite(price) && price >= 0 && Array.isArray(next.vehicles)) {
+          next.vehicles = next.vehicles.map((v) => ({ ...v, price }));
+        }
+        break;
+      }
+
+      case 'reset_all_slots': {
+        if (Array.isArray(next.vehicles)) {
+          next.vehicles = next.vehicles.map((v) => ({ ...v, sold: 0 }));
+        }
+        break;
+      }
+
+      case 'update_vehicle': {
+        if (Array.isArray(next.vehicles) && op.name) {
+          const target = String(op.name).toLowerCase().trim();
+          next.vehicles = next.vehicles.map((v) => {
+            const vn = String(v.name || '').toLowerCase();
+            if (vn === target || vn.includes(target) || target.includes(vn)) {
+              const updated = { ...v };
+              if (op.price !== undefined && Number.isFinite(Number(op.price))) updated.price = Number(op.price);
+              if (op.sold !== undefined && Number.isFinite(Number(op.sold))) updated.sold = Math.max(0, Number(op.sold));
+              if (op.maxSlot !== undefined) {
+                updated.maxSlot = op.maxSlot === null || op.maxSlot === '' ? null : Math.max(1, Number(op.maxSlot) || 1);
+              }
+              if (op.category) updated.category = String(op.category);
+              return updated;
+            }
+            return v;
+          });
+        }
+        break;
+      }
+
+      case 'set_faction_status': {
+        if (Array.isArray(next.factions)) {
+          const target = String(op.name || '').toLowerCase().trim();
+          const nextStatus = op.status === 'Tutup' ? 'Tutup' : 'Open Recruitment';
+          next.factions = next.factions.map((f) => {
+            const fn = String(f.name || '').toLowerCase();
+            const fid = String(f.id || '').toLowerCase();
+            const isAll = target === 'all' || target === 'semua';
+            const isMatch = isAll || fid === target || fn.includes(target) || (target.length >= 3 && fn.split(/[(\s)]+/).some((t) => t === target));
+            if (isMatch) {
+              return {
+                ...f,
+                status: nextStatus,
+                quota: op.quota !== undefined ? String(op.quota) : nextStatus === 'Tutup' ? 'Penuh' : f.quota === 'Penuh' ? 'Terbuka' : f.quota,
+              };
+            }
+            return f;
+          });
+        }
+        break;
+      }
+
+      case 'set_badside_status': {
+        if (!next.badsideImport) next.badsideImport = {};
+        if (op.status) next.badsideImport.status = op.status === 'Tutup' ? 'Tutup' : 'Open Import';
+        if (op.title) next.badsideImport.title = String(op.title);
+        if (op.description) next.badsideImport.description = String(op.description);
+        break;
+      }
+
+      case 'set_announcement': {
+        if (!next.announcement) next.announcement = { active: true, text: '', link: '#cara-main' };
+        if (typeof op.active === 'boolean') next.announcement.active = op.active;
+        if (op.text !== undefined) next.announcement.text = String(op.text);
+        if (op.link !== undefined) next.announcement.link = String(op.link);
+        break;
+      }
+
+      case 'add_rule': {
+        const grp = ['cityRules', 'criminalRules', 'rpGlossary'].includes(op.group) ? op.group : 'cityRules';
+        if (!next.rules) next.rules = { cityRules: [], criminalRules: [], rpGlossary: [] };
+        if (!Array.isArray(next.rules[grp])) next.rules[grp] = [];
+        const item =
+          grp === 'rpGlossary'
+            ? { title: String(op.title || 'Istilah Baru'), description: String(op.description || '') }
+            : { code: String(op.code || 'NEW'), title: String(op.title || 'Aturan Baru'), description: String(op.description || '') };
+        next.rules[grp].push(item);
+        break;
+      }
+
+      case 'delete_rule': {
+        const grp = ['cityRules', 'criminalRules', 'rpGlossary'].includes(op.group) ? op.group : 'cityRules';
+        if (next.rules && Array.isArray(next.rules[grp]) && op.title) {
+          const target = String(op.title).toLowerCase().trim();
+          next.rules[grp] = next.rules[grp].filter((r) => !String(r.title || '').toLowerCase().includes(target));
+        }
+        break;
+      }
+
+      default:
+        break;
+    }
+  }
+
+  return next;
+}
+
 function tryLocalAdminCommand(message, siteData) {
   const q = String(message || '').trim();
   const lower = q.toLowerCase();
-  const cloned = JSON.parse(JSON.stringify(siteData));
 
-  // 1. Mass update semua harga kendaraan
-  if (/(semua|all|seluruh)/.test(lower) && /(kendaraan|mobil|vehicle)/.test(lower) && /harga/.test(lower)) {
-    const amountMatch = lower.match(/(?:jadi|menjadi|ke|=)\s*(?:rp\.?\s*)?(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta))?)/i);
-    const price = amountMatch ? parseRupiahAmount(amountMatch[1]) : null;
-    if (price !== null && price >= 0 && Array.isArray(cloned.vehicles)) {
-      cloned.vehicles = cloned.vehicles.map((v) => ({ ...v, price }));
+  // 1. Mass update semua harga kendaraan ("buat semua kendaraan jadi 70k", "semua mobil 70 ribu", "harga kendaraan jadi 50000 semua")
+  if (/(semua|all|seluruh)/.test(lower) && /(kendaraan|mobil|vehicle|motor)/.test(lower)) {
+    const amountMatch = lower.match(/(?:jadi|menjadi|ke|=|rp\.?|mobil|kendaraan)\s*(?:rp\.?\s*)?(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta))?)/i);
+    const fallbackMatch = lower.match(/(\d+(?:[.,]\d+)*\s*(?:rb|ribu|k|jt|juta)|\d{4,})/i);
+    const rawNum = amountMatch ? amountMatch[1] : fallbackMatch ? fallbackMatch[1] : null;
+    const price = rawNum ? parseRupiahAmount(rawNum) : null;
+    if (price !== null && price >= 0 && Array.isArray(siteData.vehicles)) {
       return {
-        reply: `Semua harga (${cloned.vehicles.length} kendaraan) berhasil diubah menjadi Rp ${price.toLocaleString('id-ID')}.`,
-        updatedData: cloned,
+        reply: `Semua harga (${siteData.vehicles.length} kendaraan) diubah menjadi Rp ${price.toLocaleString('id-ID')}.`,
+        operations: [{ action: 'set_all_vehicle_price', price }],
       };
     }
   }
 
   // 2. Reset semua slot terjual kendaraan
   if (/(reset|nolkan|kosongkan).*(semua\s+)?slot/.test(lower) || /semua\s+slot.*(reset|0|nol)/.test(lower)) {
-    if (Array.isArray(cloned.vehicles)) {
-      cloned.vehicles = cloned.vehicles.map((v) => ({ ...v, sold: 0 }));
-      return {
-        reply: `Slot terjual untuk seluruh ${cloned.vehicles.length} kendaraan berhasil di-reset menjadi 0.`,
-        updatedData: cloned,
-      };
-    }
+    return {
+      reply: `Slot terjual untuk seluruh kendaraan di-reset menjadi 0.`,
+      operations: [{ action: 'reset_all_slots' }],
+    };
   }
 
   // 3. Buka / Tutup semua faction
-  if (/(buka|open|tutup|close).*(semua\s+)?(faction|instansi)/.test(lower) && /semua/.test(lower)) {
+  if (/(buka|open|tutup|close)/.test(lower) && /(semua|all|seluruh).*(faction|instansi)|(faction|instansi).*(semua|all)/.test(lower)) {
     const isClose = /(tutup|close)/.test(lower);
     const nextStatus = isClose ? 'Tutup' : 'Open Recruitment';
-    if (Array.isArray(cloned.factions)) {
-      cloned.factions = cloned.factions.map((f) => ({
-        ...f,
-        status: nextStatus,
-        quota: isClose ? 'Penuh' : f.quota === 'Penuh' ? 'Terbuka' : f.quota,
-      }));
-      return {
-        reply: `Status seluruh ${cloned.factions.length} instansi/faction berhasil diubah menjadi "${nextStatus}".`,
-        updatedData: cloned,
-      };
-    }
+    return {
+      reply: `Status seluruh instansi/faction diubah menjadi "${nextStatus}".`,
+      operations: [{ action: 'set_faction_status', name: 'ALL', status: nextStatus }],
+    };
   }
 
   // 4. Buka / Tutup Import Badside
   if (/badside|import/.test(lower) && /(buka|open|tutup|close)/.test(lower)) {
     const isClose = /(tutup|close)/.test(lower);
-    if (!cloned.badsideImport) cloned.badsideImport = {};
-    cloned.badsideImport.status = isClose ? 'Tutup' : 'Open Import';
+    const nextStatus = isClose ? 'Tutup' : 'Open Import';
     return {
-      reply: `Status Open Import Family & Badside diubah menjadi "${cloned.badsideImport.status}".`,
-      updatedData: cloned,
+      reply: `Status Open Import Family & Badside diubah menjadi "${nextStatus}".`,
+      operations: [{ action: 'set_badside_status', status: nextStatus }],
     };
   }
 
-  // 5. Buka / Tutup faction spesifik (cth: "Tutup rekrutmen Police")
-  if (/(buka|open|tutup|close)/.test(lower) && Array.isArray(cloned.factions)) {
-    const matchedFaction = cloned.factions.find((f) => {
+  // 5. Buka / Tutup faction spesifik (cth: "tutup police", "buka ems")
+  if (/(buka|open|tutup|close)/.test(lower) && Array.isArray(siteData.factions)) {
+    const matchedFaction = siteData.factions.find((f) => {
       const fname = String(f.name || '').toLowerCase();
       const fid = String(f.id || '').toLowerCase();
       return (fid && lower.includes(fid)) || fname.split(/[(\s)]+/).some((tok) => tok.length >= 3 && lower.includes(tok));
     });
     if (matchedFaction && !/kendaraan|mobil|motor|slot|harga/.test(lower)) {
       const isClose = /(tutup|close)/.test(lower);
-      matchedFaction.status = isClose ? 'Tutup' : 'Open Recruitment';
+      const nextStatus = isClose ? 'Tutup' : 'Open Recruitment';
       const quotaMatch = q.match(/kuota(?:nya)?\s+(?:jadi|menjadi|=)\s+([^.,]+)/i);
-      if (quotaMatch) {
-        matchedFaction.quota = quotaMatch[1].trim();
-      } else if (isClose) {
-        matchedFaction.quota = 'Penuh';
-      }
+      const op = { action: 'set_faction_status', name: matchedFaction.name, status: nextStatus };
+      if (quotaMatch) op.quota = quotaMatch[1].trim();
       return {
-        reply: `Rekrutmen ${matchedFaction.name} diubah menjadi "${matchedFaction.status}" (Kuota: ${matchedFaction.quota}).`,
-        updatedData: cloned,
+        reply: `Rekrutmen ${matchedFaction.name} diubah menjadi "${nextStatus}".`,
+        operations: [op],
       };
     }
   }
 
   // 6. Ubah pengumuman / banner announcement
   if (/(pengumuman|banner|announcement)/.test(lower)) {
-    if (!cloned.announcement) cloned.announcement = { active: true, text: '', link: '#cara-main' };
     if (/(nonaktif|matikan|sembunyikan)/.test(lower)) {
-      cloned.announcement.active = false;
-      return { reply: 'Banner pengumuman dinonaktifkan.', updatedData: cloned };
+      return {
+        reply: 'Banner pengumuman dinonaktifkan.',
+        operations: [{ action: 'set_announcement', active: false }],
+      };
     }
     const textMatch = q.match(/(?:jadi|menjadi|teks(?:\s*nya)?)\s+["']?(.+?)["']?$/i);
     if (textMatch && textMatch[1]) {
-      cloned.announcement.active = true;
-      cloned.announcement.text = textMatch[1].trim();
-      return { reply: `Banner pengumuman diaktifkan: "${cloned.announcement.text}".`, updatedData: cloned };
+      return {
+        reply: `Banner pengumuman diaktifkan: "${textMatch[1].trim()}".`,
+        operations: [{ action: 'set_announcement', active: true, text: textMatch[1].trim() }],
+      };
     }
   }
 
-  // 7. Ubah harga atau slot kendaraan spesifik
-  if (Array.isArray(cloned.vehicles)) {
-    const matchedVeh = cloned.vehicles.find((v) => {
+  // 7. Ubah harga atau slot kendaraan spesifik (cth: "infernus slot 2", "infernus 120k", "ubah harga bullet jadi 200rb")
+  if (Array.isArray(siteData.vehicles)) {
+    const matchedVeh = siteData.vehicles.find((v) => {
       const vname = String(v.name || '').toLowerCase();
       return vname.length >= 3 && lower.includes(vname);
     });
     if (matchedVeh) {
-      const changes = [];
-      const priceMatch = lower.match(/harga(?:\s+[a-z0-9\s]+)?\s+(?:jadi|menjadi|=)\s*(?:rp\.?\s*)?(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta))?)/i);
-      if (priceMatch) {
-        const nextPrice = parseRupiahAmount(priceMatch[1]);
+      const op = { action: 'update_vehicle', name: matchedVeh.name };
+      const notes = [];
+
+      const slotMatch = lower.match(/(?:slot(?:\s+terjual)?|sold)\s*(?:jadi|menjadi|=|:)?\s*(\d+)(?:\s*\/\s*(\d+))?/i);
+      if (slotMatch) {
+        op.sold = Math.max(0, Number(slotMatch[1]) || 0);
+        if (slotMatch[2]) op.maxSlot = Math.max(1, Number(slotMatch[2]) || 1);
+        notes.push(`slot ${op.sold}/${op.maxSlot ?? matchedVeh.maxSlot ?? 'Unlim'}`);
+      }
+
+      const priceMatch = lower.match(/(?:harga(?:\s+[a-z0-9\s]+)?\s*(?:jadi|menjadi|=|:)?|rp\.?)\s*(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta))?)/i);
+      const shortPriceMatch = !priceMatch && !slotMatch ? lower.match(/(\d+(?:[.,]\d+)*\s*(?:rb|ribu|k|jt|juta)|\d{4,})/i) : null;
+      const rawPrice = priceMatch ? priceMatch[1] : shortPriceMatch ? shortPriceMatch[1] : null;
+      if (rawPrice) {
+        const nextPrice = parseRupiahAmount(rawPrice);
         if (nextPrice !== null) {
-          matchedVeh.price = nextPrice;
-          changes.push(`harga Rp ${nextPrice.toLocaleString('id-ID')}`);
+          op.price = nextPrice;
+          notes.push(`harga Rp ${nextPrice.toLocaleString('id-ID')}`);
         }
       }
-      const slotMatch = lower.match(/(?:slot(?:\s+terjual)?|sold)\s+(?:[a-z0-9\s]+\s+)?(?:jadi|menjadi|=)\s*(\d+)(?:\s*\/\s*(\d+))?/i);
-      if (slotMatch) {
-        matchedVeh.sold = Math.max(0, Number(slotMatch[1]) || 0);
-        if (slotMatch[2]) matchedVeh.maxSlot = Math.max(1, Number(slotMatch[2]) || 1);
-        changes.push(`slot terjual ${matchedVeh.sold}/${matchedVeh.maxSlot ?? 'Unlim'}`);
-      }
-      if (changes.length > 0) {
+
+      if (notes.length > 0) {
         return {
-          reply: `${matchedVeh.name} diperbarui: ${changes.join(', ')}.`,
-          updatedData: cloned,
+          reply: `${matchedVeh.name} diperbarui: ${notes.join(', ')}.`,
+          operations: [op],
         };
       }
     }
@@ -574,16 +679,47 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse({ success: false, message: authCheck.message }, authCheck.status);
     }
 
-    const adminSystemPrompt = `Kamu adalah "LogHorizon AI CMS Copilot" dengan kuasa penuh untuk memodifikasi JSON konfigurasi website LogHorizon City.
-Tugasmu: baca perintah admin, modifikasi objek JSON siteData sesuai permintaan dengan tepat (tanpa menghapus bagian lain yang tidak diminta).
-ATURAN OUTPUT KETAT: Balas HANYA dengan JSON valid murni (tanpa pembungkus markdown \`\`\`json atau teks di luar JSON) dengan format persis:
-{
-  "reply": "Ringkasan singkat perubahan yang dilakukan dalam bahasa Indonesia",
-  "updatedData": { ...seluruh objek siteData yang sudah diperbarui... }
-}
-Pastikan seluruh properti wajib (server, announcement, downloads, joinSteps, vehicles, rules, factions, badsideImport, gallery, faq, staff, divisionHeads, discordUsers) tetap utuh.`;
+    const compactSummary = {
+      vehicles: (siteData.vehicles || []).map((v) => `${v.name} (Rp${v.price}, ${v.sold}/${v.maxSlot ?? 'Unlim'})`),
+      factions: (siteData.factions || []).map((f) => `${f.name}: ${f.status}`),
+      badsideStatus: siteData.badsideImport?.status || 'Open Import',
+      announcement: siteData.announcement || {},
+    };
 
-    const adminUserPrompt = `DATA SITE SAAT INI (JSON):\n${JSON.stringify(siteData)}\n\nPERINTAH ADMIN:\n${message}`;
+    const adminSystemPrompt = `Kamu adalah "LogHorizon AI CMS Copilot".
+Tugasmu: ubah perintah admin menjadi daftar operasi JSON Patch ringkas (BUKAN menulis ulang seluruh site-data.json).
+Balas HANYA dengan JSON valid murni (tanpa markdown) format:
+{
+  "reply": "Penjelasan singkat dalam bahasa Indonesia",
+  "operations": [
+    { "action": "set_all_vehicle_price", "price": 70000 },
+    { "action": "update_vehicle", "name": "Infernus", "price": 150000, "sold": 1, "maxSlot": 3 },
+    { "action": "reset_all_slots" },
+    { "action": "set_faction_status", "name": "Police", "status": "Tutup", "quota": "Penuh" },
+    { "action": "set_badside_status", "status": "Tutup" },
+    { "action": "set_announcement", "active": true, "text": "Teks baru" },
+    { "action": "add_rule", "group": "cityRules", "code": "CR-10", "title": "Judul", "description": "Deskripsi" },
+    { "action": "delete_rule", "group": "cityRules", "title": "Judul" }
+  ]
+}
+Gunakan HANYA action yang relevan dengan perintah admin.`;
+
+    const adminUserPrompt = `RINGKASAN DATA SAAT INI:\n${JSON.stringify(compactSummary)}\n\nPERINTAH ADMIN:\n${message}`;
+
+    // Jalankan Local Parser terlebih dahulu untuk perintah natural instan (0.1s), atau teruskan ke Multi-AI Cascade
+    const localMatch = tryLocalAdminCommand(message, siteData);
+    if (localMatch) {
+      const updatedData = applyPatchOperations(siteData, localMatch.operations);
+      const changes = computeDetailedChanges(siteData, updatedData);
+      return jsonResponse({
+        success: true,
+        reply: localMatch.reply,
+        operations: localMatch.operations,
+        updatedData,
+        changes,
+        provider: 'local-deterministic-engine',
+      });
+    }
 
     const aiRes = await runMultiAiCascade({
       systemPrompt: adminSystemPrompt,
@@ -596,40 +732,39 @@ Pastikan seluruh properti wajib (server, announcement, downloads, joinSteps, veh
     if (aiRes.ok) {
       try {
         const parsed = extractJsonFromText(aiRes.text);
+        if (parsed && Array.isArray(parsed.operations) && parsed.operations.length > 0) {
+          const updatedData = applyPatchOperations(siteData, parsed.operations);
+          const changes = computeDetailedChanges(siteData, updatedData);
+          return jsonResponse({
+            success: true,
+            reply: parsed.reply || 'Perubahan berhasil disiapkan oleh AI Copilot.',
+            operations: parsed.operations,
+            updatedData,
+            changes,
+            provider: aiRes.provider,
+          });
+        }
         if (parsed && parsed.updatedData && typeof parsed.updatedData === 'object' && Array.isArray(parsed.updatedData.vehicles)) {
-          const computedChanges = computeDetailedChanges(siteData, parsed.updatedData);
-          const changes = Array.isArray(parsed.changes) && parsed.changes.length > 0 ? parsed.changes : computedChanges;
+          const changes = computeDetailedChanges(siteData, parsed.updatedData);
           return jsonResponse({
             success: true,
             reply: parsed.reply || 'Perubahan berhasil diterapkan oleh AI Copilot.',
+            operations: [],
             updatedData: parsed.updatedData,
             changes,
             provider: aiRes.provider,
           });
         }
       } catch {
-        // Lanjut ke Provider 5 (Local Deterministic Engine) jika output AI tidak valid
+        // Lanjut ke error fallback jika output AI tidak valid
       }
-    }
-
-    // Provider 5: Smart Local Deterministic Engine (Zero-Error Guarantee untuk Admin)
-    const localResult = tryLocalAdminCommand(message, siteData);
-    if (localResult) {
-      const changes = computeDetailedChanges(siteData, localResult.updatedData);
-      return jsonResponse({
-        success: true,
-        reply: localResult.reply,
-        updatedData: localResult.updatedData,
-        changes,
-        provider: 'local-deterministic-engine',
-      });
     }
 
     return jsonResponse(
       {
         success: false,
         message:
-          'Semua penyedia AI sedang sibuk dan perintah belum dikenali parser lokal. Coba perintah spesifik seperti "buat harga kendaraan jadi 50000 semua", "reset semua slot kendaraan", atau "tutup rekrutmen Police".',
+          'Semua penyedia AI sedang sibuk dan perintah belum dikenali parser lokal. Coba perintah seperti "buat semua kendaraan jadi 70k", "infernus slot 2", "reset semua slot", atau "tutup police".',
         errors: aiRes.errors,
       },
       503

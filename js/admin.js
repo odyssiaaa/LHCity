@@ -262,6 +262,25 @@
   // =========================================================================
   // LOAD & RENDER CMS FORMS
   // =========================================================================
+  function setD1Status(isConnected) {
+    const badge = document.getElementById('d1-status-badge');
+    const dot = document.getElementById('d1-status-dot');
+    const text = document.getElementById('d1-status-text');
+    if (!badge || !dot || !text) return;
+
+    if (isConnected) {
+      badge.className =
+        'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-xs font-semibold text-emerald-300';
+      dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      text.textContent = 'Database D1: Terhubung';
+    } else {
+      badge.className =
+        'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-rose-500/15 border border-rose-500/45 text-xs font-semibold text-rose-300';
+      dot.className = 'w-2 h-2 rounded-full bg-rose-400 animate-pulse';
+      text.textContent = 'Database D1: Belum di-bind';
+    }
+  }
+
   async function loadCmsData() {
     try {
       const session = getSession();
@@ -274,7 +293,7 @@
         });
         if (apiRes.ok) res = apiRes;
       } catch {
-        // fallback ke file statis
+        // fallback ke file statis hanya untuk deteksi
       }
 
       if (!res) {
@@ -283,9 +302,15 @@
 
       if (!res.ok) throw new Error('Gagal memuat data CMS (/api/site-data).');
       cmsData = await res.json();
+      const isD1 = cmsData && cmsData._source === 'd1';
+      setD1Status(isD1);
+      if (!isD1) {
+        showBanner('error', 'Perhatian: Database Cloudflare D1 (binding "DB") belum terdeteksi. Perubahan tidak akan tersimpan permanen sampai binding DB aktif di Cloudflare Pages.');
+      }
       renderAllTabs();
       setDirty(false);
     } catch (err) {
+      setD1Status(false);
       showBanner('error', err.message);
     }
   }
@@ -1286,6 +1311,53 @@
     return diffs;
   }
 
+  function applyPatchOperationsLocally(baseData, operations) {
+    const next = JSON.parse(JSON.stringify(baseData || {}));
+    if (!Array.isArray(operations)) return next;
+    for (const op of operations) {
+      if (!op || !op.action) continue;
+      if (op.action === 'set_all_vehicle_price' && Array.isArray(next.vehicles)) {
+        const price = Number(op.price);
+        if (Number.isFinite(price) && price >= 0) next.vehicles = next.vehicles.map((v) => ({ ...v, price }));
+      } else if (op.action === 'reset_all_slots' && Array.isArray(next.vehicles)) {
+        next.vehicles = next.vehicles.map((v) => ({ ...v, sold: 0 }));
+      } else if (op.action === 'update_vehicle' && Array.isArray(next.vehicles) && op.name) {
+        const target = String(op.name).toLowerCase();
+        next.vehicles = next.vehicles.map((v) => {
+          const vn = String(v.name || '').toLowerCase();
+          if (vn === target || vn.includes(target) || target.includes(vn)) {
+            const u = { ...v };
+            if (op.price !== undefined && Number.isFinite(Number(op.price))) u.price = Number(op.price);
+            if (op.sold !== undefined && Number.isFinite(Number(op.sold))) u.sold = Math.max(0, Number(op.sold));
+            if (op.maxSlot !== undefined) u.maxSlot = op.maxSlot === null || op.maxSlot === '' ? null : Math.max(1, Number(op.maxSlot) || 1);
+            if (op.category) u.category = String(op.category);
+            return u;
+          }
+          return v;
+        });
+      } else if (op.action === 'set_faction_status' && Array.isArray(next.factions)) {
+        const target = String(op.name || '').toLowerCase();
+        const st = op.status === 'Tutup' ? 'Tutup' : 'Open Recruitment';
+        next.factions = next.factions.map((f) => {
+          const fn = String(f.name || '').toLowerCase();
+          if (target === 'all' || target === 'semua' || fn.includes(target)) {
+            return { ...f, status: st, quota: op.quota !== undefined ? String(op.quota) : st === 'Tutup' ? 'Penuh' : f.quota };
+          }
+          return f;
+        });
+      } else if (op.action === 'set_badside_status') {
+        if (!next.badsideImport) next.badsideImport = {};
+        if (op.status) next.badsideImport.status = op.status === 'Tutup' ? 'Tutup' : 'Open Import';
+      } else if (op.action === 'set_announcement') {
+        if (!next.announcement) next.announcement = { active: true, text: '', link: '#cara-main' };
+        if (typeof op.active === 'boolean') next.announcement.active = op.active;
+        if (op.text !== undefined) next.announcement.text = String(op.text);
+        if (op.link !== undefined) next.announcement.link = String(op.link);
+      }
+    }
+    return next;
+  }
+
   document.querySelectorAll('.ai-copilot-example').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (aiInput) {
@@ -1333,20 +1405,25 @@
           throw new Error(`Respons server tidak valid (HTTP ${res.status}): ${rawBody.slice(0, 140)}`);
         }
 
-        if (!res.ok || !result || !result.success || !result.updatedData) {
+        if (!res.ok || !result || !result.success || (!result.updatedData && !Array.isArray(result.operations))) {
           throw new Error((result && (result.message || result.error)) || `Gagal menjalankan perintah AI (HTTP ${res.status}).`);
+        }
+
+        let nextData = result.updatedData ? JSON.parse(JSON.stringify(result.updatedData)) : JSON.parse(JSON.stringify(cmsData));
+        if (Array.isArray(result.operations) && result.operations.length > 0 && !result.updatedData) {
+          nextData = applyPatchOperationsLocally(cmsData, result.operations);
         }
 
         pendingAiUpdate = {
           reply: result.reply,
-          updatedData: result.updatedData,
+          updatedData: nextData,
         };
 
         appendAiMessage('assistant', result.reply);
         aiLog.classList.add('hidden');
 
         if (aiPreview && aiPreviewDiff) {
-          let diffs = generateDetailedChangeSummary(cmsData, result.updatedData);
+          let diffs = generateDetailedChangeSummary(cmsData, nextData);
           if (diffs.length === 0 && Array.isArray(result.changes) && result.changes.length > 0) {
             diffs = result.changes;
           }

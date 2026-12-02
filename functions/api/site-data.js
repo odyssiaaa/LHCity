@@ -42,9 +42,13 @@ async function isAuthorizedAdminRequest(request, siteData, env) {
 export async function onRequestGet({ request, env }) {
   try {
     let data = null;
+    let source = 'static-fallback';
 
     if (env.DB) {
       data = await getSiteDataFromDb(env.DB, request, env);
+      if (data) {
+        source = 'd1';
+      }
     }
 
     if (!data) {
@@ -55,22 +59,22 @@ export async function onRequestGet({ request, env }) {
         : await fetch(staticUrl);
 
       if (!res.ok) {
-        return noStoreJson({ error: 'Gagal memuat data website.' }, res.status);
+        return noStoreJson({ error: 'Gagal memuat data website.', _source: 'error' }, res.status);
       }
       data = await res.json();
     }
 
     const isAdmin = await isAuthorizedAdminRequest(request, data, env);
     if (!isAdmin) {
-      const publicPayload = { ...data };
+      const publicPayload = { ...data, _source: source };
       delete publicPayload.discordUsers;
       return noStoreJson(publicPayload, 200);
     }
 
-    return noStoreJson(data, 200);
+    return noStoreJson({ ...data, _source: source }, 200);
   } catch (err) {
     return noStoreJson(
-      { error: `Kesalahan server saat membaca data: ${err.message}` },
+      { error: `Kesalahan server saat membaca data: ${err.message}`, _source: 'error' },
       500
     );
   }

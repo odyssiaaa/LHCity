@@ -299,6 +299,7 @@
   // 3. LOAD SITE DATA & LIVE STATUS
   // =========================================================================
   let lastCmsUpdatedAt = null;
+  let hasLoadedFromD1 = false;
 
   function renderAllSiteSections() {
     applyServerInfo();
@@ -317,17 +318,8 @@
 
   async function loadSiteData(isLiveSync = false, forceRender = false) {
     try {
-      const fetchSiteDataWithFallback = async () => {
-        try {
-          const apiRes = await fetch(`/api/site-data?t=${Date.now()}`, { cache: 'no-store' });
-          if (apiRes.ok) return apiRes;
-        } catch {
-          // fallback ke file statis hanya jika /api/site-data gagal
-        }
-        return fetch(`./data/site-data.json?t=${Date.now()}`, { cache: 'no-store' });
-      };
-
-      const requests = [fetchSiteDataWithFallback()];
+      const apiPromise = fetch(`/api/site-data?t=${Date.now()}`, { cache: 'no-store' });
+      const requests = [apiPromise];
       if (!isLiveSync) {
         requests.push(fetch('/api/discord-avatars'));
       }
@@ -339,6 +331,13 @@
       if (dataRes.status === 'fulfilled' && dataRes.value.ok) {
         const json = await dataRes.value.json();
         if (json && typeof json === 'object') {
+          if (json._source === 'd1') {
+            hasLoadedFromD1 = true;
+          } else if (hasLoadedFromD1) {
+            console.warn('[/api/site-data] Database D1 sementara tidak merespons (_source=' + json._source + '). Mempertahankan state D1 saat ini.');
+            return;
+          }
+
           const nextUpdatedAt = json._updatedAt || null;
           if (isLiveSync && !forceRender) {
             hasChanged = Boolean(nextUpdatedAt && nextUpdatedAt !== lastCmsUpdatedAt);
@@ -347,6 +346,24 @@
             siteData = { ...siteData, ...json };
             lastCmsUpdatedAt = nextUpdatedAt || lastCmsUpdatedAt;
           }
+        }
+      } else {
+        const statusCode = dataRes.status === 'fulfilled' ? dataRes.value.status : 'network_error';
+        console.warn(`[/api/site-data] Gagal memuat data dari backend (status: ${statusCode}).`);
+        if (hasLoadedFromD1 || isLiveSync) {
+          return;
+        }
+        // Hanya saat load awal gagal total dan D1 belum pernah dimuat, cegah halaman kosong
+        try {
+          const staticRes = await fetch(`./data/site-data.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (staticRes.ok) {
+            const staticJson = await staticRes.json();
+            if (staticJson && typeof staticJson === 'object') {
+              siteData = { ...siteData, ...staticJson };
+            }
+          }
+        } catch {
+          // ignore
         }
       }
 
@@ -357,8 +374,8 @@
 
       if (!hasChanged) return;
     } catch (err) {
-      console.error('Gagal memuat data website:', err);
-      if (isLiveSync) return;
+      console.warn('[/api/site-data] Kesalahan koneksi:', err);
+      if (hasLoadedFromD1 || isLiveSync) return;
     }
 
     renderAllSiteSections();
