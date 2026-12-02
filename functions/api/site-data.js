@@ -45,7 +45,7 @@ export async function onRequestGet({ request, env }) {
     let source = 'static-fallback';
 
     if (env.DB) {
-      data = await getSiteDataFromDb(env.DB, request, env);
+      data = await getSiteDataFromDb(env.DB);
       if (data) {
         source = 'd1';
       }

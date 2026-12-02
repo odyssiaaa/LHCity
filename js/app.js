@@ -328,13 +328,15 @@
 
       let hasChanged = !isLiveSync || forceRender;
 
+      let loadedValidData = false;
+
       if (dataRes.status === 'fulfilled' && dataRes.value.ok) {
         const json = await dataRes.value.json();
-        if (json && typeof json === 'object') {
+        if (json && typeof json === 'object' && Array.isArray(json.vehicles) && json.vehicles.length > 0) {
+          loadedValidData = true;
           if (json._source === 'd1') {
             hasLoadedFromD1 = true;
-          } else if (hasLoadedFromD1) {
-            console.warn('[/api/site-data] Database D1 sementara tidak merespons (_source=' + json._source + '). Mempertahankan state D1 saat ini.');
+          } else if (hasLoadedFromD1 && isLiveSync) {
             return;
           }
 
@@ -347,10 +349,26 @@
             lastCmsUpdatedAt = nextUpdatedAt || lastCmsUpdatedAt;
           }
         }
-      } else {
+      }
+
+      if (!loadedValidData) {
         const statusCode = dataRes.status === 'fulfilled' ? dataRes.value.status : 'network_error';
-        console.warn(`[/api/site-data] Gagal memuat data dari backend (status: ${statusCode}).`);
-        return;
+        console.warn(`[/api/site-data] Fallback ke ./data/site-data.json (status: ${statusCode}).`);
+        if (hasLoadedFromD1 && isLiveSync) {
+          return;
+        }
+        try {
+          const staticRes = await fetch(`./data/site-data.json?t=${Date.now()}`, { cache: 'no-store' });
+          if (staticRes.ok) {
+            const staticJson = await staticRes.json();
+            if (staticJson && typeof staticJson === 'object') {
+              siteData = { ...siteData, ...staticJson };
+              hasChanged = true;
+            }
+          }
+        } catch (fallbackErr) {
+          console.error('Fallback ./data/site-data.json gagal:', fallbackErr);
+        }
       }
 
       if (avatarsRes && avatarsRes.status === 'fulfilled' && avatarsRes.value.ok) {
