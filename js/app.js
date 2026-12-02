@@ -300,8 +300,18 @@
   // =========================================================================
   async function loadSiteData() {
     try {
+      const fetchSiteDataWithFallback = async () => {
+        try {
+          const apiRes = await fetch(`/api/site-data?t=${Date.now()}`, { cache: 'no-store' });
+          if (apiRes.ok) return apiRes;
+        } catch {
+          // fallback ke file statis
+        }
+        return fetch(`./data/site-data.json?t=${Date.now()}`, { cache: 'no-store' });
+      };
+
       const [dataRes, avatarsRes] = await Promise.allSettled([
-        fetch(`./data/site-data.json?t=${Date.now()}`, { cache: 'no-store' }),
+        fetchSiteDataWithFallback(),
         fetch('/api/discord-avatars'),
       ]);
 
@@ -317,7 +327,7 @@
         if (avJson && avJson.avatars) discordAvatars = avJson.avatars;
       }
     } catch (err) {
-      console.error('Gagal memuat site-data.json:', err);
+      console.error('Gagal memuat data website:', err);
     }
 
     applyServerInfo();

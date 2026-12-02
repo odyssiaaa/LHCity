@@ -1,22 +1,16 @@
 /**
  * LogHorizon City — Cloudflare Pages Function: /api/auth/callback
- * Menukar OAuth2 code, mencatat/memperbarui user di data/site-data.json (discordUsers),
+ * Menukar OAuth2 code, mencatat/memperbarui user langsung di Cloudflare D1 (discord_users),
  * dan membuat token sesi CMS jika role === 'admin' atau ada di ADMIN_DISCORD_IDS
  */
 
 import {
-  base64ToUtf8,
   DEFAULT_ADMIN_IDS,
   getAdminDiscordIds,
   signToken,
-  utf8ToBase64,
   utf8ToBase64Url,
 } from '../../_auth.js';
-
-const GITHUB_OWNER = 'odyssiaaa';
-const GITHUB_REPO = 'LHCity';
-const FILE_PATH = 'data/site-data.json';
-const TARGET_BRANCH = 'main';
+import { upsertDiscordUser } from '../../_db.js';
 
 function getDiscordAvatarUrl(user) {
   if (user.avatar) {
@@ -85,63 +79,18 @@ export async function onRequestGet({ request, env }) {
     const isEnvAdmin = isDefaultFounderDiscord || getAdminDiscordIds(env).includes(userId);
     let userRole = isEnvAdmin ? 'admin' : 'member';
 
-    // Catat atau perbarui user di data/site-data.json (discordUsers) via GitHub API
-    if (env.GITHUB_TOKEN) {
-      const apiUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${FILE_PATH}`;
-      const ghHeaders = {
-        Authorization: `Bearer ${env.GITHUB_TOKEN}`,
-        Accept: 'application/vnd.github+json',
-        'User-Agent': 'LogHorizon-City-OAuth',
-        'Content-Type': 'application/json',
-      };
-
+    // Catat atau perbarui user di tabel discord_users pada Cloudflare D1 (env.DB)
+    if (env.DB) {
       try {
-        const getRes = await fetch(`${apiUrl}?ref=${TARGET_BRANCH}`, {
-          method: 'GET',
-          headers: ghHeaders,
+        userRole = await upsertDiscordUser(env.DB, {
+          id: userId,
+          username: displayName,
+          avatar: avatarUrl,
+          role: userRole,
+          forceAdmin: isEnvAdmin,
         });
-
-        if (getRes.ok) {
-          const existingFile = await getRes.json();
-          const siteData = JSON.parse(base64ToUtf8(existingFile.content));
-          if (!Array.isArray(siteData.discordUsers)) {
-            siteData.discordUsers = [];
-          }
-
-          const nowIso = new Date().toISOString();
-          const existingUser = siteData.discordUsers.find((u) => String(u.id) === userId);
-
-          if (existingUser) {
-            existingUser.username = displayName;
-            existingUser.avatar = avatarUrl;
-            existingUser.lastLogin = nowIso;
-            if (isEnvAdmin) {
-              existingUser.role = 'admin';
-            }
-            userRole = existingUser.role === 'admin' ? 'admin' : 'member';
-          } else {
-            siteData.discordUsers.push({
-              id: userId,
-              username: displayName,
-              avatar: avatarUrl,
-              role: userRole,
-              lastLogin: nowIso,
-            });
-          }
-
-          await fetch(apiUrl, {
-            method: 'PUT',
-            headers: ghHeaders,
-            body: JSON.stringify({
-              message: `Auth: Update Discord user login (${user.username})`,
-              content: utf8ToBase64(JSON.stringify(siteData, null, 2) + '\n'),
-              sha: existingFile.sha,
-              branch: TARGET_BRANCH,
-            }),
-          });
-        }
       } catch {
-        // Tetap lanjutkan login meskipun pencatatan GitHub gagal sementara
+        // Tetap lanjutkan login meskipun pencatatan D1 gagal sementara
       }
     }
 

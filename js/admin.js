@@ -247,8 +247,19 @@
   // =========================================================================
   async function loadCmsData() {
     try {
-      const res = await fetch(`./data/site-data.json?t=${Date.now()}`, { cache: 'no-store' });
-      if (!res.ok) throw new Error('Gagal memuat data/site-data.json');
+      let res = null;
+      try {
+        const apiRes = await fetch(`/api/site-data?t=${Date.now()}`, { cache: 'no-store' });
+        if (apiRes.ok) res = apiRes;
+      } catch {
+        // fallback ke file statis
+      }
+
+      if (!res) {
+        res = await fetch(`./data/site-data.json?t=${Date.now()}`, { cache: 'no-store' });
+      }
+
+      if (!res.ok) throw new Error('Gagal memuat data CMS (/api/site-data).');
       cmsData = await res.json();
       renderAllTabs();
       setDirty(false);
