@@ -235,16 +235,20 @@
   // =========================================================================
   function initNavigation() {
     if ($('current-year')) $('current-year').textContent = String(new Date().getFullYear());
-    window.addEventListener('scroll', () => {
+    const updateScrollUI = () => {
       $('navbar')?.classList.toggle('navbar-scrolled', window.scrollY > 20);
       const btt = $('back-to-top-btn');
       if (btt) {
-        const show = window.scrollY > 400;
+        const show = window.scrollY >= 400;
+        btt.classList.toggle('hidden', !show);
+        btt.classList.toggle('flex', show);
         btt.classList.toggle('opacity-0', !show);
         btt.classList.toggle('pointer-events-none', !show);
         btt.classList.toggle('translate-y-3', !show);
       }
-    }, { passive: true });
+    };
+    updateScrollUI();
+    window.addEventListener('scroll', updateScrollUI, { passive: true });
     $('back-to-top-btn')?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
     $('mobile-menu-btn')?.addEventListener('click', () => $('mobile-menu')?.classList.toggle('hidden'));
     $('mobile-menu')?.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => $('mobile-menu')?.classList.add('hidden')));
@@ -392,11 +396,12 @@
     renderVehicles();
 
     if ($('factions-grid')) {
+      $('factions-grid').className = 'flex flex-wrap justify-center gap-5 md:gap-6';
       $('factions-grid').innerHTML = (siteData.factions || []).map((f) => {
         const open = (f.status || 'Open Recruitment').toLowerCase().includes('open');
         const skin = f.skinImage || '';
         return `
-        <div class="pro-card h-full rounded-2xl p-5 flex flex-col justify-between gap-4">
+        <div class="pro-card rounded-2xl p-5 flex flex-col justify-between gap-4 w-full sm:w-[calc(50%-0.75rem)] lg:w-[calc(25%-1.125rem)]">
           <div>
             <div class="flex items-center justify-between gap-2 mb-3">
               <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${open ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/15 text-rose-300 border-rose-500/30'}">${escapeHtml(f.status || 'Open Recruitment')}</span>
