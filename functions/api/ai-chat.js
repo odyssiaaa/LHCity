@@ -504,6 +504,50 @@ FAQ:
 ${faqSummary}`;
 }
 
+function computeDetailedChanges(oldData, newData) {
+  const changes = [];
+  const fmtRp = (n) => `Rp ${(Number(n) || 0).toLocaleString('id-ID')}`;
+
+  if ((oldData.announcement?.text || '') !== (newData.announcement?.text || '')) {
+    changes.push(`Banner Pengumuman: "${oldData.announcement?.text || '-'}" → "${newData.announcement?.text || '-'}"`);
+  }
+  if (Boolean(oldData.announcement?.active) !== Boolean(newData.announcement?.active)) {
+    changes.push(`Status Banner: ${oldData.announcement?.active ? 'Aktif' : 'Nonaktif'} → ${newData.announcement?.active ? 'Aktif' : 'Nonaktif'}`);
+  }
+  if ((oldData.badsideImport?.status || '') !== (newData.badsideImport?.status || '')) {
+    changes.push(`Import Family & Badside: ${oldData.badsideImport?.status || '-'} → ${newData.badsideImport?.status || '-'}`);
+  }
+
+  const oldVehs = Array.isArray(oldData.vehicles) ? oldData.vehicles : [];
+  const newVehs = Array.isArray(newData.vehicles) ? newData.vehicles : [];
+  newVehs.forEach((nv) => {
+    const ov = oldVehs.find((v) => (nv.id && v.id === nv.id) || v.name === nv.name);
+    if (!ov) {
+      changes.push(`+ Tambah Kendaraan: ${nv.name} (${fmtRp(nv.price)})`);
+      return;
+    }
+    const parts = [];
+    if (Number(ov.price) !== Number(nv.price)) parts.push(`Harga ${fmtRp(ov.price)} → ${fmtRp(nv.price)}`);
+    const os = `${ov.sold ?? 0}/${ov.maxSlot ?? 'Unlim'}`;
+    const ns = `${nv.sold ?? 0}/${nv.maxSlot ?? 'Unlim'}`;
+    if (os !== ns) parts.push(`Slot ${os} → ${ns}`);
+    if (parts.length > 0) changes.push(`${nv.name}: ${parts.join(' | ')}`);
+  });
+
+  const oldFacs = Array.isArray(oldData.factions) ? oldData.factions : [];
+  const newFacs = Array.isArray(newData.factions) ? newData.factions : [];
+  newFacs.forEach((nf) => {
+    const of = oldFacs.find((f) => (nf.id && f.id === nf.id) || f.name === nf.name);
+    if (!of) {
+      changes.push(`+ Tambah Faction: ${nf.name} (${nf.status})`);
+    } else if (of.status !== nf.status || (of.quota || '') !== (nf.quota || '')) {
+      changes.push(`${nf.name}: ${of.status} → ${nf.status} (Kuota: ${nf.quota || '-'})`);
+    }
+  });
+
+  return changes;
+}
+
 export async function onRequestPost({ request, env }) {
   let body;
   try {
@@ -553,10 +597,13 @@ Pastikan seluruh properti wajib (server, announcement, downloads, joinSteps, veh
       try {
         const parsed = extractJsonFromText(aiRes.text);
         if (parsed && parsed.updatedData && typeof parsed.updatedData === 'object' && Array.isArray(parsed.updatedData.vehicles)) {
+          const computedChanges = computeDetailedChanges(siteData, parsed.updatedData);
+          const changes = Array.isArray(parsed.changes) && parsed.changes.length > 0 ? parsed.changes : computedChanges;
           return jsonResponse({
             success: true,
             reply: parsed.reply || 'Perubahan berhasil diterapkan oleh AI Copilot.',
             updatedData: parsed.updatedData,
+            changes,
             provider: aiRes.provider,
           });
         }
@@ -568,10 +615,12 @@ Pastikan seluruh properti wajib (server, announcement, downloads, joinSteps, veh
     // Provider 5: Smart Local Deterministic Engine (Zero-Error Guarantee untuk Admin)
     const localResult = tryLocalAdminCommand(message, siteData);
     if (localResult) {
+      const changes = computeDetailedChanges(siteData, localResult.updatedData);
       return jsonResponse({
         success: true,
         reply: localResult.reply,
         updatedData: localResult.updatedData,
+        changes,
         provider: 'local-deterministic-engine',
       });
     }

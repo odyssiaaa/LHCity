@@ -1080,6 +1080,7 @@
   const aiMessages = document.getElementById('ai-copilot-messages');
   const aiPreview = document.getElementById('ai-copilot-preview');
   const aiPreviewDiff = document.getElementById('ai-copilot-preview-diff');
+  const aiPreviewCount = document.getElementById('ai-copilot-diff-count');
   const aiApplyBtn = document.getElementById('ai-apply-publish-btn');
   const aiCancelBtn = document.getElementById('ai-cancel-preview-btn');
 
@@ -1096,40 +1097,163 @@
     aiMessages.scrollTop = aiMessages.scrollHeight;
   }
 
-  function buildDiffSummary(oldData, newData) {
+  function generateDetailedChangeSummary(oldData, newData) {
     const diffs = [];
+    const oldSrv = oldData.server || {};
+    const newSrv = newData.server || {};
 
-    if (JSON.stringify(oldData.announcement) !== JSON.stringify(newData.announcement)) {
-      diffs.push(`• Pengumuman: "${newData.announcement?.text || '-'}" (${newData.announcement?.active ? 'Aktif' : 'Nonaktif'})`);
+    if (oldSrv.name !== newSrv.name) diffs.push(`Nama Server: "${oldSrv.name || '-'}" → "${newSrv.name || '-'}"`);
+    if (oldSrv.ip !== newSrv.ip || Number(oldSrv.port) !== Number(newSrv.port)) {
+      diffs.push(`IP & Port Server: ${oldSrv.ip || '-'}:${oldSrv.port || '-'} → ${newSrv.ip || '-'}:${newSrv.port || '-'}`);
+    }
+    if (oldSrv.discordUrl !== newSrv.discordUrl) diffs.push(`Link Discord: ${oldSrv.discordUrl || '-'} → ${newSrv.discordUrl || '-'}`);
+    if (Boolean(oldSrv.heroVideoActive) !== Boolean(newSrv.heroVideoActive)) {
+      diffs.push(`Video Background Hero: ${oldSrv.heroVideoActive ? 'Aktif' : 'Nonaktif'} → ${newSrv.heroVideoActive ? 'Aktif' : 'Nonaktif'}`);
+    }
+    if ((oldSrv.heroVideoUrl || '') !== (newSrv.heroVideoUrl || '')) {
+      diffs.push(`URL Video Hero: ${oldSrv.heroVideoUrl || '-'} → ${newSrv.heroVideoUrl || '-'}`);
     }
 
-    if (JSON.stringify(oldData.badsideImport) !== JSON.stringify(newData.badsideImport)) {
-      diffs.push(`• Badside Import: Status menjadi ${newData.badsideImport?.status}`);
+    const oldAnn = oldData.announcement || {};
+    const newAnn = newData.announcement || {};
+    if (Boolean(oldAnn.active) !== Boolean(newAnn.active)) {
+      diffs.push(`Status Banner Pengumuman: ${oldAnn.active ? 'Aktif' : 'Nonaktif'} → ${newAnn.active ? 'Aktif' : 'Nonaktif'}`);
+    }
+    if ((oldAnn.text || '') !== (newAnn.text || '')) {
+      diffs.push(`Banner Pengumuman: "${oldAnn.text || '-'}" → "${newAnn.text || '-'}"`);
+    }
+    if ((oldAnn.link || '') !== (newAnn.link || '')) {
+      diffs.push(`Link Pengumuman: ${oldAnn.link || '-'} → ${newAnn.link || '-'}`);
     }
 
-    const oldVehicles = oldData.vehicles || [];
-    const newVehicles = newData.vehicles || [];
+    const oldDl = oldData.downloads || {};
+    const newDl = newData.downloads || {};
+    if ((oldDl.pcClientUrl || '') !== (newDl.pcClientUrl || '')) diffs.push(`Link SA-MP PC: ${oldDl.pcClientUrl || '-'} → ${newDl.pcClientUrl || '-'}`);
+    if ((oldDl.androidLauncherUrl || '') !== (newDl.androidLauncherUrl || '')) diffs.push(`Link SA-MP Android: ${oldDl.androidLauncherUrl || '-'} → ${newDl.androidLauncherUrl || '-'}`);
+    if ((oldDl.voicePluginUrl || '') !== (newDl.voicePluginUrl || '')) diffs.push(`Link SA-MP Voice: ${oldDl.voicePluginUrl || '-'} → ${newDl.voicePluginUrl || '-'}`);
+
+    // Katalog Kendaraan
+    const oldVehicles = Array.isArray(oldData.vehicles) ? oldData.vehicles : [];
+    const newVehicles = Array.isArray(newData.vehicles) ? newData.vehicles : [];
     newVehicles.forEach((nv) => {
-      const ov = oldVehicles.find((v) => v.id === nv.id || v.name === nv.name);
+      const ov = oldVehicles.find((v) => (nv.id && v.id === nv.id) || v.name === nv.name);
       if (!ov) {
-        diffs.push(`• Kendaraan Baru: ${nv.name} (${formatRupiah(nv.price)})`);
-      } else if (ov.price !== nv.price || ov.sold !== nv.sold || ov.maxSlot !== nv.maxSlot) {
-        diffs.push(`• ${nv.name}: Harga ${formatRupiah(nv.price)}, Slot ${nv.sold}/${nv.maxSlot ?? 'Unlim'}`);
+        diffs.push(`+ Tambah Kendaraan: ${nv.name} (${nv.category}, ${formatRupiah(nv.price)})`);
+        return;
+      }
+      const vehChanges = [];
+      if (Number(ov.price) !== Number(nv.price)) {
+        vehChanges.push(`Harga ${formatRupiah(ov.price)} → ${formatRupiah(nv.price)}`);
+      }
+      const oldSlot = `${ov.sold ?? 0}/${ov.maxSlot ?? 'Unlim'}`;
+      const newSlot = `${nv.sold ?? 0}/${nv.maxSlot ?? 'Unlim'}`;
+      if (oldSlot !== newSlot) {
+        vehChanges.push(`Slot ${oldSlot} → ${newSlot}`);
+      }
+      if (ov.category !== nv.category) {
+        vehChanges.push(`Kategori ${ov.category} → ${nv.category}`);
+      }
+      if (vehChanges.length > 0) {
+        diffs.push(`${nv.name}: ${vehChanges.join(' | ')}`);
       }
     });
-
-    const oldFactions = oldData.factions || [];
-    const newFactions = newData.factions || [];
-    newFactions.forEach((nf) => {
-      const of = oldFactions.find((f) => f.name === nf.name);
-      if (!of || of.status !== nf.status || of.quota !== nf.quota) {
-        diffs.push(`• Faction ${nf.name}: ${nf.status} (Kuota: ${nf.quota})`);
-      }
+    oldVehicles.forEach((ov) => {
+      const stillExists = newVehicles.some((nv) => (ov.id && nv.id === ov.id) || nv.name === ov.name);
+      if (!stillExists) diffs.push(`- Hapus Kendaraan: ${ov.name}`);
     });
 
-    if (diffs.length === 0) {
-      diffs.push('• Pembaruan struktur data CMS telah disiapkan.');
+    // Badside Import & Factions
+    const oldBad = oldData.badsideImport || {};
+    const newBad = newData.badsideImport || {};
+    if (oldBad.status !== newBad.status) {
+      diffs.push(`Import Family & Badside: ${oldBad.status || '-'} → ${newBad.status || '-'}`);
     }
+    if ((oldBad.title || '') !== (newBad.title || '')) {
+      diffs.push(`Judul Badside: "${oldBad.title || '-'}" → "${newBad.title || '-'}"`);
+    }
+
+    const oldFactions = Array.isArray(oldData.factions) ? oldData.factions : [];
+    const newFactions = Array.isArray(newData.factions) ? newData.factions : [];
+    newFactions.forEach((nf) => {
+      const of = oldFactions.find((f) => (nf.id && f.id === nf.id) || f.name === nf.name);
+      if (!of) {
+        diffs.push(`+ Tambah Faction: ${nf.name} (${nf.status})`);
+        return;
+      }
+      const fChanges = [];
+      if (of.status !== nf.status) fChanges.push(`${of.status} → ${nf.status}`);
+      if ((of.quota || '') !== (nf.quota || '')) fChanges.push(`Kuota "${of.quota || '-'}" → "${nf.quota || '-'}"`);
+      if (fChanges.length > 0) diffs.push(`${nf.name}: ${fChanges.join(' | ')}`);
+    });
+    oldFactions.forEach((of) => {
+      if (!newFactions.some((nf) => (of.id && nf.id === of.id) || nf.name === of.name)) {
+        diffs.push(`- Hapus Faction: ${of.name}`);
+      }
+    });
+
+    // Tim Staff
+    const oldStaff = Array.isArray(oldData.staff) ? oldData.staff : [];
+    const newStaff = Array.isArray(newData.staff) ? newData.staff : [];
+    newStaff.forEach((ns) => {
+      const os = oldStaff.find((s) => s.name === ns.name || (ns.discordId && s.discordId === ns.discordId));
+      if (!os) {
+        diffs.push(`+ Tambah Staff: ${ns.name} (${ns.division} - ${ns.role})`);
+      } else if (os.role !== ns.role || os.division !== ns.division || (os.discordId || '') !== (ns.discordId || '')) {
+        diffs.push(`Staff ${ns.name}: ${os.division}/${os.role} → ${ns.division}/${ns.role}`);
+      }
+    });
+    oldStaff.forEach((os) => {
+      if (!newStaff.some((ns) => ns.name === os.name || (os.discordId && ns.discordId === os.discordId))) {
+        diffs.push(`- Hapus Staff: ${os.name}`);
+      }
+    });
+
+    // Peraturan & Kamus RP
+    const ruleGroups = [
+      { key: 'cityRules', label: 'City Rules' },
+      { key: 'criminalRules', label: 'Kriminal Rules' },
+      { key: 'rpGlossary', label: 'Kamus RP' },
+    ];
+    ruleGroups.forEach(({ key, label }) => {
+      const oldList = Array.isArray(oldData.rules?.[key]) ? oldData.rules[key] : [];
+      const newList = Array.isArray(newData.rules?.[key]) ? newData.rules[key] : [];
+      newList.forEach((nr) => {
+        const or = oldList.find((r) => r.title === nr.title || (nr.code && r.code === nr.code));
+        if (!or) {
+          diffs.push(`+ Tambah ${label}: ${nr.title}`);
+        } else if (or.description !== nr.description || or.title !== nr.title) {
+          diffs.push(`Ubah ${label} "${nr.title}": deskripsi diperbarui`);
+        }
+      });
+      oldList.forEach((or) => {
+        if (!newList.some((nr) => nr.title === or.title || (or.code && nr.code === or.code))) {
+          diffs.push(`- Hapus ${label}: ${or.title}`);
+        }
+      });
+    });
+
+    // Galeri & FAQ
+    const oldGal = Array.isArray(oldData.gallery) ? oldData.gallery : [];
+    const newGal = Array.isArray(newData.gallery) ? newData.gallery : [];
+    newGal.forEach((ng) => {
+      const og = oldGal.find((g) => g.title === ng.title);
+      if (!og) diffs.push(`+ Tambah Galeri: ${ng.title}`);
+      else if (og.caption !== ng.caption || og.image !== ng.image) diffs.push(`Ubah Galeri "${ng.title}"`);
+    });
+    oldGal.forEach((og) => {
+      if (!newGal.some((ng) => ng.title === og.title)) diffs.push(`- Hapus Galeri: ${og.title}`);
+    });
+
+    const oldFaq = Array.isArray(oldData.faq) ? oldData.faq : [];
+    const newFaq = Array.isArray(newData.faq) ? newData.faq : [];
+    newFaq.forEach((nf) => {
+      const of = oldFaq.find((f) => f.question === nf.question);
+      if (!of) diffs.push(`+ Tambah FAQ: ${nf.question}`);
+      else if (of.answer !== nf.answer) diffs.push(`Ubah Jawaban FAQ: "${nf.question}"`);
+    });
+    oldFaq.forEach((of) => {
+      if (!newFaq.some((nf) => nf.question === of.question)) diffs.push(`- Hapus FAQ: ${of.question}`);
+    });
 
     return diffs;
   }
@@ -1194,8 +1318,23 @@
         aiLog.classList.add('hidden');
 
         if (aiPreview && aiPreviewDiff) {
-          const diffs = buildDiffSummary(cmsData, result.updatedData);
-          aiPreviewDiff.innerHTML = diffs.map((line) => `<div>${escapeHtml(line)}</div>`).join('');
+          let diffs = generateDetailedChangeSummary(cmsData, result.updatedData);
+          if (diffs.length === 0 && Array.isArray(result.changes) && result.changes.length > 0) {
+            diffs = result.changes;
+          }
+          if (aiPreviewCount) {
+            aiPreviewCount.textContent = `${diffs.length} Perubahan Terdeteksi`;
+          }
+          if (diffs.length === 0) {
+            aiPreviewDiff.innerHTML = '<div class="text-gray-400">Tidak ada perbedaan nilai yang terdeteksi dari data saat ini.</div>';
+          } else {
+            aiPreviewDiff.innerHTML = diffs
+              .map(
+                (line, idx) =>
+                  `<div class="flex items-start gap-2 py-1 border-b border-white/5 last:border-b-0"><span class="text-indigo-400 font-mono text-[11px] shrink-0">${idx + 1}.</span><span>${escapeHtml(line)}</span></div>`
+              )
+              .join('');
+          }
           aiPreview.classList.remove('hidden');
         }
       } catch (err) {
