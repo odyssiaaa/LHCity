@@ -50,6 +50,24 @@
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
 
+  const formatAiMarkdown = (str) => {
+    const safe = escapeHtml(str);
+    const lines = safe.split(/\r?\n/);
+    return lines
+      .map((line) => {
+        const formatted = line.replace(/\*\*([^*\n]+)\*\*/g, '<strong class="text-white font-semibold">$1</strong>');
+        const bulletMatch = formatted.match(/^\s*(?:\*|-|•)\s+(.*)$/);
+        if (bulletMatch) {
+          return `<div class="flex items-start gap-2 my-0.5"><span class="text-indigo-400 shrink-0">•</span><span>${bulletMatch[1]}</span></div>`;
+        }
+        return formatted;
+      })
+      .join('<br>')
+      .replace(/(?:<br>){3,}/g, '<br><br>')
+      .replace(/(?:<br>)+(<div class="flex)/g, '$1')
+      .replace(/(<\/div>)(?:<br>)+/g, '$1');
+  };
+
   const formatRupiah = (num) =>
     new Intl.NumberFormat('id-ID', {
       style: 'currency',
@@ -1023,8 +1041,12 @@
       const div = document.createElement('div');
       div.className = isUser
         ? 'p-3 rounded-xl bg-indigo-600 text-white ml-6 text-xs sm:text-sm'
-        : 'p-3 rounded-xl bg-white/5 border border-white/10 text-zinc-200 mr-4 text-xs sm:text-sm leading-relaxed whitespace-pre-line';
-      div.textContent = text;
+        : 'p-3 rounded-xl bg-white/5 border border-white/10 text-zinc-200 mr-4 text-xs sm:text-sm leading-relaxed';
+      if (isUser) {
+        div.textContent = text;
+      } else {
+        div.innerHTML = formatAiMarkdown(text);
+      }
       messagesEl.appendChild(div);
       messagesEl.scrollTop = messagesEl.scrollHeight;
       return div;
@@ -1066,8 +1088,9 @@
           loadingEl.remove();
           appendMsg(`Maaf, gagal memproses: ${errText}`, false);
         } else {
-          loadingEl.textContent =
+          const replyText =
             (data && data.reply) || (data && (data.error || data.message)) || 'Maaf, AI tidak memberikan jawaban.';
+          loadingEl.innerHTML = formatAiMarkdown(replyText);
         }
       } catch (err) {
         clearTimeout(timeoutId);

@@ -42,16 +42,15 @@ body {
   background: #6366f1;
 }
 
-/* Solid Dark Card Surface */
+/* Solid Dark Card Surface (Flat Minimalist) */
 .pro-card {
   background-color: var(--surface-card);
-  border: 1px solid var(--border-subtle);
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
 .pro-card:hover {
-  border-color: rgba(99, 102, 241, 0.45);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+  border-color: rgba(255, 255, 255, 0.2);
 }
 
 /* Navbar Scrolled State */

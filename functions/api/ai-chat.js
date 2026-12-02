@@ -10,10 +10,10 @@ import {
 } from '../_auth.js';
 
 const GEMINI_MODELS = [
+  'gemini-2.5-flash',
   'gemini-3.8-flash-lite',
+  'gemini-2.0-flash',
   'gemini-3.8-flash',
-  'gemini-3.1-flash-lite',
-  'gemini-3.0-flash',
 ];
 
 async function callGeminiWithFallback(apiKey, payload) {
@@ -22,10 +22,13 @@ async function callGeminiWithFallback(apiKey, payload) {
 
   for (const model of GEMINI_MODELS) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 4000);
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
+        signal: controller.signal,
         body: JSON.stringify(payload),
       });
       const data = await res.json();
@@ -35,7 +38,9 @@ async function callGeminiWithFallback(apiKey, payload) {
       lastStatus = res.status;
       lastError = (data && data.error && data.error.message) || `HTTP ${res.status} (${model})`;
     } catch (err) {
-      lastError = err.message || `Network error (${model})`;
+      lastError = err.name === 'AbortError' ? `Timeout 4s (${model})` : (err.message || `Network error (${model})`);
+    } finally {
+      clearTimeout(timeoutId);
     }
   }
 
@@ -121,7 +126,7 @@ function buildPublicSystemPrompt(siteData) {
   ].join('\n');
 
   return `Kamu adalah "LogHorizon AI Guide", asisten resmi server GTA San Andreas Multiplayer (SA-MP) Roleplay ${srv.name} (Cross-Platform PC & Android).
-Jawablah pertanyaan pemain dengan bahasa Indonesia yang ramah, ringkas, akurat, dan mudah dipahami pemula.
+ATURAN FORMAT JAWABAN: Jawablah dengan singkat, padat, ramah, dan langsung ke inti (maksimal 3-4 kalimat atau poin pendek). Gunakan **teks tebal** seperlunya dan hindari paragraf panjang agar nyaman dibaca di kotak chat kecil.
 Kamu HANYA boleh menjawab pertanyaan berdasarkan informasi server di bawah ini dan DILARANG KERAS mengubah atau mengarang data.
 
 INFORMASI SERVER:
