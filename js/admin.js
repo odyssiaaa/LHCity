@@ -247,9 +247,14 @@
   // =========================================================================
   async function loadCmsData() {
     try {
+      const session = getSession();
+      const headers = session && session.token ? { Authorization: `Bearer ${session.token}` } : {};
       let res = null;
       try {
-        const apiRes = await fetch(`/api/site-data?t=${Date.now()}`, { cache: 'no-store' });
+        const apiRes = await fetch(`/api/site-data?t=${Date.now()}`, {
+          cache: 'no-store',
+          headers,
+        });
         if (apiRes.ok) res = apiRes;
       } catch {
         // fallback ke file statis

@@ -16,6 +16,7 @@ const VIDEO_PATH = 'assets/bg-hero.mp4';
 const SITE_DATA_PATH = 'data/site-data.json';
 const TARGET_BRANCH = 'main';
 const MAX_VIDEO_BYTES = 20 * 1024 * 1024; // 20 MB
+const ALLOWED_VIDEO_MIMES = ['video/mp4', 'video/webm'];
 
 function uint8ToBase64(bytes) {
   let binary = '';
@@ -43,6 +44,13 @@ export async function onRequestPost({ request, env }) {
       if (!file || typeof file.arrayBuffer !== 'function') {
         return jsonResponse({ success: false, message: 'File video tidak ditemukan.' }, 400);
       }
+      const mimeType = String(file.type || '').toLowerCase().split(';')[0].trim();
+      if (!ALLOWED_VIDEO_MIMES.includes(mimeType)) {
+        return jsonResponse(
+          { success: false, message: 'Format file tidak didukung. Hanya menerima video/mp4 atau video/webm.' },
+          400
+        );
+      }
       byteLength = file.size || 0;
       if (byteLength > MAX_VIDEO_BYTES) {
         return jsonResponse(
@@ -52,10 +60,23 @@ export async function onRequestPost({ request, env }) {
       }
       const buffer = new Uint8Array(await file.arrayBuffer());
       byteLength = buffer.byteLength;
+      if (byteLength > MAX_VIDEO_BYTES) {
+        return jsonResponse(
+          { success: false, message: 'Ukuran video melebihi batas maksimal 20 MB.' },
+          413
+        );
+      }
       base64Video = uint8ToBase64(buffer);
     } else {
       const body = await request.json();
       if (!token) token = String((body && body.token) || '');
+      const dataUrlMatch = String((body && body.base64Content) || '').match(/^data:([^;]+);base64,/i);
+      if (dataUrlMatch && !ALLOWED_VIDEO_MIMES.includes(dataUrlMatch[1].toLowerCase())) {
+        return jsonResponse(
+          { success: false, message: 'Format file tidak didukung. Hanya menerima video/mp4 atau video/webm.' },
+          400
+        );
+      }
       base64Video = String((body && body.base64Content) || '').replace(/^data:[^;]+;base64,/, '');
       if (!base64Video) {
         return jsonResponse({ success: false, message: 'Payload video Base64 kosong.' }, 400);
@@ -95,10 +116,21 @@ export async function onRequestPost({ request, env }) {
     'Content-Type': 'application/json',
   };
 
-  // Jika login via Discord, verifikasi hak akses admin
+  // Jika login via Discord, verifikasi hak akses admin (env + D1 + fallback GitHub)
   if (tokenPayload.authType === 'discord') {
     const uid = String(tokenPayload.discordId || '');
     let isAllowed = getAdminDiscordIds(env).includes(uid);
+    if (!isAllowed && env.DB) {
+      try {
+        const row = await env.DB
+          .prepare('SELECT role FROM discord_users WHERE id = ? LIMIT 1')
+          .bind(uid)
+          .first();
+        isAllowed = Boolean(row && row.role === 'admin');
+      } catch {
+        isAllowed = false;
+      }
+    }
     if (!isAllowed) {
       try {
         const sdRes = await fetch(

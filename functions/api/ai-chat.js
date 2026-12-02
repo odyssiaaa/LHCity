@@ -512,7 +512,8 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ success: false, message: 'Format JSON tidak valid.' }, 400);
   }
 
-  const message = String((body && body.message) || '').trim();
+  const rawMessage = String((body && body.message) || '');
+  const message = rawMessage.replace(/[\u0000-\u001F\u007F]/g, ' ').trim();
   const mode = body && body.mode === 'admin' ? 'admin' : 'public';
 
   if (!message) {

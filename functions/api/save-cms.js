@@ -35,8 +35,22 @@ export async function onRequestPost({ request, env }) {
   }
 
   const siteData = body && body.data;
-  if (!siteData || typeof siteData !== 'object' || !siteData.server || !Array.isArray(siteData.vehicles)) {
-    return jsonResponse({ success: false, message: 'Struktur data CMS tidak lengkap.' }, 400);
+  if (
+    !siteData ||
+    typeof siteData !== 'object' ||
+    !siteData.server ||
+    typeof siteData.server !== 'object' ||
+    !Array.isArray(siteData.vehicles) ||
+    !Array.isArray(siteData.factions) ||
+    !Array.isArray(siteData.staff)
+  ) {
+    return jsonResponse(
+      {
+        success: false,
+        message: 'Struktur data CMS tidak valid (wajib memiliki server, vehicles, factions, dan staff).',
+      },
+      400
+    );
   }
 
   if (!env.DB) {
