@@ -163,7 +163,7 @@
             <div id="logged-admin-name" class="text-sm font-bold text-white truncate">Admin</div>
             <div class="inline-flex items-center gap-1.5 text-[10px] font-semibold text-emerald-400 uppercase tracking-wider">
               <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-              <span>Administrator</span>
+              <span id="logged-admin-role-label">Administrator</span>
             </div>
           </div>
         </div>
@@ -642,6 +642,9 @@
                 Daftar pengguna yang pernah login menggunakan Discord. Ubah role menjadi <strong class="text-purple-300">Admin</strong> lalu klik <strong class="text-emerald-300">Simpan &amp; Publish</strong> untuk memberikan akses Admin Panel.
               </p>
             </div>
+            <div id="discord-role-lock-banner" class="hidden p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs font-semibold text-amber-200">
+              🔒 Hanya Owner / Founder (odyssia, Allegrio, Abbasta) yang dapat mengubah hak akses Admin.
+            </div>
             <div id="admin-discord-users-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
           </div>
         </section>
@@ -714,6 +717,6 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/admin.js?v=20261202-v3"></script>
+  <script src="./js/admin.js?v=20261203-v1"></script>
 </body>
 </html>

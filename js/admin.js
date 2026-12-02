@@ -117,7 +117,14 @@
   function getSession() {
     try {
       const raw = sessionStorage.getItem(SESSION_KEY);
-      if (raw) return JSON.parse(raw);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.token) {
+          const uid = String(parsed.discordId || '');
+          const isFounder = Boolean(parsed.isFounder) || (uid ? DEFAULT_ADMIN_DISCORD_IDS.includes(uid) : parsed.authType !== 'discord');
+          return { ...parsed, isFounder };
+        }
+      }
 
       if (!localStorage.getItem(USER_SESSION_KEY) && localStorage.getItem(LEGACY_DISCORD_KEY)) {
         localStorage.setItem(USER_SESSION_KEY, localStorage.getItem(LEGACY_DISCORD_KEY));
@@ -129,16 +136,19 @@
         const dSession = JSON.parse(discordRaw);
         const uid = String(dSession?.discordUser?.id || '');
         const isFounderId = DEFAULT_ADMIN_DISCORD_IDS.includes(uid);
-        const isRoleAdmin = dSession?.discordUser?.role === 'admin';
+        const isRoleAdmin = dSession?.discordUser?.role === 'admin' || dSession?.discordUser?.role === 'founder';
 
-        if (dSession && (dSession.isAdmin || isRoleAdmin || isFounderId) && dSession.cmsToken) {
+        if (dSession && (dSession.isAdmin || dSession.isFounder || isRoleAdmin || isFounderId) && dSession.cmsToken) {
           const sso = {
             token: dSession.cmsToken,
+            discordId: uid,
+            authType: 'discord',
+            isFounder: Boolean(dSession.isFounder || isFounderId || dSession?.discordUser?.role === 'founder'),
             username:
               (dSession.discordUser &&
                 (dSession.discordUser.displayName || dSession.discordUser.username)) ||
               'Discord Admin',
-            avatar: dSession.discordUser?.avatar || './assets/logo-fallback.svg',
+            avatar: dSession.discordUser?.avatarUrl || dSession.discordUser?.avatar || './assets/logo-fallback.svg',
           };
           setSession(sso);
           return sso;
@@ -187,6 +197,8 @@
     if (nameMobile) nameMobile.textContent = adminName;
     if (avatarDesktop) avatarDesktop.src = adminAvatar;
     if (avatarMobile) avatarMobile.src = adminAvatar;
+    const roleLabel = document.getElementById('logged-admin-role-label');
+    if (roleLabel) roleLabel.textContent = session.isFounder ? 'Owner / Founder' : 'Administrator';
 
     loginView.style.display = 'none';
     loginView.classList.add('hidden');
@@ -217,7 +229,13 @@
           throw new Error(data.message || 'Login gagal.');
         }
 
-        setSession({ token: data.token, username: data.username, avatar: './assets/logo-fallback.svg' });
+        setSession({
+          token: data.token,
+          username: data.username,
+          isFounder: Boolean(data.isFounder ?? true),
+          authType: 'password',
+          avatar: './assets/logo-fallback.svg',
+        });
         await enterDashboard();
         showToast('Login berhasil!');
       } catch (err) {
@@ -947,7 +965,14 @@
 
   function renderDiscordUsersEditor() {
     const container = document.getElementById('admin-discord-users-list');
+    const lockBanner = document.getElementById('discord-role-lock-banner');
     if (!container) return;
+
+    const session = getSession();
+    const requesterIsFounder = Boolean(session && session.isFounder);
+    if (lockBanner) {
+      lockBanner.classList.toggle('hidden', requesterIsFounder);
+    }
 
     const users = Array.isArray(cmsData.discordUsers) ? cmsData.discordUsers : [];
     if (users.length === 0) {
@@ -960,7 +985,12 @@
 
     container.innerHTML = users
       .map((u, idx) => {
-        const isAdmin = u.role === 'admin';
+        const isTargetFounder = DEFAULT_ADMIN_DISCORD_IDS.includes(String(u.id || ''));
+        const isAdmin = isTargetFounder || u.role === 'admin' || u.role === 'founder';
+        const canEditThisUser = requesterIsFounder && !isTargetFounder;
+        const disabledAttr = canEditThisUser ? '' : 'disabled';
+        const disabledCls = canEditThisUser ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed';
+
         return `
       <div class="p-4 rounded-xl bg-black/35 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
@@ -983,15 +1013,18 @@
           <button
             type="button"
             data-du-toggle="${idx}"
-            class="du-toggle-btn min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
-              isAdmin
+            ${disabledAttr}
+            class="du-toggle-btn min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors ${disabledCls} ${
+              isTargetFounder
+                ? 'bg-amber-500/20 border-amber-500/50 text-amber-200'
+                : isAdmin
                 ? 'bg-purple-600/25 border-purple-500/50 text-purple-200 hover:bg-purple-600/35'
                 : 'bg-white/5 border-white/15 text-gray-300 hover:bg-white/10'
             }"
           >
-            ${isAdmin ? '⭐ Admin' : '👤 Member'}
+            ${isTargetFounder ? '👑 Founder' : isAdmin ? '⭐ Admin' : '👤 Member'}
           </button>
-          <button type="button" data-du-del="${idx}" class="du-del-btn min-h-[36px] px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-bold cursor-pointer">
+          <button type="button" data-du-del="${idx}" ${disabledAttr} class="du-del-btn min-h-[36px] px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-bold ${disabledCls}">
             Hapus
           </button>
         </div>
@@ -999,11 +1032,16 @@
       })
       .join('');
 
+    if (!requesterIsFounder) {
+      return;
+    }
+
     container.querySelectorAll('.du-toggle-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const idx = Number(btn.getAttribute('data-du-toggle'));
-        if (cmsData.discordUsers[idx]) {
-          cmsData.discordUsers[idx].role = cmsData.discordUsers[idx].role === 'admin' ? 'member' : 'admin';
+        const target = cmsData.discordUsers[idx];
+        if (target && !DEFAULT_ADMIN_DISCORD_IDS.includes(String(target.id || ''))) {
+          target.role = target.role === 'admin' ? 'member' : 'admin';
           setDirty(true);
           renderDiscordUsersEditor();
         }
@@ -1013,9 +1051,12 @@
     container.querySelectorAll('.du-del-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const idx = Number(btn.getAttribute('data-du-del'));
-        cmsData.discordUsers.splice(idx, 1);
-        setDirty(true);
-        renderDiscordUsersEditor();
+        const target = cmsData.discordUsers[idx];
+        if (target && !DEFAULT_ADMIN_DISCORD_IDS.includes(String(target.id || ''))) {
+          cmsData.discordUsers.splice(idx, 1);
+          setDirty(true);
+          renderDiscordUsersEditor();
+        }
       });
     });
   }

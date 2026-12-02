@@ -18,11 +18,23 @@ export function getAdminAccounts(env = {}) {
   return accounts;
 }
 
-export const DEFAULT_ADMIN_IDS = [
+export const FOUNDER_IDS = [
   '706661230835925042', // odyssia
   '567958892399689758', // Allegrio
   '855444922958479400', // Abbasta
 ];
+
+export const DEFAULT_ADMIN_IDS = FOUNDER_IDS;
+
+export function isFounderDiscordId(id) {
+  return FOUNDER_IDS.includes(String(id || '').trim());
+}
+
+export function isTokenFounder(payload) {
+  if (!payload) return false;
+  if (payload.authType !== 'discord') return true;
+  return Boolean(payload.isFounder) || isFounderDiscordId(payload.discordId);
+}
 
 export function getAdminDiscordIds(env = {}) {
   const raw = String(env.ADMIN_DISCORD_IDS || '').trim();

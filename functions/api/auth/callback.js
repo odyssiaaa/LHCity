@@ -5,8 +5,8 @@
  */
 
 import {
-  DEFAULT_ADMIN_IDS,
   getAdminDiscordIds,
+  isFounderDiscordId,
   signToken,
   utf8ToBase64Url,
 } from '../../_auth.js';
@@ -74,9 +74,9 @@ export async function onRequestGet({ request, env }) {
     const rawUsername = String(user.username || '').toLowerCase();
     const displayName = user.global_name || user.username;
     const avatarUrl = getDiscordAvatarUrl(user);
-    const isDefaultFounderDiscord =
-      DEFAULT_ADMIN_IDS.includes(userId) || rawUsername === '.odyssia' || rawUsername === 'odyssia';
-    const isEnvAdmin = isDefaultFounderDiscord || getAdminDiscordIds(env).includes(userId);
+    const isFounder =
+      isFounderDiscordId(userId) || rawUsername === '.odyssia' || rawUsername === 'odyssia';
+    const isEnvAdmin = isFounder || getAdminDiscordIds(env).includes(userId);
     let userRole = isEnvAdmin ? 'admin' : 'member';
 
     // Catat atau perbarui user di tabel discord_users pada Cloudflare D1 (env.DB)
@@ -102,7 +102,8 @@ export async function onRequestGet({ request, env }) {
           username: displayName,
           discordId: userId,
           authType: 'discord',
-          role: 'admin',
+          role: isFounder ? 'founder' : 'admin',
+          isFounder,
           iat: Date.now(),
           exp: Date.now() + 12 * 60 * 60 * 1000,
         },
@@ -116,8 +117,9 @@ export async function onRequestGet({ request, env }) {
         username: user.username,
         displayName,
         avatarUrl,
-        role: isAdmin ? 'admin' : 'member',
+        role: isFounder ? 'founder' : isAdmin ? 'admin' : 'member',
       },
+      isFounder,
       isAdmin,
       cmsToken,
     };

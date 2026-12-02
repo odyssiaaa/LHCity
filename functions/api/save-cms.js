@@ -5,6 +5,8 @@
 
 import {
   getAdminDiscordIds,
+  isFounderDiscordId,
+  isTokenFounder,
   jsonResponse,
   verifyTokenPayload,
 } from '../_auth.js';
@@ -89,6 +91,43 @@ export async function onRequestPost({ request, env }) {
           403
         );
       }
+    }
+
+    const requesterIsFounder = isTokenFounder(tokenPayload);
+
+    // Ambil daftar discord_users yang tersimpan saat ini di D1 untuk proteksi role
+    const { results: existingDbUsers } = await env.DB
+      .prepare('SELECT id, username, avatar, role, last_login AS lastLogin FROM discord_users')
+      .all();
+    const currentDbUsers = Array.isArray(existingDbUsers) ? existingDbUsers : [];
+
+    // Jika bukan Founder, tolak perubahan pada discord_users (tidak boleh mengangkat/menurunkan Admin)
+    if (!requesterIsFounder) {
+      const incomingUsers = Array.isArray(siteData.discordUsers) ? siteData.discordUsers : [];
+      const currentMap = new Map(currentDbUsers.map((u) => [String(u.id), u.role === 'admin' ? 'admin' : 'member']));
+      const incomingMap = new Map(incomingUsers.map((u) => [String(u.id), u.role === 'admin' ? 'admin' : 'member']));
+
+      const roleChanged =
+        currentMap.size !== incomingMap.size ||
+        Array.from(currentMap.entries()).some(([id, role]) => incomingMap.get(id) !== role);
+
+      if (roleChanged) {
+        return jsonResponse(
+          {
+            success: false,
+            message: 'Hanya Owner / Founder (odyssia, Allegrio, Abbasta) yang dapat mengubah hak akses Admin.',
+          },
+          403
+        );
+      }
+      // Pastikan tabel discord_users tetap utuh milik D1
+      siteData.discordUsers = currentDbUsers;
+    } else if (Array.isArray(siteData.discordUsers)) {
+      // Kunci agar 3 ID Founder tidak pernah bisa diturunkan menjadi member
+      siteData.discordUsers = siteData.discordUsers.map((u) => ({
+        ...u,
+        role: isFounderDiscordId(u.id) ? 'admin' : u.role === 'admin' ? 'admin' : 'member',
+      }));
     }
 
     const updatedAt = await saveSiteDataToDb(env.DB, siteData);

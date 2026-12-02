@@ -43,6 +43,8 @@ export async function onRequestPost({ request, env }) {
   const token = await signToken(
     {
       username: matchedAdmin.username,
+      role: 'founder',
+      isFounder: true,
       iat: Date.now(),
       exp: Date.now() + 12 * 60 * 60 * 1000, // 12 jam
     },
@@ -52,6 +54,8 @@ export async function onRequestPost({ request, env }) {
   return jsonResponse({
     success: true,
     username: matchedAdmin.username,
+    role: 'founder',
+    isFounder: true,
     token,
   });
 }
