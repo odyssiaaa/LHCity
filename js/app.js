@@ -12,26 +12,89 @@
   const ADMIN_SESSION_KEY = 'lhc_admin_session';
   const FOUNDER_DISCORD_IDS = ['706661230835925042', '567958892399689758', '855444922958479400'];
 
-  let siteData = {
+  const EMBEDDED_DEFAULT_DATA = {
     server: {
       name: 'LogHorizon City',
       ip: '95.135.92.147',
       port: 5032,
       discordUrl: 'https://discord.gg/GHypKuzwf',
+      heroVideoActive: true,
+      heroVideoUrl: './assets/bg-hero.mp4',
     },
-    announcement: { active: true, text: '', link: '#cara-main' },
-    downloads: { pcClientUrl: '#', androidLauncherUrl: '#', voicePluginUrl: '#' },
-    joinSteps: [],
-    vehicles: [],
-    rules: { cityRules: [], criminalRules: [], rpGlossary: [] },
-    factions: [],
-    badsideImport: null,
-    gallery: [],
-    faq: [],
-    staff: [],
+    announcement: {
+      active: true,
+      text: '🔥 SELAMAT DATANG DI LOGHORIZON CITY! Pemain baru dapat langsung mengklaim Starterpack Gratis di Bandara!',
+      link: '#cara-main',
+    },
+    downloads: {
+      pcClientUrl: 'https://sa-mp.mp/',
+      androidLauncherUrl: 'https://play.google.com/store/apps/details?id=ru.unisamp_mobile.launcher',
+      voicePluginUrl: 'https://github.com/CyberMor/sampvoice/releases',
+    },
+    joinSteps: [
+      { step: '01', icon: 'discord', title: 'Wajib Gabung Discord Resmi', description: 'Bergabung ke server Discord resmi LogHorizon City.', ctaLabel: 'Gabung Discord', ctaUrl: 'https://discord.gg/GHypKuzwf' },
+      { step: '02', icon: 'verify', title: 'Verifikasi Akun Discord', description: 'Lakukan verifikasi akun di channel verifikasi.' },
+      { step: '03', icon: 'ucp', title: 'Daftar Akun UCP', description: 'Buat akun UCP lewat bot Discord untuk mendapat PIN.' },
+      { step: '04', icon: 'connect', title: 'Buka SA-MP & Connect', description: 'Masukkan IP 95.135.92.147:5032 di PC atau Android.' },
+      { step: '05', icon: 'starter', title: 'Klaim Starterpack Bandara', description: 'Buat karakter IC dan klaim Starterpack Gratis di Bandara.' },
+    ],
+    vehicles: [
+      { id: 'infernus', name: 'Infernus', category: 'Super Car', price: 350000, sold: 0, maxSlot: 3, image: 'https://assets.open.mp/assets/images/vehiclePictures/Vehicle_411.jpg' },
+      { id: 'turismo', name: 'Turismo', category: 'Super Car', price: 300000, sold: 0, maxSlot: 3, image: 'https://assets.open.mp/assets/images/vehiclePictures/Vehicle_451.jpg' },
+      { id: 'bullet', name: 'Bullet', category: 'Super Car', price: 300000, sold: 0, maxSlot: 3, image: 'https://assets.open.mp/assets/images/vehiclePictures/Vehicle_541.jpg' },
+      { id: 'sultan', name: 'Sultan', category: 'Kendaraan Darat', price: 150000, sold: 0, maxSlot: null, image: 'https://assets.open.mp/assets/images/vehiclePictures/Vehicle_560.jpg' },
+      { id: 'nrg-500', name: 'NRG-500', category: 'Kendaraan Darat', price: 250000, sold: 0, maxSlot: 3, image: 'https://assets.open.mp/assets/images/vehiclePictures/Vehicle_522.jpg' },
+      { id: 'maverick', name: 'Maverick', category: 'Air Vehicle', price: 350000, sold: 0, maxSlot: 3, image: 'https://assets.open.mp/assets/images/vehiclePictures/Vehicle_487.jpg' },
+    ],
+    rules: {
+      cityRules: [
+        { code: 'CR-01', title: 'Hormati Sesama Pemain & Staff', description: 'Dilarang berkata kasar/SARA di jalur OOC.' },
+        { code: 'CR-02', title: 'Dilarang RMT (Real Money Trading)', description: 'Jual beli aset/uang in-game dengan uang asli berakibat Banned Permanen.' },
+      ],
+      criminalRules: [
+        { code: 'KR-01', title: 'Roleplay Kriminal Wajar', description: 'Wajib memiliki alasan RP yang jelas sebelum melakukan tindakan kriminal.' },
+      ],
+      rpGlossary: [
+        { title: 'RDM (Random Deathmatch)', description: 'Membunuh pemain lain tanpa alasan Roleplay yang jelas.' },
+        { title: 'VDM (Vehicle Deathmatch)', description: 'Menabrak pemain lain secara sengaja menggunakan kendaraan.' },
+        { title: 'MG (Metagaming)', description: 'Menggunakan informasi OOC (Discord/Stream) ke dalam situasi IC.' },
+        { title: 'PG (Powergaming)', description: 'Melakukan aksi tidak masuk akal di dunia nyata atau memaksakan RP.' },
+      ],
+    },
+    factions: [
+      { id: 'police', icon: 'police', skinImage: 'https://assets.open.mp/assets/images/skins/280.png', name: 'Police (Kepolisian)', description: 'Menjaga keamanan, ketertiban, dan penegakan hukum kota.', status: 'Open Recruitment', quota: 'Terbuka' },
+      { id: 'government', icon: 'government', skinImage: 'https://assets.open.mp/assets/images/skins/147.png', name: 'Government (Pemerintahan)', description: 'Mengatur kebijakan publik, perizinan, dan tata kelola kota.', status: 'Open Recruitment', quota: 'Terbuka' },
+      { id: 'ems', icon: 'ems', skinImage: 'https://assets.open.mp/assets/images/skins/274.png', name: 'EMS (Medis & Rumah Sakit)', description: 'Layanan darurat medis, penyelamatan, dan kesehatan warga.', status: 'Open Recruitment', quota: 'Terbuka' },
+      { id: 'transportation', icon: 'transport', skinImage: 'https://assets.open.mp/assets/images/skins/255.png', name: 'Transportation (Transportasi)', description: 'Mengoperasikan layanan angkutan umum dan logistik kota.', status: 'Open Recruitment', quota: 'Terbuka' },
+      { id: 'bengkel', icon: 'mechanic', skinImage: 'https://assets.open.mp/assets/images/skins/50.png', name: 'Bengkel (Mekanik)', description: 'Layanan perbaikan, perawatan, dan modifikasi kendaraan warga.', status: 'Open Recruitment', quota: 'Terbuka' },
+      { id: 'restaurant', icon: 'restaurant', skinImage: 'https://assets.open.mp/assets/images/skins/167.png', name: 'Restaurant (Restoran)', description: 'Menyediakan kebutuhan pangan, minuman, dan pusat kuliner kota.', status: 'Open Recruitment', quota: 'Terbuka' },
+      { id: 'military', icon: 'military', skinImage: 'https://assets.open.mp/assets/images/skins/287.png', name: 'Military (Tentara / Militer)', description: 'Pertahanan wilayah, keamanan nasional, dan operasi taktis tingkat tinggi.', status: 'Open Recruitment', quota: 'Terbuka' },
+    ],
+    badsideImport: {
+      status: 'Open Import',
+      title: 'Open Import Family & Badside',
+      description: 'LogHorizon City membuka pendaftaran dan import resmi untuk 4 jalur organisasi Badside.',
+      tracks: ['Gangster', 'Motorcycle Club (MC)', 'Cartel', 'Mafia'],
+    },
+    gallery: [
+      { title: 'Downtown Los Santos', caption: 'Pusat kota modern dan area aktivitas warga.', image: './assets/gallery-los-santos.jpg' },
+      { title: 'Santa Maria Beach', caption: 'Kawasan pantai dan tempat bersantai warga.', image: './assets/gallery-santa-maria.jpg' },
+      { title: 'Las Venturas Strip', caption: 'Distrik hiburan malam penuh lampu neon.', image: './assets/gallery-las-venturas.jpg' },
+    ],
+    faq: [
+      { question: 'Apakah bisa bermain di HP Android dan PC?', answer: 'Ya! LogHorizon City mendukung Cross-Platform PC (SA-MP 0.3.DL) & Android (SA-MP Launcher).' },
+      { question: 'Bagaimana cara daftar akun?', answer: 'Gabung Discord resmi, verifikasi akun, lalu buat UCP lewat bot pendaftaran.' },
+    ],
+    staff: [
+      { initials: 'AL', division: 'Founder', role: 'Founder LogHorizon City', name: 'Allegrio', color: 'purple', discordId: '567958892399689758' },
+      { initials: 'AB', division: 'Founder', role: 'Founder LogHorizon City', name: 'Abbasta', color: 'indigo', discordId: '855444922958479400' },
+      { initials: 'OD', division: 'Founder', role: 'Founder LogHorizon City', name: 'odyssia', color: 'fuchsia', discordId: '706661230835925042' },
+    ],
     divisionHeads: [],
     discordUsers: [],
   };
+
+  let siteData = JSON.parse(JSON.stringify(EMBEDDED_DEFAULT_DATA));
 
   let discordAvatars = {};
   let currentDiscordSession = null;
@@ -353,21 +416,30 @@
 
       if (!loadedValidData) {
         const statusCode = dataRes.status === 'fulfilled' ? dataRes.value.status : 'network_error';
-        console.warn(`[/api/site-data] Fallback ke ./data/site-data.json (status: ${statusCode}).`);
+        console.warn(`[/api/site-data] Lapis 1 gagal/kosong (status: ${statusCode}), mencoba Lapis 2 ./data/site-data.json...`);
         if (hasLoadedFromD1 && isLiveSync) {
           return;
         }
+        let staticLoaded = false;
         try {
           const staticRes = await fetch(`./data/site-data.json?t=${Date.now()}`, { cache: 'no-store' });
           if (staticRes.ok) {
             const staticJson = await staticRes.json();
-            if (staticJson && typeof staticJson === 'object') {
+            if (staticJson && typeof staticJson === 'object' && Array.isArray(staticJson.vehicles) && staticJson.vehicles.length > 0) {
               siteData = { ...siteData, ...staticJson };
               hasChanged = true;
+              staticLoaded = true;
             }
           }
         } catch (fallbackErr) {
-          console.error('Fallback ./data/site-data.json gagal:', fallbackErr);
+          console.warn('Lapis 2 ./data/site-data.json gagal:', fallbackErr);
+        }
+
+        // Lapis 3: Embedded Failsafe Object di dalam js/app.js
+        if (!staticLoaded) {
+          console.warn('Menggunakan Lapis 3 EMBEDDED_DEFAULT_DATA.');
+          siteData = JSON.parse(JSON.stringify(EMBEDDED_DEFAULT_DATA));
+          hasChanged = true;
         }
       }
 
@@ -376,10 +448,11 @@
         if (avJson && avJson.avatars) discordAvatars = avJson.avatars;
       }
 
-      if (!hasChanged) return;
+      if (!hasChanged && isLiveSync) return;
     } catch (err) {
-      console.warn('[/api/site-data] Kesalahan koneksi:', err);
+      console.warn('[/api/site-data] Kesalahan koneksi, menggunakan Lapis 3 failsafe:', err);
       if (hasLoadedFromD1 || isLiveSync) return;
+      siteData = JSON.parse(JSON.stringify(EMBEDDED_DEFAULT_DATA));
     }
 
     renderAllSiteSections();

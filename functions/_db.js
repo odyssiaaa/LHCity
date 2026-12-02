@@ -5,6 +5,10 @@
 
 import defaultSiteData from '../data/site-data.json';
 
+export function getDefaultSiteData() {
+  return JSON.parse(JSON.stringify(defaultSiteData || {}));
+}
+
 export async function ensureTables(db) {
   await db
     .prepare(
@@ -31,8 +35,8 @@ export async function ensureSchemaAndSeed(db) {
     return { value: existing.value, updatedAt: existing.updated_at || new Date().toISOString() };
   }
 
-  const seedData = defaultSiteData && typeof defaultSiteData === 'object' ? defaultSiteData : null;
-  if (!seedData) {
+  const seedData = getDefaultSiteData();
+  if (!seedData || typeof seedData !== 'object') {
     return null;
   }
 
@@ -74,29 +78,28 @@ export async function ensureSchemaAndSeed(db) {
 }
 
 export async function getSiteDataFromDb(db) {
-  const row = await ensureSchemaAndSeed(db);
-  if (!row || !row.value) {
-    return null;
-  }
-
-  let parsed = {};
   try {
-    parsed = JSON.parse(row.value);
-  } catch {
-    return null;
+    const row = await ensureSchemaAndSeed(db);
+    if (!row || !row.value) {
+      return null;
+    }
+
+    const parsed = JSON.parse(row.value);
+    const { results } = await db
+      .prepare(
+        `SELECT id, username, avatar, role, last_login AS lastLogin
+         FROM discord_users
+         ORDER BY last_login DESC`
+      )
+      .all();
+
+    parsed.discordUsers = Array.isArray(results) ? results : [];
+    parsed._updatedAt = row.updatedAt;
+    return parsed;
+  } catch (err) {
+    console.error('[D1 getSiteDataFromDb Error]:', err);
+    throw err;
   }
-
-  const { results } = await db
-    .prepare(
-      `SELECT id, username, avatar, role, last_login AS lastLogin
-       FROM discord_users
-       ORDER BY last_login DESC`
-    )
-    .all();
-
-  parsed.discordUsers = Array.isArray(results) ? results : [];
-  parsed._updatedAt = row.updatedAt;
-  return parsed;
 }
 
 export async function saveSiteDataToDb(db, siteData) {
