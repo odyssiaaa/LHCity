@@ -57,7 +57,7 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse(
       {
         success: false,
-        message: 'Binding Cloudflare D1 "DB" belum dikonfigurasi di Cloudflare Pages.',
+        message: 'Binding Database D1 (DB) belum aktif di Cloudflare Pages.',
       },
       500
     );
@@ -95,7 +95,7 @@ export async function onRequestPost({ request, env }) {
 
     return jsonResponse({
       success: true,
-      message: 'Perubahan berhasil disimpan ke Database D1 & langsung Live secara Real-Time!',
+      message: 'Berhasil tersimpan ke Database D1 & langsung Live!',
       storage: 'cloudflare-d1',
       _updatedAt: updatedAt,
     });

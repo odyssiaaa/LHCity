@@ -350,21 +350,7 @@
       } else {
         const statusCode = dataRes.status === 'fulfilled' ? dataRes.value.status : 'network_error';
         console.warn(`[/api/site-data] Gagal memuat data dari backend (status: ${statusCode}).`);
-        if (hasLoadedFromD1 || isLiveSync) {
-          return;
-        }
-        // Hanya saat load awal gagal total dan D1 belum pernah dimuat, cegah halaman kosong
-        try {
-          const staticRes = await fetch(`./data/site-data.json?t=${Date.now()}`, { cache: 'no-store' });
-          if (staticRes.ok) {
-            const staticJson = await staticRes.json();
-            if (staticJson && typeof staticJson === 'object') {
-              siteData = { ...siteData, ...staticJson };
-            }
-          }
-        } catch {
-          // ignore
-        }
+        return;
       }
 
       if (avatarsRes && avatarsRes.status === 'fulfilled' && avatarsRes.value.ok) {
@@ -1010,28 +996,51 @@
       )
       .join('');
 
-    const heads = Array.isArray(siteData.divisionHeads) ? siteData.divisionHeads : [];
+    const defaultHeadSlots = [
+      { division: 'Developer', role: 'Lead Developer' },
+      { division: 'Admin', role: 'Head Admin' },
+      { division: 'Staff & Helper', role: 'Head Staff & Helper' },
+    ];
+    const configuredHeads = Array.isArray(siteData.divisionHeads) ? siteData.divisionHeads : [];
 
-    const headsHtml = heads
-      .map(
-        (h) => `
+    const headsHtml = defaultHeadSlots
+      .map((slot) => {
+        const assigned = configuredHeads.find(
+          (h) =>
+            h &&
+            h.name &&
+            h.name.trim() !== '' &&
+            h.name.trim().toLowerCase() !== 'open recruitment' &&
+            (h.division === slot.division || h.role === slot.role)
+        );
+        if (assigned) {
+          return `
       <div class="pro-card h-full rounded-2xl p-6 text-center">
-        <div class="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-3">Divisi ${escapeHtml(h.division)}</div>
-        ${renderAvatar(h, 'w-14 h-14')}
-        <span class="inline-block px-3 py-0.5 rounded-full text-[10px] font-bold uppercase bg-white/5 text-zinc-200 border border-white/15 mb-1.5">${escapeHtml(h.role)}</span>
-        <h3 class="font-bold text-base text-white">${escapeHtml(h.name)}</h3>
-      </div>`
-      )
+        <div class="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-3">Divisi ${escapeHtml(assigned.division || slot.division)}</div>
+        ${renderAvatar(assigned, 'w-14 h-14')}
+        <span class="inline-block px-3 py-0.5 rounded-full text-[10px] font-bold uppercase bg-white/5 text-zinc-200 border border-white/15 mb-1.5">${escapeHtml(assigned.role || slot.role)}</span>
+        <h3 class="font-bold text-base text-white">${escapeHtml(assigned.name)}</h3>
+      </div>`;
+        }
+        return `
+      <div class="rounded-2xl h-full p-6 border-2 border-dashed border-white/15 bg-[#111114]/60 text-center flex flex-col justify-between gap-4">
+        <div>
+          <div class="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-2">Divisi ${escapeHtml(slot.division)}</div>
+          <span class="inline-block px-3 py-1 rounded-full text-[10px] font-bold tracking-widest text-emerald-300 bg-emerald-500/15 border border-emerald-500/35 uppercase mb-2">OPEN RECRUITMENT</span>
+          <h3 class="font-bold text-base text-white">${escapeHtml(slot.role)}</h3>
+        </div>
+        <a href="${escapeHtml(discordUrl)}" target="_blank" rel="noopener noreferrer" class="min-h-[42px] inline-flex items-center justify-center px-4 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-xs font-bold text-indigo-200 transition-colors">
+          Daftar via Discord
+        </a>
+      </div>`;
+      })
       .join('');
 
-    const headsSectionHtml =
-      heads.length > 0
-        ? `
+    const headsSectionHtml = `
       <div class="space-y-4">
         <h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-zinc-400 uppercase">KEPALA DIVISI</h3>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">${headsHtml}</div>
-      </div>`
-        : '';
+      </div>`;
 
     const extraMembers = staffList.filter((m) => m.division !== 'Founder');
     const coreDivisions = ['Developer', 'Admin', 'Staff & Helper'];

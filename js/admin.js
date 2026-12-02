@@ -1102,7 +1102,7 @@
         cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: result._updatedAt || Date.now() });
       }
       await loadCmsData();
-      const successMsg = 'Perubahan berhasil disimpan ke Database D1 & langsung Live secara Real-Time!';
+      const successMsg = 'Berhasil tersimpan ke Database D1 & langsung Live!';
       showBanner('success', successMsg);
       showToast(successMsg, 'success');
       return true;
@@ -1465,7 +1465,7 @@
         if (aiPreview) aiPreview.classList.add('hidden');
         if (aiLog) {
           aiLog.classList.remove('hidden');
-          aiLog.textContent = '🚀 Perubahan berhasil disimpan ke Database D1 & langsung Live secara Real-Time!';
+          aiLog.textContent = '🚀 Berhasil tersimpan ke Database D1 & langsung Live!';
         }
         if (aiInput) aiInput.value = '';
         pendingAiUpdate = null;
@@ -1475,7 +1475,7 @@
       }
 
       aiApplyBtn.disabled = false;
-      aiApplyBtn.textContent = '✅ Terapkan & Publish ke Website';
+      aiApplyBtn.textContent = '✅ Terapkan & Publish ke Database';
     });
   }
 
