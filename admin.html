@@ -16,27 +16,52 @@
       theme: {
         extend: {
           colors: {
-            lh: { bg: '#09090b', card: '#18181b', purple: '#8b5cf6', violet: '#a78bfa', indigo: '#6366f1' }
+            lh: { bg: '#09090b', card: '#111114', purple: '#8b5cf6', violet: '#a78bfa', indigo: '#6366f1' }
           }
         }
       }
     };
   </script>
   <link rel="stylesheet" href="./css/style.css" />
+  <style>
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .cms-card {
+      background: rgba(17, 17, 22, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+    .cms-input {
+      background: rgba(9, 9, 13, 0.78);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      transition: border-color 0.15s ease, box-shadow 0.15s ease;
+    }
+    .cms-input:focus {
+      outline: none;
+      border-color: #8b5cf6;
+      box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.18);
+    }
+    .cms-nav-btn.active {
+      background: linear-gradient(135deg, rgba(99, 102, 241, 0.25) 0%, rgba(139, 92, 246, 0.25) 100%);
+      border-color: rgba(139, 92, 246, 0.55);
+      color: #ffffff;
+    }
+  </style>
 </head>
 <body class="bg-lh-bg text-gray-100 antialiased min-h-screen">
 
   <!-- Ambient Background -->
-  <div class="fixed inset-0 pointer-events-none -z-10 overflow-hidden bg-cyber-grid">
-    <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[780px] h-[480px] rounded-full bg-purple-700/20 blur-[140px]"></div>
-    <div class="absolute bottom-0 right-0 w-[480px] h-[380px] rounded-full bg-indigo-700/15 blur-[130px]"></div>
+  <div class="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
+    <div class="absolute -top-40 left-1/2 -translate-x-1/2 w-[780px] h-[480px] rounded-full bg-purple-700/15 blur-[140px]"></div>
+    <div class="absolute bottom-0 right-0 w-[480px] h-[380px] rounded-full bg-indigo-700/10 blur-[130px]"></div>
   </div>
 
   <!-- =====================================================================
        LOGIN VIEW
        ===================================================================== -->
   <section id="login-view" class="min-h-screen flex items-center justify-center p-4">
-    <div class="glass-card w-full max-w-md rounded-2xl p-7 sm:p-8">
+    <div class="cms-card w-full max-w-md rounded-2xl p-7 sm:p-8 shadow-2xl">
       <div class="text-center mb-6">
         <img
           src="./assets/logo.png"
@@ -58,7 +83,7 @@
             required
             autocomplete="username"
             placeholder="Masukkan nama admin"
-            class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white placeholder-gray-500"
+            class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white placeholder-gray-500"
           />
         </div>
 
@@ -70,7 +95,7 @@
             required
             autocomplete="current-password"
             placeholder="Masukkan password"
-            class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white placeholder-gray-500"
+            class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white placeholder-gray-500"
           />
         </div>
 
@@ -79,7 +104,7 @@
         <button
           id="login-submit-btn"
           type="submit"
-          class="w-full py-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-purple-700/30 transition-all cursor-pointer"
+          class="w-full min-h-[44px] py-3 rounded-xl bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white font-bold text-sm shadow-lg shadow-purple-700/30 transition-all cursor-pointer"
         >
           Masuk ke Dashboard
         </button>
@@ -93,10 +118,10 @@
 
       <a
         href="/api/auth/discord"
-        class="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-200 hover:text-white text-sm font-semibold transition-colors"
+        class="w-full min-h-[44px] inline-flex items-center justify-center gap-2.5 py-2.5 px-4 rounded-xl bg-[#5865F2]/20 hover:bg-[#5865F2]/35 border border-[#5865F2]/45 text-indigo-100 hover:text-white text-sm font-semibold transition-colors"
       >
-        <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M20.317 4.37a19.791 19.791 0 0 0-4.885-1.515.074.074 0 0 0-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 0 0-5.487 0 12.64 12.64 0 0 0-.617-1.25.077.077 0 0 0-.079-.037A19.736 19.736 0 0 0 3.677 4.37a.07.07 0 0 0-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 0 0 .031.057 19.9 19.9 0 0 0 5.993 3.03.078.078 0 0 0 .084-.028c.462-.63.874-1.295 1.226-1.994.021-.041.001-.09-.041-.106a13.107 13.107 0 0 1-1.872-.892.077.077 0 0 1-.008-.128 10.2 10.2 0 0 0 .372-.292.074.074 0 0 1 .077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 0 1 .078.01c.12.098.246.198.373.292a.077.077 0 0 1-.006.127 12.299 12.299 0 0 1-1.873.892.077.077 0 0 0-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 0 0 .084.028 19.839 19.839 0 0 0 6.002-3.03.077.077 0 0 0 .032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 0 0-.031-.028z"/>
+        <svg class="w-4 h-4 fill-current shrink-0" viewBox="0 0 127.14 96.36" aria-hidden="true">
+          <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/>
         </svg>
         <span>Login Admin via Discord</span>
       </a>
@@ -104,373 +129,579 @@
   </section>
 
   <!-- =====================================================================
-       DASHBOARD VIEW
+       DASHBOARD VIEW (SIDEBAR DESKTOP + TOP/PILL NAV MOBILE)
        ===================================================================== -->
-  <div id="dashboard-view" class="hidden min-h-screen flex flex-col">
-    <!-- Top Bar -->
-    <header class="sticky top-0 z-40 navbar-scrolled">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-20 flex items-center justify-between gap-4">
-        <div class="flex items-center gap-3">
+  <div id="dashboard-view" class="hidden min-h-screen">
+
+    <!-- DESKTOP FIXED LEFT SIDEBAR (260px) -->
+    <aside class="hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:left-0 lg:w-[260px] bg-[#0c0c10]/95 border-r border-white/10 z-40">
+      <!-- Brand -->
+      <div class="px-5 py-5 border-b border-white/10 flex items-center gap-3">
+        <img
+          src="./assets/logo.png"
+          onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+          alt="Logo"
+          class="h-10 w-10 object-contain shrink-0"
+        />
+        <div class="min-w-0">
+          <div class="font-display text-lg font-bold text-white tracking-wide leading-tight truncate">LOGHORIZON</div>
+          <div class="text-[10px] font-bold uppercase tracking-[0.2em] text-purple-400">Admin CMS Panel</div>
+        </div>
+      </div>
+
+      <!-- Admin Profile Badge -->
+      <div class="px-4 py-4 border-b border-white/10">
+        <div class="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.03] border border-white/10">
+          <img
+            id="logged-admin-avatar"
+            src="./assets/logo-fallback.svg"
+            onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+            alt="Admin Avatar"
+            class="w-9 h-9 rounded-full object-cover border border-purple-500/50 shrink-0"
+          />
+          <div class="min-w-0 flex-1">
+            <div id="logged-admin-name" class="text-sm font-bold text-white truncate">Admin</div>
+            <div class="inline-flex items-center gap-1.5 text-[10px] font-semibold text-emerald-400 uppercase tracking-wider">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
+              <span>Administrator</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Vertical Navigation -->
+      <nav class="flex-1 overflow-y-auto px-3 py-4 space-y-1.5" aria-label="Navigasi CMS">
+        <button type="button" class="cms-tab-btn cms-nav-btn active w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent text-left text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/[0.04] transition-all cursor-pointer" data-cms-tab="ai-copilot">
+          <svg class="w-4 h-4 text-indigo-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09z"/></svg>
+          <span class="truncate">AI CMS Copilot</span>
+        </button>
+
+        <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent text-left text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/[0.04] transition-all cursor-pointer" data-cms-tab="server">
+          <svg class="w-4 h-4 text-purple-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"/></svg>
+          <span class="truncate">Server &amp; Video Hero</span>
+        </button>
+
+        <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent text-left text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/[0.04] transition-all cursor-pointer" data-cms-tab="catalog">
+          <svg class="w-4 h-4 text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10l2 1m8-1h2l4 0 1-5-3-4h-3v9z"/></svg>
+          <span class="truncate">Katalog Kendaraan</span>
+        </button>
+
+        <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent text-left text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/[0.04] transition-all cursor-pointer" data-cms-tab="factions">
+          <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+          <span class="truncate">Karir &amp; Badside</span>
+        </button>
+
+        <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent text-left text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/[0.04] transition-all cursor-pointer" data-cms-tab="discord-users">
+          <svg class="w-4 h-4 text-sky-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span class="truncate">Staff &amp; Role Discord</span>
+        </button>
+
+        <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent text-left text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/[0.04] transition-all cursor-pointer" data-cms-tab="rules">
+          <svg class="w-4 h-4 text-rose-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          <span class="truncate">Peraturan, Galeri &amp; FAQ</span>
+        </button>
+      </nav>
+
+      <!-- Sidebar Footer -->
+      <div class="p-4 border-t border-white/10 space-y-2">
+        <a href="/" class="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-semibold text-gray-200 transition-colors">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
+          <span>Lihat Website Live</span>
+        </a>
+        <button
+          id="logout-btn"
+          type="button"
+          class="w-full flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/25 text-xs font-bold text-rose-300 transition-colors cursor-pointer"
+        >
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+          <span>Logout</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- MAIN WORKSPACE -->
+    <div class="lg:pl-[260px] min-h-screen flex flex-col">
+
+      <!-- MOBILE TOP HEADER BAR (< lg) -->
+      <header class="lg:hidden bg-[#0c0c10]/95 border-b border-white/10 px-4 py-3 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
           <img
             src="./assets/logo.png"
             onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
             alt="Logo"
-            class="h-10 w-10 object-contain"
+            class="h-8 w-8 object-contain shrink-0"
           />
-          <div>
-            <div class="font-display text-lg sm:text-xl font-bold text-white leading-none">LOGHORIZON CMS</div>
-            <div class="text-[11px] text-purple-300 mt-0.5">Admin: <span id="logged-admin-name" class="font-semibold text-white">odyssia</span></div>
+          <div class="min-w-0">
+            <div class="font-display text-base font-bold text-white leading-none truncate">LOGHORIZON CMS</div>
+            <div class="flex items-center gap-1.5 mt-1">
+              <img id="logged-admin-avatar-mobile" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="" class="w-4 h-4 rounded-full object-cover" />
+              <span id="logged-admin-name-mobile" class="text-[11px] font-semibold text-purple-300 truncate">Admin</span>
+            </div>
           </div>
         </div>
-
-        <div class="flex items-center gap-3">
-          <button
-            id="publish-btn"
-            type="button"
-            class="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-emerald-700/25 transition-all cursor-pointer"
-          >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
-            <span>Simpan &amp; Publish ke Website</span>
-          </button>
-
-          <button
-            id="logout-btn"
-            type="button"
-            class="px-3.5 py-2.5 rounded-xl glass-card hover:bg-rose-500/20 hover:border-rose-500/40 text-xs sm:text-sm font-semibold text-gray-200 hover:text-rose-300 transition-colors cursor-pointer"
-          >
+        <div class="flex items-center gap-2 shrink-0">
+          <a href="/" class="px-2.5 py-2 rounded-lg bg-white/5 border border-white/10 text-[11px] font-semibold text-gray-200">Web</a>
+          <button id="logout-btn-mobile" type="button" class="px-3 py-2 rounded-lg bg-rose-500/15 border border-rose-500/30 text-[11px] font-bold text-rose-300 cursor-pointer">
             Logout
           </button>
         </div>
-      </div>
-    </header>
+      </header>
 
-    <main class="max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1">
-      <!-- Status Banner -->
-      <div id="cms-status-banner" class="hidden mb-6 p-4 rounded-xl text-sm font-medium border"></div>
-
-      <!-- CMS Tabs -->
-      <div class="flex flex-wrap gap-2.5 mb-8">
-        <button type="button" class="cms-tab-btn tab-btn active px-4 py-2.5 rounded-xl glass-card text-xs sm:text-sm font-semibold cursor-pointer" data-cms-tab="server">
-          1. Pengaturan Server
-        </button>
-        <button type="button" class="cms-tab-btn tab-btn px-4 py-2.5 rounded-xl glass-card text-xs sm:text-sm font-semibold text-gray-300 hover:text-white cursor-pointer" data-cms-tab="catalog">
-          2. Katalog Donasi
-        </button>
-        <button type="button" class="cms-tab-btn tab-btn px-4 py-2.5 rounded-xl glass-card text-xs sm:text-sm font-semibold text-gray-300 hover:text-white cursor-pointer" data-cms-tab="rules">
-          3. Peraturan &amp; Kamus RP
-        </button>
-        <button type="button" class="cms-tab-btn tab-btn px-4 py-2.5 rounded-xl glass-card text-xs sm:text-sm font-semibold text-gray-300 hover:text-white cursor-pointer" data-cms-tab="faq-staff">
-          4. FAQ &amp; Daftar Staff
-        </button>
-        <button type="button" class="cms-tab-btn tab-btn px-4 py-2.5 rounded-xl glass-card text-xs sm:text-sm font-semibold text-gray-300 hover:text-white cursor-pointer" data-cms-tab="gallery">
-          5. Galeri Kota
-        </button>
-        <button type="button" class="cms-tab-btn tab-btn px-4 py-2.5 rounded-xl glass-card text-xs sm:text-sm font-semibold text-gray-300 hover:text-white cursor-pointer" data-cms-tab="factions">
-          6. Instansi &amp; Badside
-        </button>
-        <button type="button" class="cms-tab-btn tab-btn px-4 py-2.5 rounded-xl glass-card text-xs sm:text-sm font-semibold text-gray-300 hover:text-white cursor-pointer" data-cms-tab="discord-users">
-          7. User &amp; Role Discord
-        </button>
-        <button type="button" class="cms-tab-btn tab-btn px-4 py-2.5 rounded-xl glass-card border-indigo-500/40 text-xs sm:text-sm font-semibold text-indigo-300 hover:text-white cursor-pointer" data-cms-tab="ai-copilot">
-          ✨ AI CMS Copilot
-        </button>
+      <!-- MOBILE HORIZONTAL SCROLLABLE PILL TABS (< lg) -->
+      <div class="lg:hidden bg-[#0a0a0e]/95 border-b border-white/10 px-4 py-2.5 overflow-x-auto no-scrollbar">
+        <div class="flex items-center gap-2 w-max">
+          <button type="button" class="cms-tab-btn cms-nav-btn active px-3.5 py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-gray-300 whitespace-nowrap cursor-pointer" data-cms-tab="ai-copilot">
+            ✨ AI Copilot
+          </button>
+          <button type="button" class="cms-tab-btn cms-nav-btn px-3.5 py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-gray-300 whitespace-nowrap cursor-pointer" data-cms-tab="server">
+            ⚙️ Server &amp; Video
+          </button>
+          <button type="button" class="cms-tab-btn cms-nav-btn px-3.5 py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-gray-300 whitespace-nowrap cursor-pointer" data-cms-tab="catalog">
+            🚗 Katalog &amp; Slot
+          </button>
+          <button type="button" class="cms-tab-btn cms-nav-btn px-3.5 py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-gray-300 whitespace-nowrap cursor-pointer" data-cms-tab="factions">
+            🛡️ Karir &amp; Badside
+          </button>
+          <button type="button" class="cms-tab-btn cms-nav-btn px-3.5 py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-gray-300 whitespace-nowrap cursor-pointer" data-cms-tab="discord-users">
+            👥 Staff &amp; Discord
+          </button>
+          <button type="button" class="cms-tab-btn cms-nav-btn px-3.5 py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-gray-300 whitespace-nowrap cursor-pointer" data-cms-tab="rules">
+            📜 Rules, Galeri &amp; FAQ
+          </button>
+        </div>
       </div>
 
-      <!-- TAB 1: PENGATURAN SERVER -->
-      <div id="cms-tab-server" class="cms-tab-panel glass-card rounded-2xl p-6 space-y-6">
-        <div>
-          <h2 class="font-display text-2xl font-bold text-white">Pengaturan Identitas Server</h2>
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-5 mt-4">
-            <div>
-              <label for="srv-name" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Nama Server</label>
-              <input id="srv-name" type="text" class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white" />
+      <!-- STICKY SAVE BAR (MELAYANG DI ATAS) -->
+      <div class="sticky top-0 z-30 navbar-scrolled">
+        <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div id="save-status-badge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-xs font-semibold text-emerald-300">
+            <span id="save-status-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+            <span id="save-status-text">Tersimpan &amp; Live</span>
+          </div>
+
+          <button
+            id="publish-btn"
+            type="button"
+            class="min-h-[42px] inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-emerald-700/25 transition-all cursor-pointer flex-1 sm:flex-initial"
+          >
+            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+            <span>Simpan &amp; Publish ke Website</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- MAIN CONTENT AREA -->
+      <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1">
+        <!-- Status Banner -->
+        <div id="cms-status-banner" class="hidden mb-6 p-4 rounded-xl text-sm font-medium border"></div>
+
+        <!-- ===============================================================
+             TAB 1: AI CMS COPILOT
+             =============================================================== -->
+        <section id="cms-tab-ai-copilot" class="cms-tab-panel space-y-5">
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-5 border-indigo-500/30">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-indigo-400">
+                  <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse"></span>
+                  Gemini AI Assistant
+                </span>
+                <h1 class="font-display text-2xl sm:text-3xl font-bold text-white mt-0.5">AI CMS Copilot</h1>
+                <p class="text-xs sm:text-sm text-gray-400 mt-1">
+                  Ketik perintah dengan bahasa sehari-hari untuk mengubah katalog, slot, faction, pengumuman, atau peraturan. Anda dapat melihat ringkasan perubahan sebelum diterapkan.
+                </p>
+              </div>
             </div>
+
+            <!-- Quick Command Chips -->
             <div>
-              <label for="srv-discord" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Link Discord Resmi</label>
-              <input id="srv-discord" type="url" class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white" />
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-2">Contoh Perintah Cepat</div>
+              <div class="flex flex-wrap gap-2">
+                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-indigo-600/15 hover:bg-indigo-600/30 border border-indigo-500/30 text-xs text-indigo-200 transition-colors cursor-pointer" data-cmd="Ubah slot terjual Infernus jadi 1/3">
+                  "Ubah slot terjual Infernus jadi 1/3"
+                </button>
+                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-indigo-600/15 hover:bg-indigo-600/30 border border-indigo-500/30 text-xs text-indigo-200 transition-colors cursor-pointer" data-cmd="Tutup rekrutmen Police">
+                  "Tutup rekrutmen Police"
+                </button>
+                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-indigo-600/15 hover:bg-indigo-600/30 border border-indigo-500/30 text-xs text-indigo-200 transition-colors cursor-pointer" data-cmd="Ubah harga Bullet jadi Rp 200.000 dan aktifkan banner pengumuman Selamat Datang di LogHorizon City">
+                  "Ubah harga Bullet &amp; banner pengumuman"
+                </button>
+              </div>
             </div>
-            <div>
-              <label for="srv-ip" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">IP Server</label>
-              <input id="srv-ip" type="text" class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white font-mono" />
-            </div>
-            <div>
-              <label for="srv-port" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Port Server</label>
-              <input id="srv-port" type="number" class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white font-mono" />
+
+            <!-- Chat Log / History -->
+            <div id="ai-copilot-messages" class="space-y-3 max-h-[280px] overflow-y-auto pr-1 hidden"></div>
+
+            <!-- Form Input -->
+            <form id="ai-copilot-form" class="space-y-3" autocomplete="off">
+              <textarea
+                id="ai-copilot-input"
+                rows="3"
+                required
+                autocomplete="off"
+                placeholder="Contoh: Ubah slot terjual Bullet menjadi 2 dan buka rekrutmen EMS..."
+                class="cms-input w-full px-4 py-3 rounded-xl text-sm text-white placeholder-gray-500"
+              ></textarea>
+              <div class="flex flex-wrap items-center gap-3">
+                <button
+                  id="ai-copilot-submit"
+                  type="submit"
+                  class="min-h-[44px] w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-sm font-bold shadow-lg shadow-indigo-700/25 transition-all cursor-pointer"
+                >
+                  ✨ Proses Perintah AI
+                </button>
+              </div>
+            </form>
+
+            <!-- Status Log -->
+            <div id="ai-copilot-log" class="hidden p-4 rounded-xl bg-black/40 border border-white/10 text-sm text-gray-200 whitespace-pre-line"></div>
+
+            <!-- Preview Ringkasan Perubahan Sebelum Diterapkan -->
+            <div id="ai-copilot-preview" class="hidden rounded-2xl bg-indigo-950/35 border border-indigo-500/40 p-4 sm:p-5 space-y-4">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-300">Preview Ringkasan Perubahan</span>
+                  <h3 class="text-base font-bold text-white mt-0.5">Periksa perubahan sebelum dipublish ke website</h3>
+                </div>
+              </div>
+              <div id="ai-copilot-preview-diff" class="space-y-2 text-xs sm:text-sm text-gray-200 bg-black/40 rounded-xl p-3.5 border border-white/10"></div>
+              <div class="flex flex-col sm:flex-row gap-2.5">
+                <button
+                  id="ai-apply-publish-btn"
+                  type="button"
+                  class="min-h-[44px] px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold transition-colors cursor-pointer"
+                >
+                  ✅ Terapkan &amp; Publish ke Website
+                </button>
+                <button
+                  id="ai-cancel-preview-btn"
+                  type="button"
+                  class="min-h-[44px] px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-gray-200 text-sm font-semibold transition-colors cursor-pointer"
+                >
+                  Batalkan
+                </button>
+              </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        <div class="border-t border-white/10 pt-6">
-          <h3 class="font-display text-xl font-bold text-white">Announcement Bar (Banner Pengumuman)</h3>
-          <p class="text-xs text-gray-400 mt-0.5 mb-4">Tampilkan banner pengumuman tipis tepat di bawah navbar website utama.</p>
-          <div class="space-y-4">
-            <label class="inline-flex items-center gap-3 cursor-pointer">
-              <input id="ann-active" type="checkbox" class="w-4 h-4 rounded accent-purple-600" />
-              <span class="text-sm font-semibold text-white">Aktifkan Banner Pengumuman</span>
-            </label>
+        <!-- ===============================================================
+             TAB 2: PENGATURAN SERVER & VIDEO HERO
+             =============================================================== -->
+        <section id="cms-tab-server" class="cms-tab-panel hidden space-y-6">
+          <div>
+            <h1 class="font-display text-2xl sm:text-3xl font-bold text-white">Pengaturan Server &amp; Video Hero</h1>
+            <p class="text-xs sm:text-sm text-gray-400 mt-1">Kelola identitas server SA-MP, banner pengumuman, link download klien, dan video background Hero.</p>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Card 1: Identitas & IP Server -->
+            <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
+              <h2 class="font-display text-xl font-bold text-white">Identitas &amp; IP Server</h2>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="sm:col-span-2">
+                  <label for="srv-name" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Nama Server</label>
+                  <input id="srv-name" type="text" class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label for="srv-discord" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Link Discord Resmi</label>
+                  <input id="srv-discord" type="url" class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white" />
+                </div>
+                <div>
+                  <label for="srv-ip" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">IP Server</label>
+                  <input id="srv-ip" type="text" class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white font-mono" />
+                </div>
+                <div>
+                  <label for="srv-port" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Port Server</label>
+                  <input id="srv-port" type="number" class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white font-mono" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Card 2: Banner Pengumuman -->
+            <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
+              <div class="flex items-start justify-between gap-3">
+                <div>
+                  <h2 class="font-display text-xl font-bold text-white">Banner Pengumuman</h2>
+                  <p class="text-xs text-gray-400 mt-0.5">Tampil tepat di bawah navbar website utama.</p>
+                </div>
+                <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 cursor-pointer shrink-0">
+                  <input id="ann-active" type="checkbox" class="w-4 h-4 rounded accent-purple-600" />
+                  <span class="text-xs font-semibold text-white">Aktif</span>
+                </label>
+              </div>
+              <div class="space-y-4">
+                <div>
+                  <label for="ann-text" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Teks Pengumuman</label>
+                  <input id="ann-text" type="text" placeholder="Teks pengumuman..." class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white" />
+                </div>
+                <div>
+                  <label for="ann-link" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Link Tujuan</label>
+                  <input id="ann-link" type="text" placeholder="#cara-main atau https://..." class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white font-mono" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Card 3: Download Center PC/Android -->
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
+            <div>
+              <h2 class="font-display text-xl font-bold text-white">Download Center PC &amp; Android</h2>
+              <p class="text-xs text-gray-400 mt-0.5">Tautan unduhan resmi pada section Cara Main.</p>
+            </div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div class="md:col-span-2">
-                <label for="ann-text" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Teks Pengumuman</label>
-                <input id="ann-text" type="text" placeholder="Teks pengumuman..." class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white" />
+              <div>
+                <label for="dl-pc-url" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">SA-MP 0.3.DL (PC)</label>
+                <input id="dl-pc-url" type="url" placeholder="https://..." class="cms-input w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm text-white" />
               </div>
               <div>
-                <label for="ann-link" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Link Tujuan</label>
-                <input id="ann-link" type="text" placeholder="#cara-main atau https://..." class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white font-mono" />
+                <label for="dl-android-url" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">SA-MP Launcher (Android)</label>
+                <input id="dl-android-url" type="url" placeholder="https://..." class="cms-input w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm text-white" />
+              </div>
+              <div>
+                <label for="dl-voice-url" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">SA-MP Voice Plugin</label>
+                <input id="dl-voice-url" type="url" placeholder="https://..." class="cms-input w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm text-white" />
               </div>
             </div>
           </div>
-        </div>
 
-        <div class="border-t border-white/10 pt-6">
-          <h3 class="font-display text-xl font-bold text-white">Link Download Center Klien</h3>
-          <p class="text-xs text-gray-400 mt-0.5 mb-4">Atur tautan unduhan resmi yang tampil di bagian Panduan Cepat (Cara Main).</p>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div>
-              <label for="dl-pc-url" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">SA-MP 0.3.DL (PC)</label>
-              <input id="dl-pc-url" type="url" placeholder="https://..." class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-xs sm:text-sm text-white" />
-            </div>
-            <div>
-              <label for="dl-android-url" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">SA-MP Launcher (Android)</label>
-              <input id="dl-android-url" type="url" placeholder="https://..." class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-xs sm:text-sm text-white" />
-            </div>
-            <div>
-              <label for="dl-voice-url" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">SA-MP Voice Plugin</label>
-              <input id="dl-voice-url" type="url" placeholder="https://..." class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-xs sm:text-sm text-white" />
-            </div>
-          </div>
-        </div>
-
-        <!-- Video Background Hero (15 Detik) -->
-        <div class="border-t border-white/10 pt-6 space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div>
-              <h3 class="font-display text-xl font-bold text-white">Video Background Hero (15 Detik)</h3>
-              <p class="text-xs text-gray-400 mt-0.5">Unggah file .mp4/.webm langsung (maksimal 20 MB) atau tempel URL video eksternal.</p>
-            </div>
-            <label class="inline-flex items-center gap-2.5 cursor-pointer">
-              <input id="srv-video-active" type="checkbox" class="w-4 h-4 rounded accent-indigo-600" />
-              <span class="text-xs sm:text-sm font-semibold text-white">Aktifkan Video Background</span>
-            </label>
-          </div>
-
-          <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
-            <div class="space-y-4">
+          <!-- Card 4: Upload Video Background 15 Detik -->
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <label for="hero-video-file" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Upload File Video (.mp4 / .webm, Maks 20 MB)</label>
-                <div class="flex flex-col sm:flex-row gap-2.5">
-                  <input
-                    id="hero-video-file"
-                    type="file"
-                    accept="video/mp4,video/webm"
-                    class="flex-1 text-xs text-gray-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600/30 file:text-indigo-200 hover:file:bg-indigo-600/50 bg-black/40 border border-white/15 rounded-xl p-1.5"
-                  />
-                  <button
-                    id="upload-video-btn"
-                    type="button"
-                    class="min-h-[42px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold whitespace-nowrap cursor-pointer"
-                  >
-                    Upload Video ke Server
-                  </button>
+                <h2 class="font-display text-xl font-bold text-white">Video Background Hero (15 Detik)</h2>
+                <p class="text-xs text-gray-400 mt-0.5">Unggah file .mp4/.webm (maks 20 MB) atau tempel URL video eksternal.</p>
+              </div>
+              <label class="inline-flex items-center gap-2.5 px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 cursor-pointer self-start sm:self-auto">
+                <input id="srv-video-active" type="checkbox" class="w-4 h-4 rounded accent-indigo-600" />
+                <span class="text-xs sm:text-sm font-semibold text-white">Aktifkan Video Background</span>
+              </label>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 items-start">
+              <div class="space-y-4">
+                <div>
+                  <label for="hero-video-file" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Upload File Video (.mp4 / .webm, Maks 20 MB)</label>
+                  <div class="flex flex-col sm:flex-row gap-2.5">
+                    <input
+                      id="hero-video-file"
+                      type="file"
+                      accept="video/mp4,video/webm"
+                      class="flex-1 text-xs text-gray-300 file:mr-3 file:py-2 file:px-3.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-indigo-600/30 file:text-indigo-200 hover:file:bg-indigo-600/50 cms-input rounded-xl p-1.5"
+                    />
+                    <button
+                      id="upload-video-btn"
+                      type="button"
+                      class="min-h-[42px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold whitespace-nowrap cursor-pointer"
+                    >
+                      Upload Video ke Server
+                    </button>
+                  </div>
+                  <div id="upload-video-status" class="hidden mt-2 text-xs font-medium text-indigo-300"></div>
+                  <div id="upload-video-bar-wrap" class="hidden w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-2">
+                    <div id="upload-video-bar" class="h-full bg-indigo-500 transition-all duration-300" style="width: 35%"></div>
+                  </div>
                 </div>
-                <div id="upload-video-status" class="hidden mt-2 text-xs font-medium text-indigo-300"></div>
-                <div id="upload-video-bar-wrap" class="hidden w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-2">
-                  <div id="upload-video-bar" class="h-full bg-indigo-500 transition-all duration-300" style="width: 35%"></div>
+
+                <div>
+                  <label for="srv-video-url" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">URL Video Alternatif / Aktif</label>
+                  <input id="srv-video-url" type="text" placeholder="./assets/bg-hero.mp4 atau https://..." class="cms-input w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm text-white font-mono" />
                 </div>
               </div>
 
-              <div>
-                <label for="srv-video-url" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">URL Video Alternatif / Aktif</label>
-                <input id="srv-video-url" type="text" placeholder="./assets/bg-hero.mp4 atau https://..." class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-xs sm:text-sm text-white font-mono" />
-              </div>
-            </div>
-
-            <!-- Live Mini Video Preview -->
-            <div class="rounded-xl overflow-hidden border border-white/15 bg-black/60">
-              <div class="px-3 py-2 border-b border-white/10 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
-                Live Mini Video Preview
-              </div>
-              <div class="aspect-video bg-[#09090b] flex items-center justify-center">
-                <video id="admin-video-preview" controls muted loop playsinline class="hidden w-full h-full object-cover"></video>
-                <span id="admin-video-empty" class="text-xs text-gray-500">Belum ada video background aktif</span>
+              <!-- Live Mini Video Preview -->
+              <div class="rounded-xl overflow-hidden border border-white/15 bg-black/60">
+                <div class="px-3 py-2 border-b border-white/10 text-[11px] font-semibold uppercase tracking-wider text-gray-400">
+                  Mini-Player Preview
+                </div>
+                <div class="aspect-video bg-[#09090b] flex items-center justify-center">
+                  <video id="admin-video-preview" controls muted loop playsinline class="hidden w-full h-full object-cover"></video>
+                  <span id="admin-video-empty" class="text-xs text-gray-500">Belum ada video background aktif</span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </div>
+        </section>
 
-      <!-- TAB 2: MANAJEMEN KATALOG DONASI -->
-      <div id="cms-tab-catalog" class="cms-tab-panel hidden space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 class="font-display text-2xl font-bold text-white">Manajemen Katalog Kendaraan</h2>
-            <p class="text-xs text-gray-400">Kosongkan kolom Max Slot jika ingin menjadikannya <span class="text-emerald-400 font-semibold">Unlimited</span>.</p>
-          </div>
-          <button id="add-vehicle-btn" type="button" class="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-sm font-bold cursor-pointer">
-            + Tambah Kendaraan
-          </button>
-        </div>
-        <div id="admin-vehicles-list" class="space-y-3"></div>
-      </div>
-
-      <!-- TAB 3: PERATURAN & KAMUS RP -->
-      <div id="cms-tab-rules" class="cms-tab-panel hidden space-y-8">
-        <!-- City Rules -->
-        <div class="glass-card rounded-2xl p-6 space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="font-display text-xl font-bold text-white">City Rules</h3>
-            <button type="button" class="add-rule-btn px-3 py-1.5 rounded-lg bg-purple-600/80 hover:bg-purple-500 text-xs font-bold text-white cursor-pointer" data-rule-group="cityRules">+ Tambah</button>
-          </div>
-          <div id="admin-cityRules-list" class="space-y-3"></div>
-        </div>
-
-        <!-- Criminal Rules -->
-        <div class="glass-card rounded-2xl p-6 space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="font-display text-xl font-bold text-white">Kriminal &amp; Robbery</h3>
-            <button type="button" class="add-rule-btn px-3 py-1.5 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-xs font-bold text-white cursor-pointer" data-rule-group="criminalRules">+ Tambah</button>
-          </div>
-          <div id="admin-criminalRules-list" class="space-y-3"></div>
-        </div>
-
-        <!-- Kamus Istilah RP -->
-        <div class="glass-card rounded-2xl p-6 space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="font-display text-xl font-bold text-white">Kamus Istilah RP</h3>
-            <button type="button" class="add-rule-btn px-3 py-1.5 rounded-lg bg-indigo-600/80 hover:bg-indigo-500 text-xs font-bold text-white cursor-pointer" data-rule-group="rpGlossary">+ Tambah</button>
-          </div>
-          <div id="admin-rpGlossary-list" class="space-y-3"></div>
-        </div>
-      </div>
-
-      <!-- TAB 4: FAQ & DAFTAR STAFF -->
-      <div id="cms-tab-faq-staff" class="cms-tab-panel hidden space-y-8">
-        <!-- FAQ -->
-        <div class="glass-card rounded-2xl p-6 space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="font-display text-xl font-bold text-white">Daftar FAQ</h3>
-            <button id="add-faq-btn" type="button" class="px-3 py-1.5 rounded-lg bg-purple-600/80 hover:bg-purple-500 text-xs font-bold text-white cursor-pointer">+ Tambah FAQ</button>
-          </div>
-          <div id="admin-faq-list" class="space-y-3"></div>
-        </div>
-
-        <!-- Staff -->
-        <div class="glass-card rounded-2xl p-6 space-y-4">
-          <div class="flex items-center justify-between">
-            <h3 class="font-display text-xl font-bold text-white">Daftar Tim Staff</h3>
-            <button id="add-staff-btn" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-600/80 hover:bg-indigo-500 text-xs font-bold text-white cursor-pointer">+ Tambah Staff</button>
-          </div>
-          <div id="admin-staff-list" class="space-y-3"></div>
-        </div>
-      </div>
-
-      <!-- TAB 5: GALERI KOTA -->
-      <div id="cms-tab-gallery" class="cms-tab-panel hidden space-y-5">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h2 class="font-display text-2xl font-bold text-white">Galeri Showcase Kota</h2>
-            <p class="text-xs text-gray-400">Kelola foto suasana kota yang tampil pada section "Suasana LogHorizon City".</p>
-          </div>
-          <button id="add-gallery-btn" type="button" class="px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-sm font-bold cursor-pointer">
-            + Tambah Foto Kota
-          </button>
-        </div>
-        <div id="admin-gallery-list" class="space-y-3"></div>
-      </div>
-
-      <!-- TAB 6: INSTANSI LEGAL & BADSIDE IMPORT -->
-      <div id="cms-tab-factions" class="cms-tab-panel hidden space-y-8">
-        <!-- Badside Import Config -->
-        <div class="glass-card rounded-2xl p-6 space-y-4">
-          <h3 class="font-display text-xl font-bold text-white">Open Import Family &amp; Badside</h3>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <!-- ===============================================================
+             TAB 3: KATALOG KENDARAAN & SLOT
+             =============================================================== -->
+        <section id="cms-tab-catalog" class="cms-tab-panel hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <label for="badside-status" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Status Import</label>
-              <select id="badside-status" class="w-full px-4 py-2.5 rounded-xl bg-[#0d0d18] border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white">
-                <option value="Open Import">Open Import</option>
-                <option value="Tutup">Tutup</option>
+              <h1 class="font-display text-2xl sm:text-3xl font-bold text-white">Katalog Kendaraan &amp; Slot</h1>
+              <p class="text-xs sm:text-sm text-gray-400 mt-0.5">Gunakan tombol <strong class="text-white">- / +</strong> untuk ubah slot terjual dengan cepat. Kosongkan Max Slot untuk <span class="text-emerald-400 font-semibold">Unlimited</span>.</p>
+            </div>
+            <button id="add-vehicle-btn" type="button" class="min-h-[42px] px-4 py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white text-sm font-bold cursor-pointer self-start sm:self-auto shrink-0">
+              + Tambah Kendaraan
+            </button>
+          </div>
+
+          <!-- Search & Category Filter Bar -->
+          <div class="cms-card rounded-2xl p-4 flex flex-col md:flex-row md:items-center gap-3">
+            <div class="relative flex-1">
+              <svg class="w-4 h-4 text-gray-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+              <input
+                id="admin-vehicle-search"
+                type="search"
+                autocomplete="off"
+                placeholder="Cari nama kendaraan (mis. Infernus, Bullet, Maverick)..."
+                class="cms-input w-full pl-10 pr-4 py-2.5 rounded-xl text-sm text-white placeholder-gray-500"
+              />
+            </div>
+            <div class="flex items-center gap-3">
+              <select id="admin-vehicle-category" class="cms-input px-3.5 py-2.5 rounded-xl text-sm text-white bg-[#0d0d14]">
+                <option value="ALL">Semua Kategori</option>
+                <option value="Super Car">Super Car</option>
+                <option value="SUV & Offroad">SUV &amp; Offroad</option>
+                <option value="Kendaraan Darat">Kendaraan Darat</option>
+                <option value="Air Vehicle">Air Vehicle</option>
+                <option value="Boats">Boats</option>
+              </select>
+              <span id="admin-vehicle-count" class="text-xs font-semibold text-gray-400 whitespace-nowrap">0 item</span>
+            </div>
+          </div>
+
+          <div id="admin-vehicles-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
+        </section>
+
+        <!-- ===============================================================
+             TAB 4: KARIR FACTION & IMPORT BADSIDE
+             =============================================================== -->
+        <section id="cms-tab-factions" class="cms-tab-panel hidden space-y-6">
+          <div>
+            <h1 class="font-display text-2xl sm:text-3xl font-bold text-white">Karir Faction &amp; Import Badside</h1>
+            <p class="text-xs sm:text-sm text-gray-400 mt-1">Atur status Open Recruitment / Tutup untuk 7 instansi legal dan jalur import family badside.</p>
+          </div>
+
+          <!-- Badside Import Config -->
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h2 class="font-display text-xl font-bold text-white">Open Import Family &amp; Badside</h2>
+              <select id="badside-status" class="cms-input px-4 py-2.5 rounded-xl bg-[#0d0d14] text-sm font-bold text-white">
+                <option value="Open Import">🟢 Open Import</option>
+                <option value="Tutup">🔴 Tutup</option>
               </select>
             </div>
-            <div class="md:col-span-2">
-              <label for="badside-title" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Judul Kartu</label>
-              <input id="badside-title" type="text" class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white" />
-            </div>
-            <div class="md:col-span-3">
-              <label for="badside-desc" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Deskripsi Badside</label>
-              <textarea id="badside-desc" rows="2" class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-purple-500 focus:outline-none text-sm text-white"></textarea>
+            <div class="grid grid-cols-1 gap-4">
+              <div>
+                <label for="badside-title" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Judul Kartu</label>
+                <input id="badside-title" type="text" class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white" />
+              </div>
+              <div>
+                <label for="badside-desc" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Deskripsi Badside</label>
+                <textarea id="badside-desc" rows="2" class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white"></textarea>
+              </div>
             </div>
           </div>
-        </div>
 
-        <!-- 7 Legal Factions -->
-        <div class="glass-card rounded-2xl p-6 space-y-4">
-          <div class="flex items-center justify-between">
+          <!-- 7 Legal Factions -->
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
             <div>
-              <h3 class="font-display text-xl font-bold text-white">Instansi Legal (Whitelist)</h3>
-              <p class="text-xs text-gray-400">Ubah status rekrutmen ("Open Recruitment" / "Tutup") dan kuota tiap instansi.</p>
+              <h2 class="font-display text-xl font-bold text-white">7 Instansi Legal (Whitelist)</h2>
+              <p class="text-xs text-gray-400">Klik tombol status untuk langsung membuka atau menutup rekrutmen.</p>
             </div>
+            <div id="admin-factions-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
           </div>
-          <div id="admin-factions-list" class="space-y-3"></div>
-        </div>
-      </div>
+        </section>
 
-      <!-- TAB 7: MANAJEMEN USER & ROLE DISCORD -->
-      <div id="cms-tab-discord-users" class="cms-tab-panel hidden space-y-5">
-        <div class="glass-card rounded-2xl p-6 space-y-4">
+        <!-- ===============================================================
+             TAB 5: TIM PENGELOLA & ROLE USER DISCORD
+             =============================================================== -->
+        <section id="cms-tab-discord-users" class="cms-tab-panel hidden space-y-6">
           <div>
-            <h2 class="font-display text-2xl font-bold text-white">Manajemen User &amp; Role Discord</h2>
-            <p class="text-xs text-gray-400 mt-1">
-              Daftar pengguna yang pernah login menggunakan Discord. Ubah role ke <strong class="text-purple-300">Admin</strong> lalu klik <strong class="text-emerald-300">Simpan &amp; Publish</strong> untuk memberikan akses ke Admin Panel.
-            </p>
+            <h1 class="font-display text-2xl sm:text-3xl font-bold text-white">Tim Pengelola &amp; Role User Discord</h1>
+            <p class="text-xs sm:text-sm text-gray-400 mt-1">Kelola jajaran Staff yang tampil di website serta hak akses Admin Panel untuk user Discord.</p>
           </div>
-          <div id="admin-discord-users-list" class="space-y-3"></div>
-        </div>
-      </div>
 
-      <!-- TAB 8: AI CMS COPILOT (KUASA PENUH) -->
-      <div id="cms-tab-ai-copilot" class="cms-tab-panel hidden space-y-5">
-        <div class="glass-card rounded-2xl p-6 space-y-4 border-indigo-500/35">
+          <!-- Jajaran Staff -->
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="font-display text-xl font-bold text-white">Jajaran Tim Staff</h2>
+                <p class="text-xs text-gray-400">Isi Discord User ID agar foto profil Discord staff sinkron otomatis.</p>
+              </div>
+              <button id="add-staff-btn" type="button" class="min-h-[40px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white cursor-pointer self-start sm:self-auto">+ Tambah Staff</button>
+            </div>
+            <div id="admin-staff-list" class="space-y-3"></div>
+          </div>
+
+          <!-- Daftar User Discord -->
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
+            <div>
+              <h2 class="font-display text-xl font-bold text-white">User &amp; Role Discord</h2>
+              <p class="text-xs text-gray-400 mt-0.5">
+                Daftar pengguna yang pernah login menggunakan Discord. Ubah role menjadi <strong class="text-purple-300">Admin</strong> lalu klik <strong class="text-emerald-300">Simpan &amp; Publish</strong> untuk memberikan akses Admin Panel.
+              </p>
+            </div>
+            <div id="admin-discord-users-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             TAB 6: PERATURAN, GALERI KOTA & FAQ
+             =============================================================== -->
+        <section id="cms-tab-rules" class="cms-tab-panel hidden space-y-6">
           <div>
-            <span class="text-[11px] font-bold uppercase tracking-widest text-indigo-400">Gemini 3.8 Flash</span>
-            <h2 class="font-display text-2xl font-bold text-white mt-0.5">AI CMS Assistant (Kuasa Penuh)</h2>
-            <p class="text-xs sm:text-sm text-gray-400 mt-1">
-              Ketik perintah dengan bahasa sehari-hari untuk mengubah harga/slot kendaraan, status faction, pengumuman, atau peraturan. AI akan otomatis memperbarui data dan langsung menyimpannya ke GitHub.
-            </p>
+            <h1 class="font-display text-2xl sm:text-3xl font-bold text-white">Peraturan, Galeri Kota &amp; FAQ</h1>
+            <p class="text-xs sm:text-sm text-gray-400 mt-1">Kelola aturan kota, aturan kriminal, kamus istilah RP, foto galeri suasana kota, dan FAQ.</p>
           </div>
 
-          <div class="flex flex-wrap gap-2">
-            <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/35 text-xs text-indigo-200 cursor-pointer" data-cmd="Ubah harga Infernus jadi Rp 250.000 dan slot terjual jadi 1">
-              "Ubah harga Infernus jadi Rp 250.000 dan slot terjual jadi 1"
-            </button>
-            <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/35 text-xs text-indigo-200 cursor-pointer" data-cmd="Tutup rekrutmen Police dan ubah kuotanya jadi Penuh">
-              "Tutup rekrutmen Police dan ubah kuotanya jadi Penuh"
-            </button>
+          <!-- City Rules -->
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <h2 class="font-display text-xl font-bold text-white">City Rules</h2>
+              <button type="button" class="add-rule-btn px-3.5 py-2 rounded-xl bg-purple-600/80 hover:bg-purple-500 text-xs font-bold text-white cursor-pointer" data-rule-group="cityRules">+ Tambah</button>
+            </div>
+            <div id="admin-cityRules-list" class="space-y-3"></div>
           </div>
 
-          <form id="ai-copilot-form" class="space-y-3">
-            <textarea
-              id="ai-copilot-input"
-              rows="3"
-              required
-              placeholder="Contoh: Ubah slot terjual Bullet menjadi 2 dan buka rekrutmen EMS..."
-              class="w-full px-4 py-3 rounded-xl bg-black/50 border border-white/15 focus:border-indigo-500 focus:outline-none text-sm text-white placeholder-gray-500"
-            ></textarea>
-            <button
-              id="ai-copilot-submit"
-              type="submit"
-              class="min-h-[44px] px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-sm font-bold shadow-lg shadow-indigo-700/25 transition-all cursor-pointer"
-            >
-              ✨ Jalankan Perintah AI &amp; Publish
-            </button>
-          </form>
+          <!-- Criminal Rules -->
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <h2 class="font-display text-xl font-bold text-white">Kriminal &amp; Robbery</h2>
+              <button type="button" class="add-rule-btn px-3.5 py-2 rounded-xl bg-rose-600/80 hover:bg-rose-500 text-xs font-bold text-white cursor-pointer" data-rule-group="criminalRules">+ Tambah</button>
+            </div>
+            <div id="admin-criminalRules-list" class="space-y-3"></div>
+          </div>
 
-          <div id="ai-copilot-log" class="hidden p-4 rounded-xl bg-black/40 border border-white/10 text-sm text-gray-200"></div>
-        </div>
-      </div>
-    </main>
+          <!-- Kamus Istilah RP -->
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <h2 class="font-display text-xl font-bold text-white">Kamus Istilah RP</h2>
+              <button type="button" class="add-rule-btn px-3.5 py-2 rounded-xl bg-indigo-600/80 hover:bg-indigo-500 text-xs font-bold text-white cursor-pointer" data-rule-group="rpGlossary">+ Tambah</button>
+            </div>
+            <div id="admin-rpGlossary-list" class="space-y-3"></div>
+          </div>
+
+          <!-- Galeri Kota -->
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <h2 class="font-display text-xl font-bold text-white">Galeri Showcase Kota</h2>
+                <p class="text-xs text-gray-400">Foto suasana kota yang tampil pada section "Suasana LogHorizon City".</p>
+              </div>
+              <button id="add-gallery-btn" type="button" class="px-3.5 py-2 rounded-xl bg-purple-600/80 hover:bg-purple-500 text-xs font-bold text-white cursor-pointer shrink-0">+ Tambah Foto</button>
+            </div>
+            <div id="admin-gallery-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+          </div>
+
+          <!-- Daftar FAQ -->
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <h2 class="font-display text-xl font-bold text-white">Daftar FAQ</h2>
+              <button id="add-faq-btn" type="button" class="px-3.5 py-2 rounded-xl bg-purple-600/80 hover:bg-purple-500 text-xs font-bold text-white cursor-pointer shrink-0">+ Tambah FAQ</button>
+            </div>
+            <div id="admin-faq-list" class="space-y-3"></div>
+          </div>
+        </section>
+
+      </main>
+    </div>
   </div>
 
   <!-- Toast -->
-  <div id="toast" class="toast-container fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl glass-card border-purple-500/40 shadow-2xl">
+  <div id="toast" class="toast-container fixed bottom-6 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl cms-card border-purple-500/40 shadow-2xl">
     <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>

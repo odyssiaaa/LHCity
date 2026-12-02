@@ -31,6 +31,10 @@
     discordUsers: [],
   };
 
+  let vehicleSearchQuery = '';
+  let vehicleCategoryFilter = 'ALL';
+  let pendingAiUpdate = null;
+
   const escapeHtml = (str) =>
     String(str ?? '')
       .replace(/&/g, '&amp;')
@@ -38,6 +42,11 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+
+  const formatRupiah = (num) => {
+    const n = Number(num) || 0;
+    return 'Rp ' + n.toLocaleString('id-ID');
+  };
 
   let toastTimer = null;
   function showToast(msg) {
@@ -61,6 +70,25 @@
     banner.classList.remove('hidden');
   }
 
+  function setDirty(isDirty) {
+    const badge = document.getElementById('save-status-badge');
+    const dot = document.getElementById('save-status-dot');
+    const text = document.getElementById('save-status-text');
+    if (!badge || !dot || !text) return;
+
+    if (isDirty) {
+      badge.className =
+        'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-xs font-semibold text-amber-300';
+      dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
+      text.textContent = 'Belum disimpan';
+    } else {
+      badge.className =
+        'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-xs font-semibold text-emerald-300';
+      dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+      text.textContent = 'Tersimpan & Live';
+    }
+  }
+
   // =========================================================================
   // AUTHENTICATION & SESSION
   // =========================================================================
@@ -68,7 +96,6 @@
   const dashboardView = document.getElementById('dashboard-view');
   const loginForm = document.getElementById('login-form');
   const loginError = document.getElementById('login-error');
-  const logoutBtn = document.getElementById('logout-btn');
 
   function getSession() {
     try {
@@ -80,7 +107,6 @@
         localStorage.removeItem(LEGACY_DISCORD_KEY);
       }
 
-      // Dukungan SSO otomatis dari Discord Admin Login (lh_user_session)
       const discordRaw = localStorage.getItem(USER_SESSION_KEY);
       if (discordRaw) {
         const dSession = JSON.parse(discordRaw);
@@ -95,6 +121,7 @@
               (dSession.discordUser &&
                 (dSession.discordUser.displayName || dSession.discordUser.username)) ||
               'Discord Admin',
+            avatar: dSession.discordUser?.avatar || './assets/logo-fallback.svg',
           };
           setSession(sso);
           return sso;
@@ -114,6 +141,13 @@
     sessionStorage.removeItem(SESSION_KEY);
   }
 
+  function handleLogout() {
+    clearSession();
+    localStorage.removeItem(USER_SESSION_KEY);
+    localStorage.removeItem(LEGACY_DISCORD_KEY);
+    window.location.reload();
+  }
+
   async function enterDashboard() {
     const session = getSession();
     if (!session || !session.token) {
@@ -124,7 +158,19 @@
       return;
     }
 
-    document.getElementById('logged-admin-name').textContent = session.username || 'Admin';
+    const adminName = session.username || 'Admin';
+    const adminAvatar = session.avatar || './assets/logo-fallback.svg';
+
+    const nameDesktop = document.getElementById('logged-admin-name');
+    const nameMobile = document.getElementById('logged-admin-name-mobile');
+    const avatarDesktop = document.getElementById('logged-admin-avatar');
+    const avatarMobile = document.getElementById('logged-admin-avatar-mobile');
+
+    if (nameDesktop) nameDesktop.textContent = adminName;
+    if (nameMobile) nameMobile.textContent = adminName;
+    if (avatarDesktop) avatarDesktop.src = adminAvatar;
+    if (avatarMobile) avatarMobile.src = adminAvatar;
+
     loginView.style.display = 'none';
     loginView.classList.add('hidden');
     dashboardView.style.display = '';
@@ -154,7 +200,7 @@
           throw new Error(data.message || 'Login gagal.');
         }
 
-        setSession({ token: data.token, username: data.username });
+        setSession({ token: data.token, username: data.username, avatar: './assets/logo-fallback.svg' });
         await enterDashboard();
         showToast('Login berhasil!');
       } catch (err) {
@@ -167,31 +213,32 @@
     });
   }
 
-  if (logoutBtn) {
-    logoutBtn.addEventListener('click', () => {
-      clearSession();
-      localStorage.removeItem(USER_SESSION_KEY);
-      localStorage.removeItem(LEGACY_DISCORD_KEY);
-      window.location.reload();
+  document.getElementById('logout-btn')?.addEventListener('click', handleLogout);
+  document.getElementById('logout-btn-mobile')?.addEventListener('click', handleLogout);
+
+  // =========================================================================
+  // TABS (SYNCHRONIZED DESKTOP SIDEBAR + MOBILE PILLS)
+  // =========================================================================
+  function switchTab(target) {
+    document.querySelectorAll('.cms-tab-btn').forEach((b) => {
+      const isMatch = b.getAttribute('data-cms-tab') === target;
+      b.classList.toggle('active', isMatch);
+      if (isMatch) {
+        b.classList.remove('text-gray-300');
+      } else {
+        b.classList.add('text-gray-300');
+      }
+    });
+
+    document.querySelectorAll('.cms-tab-panel').forEach((panel) => {
+      panel.classList.toggle('hidden', panel.id !== `cms-tab-${target}`);
     });
   }
 
-  // =========================================================================
-  // TABS
-  // =========================================================================
   document.querySelectorAll('.cms-tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const target = btn.getAttribute('data-cms-tab');
-      document.querySelectorAll('.cms-tab-btn').forEach((b) => {
-        b.classList.remove('active');
-        b.classList.add('text-gray-300');
-      });
-      btn.classList.add('active');
-      btn.classList.remove('text-gray-300');
-
-      document.querySelectorAll('.cms-tab-panel').forEach((panel) => {
-        panel.classList.toggle('hidden', panel.id !== `cms-tab-${target}`);
-      });
+      if (target) switchTab(target);
     });
   });
 
@@ -204,13 +251,13 @@
       if (!res.ok) throw new Error('Gagal memuat data/site-data.json');
       cmsData = await res.json();
       renderAllTabs();
+      setDirty(false);
     } catch (err) {
       showBanner('error', err.message);
     }
   }
 
   function renderAllTabs() {
-    // Tab 1: Server, Announcement & Downloads
     document.getElementById('srv-name').value = cmsData.server?.name || '';
     document.getElementById('srv-ip').value = cmsData.server?.ip || '';
     document.getElementById('srv-port').value = cmsData.server?.port || 5032;
@@ -236,46 +283,178 @@
     renderDiscordUsersEditor();
   }
 
-  // Tab 2: Vehicles
+  // Mark dirty on static server/announcement/downloads/badside inputs
+  [
+    'srv-name',
+    'srv-ip',
+    'srv-port',
+    'srv-discord',
+    'srv-video-active',
+    'srv-video-url',
+    'ann-active',
+    'ann-text',
+    'ann-link',
+    'dl-pc-url',
+    'dl-android-url',
+    'dl-voice-url',
+    'badside-status',
+    'badside-title',
+    'badside-desc',
+  ].forEach((id) => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.addEventListener('input', () => setDirty(true));
+    el.addEventListener('change', () => setDirty(true));
+  });
+
+  // =========================================================================
+  // TAB 3: VEHICLES EDITOR (SEARCH + FILTER + QUICK -/+ SLOT)
+  // =========================================================================
+  function getSlotBadgeHtml(sold, maxSlot) {
+    if (maxSlot === null || maxSlot === undefined || maxSlot === '') {
+      return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Unlimited</span>';
+    }
+    const max = Number(maxSlot) || 1;
+    const s = Number(sold) || 0;
+    if (s >= max) {
+      return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/35">Full (${s}/${max})</span>`;
+    }
+    return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/20 text-purple-200 border border-purple-500/35">Slot ${s}/${max}</span>`;
+  }
+
   function renderVehiclesEditor() {
     const container = document.getElementById('admin-vehicles-list');
+    const countEl = document.getElementById('admin-vehicle-count');
     if (!container) return;
 
-    container.innerHTML = (cmsData.vehicles || [])
-      .map(
-        (v, idx) => `
-      <div class="glass-card rounded-xl p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-        <div class="md:col-span-2">
-          <label class="block text-[11px] text-gray-400 mb-1">Nama Kendaraan</label>
-          <input type="text" data-v-idx="${idx}" data-v-field="name" value="${escapeHtml(v.name)}" class="v-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white" />
+    const allVehicles = cmsData.vehicles || [];
+    const q = vehicleSearchQuery.trim().toLowerCase();
+
+    const filtered = allVehicles
+      .map((v, idx) => ({ v, idx }))
+      .filter(({ v }) => {
+        const matchCat = vehicleCategoryFilter === 'ALL' || v.category === vehicleCategoryFilter;
+        const matchSearch =
+          !q ||
+          (v.name || '').toLowerCase().includes(q) ||
+          (v.category || '').toLowerCase().includes(q);
+        return matchCat && matchSearch;
+      });
+
+    if (countEl) {
+      countEl.textContent = `${filtered.length} / ${allVehicles.length} unit`;
+    }
+
+    if (filtered.length === 0) {
+      container.innerHTML = `
+        <div class="col-span-full cms-card rounded-2xl p-8 text-center text-sm text-gray-400">
+          Tidak ada kendaraan yang cocok dengan pencarian atau filter kategori.
+        </div>`;
+      return;
+    }
+
+    container.innerHTML = filtered
+      .map(({ v, idx }) => {
+        const sold = Number(v.sold) || 0;
+        const maxSlotVal = v.maxSlot === null || v.maxSlot === undefined ? '' : v.maxSlot;
+        return `
+      <div class="cms-card rounded-2xl p-4 flex flex-col gap-3.5 hover:border-purple-500/40 transition-colors">
+        <!-- Card Top: Thumbnail + Title + Badge -->
+        <div class="flex items-start gap-3">
+          <img
+            src="${escapeHtml(v.image)}"
+            onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+            alt="${escapeHtml(v.name)}"
+            class="w-16 h-12 rounded-xl object-cover border border-white/10 bg-black/40 shrink-0"
+          />
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-2">
+              <div class="truncate text-xs font-semibold text-purple-300">${escapeHtml(v.category)}</div>
+              <div data-v-badge="${idx}">${getSlotBadgeHtml(sold, maxSlotVal)}</div>
+            </div>
+            <input
+              type="text"
+              data-v-idx="${idx}"
+              data-v-field="name"
+              value="${escapeHtml(v.name)}"
+              class="v-input mt-1 w-full px-2.5 py-1.5 rounded-lg cms-input text-sm font-bold text-white"
+            />
+          </div>
         </div>
-        <div class="md:col-span-2">
-          <label class="block text-[11px] text-gray-400 mb-1">Kategori</label>
-          <select data-v-idx="${idx}" data-v-field="category" class="v-input w-full px-3 py-2 rounded-lg bg-[#0d0d18] border border-white/15 text-sm text-white">
-            ${CATEGORIES.map((c) => `<option value="${c}" ${v.category === c ? 'selected' : ''}>${c}</option>`).join('')}
-          </select>
+
+        <!-- Category & Price -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Kategori</label>
+            <select data-v-idx="${idx}" data-v-field="category" class="v-input w-full px-2.5 py-2 rounded-lg cms-input bg-[#0d0d14] text-xs text-white">
+              ${CATEGORIES.map((c) => `<option value="${c}" ${v.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Harga (<span data-v-price-fmt="${idx}" class="text-emerald-300">${formatRupiah(v.price)}</span>)</label>
+            <input type="number" data-v-idx="${idx}" data-v-field="price" value="${Number(v.price) || 0}" class="v-input w-full px-2.5 py-2 rounded-lg cms-input text-xs text-white font-mono" />
+          </div>
         </div>
-        <div class="md:col-span-2">
-          <label class="block text-[11px] text-gray-400 mb-1">Harga (Rp)</label>
-          <input type="number" data-v-idx="${idx}" data-v-field="price" value="${Number(v.price) || 0}" class="v-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white font-mono" />
+
+        <!-- Quick Slot Controls (- / +) & Max Slot -->
+        <div class="grid grid-cols-2 gap-2.5 items-end">
+          <div>
+            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Slot Terjual</label>
+            <div class="flex items-center rounded-lg overflow-hidden border border-white/15 bg-black/40">
+              <button
+                type="button"
+                data-v-step-idx="${idx}"
+                data-v-step="-1"
+                aria-label="Kurangi slot terjual"
+                class="v-step-btn w-9 h-9 flex items-center justify-center bg-white/[0.04] hover:bg-rose-500/25 text-white font-bold text-base transition-colors cursor-pointer"
+              >−</button>
+              <input
+                type="number"
+                min="0"
+                data-v-idx="${idx}"
+                data-v-field="sold"
+                value="${sold}"
+                class="v-input w-full text-center bg-transparent py-1.5 text-sm font-mono font-bold text-white focus:outline-none"
+              />
+              <button
+                type="button"
+                data-v-step-idx="${idx}"
+                data-v-step="1"
+                aria-label="Tambah slot terjual"
+                class="v-step-btn w-9 h-9 flex items-center justify-center bg-white/[0.04] hover:bg-emerald-500/25 text-white font-bold text-base transition-colors cursor-pointer"
+              >+</button>
+            </div>
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Max Slot (Kosong = Unlim)</label>
+            <input
+              type="number"
+              min="1"
+              placeholder="Unlimited"
+              data-v-idx="${idx}"
+              data-v-field="maxSlot"
+              value="${maxSlotVal}"
+              class="v-input w-full px-2.5 py-2 rounded-lg cms-input text-xs text-white font-mono"
+            />
+          </div>
         </div>
-        <div class="md:col-span-1">
-          <label class="block text-[11px] text-gray-400 mb-1">Sold</label>
-          <input type="number" min="0" data-v-idx="${idx}" data-v-field="sold" value="${Number(v.sold) || 0}" class="v-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white font-mono" />
+
+        <!-- Image URL + Delete -->
+        <div class="flex items-end gap-2 pt-1 border-t border-white/5">
+          <div class="flex-1 min-w-0">
+            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">URL Gambar</label>
+            <input type="url" data-v-idx="${idx}" data-v-field="image" value="${escapeHtml(v.image)}" class="v-input w-full px-2.5 py-1.5 rounded-lg cms-input text-[11px] text-gray-200" />
+          </div>
+          <button
+            type="button"
+            data-v-del="${idx}"
+            class="v-del-btn px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-bold cursor-pointer shrink-0"
+          >
+            Hapus
+          </button>
         </div>
-        <div class="md:col-span-1">
-          <label class="block text-[11px] text-gray-400 mb-1">Max Slot</label>
-          <input type="number" min="1" placeholder="Unlim" data-v-idx="${idx}" data-v-field="maxSlot" value="${v.maxSlot === null || v.maxSlot === undefined ? '' : v.maxSlot}" class="v-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white font-mono" />
-        </div>
-        <div class="md:col-span-3">
-          <label class="block text-[11px] text-gray-400 mb-1">URL Gambar</label>
-          <input type="url" data-v-idx="${idx}" data-v-field="image" value="${escapeHtml(v.image)}" class="v-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white" />
-        </div>
-        <div class="md:col-span-1 flex justify-end">
-          <button type="button" data-v-del="${idx}" class="v-del-btn px-3 py-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 text-xs font-bold cursor-pointer">Hapus</button>
-        </div>
-      </div>`
-      )
+      </div>`;
+      })
       .join('');
 
     container.querySelectorAll('.v-input').forEach((el) => {
@@ -285,16 +464,46 @@
         const item = cmsData.vehicles[idx];
         if (!item) return;
 
-        if (field === 'price' || field === 'sold') {
-          item[field] = Number(el.value) || 0;
+        if (field === 'price') {
+          item.price = Number(el.value) || 0;
+          const fmtEl = container.querySelector(`[data-v-price-fmt="${idx}"]`);
+          if (fmtEl) fmtEl.textContent = formatRupiah(item.price);
+        } else if (field === 'sold') {
+          item.sold = Math.max(0, Number(el.value) || 0);
+          const badgeEl = container.querySelector(`[data-v-badge="${idx}"]`);
+          if (badgeEl) badgeEl.innerHTML = getSlotBadgeHtml(item.sold, item.maxSlot);
         } else if (field === 'maxSlot') {
-          item.maxSlot = el.value.trim() === '' ? null : Number(el.value);
+          item.maxSlot = el.value.trim() === '' ? null : Math.max(1, Number(el.value) || 1);
+          const badgeEl = container.querySelector(`[data-v-badge="${idx}"]`);
+          if (badgeEl) badgeEl.innerHTML = getSlotBadgeHtml(item.sold, item.maxSlot);
         } else {
           item[field] = el.value;
           if (field === 'name') {
             item.id = el.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `veh-${idx}`;
           }
         }
+        setDirty(true);
+      });
+    });
+
+    container.querySelectorAll('.v-step-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-v-step-idx'));
+        const delta = Number(btn.getAttribute('data-v-step'));
+        const item = cmsData.vehicles[idx];
+        if (!item) return;
+
+        const maxAllowed = item.maxSlot !== null && item.maxSlot !== undefined ? Number(item.maxSlot) : 999;
+        const nextSold = Math.max(0, Math.min(maxAllowed, (Number(item.sold) || 0) + delta));
+        item.sold = nextSold;
+
+        const soldInput = container.querySelector(`.v-input[data-v-idx="${idx}"][data-v-field="sold"]`);
+        if (soldInput) soldInput.value = nextSold;
+
+        const badgeEl = container.querySelector(`[data-v-badge="${idx}"]`);
+        if (badgeEl) badgeEl.innerHTML = getSlotBadgeHtml(nextSold, item.maxSlot);
+
+        setDirty(true);
       });
     });
 
@@ -302,10 +511,21 @@
       btn.addEventListener('click', () => {
         const idx = Number(btn.getAttribute('data-v-del'));
         cmsData.vehicles.splice(idx, 1);
+        setDirty(true);
         renderVehiclesEditor();
       });
     });
   }
+
+  document.getElementById('admin-vehicle-search')?.addEventListener('input', (e) => {
+    vehicleSearchQuery = e.target.value || '';
+    renderVehiclesEditor();
+  });
+
+  document.getElementById('admin-vehicle-category')?.addEventListener('change', (e) => {
+    vehicleCategoryFilter = e.target.value || 'ALL';
+    renderVehiclesEditor();
+  });
 
   document.getElementById('add-vehicle-btn')?.addEventListener('click', () => {
     cmsData.vehicles.unshift({
@@ -317,10 +537,19 @@
       maxSlot: 3,
       image: 'https://assets.open.mp/assets/images/vehiclePictures/Vehicle_411.jpg',
     });
+    vehicleSearchQuery = '';
+    vehicleCategoryFilter = 'ALL';
+    const sEl = document.getElementById('admin-vehicle-search');
+    const cEl = document.getElementById('admin-vehicle-category');
+    if (sEl) sEl.value = '';
+    if (cEl) cEl.value = 'ALL';
+    setDirty(true);
     renderVehiclesEditor();
   });
 
-  // Tab 3: Rules
+  // =========================================================================
+  // TAB 6: RULES, GALLERY & FAQ
+  // =========================================================================
   function renderRulesEditor(group, hasCode) {
     const container = document.getElementById(`admin-${group}-list`);
     if (!container) return;
@@ -334,20 +563,20 @@
           hasCode
             ? `<div class="md:col-span-2">
                 <label class="block text-[11px] text-gray-400 mb-1">Kode</label>
-                <input type="text" data-r-group="${group}" data-r-idx="${idx}" data-r-field="code" value="${escapeHtml(item.code || '')}" class="r-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white font-mono" />
+                <input type="text" data-r-group="${group}" data-r-idx="${idx}" data-r-field="code" value="${escapeHtml(item.code || '')}" class="r-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white font-mono" />
               </div>`
             : ''
         }
         <div class="${hasCode ? 'md:col-span-4' : 'md:col-span-5'}">
           <label class="block text-[11px] text-gray-400 mb-1">Judul</label>
-          <input type="text" data-r-group="${group}" data-r-idx="${idx}" data-r-field="title" value="${escapeHtml(item.title)}" class="r-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white" />
+          <input type="text" data-r-group="${group}" data-r-idx="${idx}" data-r-field="title" value="${escapeHtml(item.title)}" class="r-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white" />
         </div>
         <div class="${hasCode ? 'md:col-span-5' : 'md:col-span-6'}">
           <label class="block text-[11px] text-gray-400 mb-1">Deskripsi</label>
-          <textarea rows="2" data-r-group="${group}" data-r-idx="${idx}" data-r-field="description" class="r-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white">${escapeHtml(item.description)}</textarea>
+          <textarea rows="2" data-r-group="${group}" data-r-idx="${idx}" data-r-field="description" class="r-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white">${escapeHtml(item.description)}</textarea>
         </div>
-        <div class="md:col-span-1 flex justify-end pt-5">
-          <button type="button" data-r-group="${group}" data-r-del="${idx}" class="r-del-btn px-3 py-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 text-xs font-bold cursor-pointer">Hapus</button>
+        <div class="md:col-span-1 flex justify-end md:pt-5">
+          <button type="button" data-r-group="${group}" data-r-del="${idx}" class="r-del-btn px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-bold cursor-pointer">Hapus</button>
         </div>
       </div>`
       )
@@ -358,7 +587,10 @@
         const grp = el.getAttribute('data-r-group');
         const idx = Number(el.getAttribute('data-r-idx'));
         const field = el.getAttribute('data-r-field');
-        if (cmsData.rules[grp]?.[idx]) cmsData.rules[grp][idx][field] = el.value;
+        if (cmsData.rules[grp]?.[idx]) {
+          cmsData.rules[grp][idx][field] = el.value;
+          setDirty(true);
+        }
       });
     });
 
@@ -367,6 +599,7 @@
         const grp = btn.getAttribute('data-r-group');
         const idx = Number(btn.getAttribute('data-r-del'));
         cmsData.rules[grp].splice(idx, 1);
+        setDirty(true);
         renderRulesEditor(grp, grp !== 'rpGlossary');
       });
     });
@@ -381,11 +614,11 @@
           ? { title: 'Istilah Baru', description: 'Penjelasan istilah RP...' }
           : { code: 'NEW', title: 'Aturan Baru', description: 'Deskripsi aturan...' };
       cmsData.rules[grp].push(newItem);
+      setDirty(true);
       renderRulesEditor(grp, grp !== 'rpGlossary');
     });
   });
 
-  // Tab 4: FAQ & Staff
   function renderFaqEditor() {
     const container = document.getElementById('admin-faq-list');
     if (!container) return;
@@ -396,14 +629,14 @@
       <div class="p-4 rounded-xl bg-black/35 border border-white/10 grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
         <div class="md:col-span-5">
           <label class="block text-[11px] text-gray-400 mb-1">Pertanyaan</label>
-          <input type="text" data-f-idx="${idx}" data-f-field="question" value="${escapeHtml(f.question)}" class="f-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white" />
+          <input type="text" data-f-idx="${idx}" data-f-field="question" value="${escapeHtml(f.question)}" class="f-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white" />
         </div>
         <div class="md:col-span-6">
           <label class="block text-[11px] text-gray-400 mb-1">Jawaban</label>
-          <textarea rows="2" data-f-idx="${idx}" data-f-field="answer" class="f-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white">${escapeHtml(f.answer)}</textarea>
+          <textarea rows="2" data-f-idx="${idx}" data-f-field="answer" class="f-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white">${escapeHtml(f.answer)}</textarea>
         </div>
-        <div class="md:col-span-1 flex justify-end pt-5">
-          <button type="button" data-f-del="${idx}" class="f-del-btn px-3 py-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 text-xs font-bold cursor-pointer">Hapus</button>
+        <div class="md:col-span-1 flex justify-end md:pt-5">
+          <button type="button" data-f-del="${idx}" class="f-del-btn px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-bold cursor-pointer">Hapus</button>
         </div>
       </div>`
       )
@@ -413,13 +646,17 @@
       el.addEventListener('input', () => {
         const idx = Number(el.getAttribute('data-f-idx'));
         const field = el.getAttribute('data-f-field');
-        if (cmsData.faq[idx]) cmsData.faq[idx][field] = el.value;
+        if (cmsData.faq[idx]) {
+          cmsData.faq[idx][field] = el.value;
+          setDirty(true);
+        }
       });
     });
 
     container.querySelectorAll('.f-del-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         cmsData.faq.splice(Number(btn.getAttribute('data-f-del')), 1);
+        setDirty(true);
         renderFaqEditor();
       });
     });
@@ -427,9 +664,153 @@
 
   document.getElementById('add-faq-btn')?.addEventListener('click', () => {
     cmsData.faq.push({ question: 'Pertanyaan Baru?', answer: 'Jawaban lengkap di sini...' });
+    setDirty(true);
     renderFaqEditor();
   });
 
+  function renderGalleryEditor() {
+    const container = document.getElementById('admin-gallery-list');
+    if (!container) return;
+    const list = Array.isArray(cmsData.gallery) ? cmsData.gallery : [];
+
+    container.innerHTML = list
+      .map(
+        (g, idx) => `
+      <div class="p-4 rounded-xl bg-black/35 border border-white/10 space-y-3">
+        <div class="flex items-start gap-3">
+          <img
+            src="${escapeHtml(g.image)}"
+            onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+            alt="${escapeHtml(g.title)}"
+            class="w-16 h-12 rounded-lg object-cover border border-white/10 shrink-0"
+          />
+          <div class="flex-1 min-w-0">
+            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Judul Lokasi</label>
+            <input type="text" data-g-idx="${idx}" data-g-field="title" value="${escapeHtml(g.title)}" class="g-input w-full px-3 py-1.5 rounded-lg cms-input text-sm text-white" />
+          </div>
+          <button type="button" data-g-del="${idx}" class="g-del-btn px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-bold cursor-pointer shrink-0">Hapus</button>
+        </div>
+        <div>
+          <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Deskripsi Singkat</label>
+          <input type="text" data-g-idx="${idx}" data-g-field="caption" value="${escapeHtml(g.caption)}" class="g-input w-full px-3 py-1.5 rounded-lg cms-input text-xs text-white" />
+        </div>
+        <div>
+          <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">URL Foto</label>
+          <input type="url" data-g-idx="${idx}" data-g-field="image" value="${escapeHtml(g.image)}" class="g-input w-full px-3 py-1.5 rounded-lg cms-input text-xs text-white" />
+        </div>
+      </div>`
+      )
+      .join('');
+
+    container.querySelectorAll('.g-input').forEach((el) => {
+      el.addEventListener('input', () => {
+        const idx = Number(el.getAttribute('data-g-idx'));
+        const field = el.getAttribute('data-g-field');
+        if (cmsData.gallery[idx]) {
+          cmsData.gallery[idx][field] = el.value;
+          setDirty(true);
+        }
+      });
+    });
+
+    container.querySelectorAll('.g-del-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        cmsData.gallery.splice(Number(btn.getAttribute('data-g-del')), 1);
+        setDirty(true);
+        renderGalleryEditor();
+      });
+    });
+  }
+
+  document.getElementById('add-gallery-btn')?.addEventListener('click', () => {
+    if (!Array.isArray(cmsData.gallery)) cmsData.gallery = [];
+    cmsData.gallery.push({
+      title: 'Lokasi Baru',
+      caption: 'Deskripsi singkat suasana kota...',
+      image: './assets/gallery-los-santos.jpg',
+    });
+    setDirty(true);
+    renderGalleryEditor();
+  });
+
+  // =========================================================================
+  // TAB 4: KARIR FACTION & IMPORT BADSIDE
+  // =========================================================================
+  function renderFactionsEditor() {
+    const b = cmsData.badsideImport || {};
+    document.getElementById('badside-status').value = b.status || 'Open Import';
+    document.getElementById('badside-title').value = b.title || 'Open Import Family & Badside';
+    document.getElementById('badside-desc').value = b.description || '';
+
+    const container = document.getElementById('admin-factions-list');
+    if (!container) return;
+    const list = Array.isArray(cmsData.factions) ? cmsData.factions : [];
+
+    container.innerHTML = list
+      .map((f, idx) => {
+        const isOpen = f.status === 'Open Recruitment';
+        return `
+      <div class="p-4 rounded-xl bg-black/35 border border-white/10 space-y-3">
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex-1 min-w-0">
+            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Nama Instansi</label>
+            <input type="text" data-fac-idx="${idx}" data-fac-field="name" value="${escapeHtml(f.name)}" class="fac-input w-full px-3 py-2 rounded-lg cms-input text-sm font-bold text-white" />
+          </div>
+          <div class="shrink-0">
+            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Status</label>
+            <button
+              type="button"
+              data-fac-toggle="${idx}"
+              class="fac-toggle-btn min-h-[38px] px-3.5 py-2 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+                isOpen
+                  ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/30'
+                  : 'bg-rose-500/20 border-rose-500/45 text-rose-300 hover:bg-rose-500/30'
+              }"
+            >
+              ${isOpen ? '🟢 Open Recruitment' : '🔴 Tutup'}
+            </button>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div class="sm:col-span-2">
+            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Deskripsi</label>
+            <input type="text" data-fac-idx="${idx}" data-fac-field="description" value="${escapeHtml(f.description)}" class="fac-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Kuota</label>
+            <input type="text" data-fac-idx="${idx}" data-fac-field="quota" value="${escapeHtml(f.quota || 'Terbuka')}" class="fac-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
+          </div>
+        </div>
+      </div>`;
+      })
+      .join('');
+
+    container.querySelectorAll('.fac-input').forEach((el) => {
+      el.addEventListener('input', () => {
+        const idx = Number(el.getAttribute('data-fac-idx'));
+        const field = el.getAttribute('data-fac-field');
+        if (cmsData.factions[idx]) {
+          cmsData.factions[idx][field] = el.value;
+          setDirty(true);
+        }
+      });
+    });
+
+    container.querySelectorAll('.fac-toggle-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-fac-toggle'));
+        const item = cmsData.factions[idx];
+        if (!item) return;
+        item.status = item.status === 'Open Recruitment' ? 'Tutup' : 'Open Recruitment';
+        setDirty(true);
+        renderFactionsEditor();
+      });
+    });
+  }
+
+  // =========================================================================
+  // TAB 5: STAFF & DISCORD USERS ROLE
+  // =========================================================================
   function renderStaffEditor() {
     const container = document.getElementById('admin-staff-list');
     if (!container) return;
@@ -437,37 +818,37 @@
     container.innerHTML = (cmsData.staff || [])
       .map(
         (s, idx) => `
-      <div class="p-4 rounded-xl bg-black/35 border border-white/10 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-        <div class="md:col-span-1">
+      <div class="p-4 rounded-xl bg-black/35 border border-white/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+        <div class="lg:col-span-1">
           <label class="block text-[11px] text-gray-400 mb-1">Inisial</label>
-          <input type="text" maxlength="3" data-s-idx="${idx}" data-s-field="initials" value="${escapeHtml(s.initials)}" class="s-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white uppercase" />
+          <input type="text" maxlength="3" data-s-idx="${idx}" data-s-field="initials" value="${escapeHtml(s.initials)}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white uppercase" />
         </div>
-        <div class="md:col-span-2">
+        <div class="lg:col-span-2">
           <label class="block text-[11px] text-gray-400 mb-1">Division</label>
-          <select data-s-idx="${idx}" data-s-field="division" class="s-input w-full px-3 py-2 rounded-lg bg-[#0d0d18] border border-white/15 text-sm text-white">
+          <select data-s-idx="${idx}" data-s-field="division" class="s-input w-full px-3 py-2 rounded-lg cms-input bg-[#0d0d14] text-sm text-white">
             ${STAFF_DIVISIONS.map((d) => `<option value="${d}" ${(s.division || 'Staff & Helper') === d ? 'selected' : ''}>${d}</option>`).join('')}
           </select>
         </div>
-        <div class="md:col-span-3">
-          <label class="block text-[11px] text-gray-400 mb-1">Role / Sub-jabatan</label>
-          <input type="text" placeholder="cth: Head Admin" data-s-idx="${idx}" data-s-field="role" value="${escapeHtml(s.role)}" class="s-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white" />
+        <div class="lg:col-span-3">
+          <label class="block text-[11px] text-gray-400 mb-1">Role / Jabatan</label>
+          <input type="text" placeholder="cth: Head Admin" data-s-idx="${idx}" data-s-field="role" value="${escapeHtml(s.role)}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white" />
         </div>
-        <div class="md:col-span-2">
+        <div class="lg:col-span-2">
           <label class="block text-[11px] text-gray-400 mb-1">Nama Staff</label>
-          <input type="text" data-s-idx="${idx}" data-s-field="name" value="${escapeHtml(s.name)}" class="s-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white" />
+          <input type="text" data-s-idx="${idx}" data-s-field="name" value="${escapeHtml(s.name)}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white" />
         </div>
-        <div class="md:col-span-2">
+        <div class="lg:col-span-2">
           <label class="block text-[11px] text-gray-400 mb-1">Discord User ID</label>
-          <input type="text" placeholder="123456789012345678" data-s-idx="${idx}" data-s-field="discordId" value="${escapeHtml(s.discordId || '')}" class="s-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white font-mono" />
+          <input type="text" placeholder="123456789012345678" data-s-idx="${idx}" data-s-field="discordId" value="${escapeHtml(s.discordId || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white font-mono" />
         </div>
-        <div class="md:col-span-1">
+        <div class="lg:col-span-1">
           <label class="block text-[11px] text-gray-400 mb-1">Warna</label>
-          <select data-s-idx="${idx}" data-s-field="color" class="s-input w-full px-3 py-2 rounded-lg bg-[#0d0d18] border border-white/15 text-xs text-white">
+          <select data-s-idx="${idx}" data-s-field="color" class="s-input w-full px-2.5 py-2 rounded-lg cms-input bg-[#0d0d14] text-xs text-white">
             ${STAFF_COLORS.map((c) => `<option value="${c}" ${s.color === c ? 'selected' : ''}>${c}</option>`).join('')}
           </select>
         </div>
-        <div class="md:col-span-1 flex justify-end">
-          <button type="button" data-s-del="${idx}" class="s-del-btn px-3 py-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 text-xs font-bold cursor-pointer">Hapus</button>
+        <div class="lg:col-span-1 flex justify-end">
+          <button type="button" data-s-del="${idx}" class="s-del-btn px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-bold cursor-pointer">Hapus</button>
         </div>
       </div>`
       )
@@ -477,13 +858,17 @@
       el.addEventListener('input', () => {
         const idx = Number(el.getAttribute('data-s-idx'));
         const field = el.getAttribute('data-s-field');
-        if (cmsData.staff[idx]) cmsData.staff[idx][field] = el.value;
+        if (cmsData.staff[idx]) {
+          cmsData.staff[idx][field] = el.value;
+          setDirty(true);
+        }
       });
     });
 
     container.querySelectorAll('.s-del-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         cmsData.staff.splice(Number(btn.getAttribute('data-s-del')), 1);
+        setDirty(true);
         renderStaffEditor();
       });
     });
@@ -498,112 +883,10 @@
       discordId: '',
       color: 'emerald',
     });
+    setDirty(true);
     renderStaffEditor();
   });
 
-  // Tab 5: Galeri Kota
-  function renderGalleryEditor() {
-    const container = document.getElementById('admin-gallery-list');
-    if (!container) return;
-    const list = Array.isArray(cmsData.gallery) ? cmsData.gallery : [];
-
-    container.innerHTML = list
-      .map(
-        (g, idx) => `
-      <div class="glass-card rounded-xl p-4 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-        <div class="md:col-span-3">
-          <label class="block text-[11px] text-gray-400 mb-1">Judul Lokasi</label>
-          <input type="text" data-g-idx="${idx}" data-g-field="title" value="${escapeHtml(g.title)}" class="g-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white" />
-        </div>
-        <div class="md:col-span-4">
-          <label class="block text-[11px] text-gray-400 mb-1">Deskripsi Singkat</label>
-          <input type="text" data-g-idx="${idx}" data-g-field="caption" value="${escapeHtml(g.caption)}" class="g-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white" />
-        </div>
-        <div class="md:col-span-4">
-          <label class="block text-[11px] text-gray-400 mb-1">URL Foto</label>
-          <input type="url" data-g-idx="${idx}" data-g-field="image" value="${escapeHtml(g.image)}" class="g-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white" />
-        </div>
-        <div class="md:col-span-1 flex justify-end">
-          <button type="button" data-g-del="${idx}" class="g-del-btn px-3 py-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 text-xs font-bold cursor-pointer">Hapus</button>
-        </div>
-      </div>`
-      )
-      .join('');
-
-    container.querySelectorAll('.g-input').forEach((el) => {
-      el.addEventListener('input', () => {
-        const idx = Number(el.getAttribute('data-g-idx'));
-        const field = el.getAttribute('data-g-field');
-        if (cmsData.gallery[idx]) cmsData.gallery[idx][field] = el.value;
-      });
-    });
-
-    container.querySelectorAll('.g-del-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        cmsData.gallery.splice(Number(btn.getAttribute('data-g-del')), 1);
-        renderGalleryEditor();
-      });
-    });
-  }
-
-  document.getElementById('add-gallery-btn')?.addEventListener('click', () => {
-    if (!Array.isArray(cmsData.gallery)) cmsData.gallery = [];
-    cmsData.gallery.push({
-      title: 'Lokasi Baru',
-      caption: 'Deskripsi singkat suasana kota...',
-      image: 'https://images.unsplash.com/photo-1519501025264-65ba15a82390?auto=format&fit=crop&w=900&q=80',
-    });
-    renderGalleryEditor();
-  });
-
-  // Tab 6: Instansi Legal & Badside Import
-  function renderFactionsEditor() {
-    const b = cmsData.badsideImport || {};
-    document.getElementById('badside-status').value = b.status || 'Open Import';
-    document.getElementById('badside-title').value = b.title || 'Open Import Family & Badside';
-    document.getElementById('badside-desc').value = b.description || '';
-
-    const container = document.getElementById('admin-factions-list');
-    if (!container) return;
-    const list = Array.isArray(cmsData.factions) ? cmsData.factions : [];
-
-    container.innerHTML = list
-      .map(
-        (f, idx) => `
-      <div class="p-4 rounded-xl bg-black/35 border border-white/10 grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-        <div class="md:col-span-3">
-          <label class="block text-[11px] text-gray-400 mb-1">Nama Instansi</label>
-          <input type="text" data-fac-idx="${idx}" data-fac-field="name" value="${escapeHtml(f.name)}" class="fac-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white" />
-        </div>
-        <div class="md:col-span-4">
-          <label class="block text-[11px] text-gray-400 mb-1">Deskripsi</label>
-          <input type="text" data-fac-idx="${idx}" data-fac-field="description" value="${escapeHtml(f.description)}" class="fac-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-xs text-white" />
-        </div>
-        <div class="md:col-span-3">
-          <label class="block text-[11px] text-gray-400 mb-1">Status</label>
-          <select data-fac-idx="${idx}" data-fac-field="status" class="fac-input w-full px-3 py-2 rounded-lg bg-[#0d0d18] border border-white/15 text-sm text-white">
-            <option value="Open Recruitment" ${f.status === 'Open Recruitment' ? 'selected' : ''}>Open Recruitment</option>
-            <option value="Tutup" ${f.status === 'Tutup' ? 'selected' : ''}>Tutup</option>
-          </select>
-        </div>
-        <div class="md:col-span-2">
-          <label class="block text-[11px] text-gray-400 mb-1">Kuota</label>
-          <input type="text" data-fac-idx="${idx}" data-fac-field="quota" value="${escapeHtml(f.quota || 'Terbuka')}" class="fac-input w-full px-3 py-2 rounded-lg bg-black/50 border border-white/15 text-sm text-white" />
-        </div>
-      </div>`
-      )
-      .join('');
-
-    container.querySelectorAll('.fac-input').forEach((el) => {
-      el.addEventListener('input', () => {
-        const idx = Number(el.getAttribute('data-fac-idx'));
-        const field = el.getAttribute('data-fac-field');
-        if (cmsData.factions[idx]) cmsData.factions[idx][field] = el.value;
-      });
-    });
-  }
-
-  // Tab 7: Manajemen User & Role Discord
   function renderDiscordUsersEditor() {
     const container = document.getElementById('admin-discord-users-list');
     if (!container) return;
@@ -611,17 +894,18 @@
     const users = Array.isArray(cmsData.discordUsers) ? cmsData.discordUsers : [];
     if (users.length === 0) {
       container.innerHTML = `
-        <div class="p-6 rounded-xl bg-black/35 border border-white/10 text-center text-sm text-gray-400">
+        <div class="col-span-full p-6 rounded-xl bg-black/35 border border-white/10 text-center text-sm text-gray-400">
           Belum ada user yang login menggunakan Discord. User akan otomatis tercatat di sini setelah melakukan Login Discord di halaman utama.
         </div>`;
       return;
     }
 
     container.innerHTML = users
-      .map(
-        (u, idx) => `
-      <div class="p-4 rounded-xl bg-black/35 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div class="flex items-center gap-3.5 min-w-0">
+      .map((u, idx) => {
+        const isAdmin = u.role === 'admin';
+        return `
+      <div class="p-4 rounded-xl bg-black/35 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="flex items-center gap-3 min-w-0">
           <img
             src="${escapeHtml(u.avatar || './assets/logo-fallback.svg')}"
             onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
@@ -631,30 +915,39 @@
           <div class="min-w-0">
             <div class="font-bold text-sm text-white truncate">${escapeHtml(u.username)}</div>
             <div class="text-[11px] font-mono text-purple-300 truncate">ID: ${escapeHtml(u.id)}</div>
-            <div class="text-[10px] text-gray-500 mt-0.5">Login terakhir: ${
+            <div class="text-[10px] text-gray-500 mt-0.5">Login: ${
               u.lastLogin ? new Date(u.lastLogin).toLocaleString('id-ID') : '-'
             }</div>
           </div>
         </div>
 
-        <div class="flex items-center gap-3 shrink-0">
-          <select data-du-idx="${idx}" class="du-role-select px-3 py-2 rounded-lg bg-[#0d0d18] border border-white/15 text-xs sm:text-sm font-semibold text-white">
-            <option value="member" ${u.role !== 'admin' ? 'selected' : ''}>Member</option>
-            <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
-          </select>
-          <button type="button" data-du-del="${idx}" class="du-del-btn px-3 py-2 rounded-lg bg-rose-500/20 hover:bg-rose-500/40 text-rose-300 text-xs font-bold cursor-pointer">
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            data-du-toggle="${idx}"
+            class="du-toggle-btn min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+              isAdmin
+                ? 'bg-purple-600/25 border-purple-500/50 text-purple-200 hover:bg-purple-600/35'
+                : 'bg-white/5 border-white/15 text-gray-300 hover:bg-white/10'
+            }"
+          >
+            ${isAdmin ? '⭐ Admin' : '👤 Member'}
+          </button>
+          <button type="button" data-du-del="${idx}" class="du-del-btn min-h-[36px] px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-bold cursor-pointer">
             Hapus
           </button>
         </div>
-      </div>`
-      )
+      </div>`;
+      })
       .join('');
 
-    container.querySelectorAll('.du-role-select').forEach((sel) => {
-      sel.addEventListener('change', () => {
-        const idx = Number(sel.getAttribute('data-du-idx'));
+    container.querySelectorAll('.du-toggle-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-du-toggle'));
         if (cmsData.discordUsers[idx]) {
-          cmsData.discordUsers[idx].role = sel.value === 'admin' ? 'admin' : 'member';
+          cmsData.discordUsers[idx].role = cmsData.discordUsers[idx].role === 'admin' ? 'member' : 'admin';
+          setDirty(true);
+          renderDiscordUsersEditor();
         }
       });
     });
@@ -663,6 +956,7 @@
       btn.addEventListener('click', () => {
         const idx = Number(btn.getAttribute('data-du-del'));
         cmsData.discordUsers.splice(idx, 1);
+        setDirty(true);
         renderDiscordUsersEditor();
       });
     });
@@ -677,100 +971,7 @@
     const session = getSession();
     if (!session || !session.token) {
       clearSession();
-      // =========================================================================
-  // UPLOAD VIDEO BACKGROUND HERO KE GITHUB (/api/upload-video)
-  // =========================================================================
-  function updateAdminVideoPreview(url) {
-    const videoEl = document.getElementById('admin-video-preview');
-    const emptyEl = document.getElementById('admin-video-empty');
-    if (!videoEl || !emptyEl) return;
-
-    if (url && url.trim()) {
-      videoEl.src = url.trim();
-      videoEl.classList.remove('hidden');
-      emptyEl.classList.add('hidden');
-    } else {
-      videoEl.removeAttribute('src');
-      videoEl.classList.add('hidden');
-      emptyEl.classList.remove('hidden');
-    }
-  }
-
-  const videoUrlInput = document.getElementById('srv-video-url');
-  if (videoUrlInput) {
-    videoUrlInput.addEventListener('input', (e) => updateAdminVideoPreview(e.target.value));
-  }
-
-  const uploadVideoBtn = document.getElementById('upload-video-btn');
-  if (uploadVideoBtn) {
-    uploadVideoBtn.addEventListener('click', async () => {
-      const fileInput = document.getElementById('hero-video-file');
-      const statusEl = document.getElementById('upload-video-status');
-      const barWrap = document.getElementById('upload-video-bar-wrap');
-      const bar = document.getElementById('upload-video-bar');
-      const session = getSession();
-
-      if (!session || !session.token) {
-        clearSession();
-        enterDashboard();
-        return;
-      }
-
-      const file = fileInput && fileInput.files && fileInput.files[0];
-      if (!file) {
-        showToast('Pilih file video .mp4 atau .webm terlebih dahulu.');
-        return;
-      }
-
-      if (file.size > 20 * 1024 * 1024) {
-        statusEl.textContent = '❌ Ukuran file melebihi batas maksimal 20 MB.';
-        statusEl.classList.remove('hidden');
-        return;
-      }
-
-      uploadVideoBtn.disabled = true;
-      uploadVideoBtn.textContent = 'Mengunggah...';
-      statusEl.textContent = `Mengunggah ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB) ke GitHub...`;
-      statusEl.classList.remove('hidden');
-      barWrap.classList.remove('hidden');
-      bar.style.width = '55%';
-
-      try {
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('token', session.token);
-
-        const res = await fetch('/api/upload-video', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${session.token}` },
-          body: formData,
-        });
-
-        const result = await res.json();
-        if (!res.ok || !result.success) {
-          throw new Error(result.message || 'Gagal mengunggah video.');
-        }
-
-        bar.style.width = '100%';
-        statusEl.textContent = '✅ Video berhasil diunggah! Menyimpan konfigurasi site-data.json...';
-        document.getElementById('srv-video-url').value = result.videoUrl;
-        document.getElementById('srv-video-active').checked = true;
-        updateAdminVideoPreview(result.videoUrl);
-
-        await saveAndPublishCms(true);
-        statusEl.textContent = `✅ Video aktif & dipublish: ${result.videoUrl}`;
-      } catch (err) {
-        bar.style.width = '0%';
-        statusEl.textContent = `❌ ${err.message}`;
-        showToast('Gagal mengunggah video.');
-      } finally {
-        uploadVideoBtn.disabled = false;
-        uploadVideoBtn.textContent = 'Upload Video ke Server';
-      }
-    });
-  }
-
-  enterDashboard();
+      enterDashboard();
       return false;
     }
 
@@ -820,100 +1021,7 @@
       const result = await res.json();
       if (res.status === 401) {
         clearSession();
-        // =========================================================================
-  // UPLOAD VIDEO BACKGROUND HERO KE GITHUB (/api/upload-video)
-  // =========================================================================
-  function updateAdminVideoPreview(url) {
-    const videoEl = document.getElementById('admin-video-preview');
-    const emptyEl = document.getElementById('admin-video-empty');
-    if (!videoEl || !emptyEl) return;
-
-    if (url && url.trim()) {
-      videoEl.src = url.trim();
-      videoEl.classList.remove('hidden');
-      emptyEl.classList.add('hidden');
-    } else {
-      videoEl.removeAttribute('src');
-      videoEl.classList.add('hidden');
-      emptyEl.classList.remove('hidden');
-    }
-  }
-
-  const videoUrlInput = document.getElementById('srv-video-url');
-  if (videoUrlInput) {
-    videoUrlInput.addEventListener('input', (e) => updateAdminVideoPreview(e.target.value));
-  }
-
-  const uploadVideoBtn = document.getElementById('upload-video-btn');
-  if (uploadVideoBtn) {
-    uploadVideoBtn.addEventListener('click', async () => {
-      const fileInput = document.getElementById('hero-video-file');
-      const statusEl = document.getElementById('upload-video-status');
-      const barWrap = document.getElementById('upload-video-bar-wrap');
-      const bar = document.getElementById('upload-video-bar');
-      const session = getSession();
-
-      if (!session || !session.token) {
-        clearSession();
         enterDashboard();
-        return;
-      }
-
-      const file = fileInput && fileInput.files && fileInput.files[0];
-      if (!file) {
-        showToast('Pilih file video .mp4 atau .webm terlebih dahulu.');
-        return;
-      }
-
-      if (file.size > 20 * 1024 * 1024) {
-        statusEl.textContent = '❌ Ukuran file melebihi batas maksimal 20 MB.';
-        statusEl.classList.remove('hidden');
-        return;
-      }
-
-      uploadVideoBtn.disabled = true;
-      uploadVideoBtn.textContent = 'Mengunggah...';
-      statusEl.textContent = `Mengunggah ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB) ke GitHub...`;
-      statusEl.classList.remove('hidden');
-      barWrap.classList.remove('hidden');
-      bar.style.width = '55%';
-
-      try {
-        const formData = new FormData();
-        formData.append('file', file);
-        formData.append('token', session.token);
-
-        const res = await fetch('/api/upload-video', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${session.token}` },
-          body: formData,
-        });
-
-        const result = await res.json();
-        if (!res.ok || !result.success) {
-          throw new Error(result.message || 'Gagal mengunggah video.');
-        }
-
-        bar.style.width = '100%';
-        statusEl.textContent = '✅ Video berhasil diunggah! Menyimpan konfigurasi site-data.json...';
-        document.getElementById('srv-video-url').value = result.videoUrl;
-        document.getElementById('srv-video-active').checked = true;
-        updateAdminVideoPreview(result.videoUrl);
-
-        await saveAndPublishCms(true);
-        statusEl.textContent = `✅ Video aktif & dipublish: ${result.videoUrl}`;
-      } catch (err) {
-        bar.style.width = '0%';
-        statusEl.textContent = `❌ ${err.message}`;
-        showToast('Gagal mengunggah video.');
-      } finally {
-        uploadVideoBtn.disabled = false;
-        uploadVideoBtn.textContent = 'Upload Video ke Server';
-      }
-    });
-  }
-
-  enterDashboard();
         throw new Error(result.message || 'Sesi berakhir. Silakan login ulang.');
       }
 
@@ -921,6 +1029,7 @@
         throw new Error(result.message || 'Gagal menyimpan data CMS.');
       }
 
+      setDirty(false);
       showBanner('success', result.message);
       showToast('Berhasil di-publish ke website!');
       return true;
@@ -941,16 +1050,75 @@
   }
 
   // =========================================================================
-  // AI CMS COPILOT (GEMINI 2.5 FLASH)
+  // AI CMS COPILOT (WITH PREVIEW SUMMARY BEFORE APPLY)
   // =========================================================================
   const aiForm = document.getElementById('ai-copilot-form');
   const aiInput = document.getElementById('ai-copilot-input');
   const aiSubmit = document.getElementById('ai-copilot-submit');
   const aiLog = document.getElementById('ai-copilot-log');
+  const aiMessages = document.getElementById('ai-copilot-messages');
+  const aiPreview = document.getElementById('ai-copilot-preview');
+  const aiPreviewDiff = document.getElementById('ai-copilot-preview-diff');
+  const aiApplyBtn = document.getElementById('ai-apply-publish-btn');
+  const aiCancelBtn = document.getElementById('ai-cancel-preview-btn');
+
+  function appendAiMessage(role, text) {
+    if (!aiMessages) return;
+    aiMessages.classList.remove('hidden');
+    const isUser = role === 'user';
+    const bubble = document.createElement('div');
+    bubble.className = isUser
+      ? 'ml-auto max-w-[85%] rounded-xl bg-indigo-600/30 border border-indigo-500/40 px-3.5 py-2.5 text-xs sm:text-sm text-white'
+      : 'mr-auto max-w-[90%] rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5 text-xs sm:text-sm text-gray-200';
+    bubble.innerHTML = `<div class="text-[10px] font-bold uppercase tracking-wider mb-1 ${isUser ? 'text-indigo-300' : 'text-purple-300'}">${isUser ? 'Admin' : 'AI Copilot'}</div><div>${escapeHtml(text)}</div>`;
+    aiMessages.appendChild(bubble);
+    aiMessages.scrollTop = aiMessages.scrollHeight;
+  }
+
+  function buildDiffSummary(oldData, newData) {
+    const diffs = [];
+
+    if (JSON.stringify(oldData.announcement) !== JSON.stringify(newData.announcement)) {
+      diffs.push(`• Pengumuman: "${newData.announcement?.text || '-'}" (${newData.announcement?.active ? 'Aktif' : 'Nonaktif'})`);
+    }
+
+    if (JSON.stringify(oldData.badsideImport) !== JSON.stringify(newData.badsideImport)) {
+      diffs.push(`• Badside Import: Status menjadi ${newData.badsideImport?.status}`);
+    }
+
+    const oldVehicles = oldData.vehicles || [];
+    const newVehicles = newData.vehicles || [];
+    newVehicles.forEach((nv) => {
+      const ov = oldVehicles.find((v) => v.id === nv.id || v.name === nv.name);
+      if (!ov) {
+        diffs.push(`• Kendaraan Baru: ${nv.name} (${formatRupiah(nv.price)})`);
+      } else if (ov.price !== nv.price || ov.sold !== nv.sold || ov.maxSlot !== nv.maxSlot) {
+        diffs.push(`• ${nv.name}: Harga ${formatRupiah(nv.price)}, Slot ${nv.sold}/${nv.maxSlot ?? 'Unlim'}`);
+      }
+    });
+
+    const oldFactions = oldData.factions || [];
+    const newFactions = newData.factions || [];
+    newFactions.forEach((nf) => {
+      const of = oldFactions.find((f) => f.name === nf.name);
+      if (!of || of.status !== nf.status || of.quota !== nf.quota) {
+        diffs.push(`• Faction ${nf.name}: ${nf.status} (Kuota: ${nf.quota})`);
+      }
+    });
+
+    if (diffs.length === 0) {
+      diffs.push('• Pembaruan struktur data CMS telah disiapkan.');
+    }
+
+    return diffs;
+  }
 
   document.querySelectorAll('.ai-copilot-example').forEach((btn) => {
     btn.addEventListener('click', () => {
-      if (aiInput) aiInput.value = btn.getAttribute('data-cmd') || '';
+      if (aiInput) {
+        aiInput.value = btn.getAttribute('data-cmd') || '';
+        aiInput.focus();
+      }
     });
   });
 
@@ -961,10 +1129,12 @@
       const session = getSession();
       if (!command || !session || !session.token) return;
 
+      appendAiMessage('user', command);
       aiSubmit.disabled = true;
       aiSubmit.textContent = 'AI sedang memproses...';
       aiLog.classList.remove('hidden');
       aiLog.textContent = 'Menghubungi Gemini AI CMS Copilot...';
+      if (aiPreview) aiPreview.classList.add('hidden');
 
       try {
         const res = await fetch('/api/ai-chat', {
@@ -983,24 +1153,61 @@
 
         const result = await res.json();
         if (!res.ok || !result.success || !result.updatedData) {
-          throw new Error(result.message || 'Gagal menjalankan perintah AI.');
+          throw new Error(result.message || result.error || 'Gagal menjalankan perintah AI.');
         }
 
-        cmsData = result.updatedData;
-        renderAllTabs();
-        aiLog.textContent = `✅ ${result.reply}\nSedang menyimpan & mem-publish ke GitHub...`;
+        pendingAiUpdate = {
+          reply: result.reply,
+          updatedData: result.updatedData,
+        };
 
-        const saved = await saveAndPublishCms(false);
-        if (saved) {
-          aiLog.textContent = `✅ ${result.reply}\n🚀 Perubahan berhasil di-publish ke GitHub!`;
-          aiInput.value = '';
+        appendAiMessage('assistant', result.reply);
+        aiLog.classList.add('hidden');
+
+        if (aiPreview && aiPreviewDiff) {
+          const diffs = buildDiffSummary(cmsData, result.updatedData);
+          aiPreviewDiff.innerHTML = diffs.map((line) => `<div>${escapeHtml(line)}</div>`).join('');
+          aiPreview.classList.remove('hidden');
         }
       } catch (err) {
         aiLog.textContent = `❌ ${err.message}`;
       } finally {
         aiSubmit.disabled = false;
-        aiSubmit.textContent = '✨ Jalankan Perintah AI & Publish';
+        aiSubmit.textContent = '✨ Proses Perintah AI';
       }
+    });
+  }
+
+  if (aiApplyBtn) {
+    aiApplyBtn.addEventListener('click', async () => {
+      if (!pendingAiUpdate) return;
+      aiApplyBtn.disabled = true;
+      aiApplyBtn.textContent = 'Menyimpan & Publish...';
+
+      cmsData = pendingAiUpdate.updatedData;
+      renderAllTabs();
+
+      const saved = await saveAndPublishCms(false);
+      if (saved) {
+        if (aiPreview) aiPreview.classList.add('hidden');
+        if (aiLog) {
+          aiLog.classList.remove('hidden');
+          aiLog.textContent = `🚀 Perubahan dari AI berhasil diterapkan & dipublish ke GitHub!`;
+        }
+        if (aiInput) aiInput.value = '';
+        pendingAiUpdate = null;
+      }
+
+      aiApplyBtn.disabled = false;
+      aiApplyBtn.textContent = '✅ Terapkan & Publish ke Website';
+    });
+  }
+
+  if (aiCancelBtn) {
+    aiCancelBtn.addEventListener('click', () => {
+      pendingAiUpdate = null;
+      if (aiPreview) aiPreview.classList.add('hidden');
+      showToast('Perubahan AI dibatalkan.');
     });
   }
 
