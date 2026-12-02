@@ -432,12 +432,12 @@
     renderVehicles();
 
     if ($('factions-grid')) {
-      $('factions-grid').className = 'flex flex-wrap justify-center gap-5 md:gap-6';
+      $('factions-grid').className = 'flex flex-wrap justify-center gap-5';
       $('factions-grid').innerHTML = (siteData.factions || []).map((f) => {
         const open = (f.status || 'Open Recruitment').toLowerCase().includes('open');
         const skin = f.skinImage || '';
         return `
-        <div class="pro-card rounded-2xl p-5 flex flex-col justify-between gap-4 w-full sm:w-[calc(50%-0.75rem)] lg:w-[calc(25%-1.125rem)]">
+        <div class="pro-card rounded-2xl p-5 flex flex-col justify-between gap-4 w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(25%-0.9375rem)]">
           <div>
             <div class="flex items-center justify-between gap-2 mb-3">
               <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${open ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/15 text-rose-300 border-rose-500/30'}">${escapeHtml(f.status || 'Open Recruitment')}</span>
