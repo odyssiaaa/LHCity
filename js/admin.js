@@ -34,6 +34,7 @@
   let vehicleSearchQuery = '';
   let vehicleCategoryFilter = 'ALL';
   let pendingAiUpdate = null;
+  const cmsSyncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lhcity_cms_sync') : null;
 
   const escapeHtml = (str) =>
     String(str ?? '')
@@ -1021,7 +1022,7 @@
     const originalHtml = publishBtn ? publishBtn.innerHTML : '';
     if (publishBtn) {
       publishBtn.disabled = true;
-      publishBtn.textContent = 'Menyimpan ke GitHub...';
+      publishBtn.textContent = 'Menyimpan ke Database D1...';
     }
 
     try {
@@ -1046,8 +1047,12 @@
       }
 
       setDirty(false);
-      showBanner('success', result.message);
-      showToast('Berhasil di-publish ke website!');
+      if (cmsSyncChannel) {
+        cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: result._updatedAt || Date.now() });
+      }
+      const successMsg = 'Perubahan berhasil disimpan ke Database D1 & langsung Live secara Real-Time!';
+      showBanner('success', successMsg);
+      showToast(successMsg);
       return true;
     } catch (err) {
       showBanner('error', err.message);
@@ -1216,7 +1221,7 @@
         if (aiPreview) aiPreview.classList.add('hidden');
         if (aiLog) {
           aiLog.classList.remove('hidden');
-          aiLog.textContent = `🚀 Perubahan dari AI berhasil diterapkan & dipublish ke GitHub!`;
+          aiLog.textContent = '🚀 Perubahan berhasil disimpan ke Database D1 & langsung Live secara Real-Time!';
         }
         if (aiInput) aiInput.value = '';
         pendingAiUpdate = null;

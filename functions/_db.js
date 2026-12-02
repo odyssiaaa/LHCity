@@ -44,12 +44,12 @@ export async function ensureSchemaAndSeed(db, request, env) {
   await ensureTables(db);
 
   const existing = await db
-    .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
+    .prepare('SELECT value, updated_at FROM site_config WHERE key = ? LIMIT 1')
     .bind('site_data')
     .first();
 
   if (existing && existing.value) {
-    return existing.value;
+    return { value: existing.value, updatedAt: existing.updated_at || new Date().toISOString() };
   }
 
   const seedData = await fetchStaticSeed(request, env);
@@ -61,6 +61,7 @@ export async function ensureSchemaAndSeed(db, request, env) {
   const initialUsers = Array.isArray(seedData.discordUsers) ? seedData.discordUsers : [];
   const configPayload = { ...seedData };
   delete configPayload.discordUsers;
+  delete configPayload._updatedAt;
 
   const serialized = JSON.stringify(configPayload);
   const statements = [
@@ -93,18 +94,18 @@ export async function ensureSchemaAndSeed(db, request, env) {
   }
 
   await db.batch(statements);
-  return serialized;
+  return { value: serialized, updatedAt: nowIso };
 }
 
 export async function getSiteDataFromDb(db, request, env) {
-  const rawConfig = await ensureSchemaAndSeed(db, request, env);
-  if (!rawConfig) {
+  const row = await ensureSchemaAndSeed(db, request, env);
+  if (!row || !row.value) {
     return null;
   }
 
   let parsed = {};
   try {
-    parsed = JSON.parse(rawConfig);
+    parsed = JSON.parse(row.value);
   } catch {
     return null;
   }
@@ -118,6 +119,7 @@ export async function getSiteDataFromDb(db, request, env) {
     .all();
 
   parsed.discordUsers = Array.isArray(results) ? results : [];
+  parsed._updatedAt = row.updatedAt;
   return parsed;
 }
 
@@ -128,15 +130,13 @@ export async function saveSiteDataToDb(db, siteData) {
   const users = Array.isArray(siteData.discordUsers) ? siteData.discordUsers : [];
   const configPayload = { ...siteData };
   delete configPayload.discordUsers;
+  delete configPayload._updatedAt;
 
   const statements = [
     db
       .prepare(
-        `INSERT INTO site_config (key, value, updated_at)
-         VALUES (?, ?, ?)
-         ON CONFLICT(key) DO UPDATE SET
-           value = excluded.value,
-           updated_at = excluded.updated_at`
+        `INSERT OR REPLACE INTO site_config (key, value, updated_at)
+         VALUES (?, ?, ?)`
       )
       .bind('site_data', JSON.stringify(configPayload), nowIso),
     db.prepare('DELETE FROM discord_users'),
@@ -161,6 +161,7 @@ export async function saveSiteDataToDb(db, siteData) {
   }
 
   await db.batch(statements);
+  return nowIso;
 }
 
 export async function upsertDiscordUser(db, { id, username, avatar, role, forceAdmin = false }) {

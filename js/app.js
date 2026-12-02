@@ -298,38 +298,9 @@
   // =========================================================================
   // 3. LOAD SITE DATA & LIVE STATUS
   // =========================================================================
-  async function loadSiteData() {
-    try {
-      const fetchSiteDataWithFallback = async () => {
-        try {
-          const apiRes = await fetch(`/api/site-data?t=${Date.now()}`, { cache: 'no-store' });
-          if (apiRes.ok) return apiRes;
-        } catch {
-          // fallback ke file statis
-        }
-        return fetch(`./data/site-data.json?t=${Date.now()}`, { cache: 'no-store' });
-      };
+  let lastCmsUpdatedAt = null;
 
-      const [dataRes, avatarsRes] = await Promise.allSettled([
-        fetchSiteDataWithFallback(),
-        fetch('/api/discord-avatars'),
-      ]);
-
-      if (dataRes.status === 'fulfilled' && dataRes.value.ok) {
-        const json = await dataRes.value.json();
-        if (json && typeof json === 'object') {
-          siteData = { ...siteData, ...json };
-        }
-      }
-
-      if (avatarsRes.status === 'fulfilled' && avatarsRes.value.ok) {
-        const avJson = await avatarsRes.value.json();
-        if (avJson && avJson.avatars) discordAvatars = avJson.avatars;
-      }
-    } catch (err) {
-      console.error('Gagal memuat data website:', err);
-    }
-
+  function renderAllSiteSections() {
     applyServerInfo();
     syncDiscordRoleFromSiteData();
     applyAnnouncement();
@@ -342,6 +313,55 @@
     renderGallery();
     renderFaq();
     renderStaff();
+  }
+
+  async function loadSiteData(isLiveSync = false, forceRender = false) {
+    try {
+      const fetchSiteDataWithFallback = async () => {
+        try {
+          const apiRes = await fetch(`/api/site-data?t=${Date.now()}`, { cache: 'no-store' });
+          if (apiRes.ok) return apiRes;
+        } catch {
+          // fallback ke file statis hanya jika /api/site-data gagal
+        }
+        return fetch(`./data/site-data.json?t=${Date.now()}`, { cache: 'no-store' });
+      };
+
+      const requests = [fetchSiteDataWithFallback()];
+      if (!isLiveSync) {
+        requests.push(fetch('/api/discord-avatars'));
+      }
+
+      const [dataRes, avatarsRes] = await Promise.allSettled(requests);
+
+      let hasChanged = !isLiveSync || forceRender;
+
+      if (dataRes.status === 'fulfilled' && dataRes.value.ok) {
+        const json = await dataRes.value.json();
+        if (json && typeof json === 'object') {
+          const nextUpdatedAt = json._updatedAt || null;
+          if (isLiveSync && !forceRender) {
+            hasChanged = Boolean(nextUpdatedAt && nextUpdatedAt !== lastCmsUpdatedAt);
+          }
+          if (hasChanged) {
+            siteData = { ...siteData, ...json };
+            lastCmsUpdatedAt = nextUpdatedAt || lastCmsUpdatedAt;
+          }
+        }
+      }
+
+      if (avatarsRes && avatarsRes.status === 'fulfilled' && avatarsRes.value.ok) {
+        const avJson = await avatarsRes.value.json();
+        if (avJson && avJson.avatars) discordAvatars = avJson.avatars;
+      }
+
+      if (!hasChanged) return;
+    } catch (err) {
+      console.error('Gagal memuat data website:', err);
+      if (isLiveSync) return;
+    }
+
+    renderAllSiteSections();
   }
 
   function applyServerInfo() {
@@ -1190,6 +1210,24 @@
     }
   }
 
+  function initLiveCmsSync() {
+    if (typeof BroadcastChannel !== 'undefined') {
+      const channel = new BroadcastChannel('lhcity_cms_sync');
+      channel.addEventListener('message', (event) => {
+        if (event.data && event.data.type === 'CMS_UPDATED') {
+          loadSiteData(true, true);
+        }
+      });
+    }
+
+    // Smart Real-Time Polling setiap 10 detik saat tab aktif
+    setInterval(() => {
+      if (!document.hidden) {
+        loadSiteData(true, false);
+      }
+    }, 10000);
+  }
+
   // =========================================================================
   // BOOTSTRAP
   // =========================================================================
@@ -1200,7 +1238,8 @@
     initOrderModal();
     initAiChatWidget();
     initLoginPromptModal();
-    loadSiteData().then(() => {
+    initLiveCmsSync();
+    loadSiteData(false, true).then(() => {
       fetchServerStatus();
       setInterval(fetchServerStatus, 30000);
     });

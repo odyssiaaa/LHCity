@@ -91,12 +91,13 @@ export async function onRequestPost({ request, env }) {
       }
     }
 
-    await saveSiteDataToDb(env.DB, siteData);
+    const updatedAt = await saveSiteDataToDb(env.DB, siteData);
 
     return jsonResponse({
       success: true,
-      message: `Perubahan oleh ${tokenPayload.username} berhasil disimpan instan ke Cloudflare D1 & langsung live!`,
+      message: 'Perubahan berhasil disimpan ke Database D1 & langsung Live secara Real-Time!',
       storage: 'cloudflare-d1',
+      _updatedAt: updatedAt,
     });
   } catch (err) {
     return jsonResponse(
