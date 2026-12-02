@@ -662,6 +662,54 @@
     };
   }
 
+  const VEHICLE_SPECS_MAP = {
+    infernus: 'Top Speed: 221 km/h • AWD',
+    turismo: 'Top Speed: 215 km/h • RWD',
+    bullet: 'Top Speed: 203 km/h • RWD',
+    banshee: 'Top Speed: 201 km/h • RWD',
+    cheetah: 'Top Speed: 192 km/h • RWD',
+    'super gt': 'Top Speed: 179 km/h • RWD',
+    'zr-350': 'Top Speed: 186 km/h • RWD',
+    'hotring racer': 'Top Speed: 214 km/h • RWD',
+    comet: 'Top Speed: 184 km/h • AWD',
+    buffalo: 'Top Speed: 186 km/h • RWD',
+    sultan: 'Top Speed: 169 km/h • AWD',
+    elegy: 'Top Speed: 178 km/h • RWD',
+    jester: 'Top Speed: 177 km/h • FWD',
+    flash: 'Top Speed: 165 km/h • FWD',
+    'nrg-500': 'Top Speed: 176 km/h • Sport Bike',
+    'fcr-900': 'Top Speed: 164 km/h • Sport Bike',
+    'pcj-600': 'Top Speed: 160 km/h • Street Bike',
+    'bf-400': 'Top Speed: 158 km/h • Street Bike',
+    sanchez: 'Top Speed: 145 km/h • Offroad',
+    huntley: 'Top Speed: 158 km/h • AWD SUV',
+    rancher: 'Top Speed: 140 km/h • 4x4 SUV',
+    sandking: 'Top Speed: 176 km/h • 4x4 Offroad',
+    patriot: 'Top Speed: 157 km/h • 4x4 Tactical',
+    mesa: 'Top Speed: 140 km/h • 4x4 Offroad',
+    maverick: 'Top Speed: 160 km/h • Helicopter',
+    sparrow: 'Top Speed: 148 km/h • Helicopter',
+    shamal: 'Top Speed: 270 km/h • Private Jet',
+    dodo: 'Top Speed: 165 km/h • Prop Plane',
+    jetmax: 'Top Speed: 180 km/h • Speedboat',
+    speeder: 'Top Speed: 158 km/h • Speedboat',
+    squalo: 'Top Speed: 190 km/h • Racing Boat',
+    tropic: 'Top Speed: 132 km/h • Yacht',
+  };
+
+  function getVehicleSpecLabel(vehicle) {
+    if (vehicle.specs) return String(vehicle.specs);
+    const key = String(vehicle.name || '').toLowerCase().trim();
+    if (VEHICLE_SPECS_MAP[key]) return VEHICLE_SPECS_MAP[key];
+    for (const [nameKey, spec] of Object.entries(VEHICLE_SPECS_MAP)) {
+      if (key.includes(nameKey)) return spec;
+    }
+    if (vehicle.category === 'Air Vehicle') return 'Top Speed: 175 km/h • Aviation';
+    if (vehicle.category === 'Boats') return 'Top Speed: 160 km/h • Marine';
+    if (vehicle.category === 'SUV & Offroad') return 'Top Speed: 155 km/h • 4x4';
+    return 'Top Speed: 185 km/h • Street';
+  }
+
   function renderVehicleCatalog() {
     const grid = document.getElementById('donation-grid');
     const emptyEl = document.getElementById('catalog-empty');
@@ -686,6 +734,7 @@
     grid.innerHTML = filtered
       .map((v) => {
         const slot = getSlotMeta(v);
+        const specText = getVehicleSpecLabel(v);
         return `
         <div class="pro-card h-full rounded-2xl overflow-hidden flex flex-col justify-between group ${slot.isSoldOut ? 'opacity-75' : ''}">
           <div>
@@ -703,7 +752,11 @@
             </div>
             <div class="p-5">
               <h3 class="font-display text-xl font-bold text-white">${escapeHtml(v.name)}</h3>
-              <div class="text-2xl font-extrabold text-indigo-300 mt-1">${formatRupiah(v.price)}</div>
+              <div class="inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-[11px] font-mono text-zinc-300">
+                <svg class="w-3 h-3 text-indigo-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                <span>${escapeHtml(specText)}</span>
+              </div>
+              <div class="text-2xl font-extrabold text-indigo-300 mt-2">${formatRupiah(v.price)}</div>
               <div class="mt-4 pt-3 border-t border-white/10">
                 ${slot.badgeHtml}
                 ${slot.progressHtml}
@@ -849,6 +902,16 @@
     }
   }
 
+  const DEFAULT_FACTION_SKINS = {
+    police: 'https://assets.open.mp/assets/images/skins/280.png',
+    government: 'https://assets.open.mp/assets/images/skins/147.png',
+    ems: 'https://assets.open.mp/assets/images/skins/274.png',
+    transportation: 'https://assets.open.mp/assets/images/skins/255.png',
+    bengkel: 'https://assets.open.mp/assets/images/skins/50.png',
+    restaurant: 'https://assets.open.mp/assets/images/skins/167.png',
+    military: 'https://assets.open.mp/assets/images/skins/287.png',
+  };
+
   function renderFactions() {
     const container = document.getElementById('factions-grid');
     if (!container) return;
@@ -859,6 +922,7 @@
     container.innerHTML = factions
       .map((f) => {
         const isOpen = (f.status || 'Open Recruitment').toLowerCase().includes('open');
+        const skinUrl = f.skinImage || DEFAULT_FACTION_SKINS[String(f.id || '').toLowerCase()] || '';
         return `
         <div class="pro-card rounded-2xl p-5 flex flex-col justify-between gap-4 w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(25%-0.9375rem)]">
           <div>
@@ -868,7 +932,16 @@
               }">${escapeHtml(f.status || 'Open Recruitment')}</span>
               ${f.quota ? `<span class="text-[11px] font-mono text-zinc-400">${escapeHtml(f.quota)}</span>` : ''}
             </div>
-            <h3 class="font-display text-lg font-bold text-white">${escapeHtml(f.name)}</h3>
+            <div class="flex items-center gap-3 mb-2">
+              <div class="w-12 h-14 rounded-xl bg-[#0d0d12] border border-white/10 overflow-hidden flex items-center justify-center shrink-0">
+                ${
+                  skinUrl
+                    ? `<img src="${escapeHtml(skinUrl)}" alt="${escapeHtml(f.name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.style.display='flex';" class="w-full h-full object-contain p-0.5" /><span style="display:none" class="w-full h-full items-center justify-center text-indigo-400"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg></span>`
+                    : `<span class="text-indigo-400"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg></span>`
+                }
+              </div>
+              <h3 class="font-display text-lg font-bold text-white leading-tight">${escapeHtml(f.name)}</h3>
+            </div>
             <p class="text-xs text-zinc-400 mt-1 leading-relaxed">${escapeHtml(f.description)}</p>
           </div>
           <a

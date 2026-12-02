@@ -483,6 +483,7 @@
     {
       "id": "police",
       "icon": "police",
+      "skinImage": "https://assets.open.mp/assets/images/skins/280.png",
       "name": "Police (Kepolisian)",
       "description": "Menjaga keamanan, ketertiban, dan penegakan hukum kota.",
       "status": "Open Recruitment",
@@ -491,6 +492,7 @@
     {
       "id": "government",
       "icon": "government",
+      "skinImage": "https://assets.open.mp/assets/images/skins/147.png",
       "name": "Government (Pemerintahan)",
       "description": "Mengatur kebijakan publik, perizinan, dan tata kelola kota.",
       "status": "Open Recruitment",
@@ -499,6 +501,7 @@
     {
       "id": "ems",
       "icon": "ems",
+      "skinImage": "https://assets.open.mp/assets/images/skins/274.png",
       "name": "EMS (Medis & Rumah Sakit)",
       "description": "Layanan darurat medis, penyelamatan, dan kesehatan warga.",
       "status": "Open Recruitment",
@@ -507,6 +510,7 @@
     {
       "id": "transportation",
       "icon": "transport",
+      "skinImage": "https://assets.open.mp/assets/images/skins/255.png",
       "name": "Transportation (Transportasi)",
       "description": "Mengoperasikan layanan angkutan umum dan logistik kota.",
       "status": "Open Recruitment",
@@ -515,6 +519,7 @@
     {
       "id": "bengkel",
       "icon": "mechanic",
+      "skinImage": "https://assets.open.mp/assets/images/skins/50.png",
       "name": "Bengkel (Mekanik)",
       "description": "Layanan perbaikan, perawatan, dan modifikasi kendaraan warga.",
       "status": "Open Recruitment",
@@ -523,6 +528,7 @@
     {
       "id": "restaurant",
       "icon": "restaurant",
+      "skinImage": "https://assets.open.mp/assets/images/skins/167.png",
       "name": "Restaurant (Restoran)",
       "description": "Menyediakan kebutuhan pangan, minuman, dan pusat kuliner kota.",
       "status": "Open Recruitment",
@@ -531,6 +537,7 @@
     {
       "id": "military",
       "icon": "military",
+      "skinImage": "https://assets.open.mp/assets/images/skins/287.png",
       "name": "Military (Tentara / Militer)",
       "description": "Pertahanan wilayah, keamanan nasional, dan operasi taktis tingkat tinggi.",
       "status": "Open Recruitment",
