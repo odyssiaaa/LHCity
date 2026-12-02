@@ -145,8 +145,13 @@
   // =========================================================================
   function getSession() {
     try {
-      const raw = localStorage.getItem(SESSION_KEY) || localStorage.getItem('lhc_discord_session');
-      return raw ? JSON.parse(raw) : null;
+      const raw = localStorage.getItem(SESSION_KEY) || localStorage.getItem('lhc_discord_session') || localStorage.getItem('discord_user');
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (parsed && !parsed.discordUser && parsed.id) {
+        return { discordUser: parsed, isAdmin: parsed.role === 'admin' };
+      }
+      return parsed;
     } catch { return null; }
   }
 
