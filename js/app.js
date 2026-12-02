@@ -216,25 +216,6 @@
     };
     $('discord-logout-btn')?.addEventListener('click', doLogout);
     $('mobile-drawer-logout')?.addEventListener('click', doLogout);
-
-    const modal = $('discord-login-prompt-modal');
-    if (!modal) return;
-    const dismiss = () => {
-      modal.classList.remove('open');
-      modal.setAttribute('aria-hidden', 'true');
-      try { sessionStorage.setItem('lh_login_prompt_dismissed', '1'); } catch {}
-    };
-    $('close-login-prompt-btn')?.addEventListener('click', dismiss);
-    $('dismiss-login-prompt-btn')?.addEventListener('click', dismiss);
-    modal.addEventListener('click', (e) => { if (e.target === modal) dismiss(); });
-    if (!getSession() && !sessionStorage.getItem('lh_login_prompt_dismissed')) {
-      loginPromptTimer = setTimeout(() => {
-        if (!getSession()) {
-          modal.classList.add('open');
-          modal.setAttribute('aria-hidden', 'false');
-        }
-      }, 1500);
-    }
   }
 
   // =========================================================================
