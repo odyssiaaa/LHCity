@@ -333,17 +333,28 @@
     if (directBtn) directBtn.setAttribute('href', `samp://${ipPort}`);
 
     const heroVideoEl = document.getElementById('hero-bg-video');
+    const heroOverlayEl = document.getElementById('hero-video-overlay');
+    const heroGradientEl = document.getElementById('hero-video-gradient');
     const muteBtn = document.getElementById('hero-mute-btn');
     const muteLabel = document.getElementById('hero-mute-label');
     if (heroVideoEl) {
-      if (srv.heroVideoActive && srv.heroVideoUrl) {
-        if (heroVideoEl.getAttribute('src') !== srv.heroVideoUrl) {
-          heroVideoEl.src = srv.heroVideoUrl;
+      const videoUrl = (srv.heroVideoUrl || './assets/bg-hero.mp4').trim();
+      if (srv.heroVideoActive !== false && videoUrl) {
+        const currentAttr = heroVideoEl.getAttribute('src') || '';
+        const sameBase = currentAttr && videoUrl.split('?')[0] === currentAttr.split('?')[0];
+        if (!sameBase && currentAttr !== videoUrl) {
+          heroVideoEl.src = videoUrl;
         }
         heroVideoEl.classList.remove('hidden');
+        if (heroOverlayEl) heroOverlayEl.classList.remove('hidden');
+        if (heroGradientEl) heroGradientEl.classList.remove('hidden');
         if (muteBtn) muteBtn.classList.remove('hidden');
+        heroVideoEl.play().catch(() => {});
       } else {
+        heroVideoEl.pause();
         heroVideoEl.classList.add('hidden');
+        if (heroOverlayEl) heroOverlayEl.classList.add('hidden');
+        if (heroGradientEl) heroGradientEl.classList.add('hidden');
         if (muteBtn) muteBtn.classList.add('hidden');
       }
       if (muteBtn && !muteBtn.dataset.bound) {

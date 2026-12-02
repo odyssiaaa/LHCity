@@ -205,21 +205,27 @@
     <!-- ===================================================================
          HERO SECTION (FOKUS & BERSIH)
          =================================================================== -->
-    <section id="beranda" class="relative overflow-hidden pt-14 pb-20 md:pt-20 md:pb-24 px-4 sm:px-6 lg:px-8">
-      <!-- Optional Hero Background Video -->
+    <section id="beranda" class="min-h-[100svh] flex flex-col justify-center relative overflow-hidden pt-16 pb-20 md:pt-20 md:pb-24 px-4 sm:px-6 lg:px-8">
+      <!-- Hero Background Video (Full-Viewport Only) -->
       <video
         id="hero-bg-video"
+        src="./assets/bg-hero.mp4"
         autoplay
         muted
         loop
         playsinline
-        class="hidden absolute inset-0 w-full h-full object-cover opacity-30 pointer-events-none -z-10"
+        preload="auto"
+        class="absolute inset-0 w-full h-full object-cover object-center z-0 pointer-events-none"
       ></video>
+      <!-- Balanced Dark & Gradient Overlay for Mobile & Desktop Readability -->
+      <div id="hero-video-overlay" class="absolute inset-0 z-[1] pointer-events-none bg-black/50"></div>
+      <div id="hero-video-gradient" class="absolute inset-0 z-[1] pointer-events-none bg-gradient-to-t from-[#09090b] via-transparent to-black/60"></div>
+
       <button
         id="hero-mute-btn"
         type="button"
         aria-label="Toggle suara video hero"
-        class="hidden absolute bottom-6 left-6 z-20 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl pro-card text-xs font-semibold text-zinc-200 hover:text-white cursor-pointer"
+        class="absolute bottom-5 left-5 z-20 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl pro-card text-xs font-semibold text-zinc-200 hover:text-white cursor-pointer"
       >
         <span id="hero-mute-label">Unmute Video</span>
       </button>
