@@ -16,14 +16,14 @@ const GEMINI_MODELS = [
   'gemini-3.8-flash',
 ];
 
-async function callGeminiWithFallback(apiKey, payload) {
+async function callGeminiWithFallback(apiKey, payload, timeoutMs = 4000) {
   let lastError = 'Gagal menghubungi Gemini API.';
   let lastStatus = 502;
 
   for (const model of GEMINI_MODELS) {
     const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
     const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), 4000);
+    const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetch(endpoint, {
         method: 'POST',
@@ -38,7 +38,7 @@ async function callGeminiWithFallback(apiKey, payload) {
       lastStatus = res.status;
       lastError = (data && data.error && data.error.message) || `HTTP ${res.status} (${model})`;
     } catch (err) {
-      lastError = err.name === 'AbortError' ? `Timeout 4s (${model})` : (err.message || `Network error (${model})`);
+      lastError = err.name === 'AbortError' ? `Timeout ${Math.round(timeoutMs / 1000)}s (${model})` : (err.message || `Network error (${model})`);
     } finally {
       clearTimeout(timeoutId);
     }
@@ -120,10 +120,15 @@ function buildPublicSystemPrompt(siteData) {
     .map((f) => `- ${f.name}: ${f.status} (Kuota: ${f.quota || 'Terbuka'}) — ${f.description}`)
     .join('\n');
 
-  const rulesSummary = [
-    ...((siteData && siteData.rules && siteData.rules.cityRules) || []).map((r) => `- ${r.title}: ${r.description}`),
-    ...((siteData && siteData.rules && siteData.rules.criminalRules) || []).map((r) => `- ${r.title}: ${r.description}`),
-  ].join('\n');
+  const cityRules = ((siteData && siteData.rules && siteData.rules.cityRules) || [])
+    .map((r) => `- [${r.code || 'RULE'}] ${r.title}: ${r.description}`)
+    .join('\n');
+  const criminalRules = ((siteData && siteData.rules && siteData.rules.criminalRules) || [])
+    .map((r) => `- [${r.code || 'KRIM'}] ${r.title}: ${r.description}`)
+    .join('\n');
+  const glossaryRules = ((siteData && siteData.rules && siteData.rules.rpGlossary) || [])
+    .map((r) => `- ${r.title}: ${r.description}`)
+    .join('\n');
 
   return `Kamu adalah "LogHorizon AI Guide", asisten resmi server GTA San Andreas Multiplayer (SA-MP) Roleplay ${srv.name} (Cross-Platform PC & Android).
 ATURAN FORMAT JAWABAN: Jawablah dengan singkat, padat, ramah, dan langsung ke inti (maksimal 3-4 kalimat atau poin pendek). Gunakan **teks tebal** seperlunya dan hindari paragraf panjang agar nyaman dibaca di kotak chat kecil.
@@ -135,12 +140,18 @@ INFORMASI SERVER:
 - Discord Resmi: ${srv.discordUrl}
 - Pengumuman: ${(siteData && siteData.announcement && siteData.announcement.text) || 'Starterpack Gratis bisa diklaim di Bandara!'}
 
-CARA BERGABUNG (5 LANGKAH):
-1. Wajib gabung Discord resmi (${srv.discordUrl}).
+ALUR DISCORD RESMI & CARA BERGABUNG (5 LANGKAH):
+1. Wajib masuk Discord resmi (${srv.discordUrl}).
 2. Verifikasi akun Discord di channel verifikasi.
 3. Buat akun UCP (User Control Panel) lewat bot pendaftaran di channel UCP untuk mendapat PIN.
-4. Buka SA-MP Launcher (Android) atau SA-MP 0.3.DL (PC), masukkan IP ${srv.ip}:${srv.port} dengan nama akun UCP, lalu Connect.
-5. Masukkan sandi UCP di game, buat karakter (Firstname_Lastname, tanggal lahir, asal), dan klaim Starterpack Gratis di Bandara!
+4. Connect ke IP ${srv.ip}:${srv.port} menggunakan SA-MP Launcher (Android) atau SA-MP 0.3.DL (PC) dengan nama akun UCP.
+5. Masukkan sandi UCP di game, buat karakter IC (Firstname_Lastname), dan klaim Starterpack Gratis di Bandara!
+
+SISTEM TIKET DISCORD (${srv.discordUrl}):
+- Seluruh transaksi donasi kendaraan maupun Donasi Rumah/Properti Custom diproses melalui saluran tiket di Discord resmi.
+- Pendaftaran Whitelist 7 Legal Factions (Police, Government, EMS, Transportation, Bengkel, Restaurant, Military) diproses melalui tiket Discord.
+- Pengajuan Open Import Family & Badside (Gangster, Motorcycle Club (MC), Cartel, Mafia) juga diproses melalui tiket Discord.
+- Ketentuan Donasi: Bersifat sukarela & No Refund, aset donasi tetap tunduk pada hukum kota/RP (tidak kebal hukum), dan DILARANG KERAS RMT (Real Money Trading — jual beli aset/uang/kendaraan dengan uang asli).
 
 KATALOG KENDARAAN DONASI:
 ${vehiclesSummary}
@@ -148,11 +159,14 @@ ${vehiclesSummary}
 7 LEGAL FACTIONS (Whitelist mulai 1 Desember 2026):
 ${factionsSummary}
 
-OPEN IMPORT FAMILY & BADSIDE:
-Jalur organisasi Badside resmi: Gangster, Motorcycle Club (MC), Cartel, dan Mafia. Pengajuan dilakukan lewat tiket Discord (${srv.discordUrl}).
+CITY RULES:
+${cityRules}
 
-PERATURAN UTAMA:
-${rulesSummary}`;
+ATURAN KRIMINAL & ROBBERY:
+${criminalRules}
+
+KAMUS ISTILAH RP (RDM, VDM, MG, PG, Combat Logging, Mixxing, dll.):
+${glossaryRules}`;
 }
 
 export async function onRequestPost({ request, env }) {
@@ -216,31 +230,36 @@ export async function onRequestPost({ request, env }) {
     }
 
     const adminSystemPrompt = `Kamu adalah "LogHorizon AI CMS Copilot" dengan kuasa penuh untuk memodifikasi JSON konfigurasi website LogHorizon City.
-Tugasmu: baca perintah admin, modifikasi objek JSON siteData sesuai permintaan dengan tepat (tanpa menghapus bagian lain yang tidak diminta), dan kembalikan JSON murni dengan format:
+Tugasmu: baca perintah admin, modifikasi objek JSON siteData sesuai permintaan dengan tepat (tanpa menghapus bagian lain yang tidak diminta).
+ATURAN OUTPUT KETAT: Balas HANYA dengan JSON valid murni (tanpa pembungkus markdown \`\`\`json atau teks di luar JSON) dengan format persis:
 {
-  "reply": "Penjelasan singkat perubahan yang dilakukan dalam bahasa Indonesia",
+  "reply": "Ringkasan singkat perubahan yang dilakukan dalam bahasa Indonesia",
   "updatedData": { ...seluruh objek siteData yang sudah diperbarui... }
 }
 Pastikan seluruh properti wajib (server, announcement, downloads, joinSteps, vehicles, rules, factions, badsideImport, gallery, faq, staff, divisionHeads, discordUsers) tetap utuh.`;
 
     try {
-      const geminiResult = await callGeminiWithFallback(apiKey, {
-        systemInstruction: { parts: [{ text: adminSystemPrompt }] },
-        contents: [
-          {
-            role: 'user',
-            parts: [
-              {
-                text: `DATA SITE SAAT INI (JSON):\n${JSON.stringify(siteData)}\n\nPERINTAH ADMIN:\n${message}`,
-              },
-            ],
+      const geminiResult = await callGeminiWithFallback(
+        apiKey,
+        {
+          systemInstruction: { parts: [{ text: adminSystemPrompt }] },
+          contents: [
+            {
+              role: 'user',
+              parts: [
+                {
+                  text: `DATA SITE SAAT INI (JSON):\n${JSON.stringify(siteData)}\n\nPERINTAH ADMIN:\n${message}`,
+                },
+              ],
+            },
+          ],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.2,
           },
-        ],
-        generationConfig: {
-          responseMimeType: 'application/json',
-          temperature: 0.2,
         },
-      });
+        15000
+      );
 
       if (!geminiResult.ok) {
         return jsonResponse(
@@ -249,8 +268,22 @@ Pastikan seluruh properti wajib (server, announcement, downloads, joinSteps, veh
         );
       }
 
-      const rawText = geminiResult.data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      const parsed = JSON.parse(rawText);
+      let rawText = geminiResult.data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      rawText = rawText.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+
+      let parsed;
+      try {
+        parsed = JSON.parse(rawText);
+      } catch (parseErr) {
+        return jsonResponse(
+          {
+            success: false,
+            error: `Gagal mem-parse JSON dari AI (${geminiResult.model}): ${parseErr.message}`,
+            message: `AI mengembalikan format tidak valid: ${parseErr.message}`,
+          },
+          500
+        );
+      }
 
       if (!parsed || !parsed.updatedData || typeof parsed.updatedData !== 'object' || !Array.isArray(parsed.updatedData.vehicles)) {
         return jsonResponse({ success: false, error: 'Respons AI tidak menghasilkan struktur site-data yang valid.', message: 'Respons AI tidak menghasilkan struktur site-data yang valid.' }, 500);

@@ -1151,9 +1151,17 @@
           }),
         });
 
-        const result = await res.json();
-        if (!res.ok || !result.success || !result.updatedData) {
-          throw new Error(result.message || result.error || 'Gagal menjalankan perintah AI.');
+        const rawBody = await res.text();
+        let result = null;
+        try {
+          const cleaned = rawBody.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+          result = JSON.parse(cleaned);
+        } catch {
+          throw new Error(`Respons server tidak valid (HTTP ${res.status}): ${rawBody.slice(0, 140)}`);
+        }
+
+        if (!res.ok || !result || !result.success || !result.updatedData) {
+          throw new Error((result && (result.message || result.error)) || `Gagal menjalankan perintah AI (HTTP ${res.status}).`);
         }
 
         pendingAiUpdate = {

@@ -363,11 +363,29 @@
         if (!sameBase && currentAttr !== videoUrl) {
           heroVideoEl.src = videoUrl;
         }
+        heroVideoEl.muted = true;
+        heroVideoEl.defaultMuted = true;
+        heroVideoEl.setAttribute('playsinline', '');
+        heroVideoEl.setAttribute('webkit-playsinline', '');
         heroVideoEl.classList.remove('hidden');
         if (heroOverlayEl) heroOverlayEl.classList.remove('hidden');
         if (heroGradientEl) heroGradientEl.classList.remove('hidden');
         if (muteBtn) muteBtn.classList.remove('hidden');
-        heroVideoEl.play().catch(() => {});
+
+        const tryPlay = () => {
+          heroVideoEl.muted = true;
+          return heroVideoEl.play();
+        };
+
+        tryPlay().catch(() => {
+          const resumeOnInteract = () => {
+            tryPlay().catch(() => {});
+            document.removeEventListener('touchstart', resumeOnInteract);
+            document.removeEventListener('click', resumeOnInteract);
+          };
+          document.addEventListener('touchstart', resumeOnInteract, { once: true, passive: true });
+          document.addEventListener('click', resumeOnInteract, { once: true });
+        });
       } else {
         heroVideoEl.pause();
         heroVideoEl.classList.add('hidden');
@@ -945,14 +963,7 @@
       )
       .join('');
 
-    const heads =
-      Array.isArray(siteData.divisionHeads) && siteData.divisionHeads.length > 0
-        ? siteData.divisionHeads
-        : [
-            { division: 'Developer', initials: 'OD', name: 'odyssia', role: 'Lead Developer', discordId: '' },
-            { division: 'Admin', initials: 'AL', name: 'Allegrio', role: 'Head Admin', discordId: '' },
-            { division: 'Staff & Helper', initials: 'AB', name: 'Abbasta', role: 'Head Staff & Helper', discordId: '' },
-          ];
+    const heads = Array.isArray(siteData.divisionHeads) ? siteData.divisionHeads : [];
 
     const headsHtml = heads
       .map(
@@ -965,6 +976,15 @@
       </div>`
       )
       .join('');
+
+    const headsSectionHtml =
+      heads.length > 0
+        ? `
+      <div class="space-y-4">
+        <h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-zinc-400 uppercase">KEPALA DIVISI</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">${headsHtml}</div>
+      </div>`
+        : '';
 
     const extraMembers = staffList.filter((m) => m.division !== 'Founder');
     const coreDivisions = ['Developer', 'Admin', 'Staff & Helper'];
@@ -1004,11 +1024,7 @@
       <div class="space-y-4">
         <h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-indigo-400 uppercase">FOUNDER</h3>
         <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">${foundersHtml}</div>
-      </div>
-      <div class="space-y-4">
-        <h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-zinc-400 uppercase">KEPALA DIVISI</h3>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">${headsHtml}</div>
-      </div>
+      </div>${headsSectionHtml}
       <div class="space-y-4">
         <h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-emerald-400 uppercase">ANGGOTA TIM &amp; REKRUTMEN</h3>
         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">${extraHtml}${openHtml}</div>
@@ -1122,6 +1138,49 @@
   }
 
   // =========================================================================
+  // 6. OPTIONAL DISCORD LOGIN PROMPT MODAL
+  // =========================================================================
+  function initLoginPromptModal() {
+    const modal = document.getElementById('discord-login-prompt-modal');
+    const closeBtn = document.getElementById('close-login-prompt-btn');
+    const dismissBtn = document.getElementById('dismiss-login-prompt-btn');
+    if (!modal) return;
+
+    const closeAndDismiss = () => {
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden', 'true');
+      try {
+        sessionStorage.setItem('lh_login_prompt_dismissed', '1');
+      } catch {
+        // ignore storage restrictions
+      }
+    };
+
+    closeBtn?.addEventListener('click', closeAndDismiss);
+    dismissBtn?.addEventListener('click', closeAndDismiss);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeAndDismiss();
+    });
+
+    const userSession = getStoredUserSession();
+    let dismissed = false;
+    try {
+      dismissed = Boolean(sessionStorage.getItem('lh_login_prompt_dismissed'));
+    } catch {
+      dismissed = false;
+    }
+
+    if (!userSession && !dismissed) {
+      setTimeout(() => {
+        if (!getStoredUserSession()) {
+          modal.classList.add('open');
+          modal.setAttribute('aria-hidden', 'false');
+        }
+      }, 1500);
+    }
+  }
+
+  // =========================================================================
   // BOOTSTRAP
   // =========================================================================
   function init() {
@@ -1130,6 +1189,7 @@
     initCatalogControls();
     initOrderModal();
     initAiChatWidget();
+    initLoginPromptModal();
     loadSiteData().then(() => {
       fetchServerStatus();
       setInterval(fetchServerStatus, 30000);
