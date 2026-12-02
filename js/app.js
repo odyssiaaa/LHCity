@@ -184,8 +184,11 @@
       }
       $('discord-login-prompt-modal')?.classList.remove('open');
       $('discord-profile-wrapper')?.classList.remove('hidden');
+      $('mobile-drawer-profile')?.classList.remove('hidden');
       if ($('discord-nav-avatar')) $('discord-nav-avatar').src = u.avatarUrl || './assets/logo-fallback.svg';
       if ($('discord-nav-name')) $('discord-nav-name').textContent = u.displayName || u.username || 'Warga';
+      if ($('mobile-drawer-avatar')) $('mobile-drawer-avatar').src = u.avatarUrl || './assets/logo-fallback.svg';
+      if ($('mobile-drawer-name')) $('mobile-drawer-name').textContent = u.displayName || u.username || 'Warga';
       $('discord-admin-link')?.classList.toggle('hidden', !isAdmin);
       $('mobile-discord-admin')?.classList.toggle('hidden', !isAdmin);
     } else {
@@ -194,6 +197,7 @@
         el.classList.remove('hidden');
       });
       $('discord-profile-wrapper')?.classList.add('hidden');
+      $('mobile-drawer-profile')?.classList.add('hidden');
       $('discord-admin-link')?.classList.add('hidden');
       $('mobile-discord-admin')?.classList.add('hidden');
     }
@@ -203,12 +207,15 @@
     syncAuthUI();
     $('discord-profile-btn')?.addEventListener('click', (e) => { e.stopPropagation(); $('discord-nav-dropdown')?.classList.toggle('hidden'); });
     document.addEventListener('click', () => $('discord-nav-dropdown')?.classList.add('hidden'));
-    $('discord-logout-btn')?.addEventListener('click', () => {
+    const doLogout = () => {
       localStorage.removeItem(SESSION_KEY);
       localStorage.removeItem('lhc_discord_session');
+      localStorage.removeItem('discord_user');
       sessionStorage.removeItem('lhc_admin_session');
       window.location.reload();
-    });
+    };
+    $('discord-logout-btn')?.addEventListener('click', doLogout);
+    $('mobile-drawer-logout')?.addEventListener('click', doLogout);
 
     const modal = $('discord-login-prompt-modal');
     if (!modal) return;
@@ -250,8 +257,37 @@
     updateScrollUI();
     window.addEventListener('scroll', updateScrollUI, { passive: true });
     $('back-to-top-btn')?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
-    $('mobile-menu-btn')?.addEventListener('click', () => $('mobile-menu')?.classList.toggle('hidden'));
-    $('mobile-menu')?.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => $('mobile-menu')?.classList.add('hidden')));
+
+    const drawer = $('mobile-menu');
+    const openDrawer = () => {
+      if (!drawer) return;
+      drawer.classList.remove('hidden');
+      drawer.classList.add('flex');
+      drawer.setAttribute('aria-hidden', 'false');
+      requestAnimationFrame(() => {
+        drawer.classList.remove('translate-x-full');
+        drawer.classList.add('translate-x-0');
+      });
+      document.body.style.overflow = 'hidden';
+    };
+    const closeDrawer = () => {
+      if (!drawer) return;
+      drawer.classList.add('translate-x-full');
+      drawer.classList.remove('translate-x-0');
+      drawer.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+      setTimeout(() => {
+        if (drawer.classList.contains('translate-x-full')) {
+          drawer.classList.add('hidden');
+          drawer.classList.remove('flex');
+        }
+      }, 300);
+    };
+
+    $('mobile-menu-btn')?.addEventListener('click', openDrawer);
+    $('mobile-menu-close')?.addEventListener('click', closeDrawer);
+    drawer?.querySelectorAll('a').forEach((a) => a.addEventListener('click', closeDrawer));
+
     $('copy-ip-btn')?.addEventListener('click', () => copyText($('copy-ip-btn')?.getAttribute('data-ip') || '95.135.92.147:5032', 'IP Server berhasil disalin!'));
   }
 
