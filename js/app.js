@@ -150,6 +150,8 @@
     } catch { return null; }
   }
 
+  let loginPromptTimer = null;
+
   function syncAuthUI() {
     if (window.location.hash.startsWith('#discord_auth=')) {
       try {
@@ -164,18 +166,28 @@
     userSession = getSession();
     const u = userSession?.discordUser;
     const isAdmin = Boolean(userSession && (userSession.isAdmin || u?.role === 'admin' || FOUNDER_IDS.includes(String(u?.id || ''))));
+    const loginEls = document.querySelectorAll('#discord-login-btn, #mobile-discord-login, #nav-login-btn, #mobile-login-btn, [data-auth-login]');
 
     if (u?.id) {
-      $('discord-login-btn')?.classList.add('hidden');
-      $('mobile-discord-login')?.classList.add('hidden');
+      loginEls.forEach((el) => {
+        el.classList.add('hidden');
+        el.style.setProperty('display', 'none', 'important');
+      });
+      if (loginPromptTimer) {
+        clearTimeout(loginPromptTimer);
+        loginPromptTimer = null;
+      }
+      $('discord-login-prompt-modal')?.classList.remove('open');
       $('discord-profile-wrapper')?.classList.remove('hidden');
       if ($('discord-nav-avatar')) $('discord-nav-avatar').src = u.avatarUrl || './assets/logo-fallback.svg';
       if ($('discord-nav-name')) $('discord-nav-name').textContent = u.displayName || u.username || 'Warga';
       $('discord-admin-link')?.classList.toggle('hidden', !isAdmin);
       $('mobile-discord-admin')?.classList.toggle('hidden', !isAdmin);
     } else {
-      $('discord-login-btn')?.classList.remove('hidden');
-      $('mobile-discord-login')?.classList.remove('hidden');
+      loginEls.forEach((el) => {
+        el.style.removeProperty('display');
+        el.classList.remove('hidden');
+      });
       $('discord-profile-wrapper')?.classList.add('hidden');
       $('discord-admin-link')?.classList.add('hidden');
       $('mobile-discord-admin')?.classList.add('hidden');
@@ -204,7 +216,12 @@
     $('dismiss-login-prompt-btn')?.addEventListener('click', dismiss);
     modal.addEventListener('click', (e) => { if (e.target === modal) dismiss(); });
     if (!getSession() && !sessionStorage.getItem('lh_login_prompt_dismissed')) {
-      setTimeout(() => { if (!getSession()) { modal.classList.add('open'); modal.setAttribute('aria-hidden', 'false'); } }, 1500);
+      loginPromptTimer = setTimeout(() => {
+        if (!getSession()) {
+          modal.classList.add('open');
+          modal.setAttribute('aria-hidden', 'false');
+        }
+      }, 1500);
     }
   }
 
@@ -374,7 +391,7 @@
         const open = (f.status || 'Open Recruitment').toLowerCase().includes('open');
         const skin = f.skinImage || '';
         return `
-        <div class="pro-card rounded-2xl p-5 flex flex-col justify-between gap-4 w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(25%-0.9375rem)]">
+        <div class="pro-card h-full rounded-2xl p-5 flex flex-col justify-between gap-4">
           <div>
             <div class="flex items-center justify-between gap-2 mb-3">
               <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${open ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/15 text-rose-300 border-rose-500/30'}">${escapeHtml(f.status || 'Open Recruitment')}</span>
