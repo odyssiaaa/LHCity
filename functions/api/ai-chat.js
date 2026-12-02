@@ -10,11 +10,145 @@ import {
 } from '../_auth.js';
 
 const GEMINI_MODELS = [
+  'gemini-2.5-flash-lite',
   'gemini-2.5-flash',
   'gemini-3.8-flash-lite',
-  'gemini-2.0-flash',
   'gemini-3.8-flash',
+  'gemini-2.0-flash',
 ];
+
+function extractJsonFromText(rawText) {
+  const cleaned = String(rawText || '')
+    .replace(/^```(?:json)?\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const start = cleaned.indexOf('{');
+    const end = cleaned.lastIndexOf('}');
+    if (start !== -1 && end > start) {
+      return JSON.parse(cleaned.slice(start, end + 1));
+    }
+    throw new Error('Tidak menemukan objek JSON valid dalam respons AI.');
+  }
+}
+
+function parseRupiahAmount(raw) {
+  const lower = String(raw || '').toLowerCase().trim();
+  const numMatch = lower.match(/(\d+(?:[.,]\d+)*)\s*(rb|ribu|k|jt|juta)?/);
+  if (!numMatch) return null;
+  const digits = Number(numMatch[1].replace(/[.,]/g, ''));
+  if (!Number.isFinite(digits)) return null;
+  const unit = numMatch[2] || '';
+  if (unit === 'rb' || unit === 'ribu' || unit === 'k') return digits * 1000;
+  if (unit === 'jt' || unit === 'juta') return digits * 1000000;
+  return digits;
+}
+
+function tryLocalAdminCommand(message, siteData) {
+  const q = String(message || '').trim();
+  const lower = q.toLowerCase();
+  const cloned = JSON.parse(JSON.stringify(siteData));
+
+  // 1. Mass update semua harga kendaraan
+  if (/(semua\s+(?:harga\s+)?kendaraan|kendaraan.*semua)/.test(lower) && /harga/.test(lower)) {
+    const amountMatch = lower.match(/(?:jadi|ke|=)\s*(?:rp\.?\s*)?(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta))?)/i);
+    const price = amountMatch ? parseRupiahAmount(amountMatch[1]) : null;
+    if (price !== null && price >= 0 && Array.isArray(cloned.vehicles)) {
+      cloned.vehicles = cloned.vehicles.map((v) => ({ ...v, price }));
+      return {
+        reply: `Semua harga (${cloned.vehicles.length} kendaraan) berhasil diubah menjadi Rp ${price.toLocaleString('id-ID')}.`,
+        updatedData: cloned,
+      };
+    }
+  }
+
+  // 2. Reset semua slot terjual kendaraan
+  if (/(reset|nolkan|kosongkan).*(semua\s+)?slot/.test(lower) || /semua\s+slot.*(reset|0|nol)/.test(lower)) {
+    if (Array.isArray(cloned.vehicles)) {
+      cloned.vehicles = cloned.vehicles.map((v) => ({ ...v, sold: 0 }));
+      return {
+        reply: `Slot terjual untuk seluruh ${cloned.vehicles.length} kendaraan berhasil di-reset menjadi 0.`,
+        updatedData: cloned,
+      };
+    }
+  }
+
+  // 3. Buka / Tutup semua faction
+  if (/(buka|open|tutup|close).*(semua\s+)?(faction|instansi)/.test(lower) && /semua/.test(lower)) {
+    const isClose = /(tutup|close)/.test(lower);
+    const nextStatus = isClose ? 'Tutup' : 'Open Recruitment';
+    if (Array.isArray(cloned.factions)) {
+      cloned.factions = cloned.factions.map((f) => ({
+        ...f,
+        status: nextStatus,
+        quota: isClose ? 'Penuh' : f.quota === 'Penuh' ? 'Terbuka' : f.quota,
+      }));
+      return {
+        reply: `Status seluruh ${cloned.factions.length} instansi/faction berhasil diubah menjadi "${nextStatus}".`,
+        updatedData: cloned,
+      };
+    }
+  }
+
+  // 4. Buka / Tutup faction spesifik (cth: "Tutup rekrutmen Police")
+  if (/(buka|open|tutup|close).*(rekrutmen|recruitment|faction|instansi)?/.test(lower) && Array.isArray(cloned.factions)) {
+    const matchedFaction = cloned.factions.find((f) => {
+      const fname = String(f.name || '').toLowerCase();
+      const fid = String(f.id || '').toLowerCase();
+      return (fid && lower.includes(fid)) || fname.split(/[(\s)]+/).some((tok) => tok.length >= 3 && lower.includes(tok));
+    });
+    if (matchedFaction && !/kendaraan|mobil|motor|slot|harga/.test(lower)) {
+      const isClose = /(tutup|close)/.test(lower);
+      matchedFaction.status = isClose ? 'Tutup' : 'Open Recruitment';
+      const quotaMatch = q.match(/kuota(?:nya)?\s+(?:jadi|menjadi|=)\s+([^\.,]+)/i);
+      if (quotaMatch) {
+        matchedFaction.quota = quotaMatch[1].trim();
+      } else if (isClose) {
+        matchedFaction.quota = 'Penuh';
+      }
+      return {
+        reply: `Rekrutmen ${matchedFaction.name} diubah menjadi "${matchedFaction.status}" (Kuota: ${matchedFaction.quota}).`,
+        updatedData: cloned,
+      };
+    }
+  }
+
+  // 5. Ubah harga atau slot kendaraan spesifik
+  if (Array.isArray(cloned.vehicles)) {
+    const matchedVeh = cloned.vehicles.find((v) => {
+      const vname = String(v.name || '').toLowerCase();
+      return vname.length >= 3 && lower.includes(vname);
+    });
+    if (matchedVeh) {
+      const changes = [];
+      const priceMatch = lower.match(/harga(?:\s+[a-z0-9\s]+)?\s+(?:jadi|menjadi|=)\s*(?:rp\.?\s*)?(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta))?)/i);
+      if (priceMatch) {
+        const nextPrice = parseRupiahAmount(priceMatch[1]);
+        if (nextPrice !== null) {
+          matchedVeh.price = nextPrice;
+          changes.push(`harga Rp ${nextPrice.toLocaleString('id-ID')}`);
+        }
+      }
+      const slotMatch = lower.match(/(?:slot(?:\s+terjual)?|sold)\s+(?:[a-z0-9\s]+\s+)?(?:jadi|menjadi|=)\s*(\d+)(?:\s*\/\s*(\d+))?/i);
+      if (slotMatch) {
+        matchedVeh.sold = Math.max(0, Number(slotMatch[1]) || 0);
+        if (slotMatch[2]) matchedVeh.maxSlot = Math.max(1, Number(slotMatch[2]) || 1);
+        changes.push(`slot terjual ${matchedVeh.sold}/${matchedVeh.maxSlot ?? 'Unlim'}`);
+      }
+      if (changes.length > 0) {
+        return {
+          reply: `${matchedVeh.name} diperbarui: ${changes.join(', ')}.`,
+          updatedData: cloned,
+        };
+      }
+    }
+  }
+
+  return null;
+}
 
 async function callGeminiWithFallback(apiKey, payload, timeoutMs = 4000) {
   let lastError = 'Gagal menghubungi Gemini API.';
@@ -25,11 +159,22 @@ async function callGeminiWithFallback(apiKey, payload, timeoutMs = 4000) {
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
     try {
+      const bodyPayload =
+        model.includes('2.0') && payload.generationConfig?.responseMimeType
+          ? {
+              ...payload,
+              generationConfig: {
+                ...payload.generationConfig,
+                responseMimeType: undefined,
+              },
+            }
+          : payload;
+
       const res = await fetch(endpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify(payload),
+        body: JSON.stringify(bodyPayload),
       });
       const data = await res.json();
       if (res.ok) {
@@ -229,6 +374,17 @@ export async function onRequestPost({ request, env }) {
       }
     }
 
+    // 1. Fast Local Rule Parser (0.1 detik instan, tanpa ketergantungan API eksternal)
+    const localResult = tryLocalAdminCommand(message, siteData);
+    if (localResult) {
+      return jsonResponse({
+        success: true,
+        reply: localResult.reply,
+        updatedData: localResult.updatedData,
+        engine: 'local-fast-parser',
+      });
+    }
+
     const adminSystemPrompt = `Kamu adalah "LogHorizon AI CMS Copilot" dengan kuasa penuh untuk memodifikasi JSON konfigurasi website LogHorizon City.
 Tugasmu: baca perintah admin, modifikasi objek JSON siteData sesuai permintaan dengan tepat (tanpa menghapus bagian lain yang tidak diminta).
 ATURAN OUTPUT KETAT: Balas HANYA dengan JSON valid murni (tanpa pembungkus markdown \`\`\`json atau teks di luar JSON) dengan format persis:
@@ -238,47 +394,56 @@ ATURAN OUTPUT KETAT: Balas HANYA dengan JSON valid murni (tanpa pembungkus markd
 }
 Pastikan seluruh properti wajib (server, announcement, downloads, joinSteps, vehicles, rules, factions, badsideImport, gallery, faq, staff, divisionHeads, discordUsers) tetap utuh.`;
 
+    const adminUserPrompt = `DATA SITE SAAT INI (JSON):\n${JSON.stringify(siteData)}\n\nPERINTAH ADMIN:\n${message}`;
+
     try {
+      let rawText = '';
+      let usedModel = '';
+
+      // 2. Multi-model Gemini Fallback (8 detik per model)
       const geminiResult = await callGeminiWithFallback(
         apiKey,
         {
           systemInstruction: { parts: [{ text: adminSystemPrompt }] },
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                {
-                  text: `DATA SITE SAAT INI (JSON):\n${JSON.stringify(siteData)}\n\nPERINTAH ADMIN:\n${message}`,
-                },
-              ],
-            },
-          ],
+          contents: [{ role: 'user', parts: [{ text: adminUserPrompt }] }],
           generationConfig: {
             responseMimeType: 'application/json',
             temperature: 0.2,
           },
         },
-        15000
+        8000
       );
 
-      if (!geminiResult.ok) {
+      if (geminiResult.ok) {
+        rawText = geminiResult.data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+        usedModel = geminiResult.model;
+      } else if (env.AI) {
+        // 3. Cadangan Cloudflare Workers AI jika seluruh model Gemini high demand
+        const workersAiRes = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', {
+          messages: [
+            { role: 'system', content: adminSystemPrompt },
+            { role: 'user', content: adminUserPrompt },
+          ],
+          max_tokens: 4096,
+          temperature: 0.2,
+        });
+        rawText = (workersAiRes && (workersAiRes.response || workersAiRes.text)) || '';
+        usedModel = 'workers-ai-llama-3.3-70b';
+      } else {
         return jsonResponse(
           { success: false, error: geminiResult.error, message: geminiResult.error },
           geminiResult.status
         );
       }
 
-      let rawText = geminiResult.data.candidates?.[0]?.content?.parts?.[0]?.text || '';
-      rawText = rawText.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
-
       let parsed;
       try {
-        parsed = JSON.parse(rawText);
+        parsed = extractJsonFromText(rawText);
       } catch (parseErr) {
         return jsonResponse(
           {
             success: false,
-            error: `Gagal mem-parse JSON dari AI (${geminiResult.model}): ${parseErr.message}`,
+            error: `Gagal mem-parse JSON dari AI (${usedModel}): ${parseErr.message}`,
             message: `AI mengembalikan format tidak valid: ${parseErr.message}`,
           },
           500
