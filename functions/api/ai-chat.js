@@ -1,6 +1,6 @@
 /**
  * LogHorizon City — Cloudflare Pages Function: /api/ai-chat
- * Multi-AI Free Failover Engine (Workers AI -> Gemini -> Groq -> OpenRouter -> Local Deterministic)
+ * Multi-AI Free Failover Engine (Gemini -> Groq -> Mistral -> OpenRouter -> Workers AI -> Local)
  * dengan isolasi keamanan ketat antara mode "public" dan mode "admin".
  */
 
@@ -12,7 +12,7 @@ import {
   verifyAdminRequestSession,
   verifyTokenPayload,
 } from '../_auth.js';
-import { getSiteDataFromDb } from '../_db.js';
+import { getDefaultSiteData, getSiteDataFromDb } from '../_db.js';
 import { buildLocalGreetingReply, routeAiRequest } from '../_ai-router.js';
 import {
   getRecentChatLogs,
@@ -22,9 +22,8 @@ import {
 } from '../_ai-memory.js';
 
 const GEMINI_FREE_MODELS = [
-  'gemini-2.5-flash-lite',
-  'gemini-2.5-flash',
-  'gemini-2.0-flash',
+  'gemini-3.5-flash-lite',
+  'gemini-3.8-flash',
 ];
 
 const PROVIDER_TIMEOUT_MS = 6000;
@@ -57,6 +56,22 @@ function parseRupiahAmount(raw) {
   if (unit === 'rb' || unit === 'ribu' || unit === 'k') return digits * 1000;
   if (unit === 'jt' || unit === 'juta') return digits * 1000000;
   return digits;
+}
+
+function getTopSpenderIdentity(spender) {
+  return JSON.stringify([
+    String(spender.nama_ic || '').toLowerCase(),
+    spender.periode === 'all_time' ? 'all_time' : 'monthly',
+    String(spender.discord_username || '').toLowerCase(),
+  ]);
+}
+
+const SEED_TOP_SPENDER_IDENTITIES = new Set(
+  (getDefaultSiteData().topSpenders || []).map(getTopSpenderIdentity)
+);
+
+function isSeedTopSpender(spender) {
+  return SEED_TOP_SPENDER_IDENTITIES.has(getTopSpenderIdentity(spender));
 }
 
 function isCmsChangeRequest(message) {
@@ -98,9 +113,7 @@ async function runMultiAiCascade({ systemPrompt, userPrompt, requireJson = false
 
   // Provider 1: Cloudflare Workers AI (env.AI)
   if (env.AI && typeof env.AI.run === 'function') {
-    const model = isPublic
-      ? '@cf/meta/llama-3.1-8b-instruct'
-      : '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+    const model = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
     try {
       const res = await withTimeout(
         env.AI.run(model, {
@@ -179,7 +192,7 @@ async function runMultiAiCascade({ systemPrompt, userPrompt, requireJson = false
         },
         signal: controller.signal,
         body: JSON.stringify({
-          model: 'llama-3.3-70b-versatile',
+          model: 'llama-3.1-8b-instant',
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userPrompt },
@@ -192,7 +205,7 @@ async function runMultiAiCascade({ systemPrompt, userPrompt, requireJson = false
       const data = await res.json();
       const text = data?.choices?.[0]?.message?.content || '';
       if (res.ok && text.trim()) {
-        return { ok: true, text: text.trim(), provider: 'groq:llama-3.3-70b-versatile' };
+        return { ok: true, text: text.trim(), provider: 'groq:llama-3.1-8b-instant' };
       }
       errors.push(`groq (${res.status}): ${data?.error?.message || 'error'}`);
     } catch (err) {
@@ -217,7 +230,7 @@ async function runMultiAiCascade({ systemPrompt, userPrompt, requireJson = false
         },
         signal: controller.signal,
         body: JSON.stringify({
-          model: 'meta-llama/llama-3.3-70b-instruct:free',
+          model: 'openrouter/free',
           messages: [
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userPrompt },
@@ -229,7 +242,7 @@ async function runMultiAiCascade({ systemPrompt, userPrompt, requireJson = false
       const data = await res.json();
       const text = data?.choices?.[0]?.message?.content || '';
       if (res.ok && text.trim()) {
-        return { ok: true, text: text.trim(), provider: 'openrouter:llama-3.3-70b-free' };
+        return { ok: true, text: text.trim(), provider: 'openrouter/free' };
       }
       errors.push(`openrouter (${res.status}): ${data?.error?.message || 'error'}`);
     } catch (err) {
@@ -484,6 +497,18 @@ function applyPatchOperations(baseData, operations) {
         break;
       }
 
+      case 'remove_example_top_spenders': {
+        if (Array.isArray(next.topSpenders)) {
+          next.topSpenders = next.topSpenders.filter((spender) => !isSeedTopSpender(spender));
+        }
+        break;
+      }
+
+      case 'clear_all_top_spenders': {
+        next.topSpenders = [];
+        break;
+      }
+
       default:
         break;
     }
@@ -499,6 +524,28 @@ function tryLocalAdminCommand(message, siteData, env) {
   const greetingReply = buildLocalGreetingReply(q, env);
   if (greetingReply) {
     return { reply: greetingReply, operations: [], conversationOnly: true };
+  }
+
+  const isSpenderDelete = /\b(?:hapus|bersihkan|clear|delete|remove)\b/i.test(lower);
+  const mentionsSpenders = /\b(?:top\s*)?spenders?\b|\bhall\s*of\s*fame\b/i.test(lower);
+  if (isSpenderDelete && mentionsSpenders) {
+    const asksForExamples = /\b(?:contoh|dummy|sample|seed)\b|sebagai contoh/i.test(lower);
+    if (asksForExamples) {
+      const currentSpenders = Array.isArray(siteData.topSpenders) ? siteData.topSpenders : [];
+      const exampleCount = currentSpenders.filter(isSeedTopSpender).length;
+      return {
+        reply: `${exampleCount} data contoh/seed Top Spender dihapus dari daftar.`,
+        operations: [{ action: 'remove_example_top_spenders' }],
+      };
+    }
+
+    if (/\b(?:semua|seluruh|all)\b/i.test(lower)) {
+      const currentCount = Array.isArray(siteData.topSpenders) ? siteData.topSpenders.length : 0;
+      return {
+        reply: `Semua Top Spender dihapus dari daftar (${currentCount} data).`,
+        operations: [{ action: 'clear_all_top_spenders' }],
+      };
+    }
   }
 
   // -1. Manajemen Top Spender / Hall of Fame Donatur
@@ -963,6 +1010,16 @@ function computeDetailedChanges(oldData, newData) {
       Boolean(os.is_anonymous) !== Boolean(ns.is_anonymous)
     ) {
       changes.push(`Update Top Spender ${ns.nama_ic} (${ns.periode || 'monthly'}): ${fmtRp(os.total_donasi)} → ${fmtRp(ns.total_donasi)} | Badge: ${ns.badge_title || '-'}`);
+    }
+  });
+  oldSpenders.forEach((os) => {
+    const stillExists = newSpenders.some(
+      (ns) =>
+        String(ns.nama_ic || '').toLowerCase() === String(os.nama_ic || '').toLowerCase() &&
+        (ns.periode || 'monthly') === (os.periode || 'monthly')
+    );
+    if (!stillExists) {
+      changes.push(`- Hapus Top Spender (${os.periode || 'monthly'}): ${os.nama_ic} (${fmtRp(os.total_donasi)})`);
     }
   });
 

@@ -1,11 +1,11 @@
 /**
  * LogHorizon City — Multi-AI Provider Cascade & Auto-Fallback Router
  * Urutan Cascade:
- * 1. Google Gemini (gemini-2.5-flash -> gemini-2.0-flash)
- * 2. Groq API (llama-3.3-70b-versatile)
+ * 1. Google Gemini (gemini-3.5-flash-lite -> gemini-3.8-flash)
+ * 2. Groq API (dynamically discovered active models)
  * 3. Mistral AI (mistral-small-latest)
- * 4. OpenRouter Free (meta-llama/llama-3.3-70b-instruct:free -> google/gemma-2-9b-it:free)
- * 5. Cloudflare Workers AI (@cf/meta/llama-3.1-8b-instruct)
+ * 4. OpenRouter Free (dynamically discovered active free models)
+ * 5. Cloudflare Workers AI (@cf/meta/llama-3.3-70b-instruct-fp8-fast -> @cf/meta/llama-3.2-3b-instruct)
  * 6. Smart Local Rule-Based Engine (ditangani caller bila semua provider gagal)
  */
 
@@ -60,6 +60,50 @@ async function fetchWithTimeout(url, options, timeoutMs = DEFAULT_TIMEOUT_MS) {
   } finally {
     clearTimeout(timer);
   }
+}
+
+function getPreferredModels(ids, provider) {
+  const isCompatible = (id) => {
+    const normalized = String(id || '').toLowerCase();
+    return /(?:llama|qwen|gemma)/.test(normalized) &&
+      !/(?:vision|embedding|embed|whisper|guard|moderation)/.test(normalized) &&
+      (provider !== 'OpenRouter' || normalized.endsWith(':free'));
+  };
+  const preferred = provider === 'Groq' ? ['llama-3.1-8b-instant'] : [];
+  return [
+    ...preferred.filter((id) => ids.includes(id)),
+    ...ids.filter(isCompatible),
+  ].filter((id, index, list) => list.indexOf(id) === index).slice(0, 3);
+}
+
+async function discoverModels({ provider, url, apiKey, headers = {}, timeoutMs }) {
+  const response = await fetchWithTimeout(
+    url,
+    {
+      headers: {
+        ...(apiKey ? { Authorization: 'Bearer ' + apiKey } : {}),
+        ...headers,
+      },
+    },
+    timeoutMs
+  );
+  const data = await response.json();
+  if (!response.ok) {
+    throw new Error(`${provider} model discovery HTTP ${response.status}: ${data?.error?.message || 'request failed'}`);
+  }
+  const models = Array.isArray(data?.data) ? data.data : [];
+  const ids = models.map((model) => model?.id).filter((id) => typeof id === 'string');
+  if (provider === 'OpenRouter') {
+    const textModels = models
+      .filter((model) => {
+        const modalities = model?.architecture?.input_modalities;
+        return !Array.isArray(modalities) || modalities.includes('text');
+      })
+      .map((model) => model.id)
+      .filter((id) => typeof id === 'string');
+    return getPreferredModels(textModels, provider);
+  }
+  return getPreferredModels(ids, provider);
 }
 
 async function tryOpenAiCompatible({
@@ -128,9 +172,9 @@ export async function routeAiRequest({
       : []),
   ];
 
-  // 1. Google Gemini (gemini-2.5-flash -> gemini-2.0-flash)
+  // 1. Google Gemini (gemini-3.5-flash-lite -> gemini-3.8-flash)
   if (env.GEMINI_API_KEY) {
-    const geminiModels = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+    const geminiModels = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];
     const geminiContents = [
       ...historyMessages
         .filter((m) => m && m.content && (m.role === 'user' || m.role === 'assistant'))
@@ -188,30 +232,45 @@ export async function routeAiRequest({
     errors.push('Gemini: GEMINI_API_KEY tidak tersedia di env');
   }
 
-  // 2. Groq API (llama-3.3-70b-versatile)
+  // 2. Groq API: discover active chat models instead of depending on retired IDs.
   if (env.GROQ_API_KEY) {
-    attempts += 1;
-    const model = 'llama-3.3-70b-versatile';
+    let models = ['llama-3.1-8b-instant'];
     try {
-      const text = await tryOpenAiCompatible({
-        providerName: 'Groq',
-        endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+      const discovered = await discoverModels({
+        provider: 'Groq',
+        url: 'https://api.groq.com/openai/v1/models',
         apiKey: env.GROQ_API_KEY,
-        model,
-        messages: chatMessages,
-        requireJson,
         timeoutMs,
       });
-      return {
-        ok: true,
-        text,
-        providerUsed: 'Groq',
-        modelUsed: model,
-        providerBadge: attempts === 1 ? 'Powered by Groq Llama-3.3' : 'Fallback: Groq Llama-3.3',
-        errors,
-      };
+      if (discovered.length) models = discovered;
+      else errors.push('Groq model discovery: tidak ditemukan model llama/qwen/gemma yang kompatibel');
     } catch (err) {
-      errors.push(`Groq: ${sanitizeProviderError(err, env)}`);
+      errors.push(`Groq model discovery: ${sanitizeProviderError(err, env)}`);
+    }
+
+    for (const model of models) {
+      attempts += 1;
+      try {
+        const text = await tryOpenAiCompatible({
+          providerName: 'Groq',
+          endpoint: 'https://api.groq.com/openai/v1/chat/completions',
+          apiKey: env.GROQ_API_KEY,
+          model,
+          messages: chatMessages,
+          requireJson,
+          timeoutMs,
+        });
+        return {
+          ok: true,
+          text,
+          providerUsed: 'Groq',
+          modelUsed: model,
+          providerBadge: attempts === 1 ? `Powered by Groq (${model})` : `Fallback: Groq (${model})`,
+          errors,
+        };
+      } catch (err) {
+        errors.push(`Groq/${model}: ${sanitizeProviderError(err, env)}`);
+      }
     }
   } else {
     errors.push('Groq: GROQ_API_KEY tidak tersedia di env');
@@ -246,9 +305,26 @@ export async function routeAiRequest({
     errors.push('Mistral: MISTRAL_API_KEY tidak tersedia di env');
   }
 
-  // 4. OpenRouter Free Models
+  // 4. OpenRouter free models: try its free router, then discover current :free IDs.
   if (env.OPENROUTER_API_KEY) {
-    const orModels = ['meta-llama/llama-3.3-70b-instruct:free', 'google/gemma-2-9b-it:free'];
+    let orModels = ['openrouter/free'];
+    try {
+      const discovered = await discoverModels({
+        provider: 'OpenRouter',
+        url: 'https://openrouter.ai/api/v1/models',
+        apiKey: env.OPENROUTER_API_KEY,
+        headers: {
+          'HTTP-Referer': 'https://logcity.web.id',
+          'X-Title': 'LogHorizon City AI',
+        },
+        timeoutMs,
+      });
+      if (discovered.length) orModels = [...orModels, ...discovered];
+      else errors.push('OpenRouter model discovery: tidak ditemukan model teks :free');
+    } catch (err) {
+      errors.push(`OpenRouter model discovery: ${sanitizeProviderError(err, env)}`);
+    }
+
     for (const model of orModels) {
       attempts += 1;
       try {
@@ -283,35 +359,37 @@ export async function routeAiRequest({
 
   // 5. Cloudflare Workers AI (Opsional)
   if (env.AI && typeof env.AI.run === 'function') {
-    attempts += 1;
-    const model = '@cf/meta/llama-3.1-8b-instruct';
+    const models = ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.2-3b-instruct'];
     if (chatMessages.length === 0 || !chatMessages.some((message) => message.role === 'user')) {
       errors.push('WorkersAI: messages harus berisi setidaknya satu pesan user');
     } else {
-      try {
-        const res = await withTimeout(
-          env.AI.run(model, {
-            messages: chatMessages,
-            max_tokens: requireJson ? 4096 : 512,
-            temperature: requireJson ? 0.2 : 0.5,
-          }),
-          timeoutMs,
-          'workers-ai'
-        );
-        const text = getWorkersAiText(res);
-        if (text) {
-          return {
-            ok: true,
-            text,
-            providerUsed: 'WorkersAI',
-            modelUsed: model,
-            providerBadge: attempts === 1 ? 'Powered by Workers AI' : 'Fallback: Workers AI',
-            errors,
-          };
+      for (const model of models) {
+        attempts += 1;
+        try {
+          const res = await withTimeout(
+            env.AI.run(model, {
+              messages: chatMessages,
+              max_tokens: requireJson ? 4096 : 512,
+              temperature: requireJson ? 0.2 : 0.5,
+            }),
+            timeoutMs,
+            'workers-ai'
+          );
+          const text = getWorkersAiText(res);
+          if (text) {
+            return {
+              ok: true,
+              text,
+              providerUsed: 'WorkersAI',
+              modelUsed: model,
+              providerBadge: attempts === 1 ? 'Powered by Workers AI' : `Fallback: Workers AI (${model})`,
+              errors,
+            };
+          }
+          errors.push(`WorkersAI/${model}: empty response`);
+        } catch (err) {
+          errors.push(`WorkersAI/${model}: ${sanitizeProviderError(err, env)}`);
         }
-        errors.push('WorkersAI: empty response');
-      } catch (err) {
-        errors.push(`WorkersAI: ${sanitizeProviderError(err, env)}`);
       }
     }
   } else {
