@@ -3,7 +3,7 @@
  * Auto-initializes tables one-by-one and seeds initial data from data/site-data.json if empty.
  */
 
-import defaultSiteData from '../data/site-data.json' with { type: 'json' };
+import defaultSiteData from '../data/site-data.json';
 
 export function getDefaultSiteData() {
   return JSON.parse(JSON.stringify(defaultSiteData || {}));
