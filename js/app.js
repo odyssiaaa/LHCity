@@ -86,6 +86,17 @@
       { initials: 'OD', division: 'Founder', role: 'Founder LogHorizon City', name: 'odyssia', discordId: '706661230835925042' },
     ],
     divisionHeads: [],
+    topSpenders: [
+      { id: 1, nama_ic: 'Kaito_Takahashi', discord_username: 'kaito.t', total_donasi: 1250000, badge_title: 'Sultan LogHorizon', periode: 'monthly', is_anonymous: false, sort_order: 0 },
+      { id: 2, nama_ic: 'Elena_Vance', discord_username: 'elenavance', total_donasi: 850000, badge_title: 'Royal Donatur', periode: 'monthly', is_anonymous: false, sort_order: 0 },
+      { id: 3, nama_ic: 'Marcus_Veloce', discord_username: 'marcus_v', total_donasi: 620000, badge_title: 'Noble Patron', periode: 'monthly', is_anonymous: false, sort_order: 0 },
+      { id: 4, nama_ic: 'Anonymous Sultan', discord_username: 'Disamarkan', total_donasi: 450000, badge_title: 'Elite Supporter', periode: 'monthly', is_anonymous: true, sort_order: 0 },
+      { id: 5, nama_ic: 'Sora_Mizuki', discord_username: 'soramzk', total_donasi: 300000, badge_title: 'City Patron', periode: 'monthly', is_anonymous: false, sort_order: 0 },
+      { id: 6, nama_ic: 'Kaito_Takahashi', discord_username: 'kaito.t', total_donasi: 3400000, badge_title: 'Grand Sultan LogHorizon', periode: 'all_time', is_anonymous: false, sort_order: 0 },
+      { id: 7, nama_ic: 'Elena_Vance', discord_username: 'elenavance', total_donasi: 2150000, badge_title: 'Royal Legend', periode: 'all_time', is_anonymous: false, sort_order: 0 },
+      { id: 8, nama_ic: 'Marcus_Veloce', discord_username: 'marcus_v', total_donasi: 1480000, badge_title: 'Imperial Donatur', periode: 'all_time', is_anonymous: false, sort_order: 0 },
+      { id: 9, nama_ic: 'Anonymous Sultan', discord_username: 'Disamarkan', total_donasi: 920000, badge_title: 'Elite Supporter', periode: 'all_time', is_anonymous: true, sort_order: 0 },
+    ],
   };
 
   const SPECS = {
@@ -105,6 +116,7 @@
   let discordAvatars = {};
   let userSession = null;
   let activeCategory = 'Semua';
+  let activeSpenderPeriod = 'monthly';
   let searchQuery = '';
   let selectedVehicle = null;
   let lastUpdatedAt = null;
@@ -512,6 +524,143 @@
         }).join('')}</div></div>
         ${extra.length ? `<div class="space-y-4"><h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-emerald-400 uppercase">ANGGOTA TIM</h3><div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">${extra.map((m) => `<div class="pro-card rounded-2xl p-5 flex items-center gap-3.5 text-left">${avHtml(m, 'w-12 h-12 shrink-0 !mx-0 !mb-0')}<div class="min-w-0"><div class="text-[10px] font-bold uppercase text-zinc-400">${escapeHtml(m.division)}</div><h4 class="font-bold text-sm text-white truncate">${escapeHtml(m.name)}</h4></div></div>`).join('')}</div></div>` : ''}`;
     }
+
+    safeRun(renderTopSpenders);
+  }
+
+  function renderTopSpenders() {
+    const podiumEl = $('top-spenders-podium');
+    const listWrapEl = $('top-spenders-list-wrap');
+    const listEl = $('top-spenders-list');
+    const emptyEl = $('top-spenders-empty');
+    const periodLabelEl = $('top-spenders-period-label');
+    if (!podiumEl || !listEl) return;
+
+    const targetPeriod = activeSpenderPeriod === 'all_time' ? 'all_time' : 'monthly';
+    if (periodLabelEl) {
+      periodLabelEl.textContent = targetPeriod === 'all_time' ? 'Periode: All-Time' : 'Periode: Bulan Ini';
+    }
+
+    const rawList = Array.isArray(siteData.topSpenders) ? siteData.topSpenders : [];
+    const filtered = rawList
+      .filter((s) => s && (s.periode === 'all_time' ? 'all_time' : 'monthly') === targetPeriod)
+      .sort((a, b) => {
+        const diff = (Number(b.total_donasi) || 0) - (Number(a.total_donasi) || 0);
+        if (diff !== 0) return diff;
+        const orderDiff = (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0);
+        if (orderDiff !== 0) return orderDiff;
+        return (Number(a.id) || 0) - (Number(b.id) || 0);
+      })
+      .slice(0, 10);
+
+    if (filtered.length === 0) {
+      podiumEl.innerHTML = '';
+      podiumEl.classList.add('hidden');
+      if (listWrapEl) listWrapEl.classList.add('hidden');
+      if (emptyEl) emptyEl.classList.remove('hidden');
+      return;
+    }
+
+    podiumEl.classList.remove('hidden');
+    if (emptyEl) emptyEl.classList.add('hidden');
+
+    const getInitials = (name, isAnon) => {
+      if (isAnon) return '👑';
+      const parts = String(name || 'WK').replace(/[^A-Za-z0-9_ ]/g, '').split(/[_\s]+/).filter(Boolean);
+      return parts.length >= 2
+        ? (parts[0][0] + parts[1][0]).toUpperCase()
+        : String(name || 'WK').slice(0, 2).toUpperCase();
+    };
+
+    const top3 = filtered.slice(0, 3);
+    // Desktop visual order: #2 (left), #1 (center elevated), #3 (right); mobile keeps #1 -> #2 -> #3
+    const podiumStyles = {
+      1: {
+        orderClass: 'order-1 md:order-2 md:-translate-y-4',
+        cardClass: 'border-amber-400/50 bg-gradient-to-b from-amber-500/20 via-[#161224] to-[#0d0d14] shadow-[0_0_40px_rgba(245,158,11,0.18)]',
+        crown: '👑',
+        rankLabel: 'RANK #1 • EMAS',
+        rankBadge: 'bg-amber-400/20 text-amber-300 border-amber-400/40',
+        avatarRing: 'border-amber-400 bg-amber-500/20 text-amber-200 w-20 h-20 text-2xl',
+        amountClass: 'text-amber-300',
+      },
+      2: {
+        orderClass: 'order-2 md:order-1',
+        cardClass: 'border-slate-300/35 bg-gradient-to-b from-slate-400/15 via-[#13131f] to-[#0d0d14]',
+        crown: '🥈',
+        rankLabel: 'RANK #2 • PERAK',
+        rankBadge: 'bg-slate-300/15 text-slate-200 border-slate-300/30',
+        avatarRing: 'border-slate-300/70 bg-slate-400/15 text-slate-100 w-16 h-16 text-xl',
+        amountClass: 'text-slate-200',
+      },
+      3: {
+        orderClass: 'order-3 md:order-3',
+        cardClass: 'border-orange-400/35 bg-gradient-to-b from-orange-500/15 via-[#14121d] to-[#0d0d14]',
+        crown: '🥉',
+        rankLabel: 'RANK #3 • PERUNGGU',
+        rankBadge: 'bg-orange-500/15 text-orange-300 border-orange-400/30',
+        avatarRing: 'border-orange-400/70 bg-orange-500/15 text-orange-200 w-16 h-16 text-xl',
+        amountClass: 'text-orange-300',
+      },
+    };
+
+    podiumEl.innerHTML = top3.map((sp, i) => {
+      const rank = i + 1;
+      const st = podiumStyles[rank];
+      const isAnon = Boolean(sp.is_anonymous);
+      const displayName = isAnon ? 'Anonymous Sultan' : (sp.nama_ic || 'Warga_Kota');
+      const discordTxt = isAnon ? 'Identitas Disamarkan' : (sp.discord_username ? `@${String(sp.discord_username).replace(/^@/, '')}` : 'Donatur Resmi');
+      const badgeTitle = sp.badge_title || 'Royal Donatur';
+      const initials = getInitials(displayName, isAnon);
+
+      return `
+        <div class="${st.orderClass} rounded-2xl border p-6 text-center flex flex-col items-center justify-between transition-transform duration-300 hover:-translate-y-1 ${st.cardClass}">
+          <div class="w-full">
+            <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold tracking-wider border ${st.rankBadge} mb-4">
+              <span>${st.crown}</span><span>${st.rankLabel}</span>
+            </div>
+            <div class="${st.avatarRing} mx-auto rounded-full border-2 flex items-center justify-center font-display font-extrabold mb-3.5 shadow-inner">
+              ${escapeHtml(initials)}
+            </div>
+            <h3 class="font-display font-extrabold text-lg sm:text-xl text-white truncate px-2">${escapeHtml(displayName)}</h3>
+            <p class="text-xs text-zinc-400 mt-0.5 truncate">${escapeHtml(discordTxt)}</p>
+            <div class="mt-3 inline-block px-3 py-1 rounded-full text-[11px] font-bold bg-purple-500/15 text-purple-200 border border-purple-400/30">
+              ✦ ${escapeHtml(badgeTitle)}
+            </div>
+          </div>
+          <div class="mt-5 pt-4 border-t border-white/10 w-full">
+            <div class="text-[10px] uppercase tracking-widest text-zinc-400">Total Donasi</div>
+            <div class="font-display text-xl sm:text-2xl font-extrabold ${st.amountClass} mt-0.5">${formatRp(sp.total_donasi)}</div>
+          </div>
+        </div>`;
+    }).join('');
+
+    const rest = filtered.slice(3, 10);
+    if (listWrapEl) listWrapEl.classList.toggle('hidden', rest.length === 0);
+    listEl.innerHTML = rest.map((sp, i) => {
+      const rank = i + 4;
+      const isAnon = Boolean(sp.is_anonymous);
+      const displayName = isAnon ? 'Anonymous Sultan' : (sp.nama_ic || 'Warga_Kota');
+      const discordTxt = isAnon ? 'Identitas Disamarkan' : (sp.discord_username ? `@${String(sp.discord_username).replace(/^@/, '')}` : 'Donatur');
+      const badgeTitle = sp.badge_title || 'Royal Donatur';
+      const initials = getInitials(displayName, isAnon);
+
+      return `
+        <div class="px-5 py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 hover:bg-white/[0.02] transition-colors">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <span class="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-200 font-display font-bold text-xs flex items-center justify-center shrink-0">#${rank}</span>
+            <div class="w-9 h-9 rounded-full bg-white/5 border border-white/15 text-zinc-200 font-bold text-xs flex items-center justify-center shrink-0">${escapeHtml(initials)}</div>
+            <div class="min-w-0">
+              <div class="font-bold text-sm text-white truncate">${escapeHtml(displayName)}</div>
+              <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(discordTxt)}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-3 sm:gap-4 ml-auto">
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/25 whitespace-nowrap">${escapeHtml(badgeTitle)}</span>
+            <span class="font-display font-bold text-sm sm:text-base text-white whitespace-nowrap">${formatRp(sp.total_donasi)}</span>
+          </div>
+        </div>`;
+    }).join('');
   }
 
   // =========================================================================
@@ -530,6 +679,24 @@
       document.querySelectorAll('.filter-btn').forEach((x) => { x.classList.remove('active'); x.classList.add('text-zinc-300'); });
       b.classList.add('active'); b.classList.remove('text-zinc-300');
       renderVehicles();
+    }));
+
+    document.querySelectorAll('.spender-period-btn').forEach((b) => b.addEventListener('click', () => {
+      activeSpenderPeriod = b.getAttribute('data-spender-period') === 'all_time' ? 'all_time' : 'monthly';
+      document.querySelectorAll('.spender-period-btn').forEach((x) => {
+        const isActive = x === b;
+        x.classList.toggle('active', isActive);
+        x.classList.toggle('text-white', isActive);
+        x.classList.toggle('font-bold', isActive);
+        x.classList.toggle('bg-gradient-to-r', isActive);
+        x.classList.toggle('from-amber-500/80', isActive);
+        x.classList.toggle('to-purple-600/80', isActive);
+        x.classList.toggle('border', isActive);
+        x.classList.toggle('border-amber-400/30', isActive);
+        x.classList.toggle('text-zinc-300', !isActive);
+        x.classList.toggle('font-semibold', !isActive);
+      });
+      renderTopSpenders();
     }));
 
     $('catalog-search')?.addEventListener('input', (e) => { searchQuery = e.target.value || ''; renderVehicles(); });
@@ -598,6 +765,7 @@
       faq: Array.isArray(src.faq) && src.faq.length > 0 ? src.faq : EMBEDDED_DATA.faq,
       staff: Array.isArray(src.staff) && src.staff.length > 0 ? src.staff : EMBEDDED_DATA.staff,
       joinSteps: Array.isArray(src.joinSteps) && src.joinSteps.length > 0 ? src.joinSteps : EMBEDDED_DATA.joinSteps,
+      topSpenders: Array.isArray(src.topSpenders) ? src.topSpenders : EMBEDDED_DATA.topSpenders,
     };
   }
 

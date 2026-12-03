@@ -417,6 +417,65 @@ function applyPatchOperations(baseData, operations) {
         break;
       }
 
+      case 'upsert_top_spender':
+      case 'add_top_spender_donation':
+      case 'set_top_spender_rank': {
+        if (!Array.isArray(next.topSpenders)) next.topSpenders = [];
+        const namaIc = String(op.nama_ic || op.name || 'Warga_Kota').trim();
+        const periode = op.periode === 'all_time' ? 'all_time' : 'monthly';
+        const amount = Number(op.amount ?? op.total_donasi ?? 0) || 0;
+        const periodItems = next.topSpenders.filter((s) => (s.periode === 'all_time' ? 'all_time' : 'monthly') === periode);
+        const topAmount = periodItems.reduce((m, s) => Math.max(m, Number(s.total_donasi) || 0), 0);
+        const existingIdx = next.topSpenders.findIndex(
+          (s) =>
+            String(s.nama_ic || '').toLowerCase() === namaIc.toLowerCase() &&
+            (s.periode === 'all_time' ? 'all_time' : 'monthly') === periode
+        );
+
+        if (existingIdx !== -1) {
+          const cur = next.topSpenders[existingIdx];
+          let nextTotal = Number(cur.total_donasi) || 0;
+          if (op.action === 'add_top_spender_donation') {
+            nextTotal += amount;
+          } else if (op.action === 'set_top_spender_rank') {
+            nextTotal = amount > 0 ? amount : Math.max(nextTotal, topAmount + 10000);
+          } else if (op.total_donasi !== undefined || op.amount !== undefined) {
+            nextTotal = Math.max(0, amount);
+          }
+
+          next.topSpenders[existingIdx] = {
+            ...cur,
+            total_donasi: nextTotal,
+            ...(op.badge_title ? { badge_title: String(op.badge_title) } : {}),
+            ...(op.discord_username !== undefined ? { discord_username: String(op.discord_username) } : {}),
+            ...(typeof op.is_anonymous === 'boolean' ? { is_anonymous: op.is_anonymous } : {}),
+          };
+        } else {
+          const initialTotal =
+            op.action === 'set_top_spender_rank' && amount <= 0 ? topAmount + 10000 : Math.max(0, amount);
+          next.topSpenders.push({
+            nama_ic: namaIc,
+            discord_username: String(op.discord_username || ''),
+            total_donasi: initialTotal,
+            badge_title: String(op.badge_title || 'Royal Donatur'),
+            periode,
+            is_anonymous: Boolean(op.is_anonymous),
+            sort_order: 0,
+          });
+        }
+        break;
+      }
+
+      case 'remove_top_spender': {
+        if (Array.isArray(next.topSpenders)) {
+          const namaIc = String(op.nama_ic || op.name || '').toLowerCase().trim();
+          next.topSpenders = next.topSpenders.filter(
+            (s) => !(namaIc && String(s.nama_ic || '').toLowerCase() === namaIc && (!op.periode || s.periode === op.periode))
+          );
+        }
+        break;
+      }
+
       default:
         break;
     }
@@ -428,6 +487,62 @@ function applyPatchOperations(baseData, operations) {
 function tryLocalAdminCommand(message, siteData) {
   const q = String(message || '').trim();
   const lower = q.toLowerCase();
+
+  // -1. Manajemen Top Spender / Hall of Fame Donatur
+  if (/(top\s*spender|hall\s*of\s*fame|donatur|donasi)/.test(lower)) {
+    const icMatch =
+      q.match(/(?:karakter|nama(?:\s+ic)?|untuk|set|hapus)\s+([A-Za-z0-9]+_[A-Za-z0-9_]+)/i) ||
+      q.match(/\b([A-Z][A-Za-z0-9]+_[A-Z][A-Za-z0-9_]+)\b/);
+    const namaIc = icMatch ? icMatch[1].trim() : null;
+    const periode = /(all[\s_-]?time|sepanjang\s*masa|selamanya)/i.test(lower) ? 'all_time' : 'monthly';
+    const badgeMatch = q.match(/(?:badge|gelar|title)(?:\s+nya)?\s+["']?([^"'\n,]+?)["']?(?:\s+(?:di|pada|untuk|periode|$)|$)/i);
+    const badgeTitle = badgeMatch ? badgeMatch[1].trim() : undefined;
+    const isAnon = /(anonim|anonymous|samarkan|sembunyikan)/i.test(lower) ? true : undefined;
+
+    if (namaIc && /(hapus|delete|remove|keluarkan)/i.test(lower)) {
+      return {
+        reply: `${namaIc} dihapus dari daftar Top Spender (${periode === 'all_time' ? 'All-Time' : 'Bulan Ini'}).`,
+        operations: [{ action: 'remove_top_spender', nama_ic: namaIc, periode }],
+      };
+    }
+
+    if (namaIc && /(nomor\s*1|peringkat\s*1|rank\s*1|#1|teratas|juara\s*1)/i.test(lower)) {
+      return {
+        reply: `${namaIc} ditetapkan sebagai Top Spender #1 (${periode === 'all_time' ? 'All-Time' : 'Bulan Ini'})${badgeTitle ? ` dengan badge "${badgeTitle}"` : ''}.`,
+        operations: [
+          {
+            action: 'set_top_spender_rank',
+            nama_ic: namaIc,
+            periode,
+            ...(badgeTitle ? { badge_title: badgeTitle } : {}),
+            ...(isAnon !== undefined ? { is_anonymous: isAnon } : {}),
+          },
+        ],
+      };
+    }
+
+    const amountMatch = lower.match(/(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta))?)/i);
+    const parsedAmount = amountMatch ? parseRupiahAmount(amountMatch[1]) : null;
+    if (namaIc && parsedAmount !== null && parsedAmount >= 0) {
+      const isAdd = /(tambah|tambahkan|add|\+)/i.test(lower);
+      return {
+        reply: isAdd
+          ? `Donasi sebesar Rp ${parsedAmount.toLocaleString('id-ID')} ditambahkan untuk ${namaIc} di Top Spender (${periode === 'all_time' ? 'All-Time' : 'Bulan Ini'}).`
+          : `Total donasi ${namaIc} di Top Spender (${periode === 'all_time' ? 'All-Time' : 'Bulan Ini'}) diatur menjadi Rp ${parsedAmount.toLocaleString('id-ID')}.`,
+        operations: [
+          {
+            action: isAdd ? 'add_top_spender_donation' : 'upsert_top_spender',
+            nama_ic: namaIc,
+            amount: parsedAmount,
+            total_donasi: parsedAmount,
+            periode,
+            ...(badgeTitle ? { badge_title: badgeTitle } : {}),
+            ...(isAnon !== undefined ? { is_anonymous: isAnon } : {}),
+          },
+        ],
+      };
+    }
+  }
 
   // 0. Manajemen Staff & Role Discord (cth: "1495455576325492826 jadiin admin juga dan untuk role nya dia itu staff tapi bukan head")
   const discordIdMatch = q.match(/\b(\d{17,20})\b/);
@@ -802,6 +917,25 @@ function computeDetailedChanges(oldData, newData) {
     }
   });
 
+  const oldSpenders = Array.isArray(oldData.topSpenders) ? oldData.topSpenders : [];
+  const newSpenders = Array.isArray(newData.topSpenders) ? newData.topSpenders : [];
+  newSpenders.forEach((ns) => {
+    const os = oldSpenders.find(
+      (s) =>
+        String(s.nama_ic || '').toLowerCase() === String(ns.nama_ic || '').toLowerCase() &&
+        (s.periode || 'monthly') === (ns.periode || 'monthly')
+    );
+    if (!os) {
+      changes.push(`+ Tambah Top Spender (${ns.periode || 'monthly'}): ${ns.nama_ic} (${fmtRp(ns.total_donasi)}, Badge: ${ns.badge_title || 'Royal Donatur'})`);
+    } else if (
+      Number(os.total_donasi) !== Number(ns.total_donasi) ||
+      (os.badge_title || '') !== (ns.badge_title || '') ||
+      Boolean(os.is_anonymous) !== Boolean(ns.is_anonymous)
+    ) {
+      changes.push(`Update Top Spender ${ns.nama_ic} (${ns.periode || 'monthly'}): ${fmtRp(os.total_donasi)} → ${fmtRp(ns.total_donasi)} | Badge: ${ns.badge_title || '-'}`);
+    }
+  });
+
   return changes;
 }
 
@@ -838,6 +972,7 @@ export async function onRequestPost({ request, env }) {
       announcement: siteData.announcement || {},
       staff: (siteData.staff || []).map((s) => `${s.name} (${s.division} - ${s.role}, ID:${s.discordId || '-'})`),
       discordUsers: (siteData.discordUsers || []).map((u) => `${u.username} (ID:${u.id}, role:${u.role})`),
+      topSpenders: (siteData.topSpenders || []).map((s) => `${s.nama_ic} (${s.periode}, Rp${s.total_donasi}, badge:${s.badge_title})`),
     };
 
     const adminSystemPrompt = `Kamu adalah "LogHorizon AI CMS Copilot".
@@ -856,7 +991,11 @@ Balas HANYA dengan JSON valid murni (tanpa markdown) format:
     { "action": "delete_rule", "group": "cityRules", "title": "Judul" },
     { "action": "set_discord_role", "id": "1495455576325492826", "role": "admin", "username": "NamaUser" },
     { "action": "upsert_staff", "discordId": "1495455576325492826", "name": "NamaStaff", "division": "Staff & Helper", "role": "Staff" },
-    { "action": "remove_staff", "discordId": "1495455576325492826", "name": "NamaStaff" }
+    { "action": "remove_staff", "discordId": "1495455576325492826", "name": "NamaStaff" },
+    { "action": "add_top_spender_donation", "nama_ic": "Budi_Santoso", "amount": 500000, "periode": "monthly", "badge_title": "Royal Donatur" },
+    { "action": "upsert_top_spender", "nama_ic": "Budi_Santoso", "discord_username": "budi", "total_donasi": 1500000, "badge_title": "Sultan Kota", "periode": "monthly", "is_anonymous": false },
+    { "action": "set_top_spender_rank", "nama_ic": "Budi_Santoso", "periode": "monthly", "badge_title": "Sultan Kota" },
+    { "action": "remove_top_spender", "nama_ic": "Budi_Santoso", "periode": "monthly" }
   ]
 }
 Catatan khusus:

@@ -90,6 +90,18 @@ export async function onRequestGet({ request, env }) {
 
   if (!isAdmin) {
     delete responsePayload.discordUsers;
+    if (Array.isArray(responsePayload.topSpenders)) {
+      responsePayload.topSpenders = responsePayload.topSpenders.map((s) =>
+        s && s.is_anonymous
+          ? {
+              ...s,
+              nama_ic: 'Anonymous Sultan',
+              discord_username: 'Disamarkan',
+              avatar: '',
+            }
+          : s
+      );
+    }
   }
 
   return noStoreJson(responsePayload, 200);

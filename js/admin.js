@@ -372,6 +372,7 @@
     renderGalleryEditor();
     renderFactionsEditor();
     renderDiscordUsersEditor();
+    renderTopSpendersEditor();
   }
 
   // Mark dirty on static server/announcement/downloads/badside inputs
@@ -1077,6 +1078,234 @@
   }
 
   // =========================================================================
+  // TAB 7: TOP SPENDER / HALL OF FAME DONATUR EDITOR
+  // =========================================================================
+  let adminSpenderFilter = 'monthly';
+
+  function getSortedSpendersWithRank(period) {
+    const list = Array.isArray(cmsData?.topSpenders) ? cmsData.topSpenders : [];
+    const byPeriod = (p) =>
+      list
+        .filter((s) => s && (s.periode === 'all_time' ? 'all_time' : 'monthly') === p)
+        .sort((a, b) => {
+          const diff = (Number(b.total_donasi) || 0) - (Number(a.total_donasi) || 0);
+          if (diff !== 0) return diff;
+          const orderDiff = (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0);
+          if (orderDiff !== 0) return orderDiff;
+          return (Number(a.id) || 0) - (Number(b.id) || 0);
+        })
+        .map((item, idx) => ({ ...item, rank: idx + 1 }));
+
+    if (period === 'monthly') return byPeriod('monthly');
+    if (period === 'all_time') return byPeriod('all_time');
+    return [...byPeriod('monthly'), ...byPeriod('all_time')];
+  }
+
+  function resetSpenderForm() {
+    const editId = document.getElementById('spender-edit-id');
+    const formTitle = document.getElementById('spender-form-title');
+    const submitBtn = document.getElementById('spender-submit-btn');
+    const cancelBtn = document.getElementById('spender-cancel-edit-btn');
+    if (editId) editId.value = '';
+    if (formTitle) formTitle.textContent = 'Tambah / Perbarui Donatur';
+    if (submitBtn) submitBtn.textContent = '+ Simpan ke Top Spender';
+    if (cancelBtn) cancelBtn.classList.add('hidden');
+    const f = document.getElementById('top-spender-form');
+    if (f) f.reset();
+    const badgeEl = document.getElementById('spender-badge');
+    if (badgeEl) badgeEl.value = 'Royal Donatur';
+  }
+
+  function renderTopSpendersEditor() {
+    const listEl = document.getElementById('admin-top-spenders-list');
+    const countEl = document.getElementById('admin-spenders-count');
+    if (!listEl) return;
+
+    const items = getSortedSpendersWithRank(adminSpenderFilter);
+    if (countEl) countEl.textContent = `${items.length} Donatur`;
+
+    if (items.length === 0) {
+      listEl.innerHTML = '<div class="p-6 rounded-xl bg-black/30 border border-white/10 text-center text-xs sm:text-sm text-gray-400">Belum ada data Top Spender untuk filter ini.</div>';
+      return;
+    }
+
+    const rankColors = {
+      1: 'bg-amber-500/20 text-amber-300 border-amber-400/40',
+      2: 'bg-slate-400/20 text-slate-200 border-slate-300/40',
+      3: 'bg-orange-500/20 text-orange-300 border-orange-400/40',
+    };
+
+    listEl.innerHTML = items.map((sp) => {
+      const rClass = rankColors[sp.rank] || 'bg-purple-500/15 text-purple-200 border-purple-500/30';
+      const periodBadge = sp.periode === 'all_time'
+        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">All-Time</span>'
+        : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">Bulan Ini</span>';
+      const anonBadge = sp.is_anonymous
+        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-500/20 text-zinc-300 border border-zinc-400/30">Anonymous</span>'
+        : '';
+
+      return `
+        <div class="p-4 rounded-xl bg-black/35 border border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <span class="w-9 h-9 rounded-xl border ${rClass} font-display font-extrabold text-xs flex items-center justify-center shrink-0">#${sp.rank}</span>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold text-sm text-white truncate">${sp.nama_ic || '-'}</span>
+                ${periodBadge}
+                ${anonBadge}
+              </div>
+              <div class="text-xs text-gray-400 mt-0.5 flex flex-wrap items-center gap-2">
+                <span>${sp.discord_username ? '@' + String(sp.discord_username).replace(/^@/, '') : 'Tanpa Discord'}</span>
+                <span>•</span>
+                <span class="text-purple-300 font-semibold">${sp.badge_title || 'Royal Donatur'}</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2 md:ml-auto">
+            <span class="font-display font-extrabold text-sm sm:text-base text-amber-300 mr-2">Rp ${Number(sp.total_donasi || 0).toLocaleString('id-ID')}</span>
+            <button type="button" class="spender-move-up px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-gray-200 cursor-pointer" data-id="${sp.id ?? ''}" title="Naikkan prioritas">↑</button>
+            <button type="button" class="spender-move-down px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-gray-200 cursor-pointer" data-id="${sp.id ?? ''}" title="Turunkan prioritas">↓</button>
+            <button type="button" class="spender-edit-btn px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/30 text-xs font-bold text-indigo-200 cursor-pointer" data-id="${sp.id ?? ''}">Edit</button>
+            <button type="button" class="spender-delete-btn px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/30 text-xs font-bold text-rose-200 cursor-pointer" data-id="${sp.id ?? ''}">Hapus</button>
+          </div>
+        </div>`;
+    }).join('');
+
+    listEl.querySelectorAll('.spender-edit-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.getAttribute('data-id'));
+        const item = (cmsData.topSpenders || []).find((x) => Number(x.id) === id);
+        if (!item) return;
+        document.getElementById('spender-edit-id').value = String(item.id);
+        document.getElementById('spender-nama-ic').value = item.nama_ic || '';
+        document.getElementById('spender-discord').value = item.discord_username || '';
+        document.getElementById('spender-total').value = Number(item.total_donasi || 0);
+        document.getElementById('spender-badge').value = item.badge_title || 'Royal Donatur';
+        document.getElementById('spender-periode').value = item.periode === 'all_time' ? 'all_time' : 'monthly';
+        document.getElementById('spender-anonymous').checked = Boolean(item.is_anonymous);
+        document.getElementById('spender-form-title').textContent = `Edit Donatur: ${item.nama_ic}`;
+        document.getElementById('spender-submit-btn').textContent = 'Simpan Perubahan';
+        document.getElementById('spender-cancel-edit-btn').classList.remove('hidden');
+        document.getElementById('top-spender-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    });
+
+    listEl.querySelectorAll('.spender-delete-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-id'));
+        if (!Number.isFinite(id) || id <= 0) return;
+        const session = getSession();
+        if (!session?.token) return;
+        try {
+          const res = await fetch(`/api/top-spenders?id=${id}`, {
+            method: 'DELETE',
+            headers: { Authorization: `Bearer ${session.token}` },
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.message || 'Gagal menghapus Top Spender.');
+          cmsData.topSpenders = [...(data.monthly || []), ...(data.all_time || [])];
+          renderTopSpendersEditor();
+          if (cmsSyncChannel) cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
+          showToast('Donatur dihapus dari Top Spender.');
+        } catch (err) {
+          showToast(err.message || 'Gagal menghapus donatur.', 'error');
+        }
+      });
+    });
+
+    const handleMove = async (id, delta) => {
+      const session = getSession();
+      if (!session?.token) return;
+      const item = (cmsData.topSpenders || []).find((x) => Number(x.id) === id);
+      if (!item) return;
+      const nextOrder = Number(item.sort_order || 0) + delta;
+      try {
+        const res = await fetch('/api/top-spenders', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` },
+          body: JSON.stringify({ id, sort_order: nextOrder }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Gagal mengurutkan.');
+        cmsData.topSpenders = [...(data.monthly || []), ...(data.all_time || [])];
+        renderTopSpendersEditor();
+        if (cmsSyncChannel) cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
+      } catch (err) {
+        showToast(err.message || 'Gagal mengubah urutan.', 'error');
+      }
+    };
+
+    listEl.querySelectorAll('.spender-move-up').forEach((btn) =>
+      btn.addEventListener('click', () => handleMove(Number(btn.getAttribute('data-id')), -1))
+    );
+    listEl.querySelectorAll('.spender-move-down').forEach((btn) =>
+      btn.addEventListener('click', () => handleMove(Number(btn.getAttribute('data-id')), 1))
+    );
+  }
+
+  document.querySelectorAll('.admin-spender-filter').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      adminSpenderFilter = btn.getAttribute('data-period') || 'monthly';
+      document.querySelectorAll('.admin-spender-filter').forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle('bg-amber-500/20', active);
+        b.classList.toggle('text-amber-200', active);
+        b.classList.toggle('border', active);
+        b.classList.toggle('border-amber-400/30', active);
+        b.classList.toggle('font-bold', active);
+        b.classList.toggle('text-gray-300', !active);
+        b.classList.toggle('font-semibold', !active);
+      });
+      renderTopSpendersEditor();
+    });
+  });
+
+  document.getElementById('spender-cancel-edit-btn')?.addEventListener('click', resetSpenderForm);
+
+  document.getElementById('top-spender-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const session = getSession();
+    if (!session?.token) {
+      clearSession();
+      enterDashboard();
+      return;
+    }
+
+    const editIdVal = document.getElementById('spender-edit-id')?.value.trim();
+    const payload = {
+      ...(editIdVal ? { id: Number(editIdVal) } : {}),
+      nama_ic: document.getElementById('spender-nama-ic')?.value.trim(),
+      discord_username: document.getElementById('spender-discord')?.value.trim(),
+      total_donasi: Number(document.getElementById('spender-total')?.value || 0),
+      badge_title: document.getElementById('spender-badge')?.value.trim() || 'Royal Donatur',
+      periode: document.getElementById('spender-periode')?.value === 'all_time' ? 'all_time' : 'monthly',
+      is_anonymous: Boolean(document.getElementById('spender-anonymous')?.checked),
+    };
+
+    try {
+      const res = await fetch('/api/top-spenders', {
+        method: editIdVal ? 'PUT' : 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.token}`,
+        },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.message || 'Gagal menyimpan Top Spender.');
+
+      cmsData.topSpenders = [...(data.monthly || []), ...(data.all_time || [])];
+      resetSpenderForm();
+      renderTopSpendersEditor();
+      if (cmsSyncChannel) cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
+      showToast(editIdVal ? 'Data Top Spender diperbarui!' : 'Donatur baru ditambahkan ke Hall of Fame!');
+    } catch (err) {
+      showToast(err.message || 'Gagal menyimpan Top Spender.', 'error');
+    }
+  });
+
+  // =========================================================================
   // SAVE & PUBLISH TO GITHUB / CLOUDFLARE PAGES
   // =========================================================================
   const publishBtn = document.getElementById('publish-btn');
@@ -1372,6 +1601,22 @@
       else if (ou.role !== nu.role) diffs.push(`Role Discord ${nu.username} (${nu.id}): ${ou.role} → ${nu.role}`);
     });
 
+    const oldSpenders = Array.isArray(oldData.topSpenders) ? oldData.topSpenders : [];
+    const newSpenders = Array.isArray(newData.topSpenders) ? newData.topSpenders : [];
+    newSpenders.forEach((ns) => {
+      const os = oldSpenders.find((s) => String(s.nama_ic || '').toLowerCase() === String(ns.nama_ic || '').toLowerCase() && (s.periode || 'monthly') === (ns.periode || 'monthly'));
+      if (!os) {
+        diffs.push(`+ Tambah Top Spender (${ns.periode || 'monthly'}): ${ns.nama_ic} (Rp ${Number(ns.total_donasi || 0).toLocaleString('id-ID')}, Badge: ${ns.badge_title || 'Royal Donatur'})`);
+      } else if (Number(os.total_donasi) !== Number(ns.total_donasi) || (os.badge_title || '') !== (ns.badge_title || '') || Boolean(os.is_anonymous) !== Boolean(ns.is_anonymous)) {
+        diffs.push(`Update Top Spender ${ns.nama_ic} (${ns.periode || 'monthly'}): Rp ${Number(os.total_donasi || 0).toLocaleString('id-ID')} → Rp ${Number(ns.total_donasi || 0).toLocaleString('id-ID')} | Badge: ${ns.badge_title || '-'}`);
+      }
+    });
+    oldSpenders.forEach((os) => {
+      if (!newSpenders.some((ns) => String(ns.nama_ic || '').toLowerCase() === String(os.nama_ic || '').toLowerCase() && (ns.periode || 'monthly') === (os.periode || 'monthly'))) {
+        diffs.push(`- Hapus Top Spender: ${os.nama_ic} (${os.periode || 'monthly'})`);
+      }
+    });
+
     return diffs;
   }
 
@@ -1439,6 +1684,43 @@
         const did = String(op.discordId || '').trim();
         const sname = String(op.name || '').toLowerCase().trim();
         next.staff = next.staff.filter((s) => !((did && String(s.discordId || '') === did) || (sname && String(s.name || '').toLowerCase().includes(sname))));
+      } else if (op.action === 'upsert_top_spender' || op.action === 'add_top_spender_donation' || op.action === 'set_top_spender_rank') {
+        if (!Array.isArray(next.topSpenders)) next.topSpenders = [];
+        const namaIc = String(op.nama_ic || op.name || 'Warga_Kota').trim();
+        const periode = op.periode === 'all_time' ? 'all_time' : 'monthly';
+        const idx = next.topSpenders.findIndex((s) => String(s.nama_ic || '').toLowerCase() === namaIc.toLowerCase() && (s.periode === 'all_time' ? 'all_time' : 'monthly') === periode);
+        const amount = Number(op.amount ?? op.total_donasi ?? 0) || 0;
+        const periodList = next.topSpenders.filter((s) => (s.periode === 'all_time' ? 'all_time' : 'monthly') === periode);
+        const topAmount = periodList.reduce((m, s) => Math.max(m, Number(s.total_donasi) || 0), 0);
+        if (idx !== -1) {
+          const cur = next.topSpenders[idx];
+          const nextTotal = op.action === 'add_top_spender_donation'
+            ? (Number(cur.total_donasi) || 0) + amount
+            : op.action === 'set_top_spender_rank' && !op.total_donasi && !op.amount
+              ? Math.max(Number(cur.total_donasi) || 0, topAmount + 10000)
+              : (Number(op.total_donasi ?? op.amount) || Number(cur.total_donasi) || 0);
+          next.topSpenders[idx] = {
+            ...cur,
+            total_donasi: nextTotal,
+            ...(op.badge_title ? { badge_title: String(op.badge_title) } : {}),
+            ...(op.discord_username !== undefined ? { discord_username: String(op.discord_username) } : {}),
+            ...(typeof op.is_anonymous === 'boolean' ? { is_anonymous: op.is_anonymous } : {}),
+          };
+        } else {
+          const initTotal = op.action === 'set_top_spender_rank' && !amount ? topAmount + 10000 : amount;
+          next.topSpenders.push({
+            nama_ic: namaIc,
+            discord_username: String(op.discord_username || ''),
+            total_donasi: Math.max(0, initTotal),
+            badge_title: String(op.badge_title || 'Royal Donatur'),
+            periode,
+            is_anonymous: Boolean(op.is_anonymous),
+            sort_order: 0,
+          });
+        }
+      } else if (op.action === 'remove_top_spender' && Array.isArray(next.topSpenders)) {
+        const namaIc = String(op.nama_ic || op.name || '').toLowerCase().trim();
+        next.topSpenders = next.topSpenders.filter((s) => !(namaIc && String(s.nama_ic || '').toLowerCase() === namaIc && (!op.periode || s.periode === op.periode)));
       }
     }
     return next;

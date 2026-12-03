@@ -21,6 +21,131 @@ export async function ensureTables(db) {
       "CREATE TABLE IF NOT EXISTS discord_users (id TEXT PRIMARY KEY, username TEXT NOT NULL, avatar TEXT, role TEXT DEFAULT 'member', last_login TEXT DEFAULT (datetime('now')))"
     )
     .run();
+
+  await db
+    .prepare(
+      "CREATE TABLE IF NOT EXISTS top_spenders (id INTEGER PRIMARY KEY AUTOINCREMENT, nama_ic TEXT NOT NULL, discord_username TEXT DEFAULT '', total_donasi INTEGER NOT NULL DEFAULT 0, badge_title TEXT DEFAULT 'Royal Donatur', periode TEXT NOT NULL DEFAULT 'monthly', is_anonymous INTEGER NOT NULL DEFAULT 0, avatar TEXT DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"
+    )
+    .run();
+}
+
+export function normalizeTopSpender(item = {}) {
+  const periode = item.periode === 'all_time' ? 'all_time' : 'monthly';
+  const total = Math.max(0, Math.round(Number(item.total_donasi ?? item.totalDonasi ?? 0) || 0));
+  return {
+    ...(item.id !== undefined && item.id !== null && Number.isFinite(Number(item.id)) ? { id: Number(item.id) } : {}),
+    nama_ic: String(item.nama_ic ?? item.namaIc ?? 'Warga_Kota').trim() || 'Warga_Kota',
+    discord_username: String(item.discord_username ?? item.discordUsername ?? '').trim(),
+    total_donasi: total,
+    badge_title: String(item.badge_title ?? item.badgeTitle ?? 'Royal Donatur').trim() || 'Royal Donatur',
+    periode,
+    is_anonymous: Boolean(item.is_anonymous ?? item.isAnonymous),
+    avatar: String(item.avatar || '').trim(),
+    sort_order: Number.isFinite(Number(item.sort_order ?? item.sortOrder)) ? Number(item.sort_order ?? item.sortOrder) : 0,
+  };
+}
+
+export async function ensureTopSpendersSeeded(db) {
+  await ensureTables(db);
+  const flag = await db
+    .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
+    .bind('top_spenders_seeded')
+    .first();
+  if (flag && flag.value === '1') return;
+
+  const countRow = await db.prepare('SELECT COUNT(*) AS cnt FROM top_spenders').first();
+  const count = Number(countRow?.cnt || 0);
+  if (count === 0) {
+    const seedData = getDefaultSiteData();
+    const initialSpenders = Array.isArray(seedData?.topSpenders) ? seedData.topSpenders : [];
+    const nowIso = new Date().toISOString();
+    for (const raw of initialSpenders) {
+      const s = normalizeTopSpender(raw);
+      await db
+        .prepare(
+          `INSERT INTO top_spenders (nama_ic, discord_username, total_donasi, badge_title, periode, is_anonymous, avatar, sort_order, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .bind(
+          s.nama_ic,
+          s.discord_username,
+          s.total_donasi,
+          s.badge_title,
+          s.periode,
+          s.is_anonymous ? 1 : 0,
+          s.avatar,
+          s.sort_order,
+          nowIso,
+          nowIso
+        )
+        .run();
+    }
+  }
+
+  await db
+    .prepare("INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, '1', ?)")
+    .bind('top_spenders_seeded', new Date().toISOString())
+    .run();
+}
+
+export async function getTopSpendersFromDb(db, periode = null) {
+  await ensureTopSpendersSeeded(db);
+  const query =
+    periode === 'monthly' || periode === 'all_time'
+      ? db
+          .prepare(
+            `SELECT id, nama_ic, discord_username, total_donasi, badge_title, periode, is_anonymous, avatar, sort_order, created_at, updated_at
+             FROM top_spenders
+             WHERE periode = ?
+             ORDER BY total_donasi DESC, sort_order ASC, id ASC`
+          )
+          .bind(periode)
+      : db.prepare(
+          `SELECT id, nama_ic, discord_username, total_donasi, badge_title, periode, is_anonymous, avatar, sort_order, created_at, updated_at
+           FROM top_spenders
+           ORDER BY total_donasi DESC, sort_order ASC, id ASC`
+        );
+
+  const { results } = await query.all();
+  return (Array.isArray(results) ? results : []).map((row) => ({
+    ...normalizeTopSpender(row),
+    created_at: row.created_at || '',
+    updated_at: row.updated_at || '',
+  }));
+}
+
+export async function saveTopSpendersToDb(db, spenders = []) {
+  await ensureTables(db);
+  const nowIso = new Date().toISOString();
+  await db.prepare('DELETE FROM top_spenders').run();
+
+  for (const raw of Array.isArray(spenders) ? spenders : []) {
+    if (!raw || typeof raw !== 'object') continue;
+    const s = normalizeTopSpender(raw);
+    await db
+      .prepare(
+        `INSERT INTO top_spenders (nama_ic, discord_username, total_donasi, badge_title, periode, is_anonymous, avatar, sort_order, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        s.nama_ic,
+        s.discord_username,
+        s.total_donasi,
+        s.badge_title,
+        s.periode,
+        s.is_anonymous ? 1 : 0,
+        s.avatar,
+        s.sort_order,
+        nowIso,
+        nowIso
+      )
+      .run();
+  }
+
+  await db
+    .prepare("INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, '1', ?)")
+    .bind('top_spenders_seeded', nowIso)
+    .run();
 }
 
 export async function ensureSchemaAndSeed(db) {
@@ -94,6 +219,7 @@ export async function getSiteDataFromDb(db) {
       .all();
 
     parsed.discordUsers = Array.isArray(results) ? results : [];
+    parsed.topSpenders = await getTopSpendersFromDb(db);
     parsed._updatedAt = row.updatedAt;
     return parsed;
   } catch (err) {
@@ -107,8 +233,10 @@ export async function saveSiteDataToDb(db, siteData) {
 
   const nowIso = new Date().toISOString();
   const users = Array.isArray(siteData.discordUsers) ? siteData.discordUsers : [];
+  const hasTopSpenders = Array.isArray(siteData.topSpenders);
   const configPayload = { ...siteData };
   delete configPayload.discordUsers;
+  delete configPayload.topSpenders;
   delete configPayload._updatedAt;
 
   await db
@@ -136,6 +264,10 @@ export async function saveSiteDataToDb(db, siteData) {
         String(u.lastLogin || nowIso)
       )
       .run();
+  }
+
+  if (hasTopSpenders) {
+    await saveTopSpendersToDb(db, siteData.topSpenders);
   }
 
   return nowIso;

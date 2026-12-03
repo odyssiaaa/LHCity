@@ -563,5 +563,97 @@
       "role": "admin",
       "lastLogin": "2026-12-02T04:35:07.329Z"
     }
+  ],
+  "topSpenders": [
+    {
+      "id": 1,
+      "nama_ic": "Kaito_Takahashi",
+      "discord_username": "kaito.t",
+      "total_donasi": 1250000,
+      "badge_title": "Sultan LogHorizon",
+      "periode": "monthly",
+      "is_anonymous": false,
+      "sort_order": 0
+    },
+    {
+      "id": 2,
+      "nama_ic": "Elena_Vance",
+      "discord_username": "elenavance",
+      "total_donasi": 850000,
+      "badge_title": "Royal Donatur",
+      "periode": "monthly",
+      "is_anonymous": false,
+      "sort_order": 0
+    },
+    {
+      "id": 3,
+      "nama_ic": "Marcus_Veloce",
+      "discord_username": "marcus_v",
+      "total_donasi": 620000,
+      "badge_title": "Noble Patron",
+      "periode": "monthly",
+      "is_anonymous": false,
+      "sort_order": 0
+    },
+    {
+      "id": 4,
+      "nama_ic": "Raka_Pratama",
+      "discord_username": "rakaprtm",
+      "total_donasi": 450000,
+      "badge_title": "Elite Supporter",
+      "periode": "monthly",
+      "is_anonymous": true,
+      "sort_order": 0
+    },
+    {
+      "id": 5,
+      "nama_ic": "Sora_Mizuki",
+      "discord_username": "soramzk",
+      "total_donasi": 300000,
+      "badge_title": "City Patron",
+      "periode": "monthly",
+      "is_anonymous": false,
+      "sort_order": 0
+    },
+    {
+      "id": 6,
+      "nama_ic": "Kaito_Takahashi",
+      "discord_username": "kaito.t",
+      "total_donasi": 3400000,
+      "badge_title": "Grand Sultan LogHorizon",
+      "periode": "all_time",
+      "is_anonymous": false,
+      "sort_order": 0
+    },
+    {
+      "id": 7,
+      "nama_ic": "Elena_Vance",
+      "discord_username": "elenavance",
+      "total_donasi": 2150000,
+      "badge_title": "Royal Legend",
+      "periode": "all_time",
+      "is_anonymous": false,
+      "sort_order": 0
+    },
+    {
+      "id": 8,
+      "nama_ic": "Marcus_Veloce",
+      "discord_username": "marcus_v",
+      "total_donasi": 1480000,
+      "badge_title": "Imperial Donatur",
+      "periode": "all_time",
+      "is_anonymous": false,
+      "sort_order": 0
+    },
+    {
+      "id": 9,
+      "nama_ic": "Raka_Pratama",
+      "discord_username": "rakaprtm",
+      "total_donasi": 920000,
+      "badge_title": "Elite Supporter",
+      "periode": "all_time",
+      "is_anonymous": true,
+      "sort_order": 0
+    }
   ]
 }
