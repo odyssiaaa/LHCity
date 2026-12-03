@@ -3,11 +3,10 @@ name = "loghorizon-city"
 pages_build_output_dir = "."
 compatibility_date = "2024-11-01"
 
-# Binding Cloudflare D1 Database. Isi database_id dengan ID D1 yang sebenarnya sebelum mengaktifkan blok ini.
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "loghorizon_db"
-# database_id = "<ISI_DATABASE_ID_D1>"
+[[d1_databases]]
+binding = "DB"
+database_name = "lhcity-db"
+database_id = "PASTE_DATABASE_ID_KAMU_DISINI"
 
 [ai]
 binding = "AI"
