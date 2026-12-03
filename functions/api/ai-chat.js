@@ -13,7 +13,7 @@ import {
   verifyTokenPayload,
 } from '../_auth.js';
 import { getSiteDataFromDb } from '../_db.js';
-import { routeAiRequest } from '../_ai-router.js';
+import { buildLocalGreetingReply, routeAiRequest } from '../_ai-router.js';
 import {
   getRecentChatLogs,
   getRelevantKnowledge,
@@ -59,6 +59,25 @@ function parseRupiahAmount(raw) {
   return digits;
 }
 
+function isCmsChangeRequest(message) {
+  const normalized = String(message || '').trim();
+  if (
+    /^(?:apa|bagaimana|gimana|kenapa|mengapa|siapa|kapan|di mana|jelaskan|ceritakan|what|how|why|who|when)\b/i.test(normalized) ||
+    /\b(?:jelaskan|ceritakan|terangkan|describe|explain|what is|how to|bagaimana cara|cara untuk)\b/i.test(normalized)
+  ) {
+    return false;
+  }
+  return /\b(?:ubah(?:kan|lah)?|mengubah|ganti(?:kan)?|atur|set(?:el)?|jadikan|reset|hapus|tambah(?:kan)?|kurangi|naikkan|turunkan|perbarui|update|edit|delete|remove|add|change|clear|publish|simpan|nonaktifkan|aktifkan|make)\b/i.test(
+    normalized
+  ) || /\bbuat\s+(?:(?:semua|seluruh)\s+)?(?:kendaraan|vehicle|harga|slot|faction|instansi|banner|top spender|staff)\b/i.test(
+    normalized
+  );
+}
+
+function formatProviderErrors(errors) {
+  return (Array.isArray(errors) ? errors : []).map((error) => String(error).slice(0, 500));
+}
+
 function withTimeout(promise, ms, label) {
   let timer;
   const timeoutPromise = new Promise((_, reject) => {
@@ -89,14 +108,19 @@ async function runMultiAiCascade({ systemPrompt, userPrompt, requireJson = false
             { role: 'system', content: systemPrompt },
             { role: 'user', content: userPrompt },
           ],
-          max_tokens: requireJson ? 4096 : 600,
+          max_tokens: requireJson ? 4096 : 512,
           temperature: requireJson ? 0.2 : 0.5,
         }),
         PROVIDER_TIMEOUT_MS,
         'workers-ai'
       );
-      const text = (res && (res.response || res.text)) || '';
-      if (text.trim()) {
+      const text = [
+        res?.response,
+        res?.result?.response,
+        res?.choices?.[0]?.message?.content,
+        res?.text,
+      ].find((candidate) => typeof candidate === 'string' && candidate.trim());
+      if (text) {
         return { ok: true, text: text.trim(), provider: `workers-ai:${model}` };
       }
       errors.push('workers-ai: empty response');
@@ -468,9 +492,14 @@ function applyPatchOperations(baseData, operations) {
   return next;
 }
 
-function tryLocalAdminCommand(message, siteData) {
+function tryLocalAdminCommand(message, siteData, env) {
   const q = String(message || '').trim();
   const lower = q.toLowerCase();
+
+  const greetingReply = buildLocalGreetingReply(q, env);
+  if (greetingReply) {
+    return { reply: greetingReply, operations: [], conversationOnly: true };
+  }
 
   // -1. Manajemen Top Spender / Hall of Fame Donatur
   if (/(top\s*spender|hall\s*of\s*fame|donatur|donasi)/.test(lower)) {
@@ -1047,14 +1076,37 @@ Catatan khusus:
 Gunakan HANYA action yang relevan dengan perintah admin.`;
 
     const adminUserPrompt = `RINGKASAN DATA SAAT INI:\n${JSON.stringify(compactSummary)}\n\nPERINTAH ADMIN:\n${message}`;
+    const adminConversationPrompt = `Kamu adalah "LogHorizon AI CMS Copilot", asisten percakapan untuk admin LogHorizon City.
+Jawab pertanyaan atau sapaan secara alami dan informatif dalam bahasa Indonesia. Jangan keluarkan JSON, jangan mengubah data CMS, dan jangan pernah mengklaim perubahan sudah dilakukan.
+Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSummary)}`;
     const historyMessages = recentLogs.flatMap((l) => [
       { role: 'user', content: l.prompt },
       { role: 'assistant', content: l.response },
     ]);
 
     // Jalankan Local Parser terlebih dahulu untuk perintah natural instan (0.1s), atau teruskan ke Multi-AI Router
-    const localMatch = tryLocalAdminCommand(message, siteData);
+    const localMatch = tryLocalAdminCommand(message, siteData, env);
     if (localMatch) {
+      if (localMatch.conversationOnly) {
+        const logId = await logAiChat(env.DB, {
+          roleType: 'admin',
+          userId: adminUserId,
+          prompt: message,
+          response: localMatch.reply,
+          providerUsed: 'LocalRuleEngine',
+        });
+        return jsonResponse({
+          success: true,
+          reply: localMatch.reply,
+          conversationOnly: true,
+          operations: [],
+          logId,
+          providerUsed: 'LocalRuleEngine',
+          modelUsed: 'local-greeting-v1',
+          providerBadge: 'Status Sistem',
+        });
+      }
+
       if (!requesterIsFounder && localMatch.operations.some((op) => op.action === 'set_discord_role')) {
         return jsonResponse(
           { success: false, message: 'Hanya Owner / Founder (odyssia, Allegrio, Abbasta) yang dapat mengubah hak akses Admin Discord.' },
@@ -1083,82 +1135,134 @@ Gunakan HANYA action yang relevan dengan perintah admin.`;
       });
     }
 
+    const conversationMode = !isCmsChangeRequest(message);
     const aiRes = await routeAiRequest({
-      systemPrompt: adminSystemPrompt,
-      userPrompt: adminUserPrompt,
+      systemPrompt: conversationMode ? adminConversationPrompt : adminSystemPrompt,
+      userPrompt: conversationMode ? message : adminUserPrompt,
       historyMessages,
-      requireJson: true,
+      requireJson: !conversationMode,
       env,
     });
 
+    let parsed = null;
     if (aiRes.ok) {
       try {
-        const parsed = extractJsonFromText(aiRes.text);
-        if (parsed && Array.isArray(parsed.operations) && parsed.operations.length > 0) {
-          if (!requesterIsFounder && parsed.operations.some((op) => op.action === 'set_discord_role')) {
-            return jsonResponse(
-              { success: false, message: 'Hanya Owner / Founder (odyssia, Allegrio, Abbasta) yang dapat mengubah hak akses Admin Discord.' },
-              403
-            );
-          }
-          const updatedData = applyPatchOperations(siteData, parsed.operations);
-          const changes = computeDetailedChanges(siteData, updatedData);
-          const replyText = parsed.reply || 'Perubahan berhasil disiapkan oleh AI Copilot.';
-          const logId = await logAiChat(env.DB, {
-            roleType: 'admin',
-            userId: adminUserId,
-            prompt: message,
-            response: replyText,
-            providerUsed: `${aiRes.providerUsed}:${aiRes.modelUsed}`,
-          });
-          return jsonResponse({
-            success: true,
-            reply: replyText,
-            operations: parsed.operations,
-            updatedData,
-            changes,
-            logId,
-            providerUsed: aiRes.providerUsed,
-            modelUsed: aiRes.modelUsed,
-            providerBadge: aiRes.providerBadge,
-          });
-        }
-        if (parsed && parsed.updatedData && typeof parsed.updatedData === 'object' && Array.isArray(parsed.updatedData.vehicles)) {
-          const changes = computeDetailedChanges(siteData, parsed.updatedData);
-          const replyText = parsed.reply || 'Perubahan berhasil diterapkan oleh AI Copilot.';
-          const logId = await logAiChat(env.DB, {
-            roleType: 'admin',
-            userId: adminUserId,
-            prompt: message,
-            response: replyText,
-            providerUsed: `${aiRes.providerUsed}:${aiRes.modelUsed}`,
-          });
-          return jsonResponse({
-            success: true,
-            reply: replyText,
-            operations: [],
-            updatedData: parsed.updatedData,
-            changes,
-            logId,
-            providerUsed: aiRes.providerUsed,
-            modelUsed: aiRes.modelUsed,
-            providerBadge: aiRes.providerBadge,
-          });
-        }
+        parsed = extractJsonFromText(aiRes.text);
       } catch {
-        // Lanjut ke error fallback jika output AI tidak valid
+        // Plain-text responses are valid chat replies; no CMS changes are applied.
       }
+
+      if (parsed && Array.isArray(parsed.operations) && parsed.operations.length > 0) {
+        if (!requesterIsFounder && parsed.operations.some((op) => op.action === 'set_discord_role')) {
+          return jsonResponse({
+            success: false,
+            message: 'Hanya Owner / Founder (odyssia, Allegrio, Abbasta) yang dapat mengubah hak akses Admin Discord.',
+          }, 403);
+        }
+        const updatedData = applyPatchOperations(siteData, parsed.operations);
+        const changes = computeDetailedChanges(siteData, updatedData);
+        const replyText = parsed.reply || 'Perubahan berhasil disiapkan oleh AI Copilot.';
+        const logId = await logAiChat(env.DB, {
+          roleType: 'admin',
+          userId: adminUserId,
+          prompt: message,
+          response: replyText,
+          providerUsed: `${aiRes.providerUsed}:${aiRes.modelUsed}`,
+        });
+        return jsonResponse({
+          success: true,
+          reply: replyText,
+          operations: parsed.operations,
+          updatedData,
+          changes,
+          logId,
+          providerUsed: aiRes.providerUsed,
+          modelUsed: aiRes.modelUsed,
+          providerBadge: aiRes.providerBadge,
+        });
+      }
+
+      if (parsed && parsed.updatedData && typeof parsed.updatedData === 'object' && Array.isArray(parsed.updatedData.vehicles)) {
+        const changes = computeDetailedChanges(siteData, parsed.updatedData);
+        const replyText = parsed.reply || 'Perubahan berhasil diterapkan oleh AI Copilot.';
+        const logId = await logAiChat(env.DB, {
+          roleType: 'admin',
+          userId: adminUserId,
+          prompt: message,
+          response: replyText,
+          providerUsed: `${aiRes.providerUsed}:${aiRes.modelUsed}`,
+        });
+        return jsonResponse({
+          success: true,
+          reply: replyText,
+          operations: [],
+          updatedData: parsed.updatedData,
+          changes,
+          logId,
+          providerUsed: aiRes.providerUsed,
+          modelUsed: aiRes.modelUsed,
+          providerBadge: aiRes.providerBadge,
+        });
+      }
+
+      const replyText = String(parsed?.reply || aiRes.text || '').trim();
+      if (replyText) {
+        const logId = await logAiChat(env.DB, {
+          roleType: 'admin',
+          userId: adminUserId,
+          prompt: message,
+          response: replyText,
+          providerUsed: `${aiRes.providerUsed}:${aiRes.modelUsed}`,
+        });
+        return jsonResponse({
+          success: true,
+          reply: replyText,
+          conversationOnly: true,
+          operations: [],
+          logId,
+          providerUsed: aiRes.providerUsed,
+          modelUsed: aiRes.modelUsed,
+          providerBadge: aiRes.providerBadge,
+        });
+      }
+    }
+
+    const providerErrors = formatProviderErrors(aiRes.errors);
+    console.error('[ai-chat] All AI providers failed', providerErrors);
+    const diagnosticText = providerErrors.length
+      ? `\n\nDetail provider:\n- ${providerErrors.join('\n- ')}`
+      : '\n\nDetail provider tidak tersedia.';
+    if (conversationMode) {
+      const reply = `Maaf, saya belum dapat menghubungi penyedia AI untuk menjawab saat ini.${diagnosticText}`;
+      const logId = await logAiChat(env.DB, {
+        roleType: 'admin',
+        userId: adminUserId,
+        prompt: message,
+        response: reply,
+        providerUsed: 'LocalRuleEngine',
+      });
+      return jsonResponse({
+        success: true,
+        reply,
+        conversationOnly: true,
+        logId,
+        providerUsed: 'LocalRuleEngine',
+        modelUsed: 'provider-error-fallback-v1',
+        providerBadge: 'Fallback: Provider Diagnostics',
+        providerErrors,
+      });
     }
 
     return jsonResponse(
       {
         success: false,
         message:
-          'Semua penyedia AI sedang sibuk dan perintah belum dikenali parser lokal. Coba perintah seperti "buat semua kendaraan jadi 70k", "infernus slot 2", "reset semua slot", atau "Pelajari bahwa ...".',
+          `Semua penyedia AI sedang sibuk dan perintah belum dikenali parser lokal. Coba perintah seperti "buat semua kendaraan jadi 70k", "infernus slot 2", "reset semua slot", atau "Pelajari bahwa ...".${diagnosticText}`,
         providerUsed: aiRes.providerUsed,
         modelUsed: aiRes.modelUsed,
         providerBadge: aiRes.providerBadge,
-        errors: aiRes.errors,
+        providerErrors,
+        errors: providerErrors,
       },
       503
     );

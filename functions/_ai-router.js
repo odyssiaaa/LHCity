@@ -11,6 +11,39 @@
 
 const DEFAULT_TIMEOUT_MS = 8000;
 
+export function buildLocalGreetingReply(message, env = {}) {
+  const normalized = String(message || '').trim().toLowerCase().replace(/[.!?]+$/g, '');
+  if (!/^(?:test|tes|halo|hai|hi|hello|help|bantuan|status|apa kabar)$/.test(normalized)) {
+    return null;
+  }
+
+  const d1Status = env.DB && typeof env.DB.prepare === 'function' ? 'aktif' : 'belum terhubung';
+  const aiStatus = env.AI && typeof env.AI.run === 'function' ? 'Workers AI aktif' : 'Workers AI belum terhubung';
+  return `AI CMS Copilot aktif dan siap menerima perintah. Status sistem: D1 ${d1Status}; ${aiStatus}.\n\nContoh perintah CMS:\n- buat semua kendaraan jadi 70k\n- infernus slot 2\n- reset semua slot\n- Pelajari bahwa ...`;
+}
+
+function getWorkersAiText(response) {
+  const candidates = [
+    response?.response,
+    response?.result?.response,
+    response?.choices?.[0]?.message?.content,
+  ];
+  return candidates.find((text) => typeof text === 'string' && text.trim())?.trim() || '';
+}
+
+function sanitizeProviderError(error, env) {
+  let message = String(error?.message || error || 'Unknown error')
+    .replace(/([?&]key=)[^&\s]+/gi, '$1[redacted]')
+    .slice(0, 500);
+  for (const key of ['GEMINI_API_KEY', 'GROQ_API_KEY', 'MISTRAL_API_KEY', 'OPENROUTER_API_KEY']) {
+    const secret = env[key];
+    if (typeof secret === 'string' && secret.length > 0) {
+      message = message.split(secret).join('[redacted]');
+    }
+  }
+  return message;
+}
+
 function withTimeout(promise, ms, label) {
   let timer;
   const timeoutPromise = new Promise((_, reject) => {
@@ -84,11 +117,15 @@ export async function routeAiRequest({
   let attempts = 0;
 
   const chatMessages = [
-    { role: 'system', content: systemPrompt },
+    ...(typeof systemPrompt === 'string' && systemPrompt.trim()
+      ? [{ role: 'system', content: systemPrompt }]
+      : []),
     ...historyMessages
       .filter((m) => m && m.content && (m.role === 'user' || m.role === 'assistant'))
       .map((m) => ({ role: m.role, content: String(m.content).slice(0, 1200) })),
-    { role: 'user', content: userPrompt },
+    ...(typeof userPrompt === 'string' && userPrompt.trim()
+      ? [{ role: 'user', content: userPrompt }]
+      : []),
   ];
 
   // 1. Google Gemini (gemini-2.5-flash -> gemini-2.0-flash)
@@ -142,11 +179,13 @@ export async function routeAiRequest({
             errors,
           };
         }
-        errors.push(`Gemini/${model} (${res.status}): ${data?.error?.message || 'Empty'}`);
+        errors.push(`Gemini/${model} (${res.status}): ${sanitizeProviderError(data?.error?.message || 'Empty', env)}`);
       } catch (err) {
-        errors.push(`Gemini/${model}: ${err.name === 'AbortError' ? 'Timeout' : err.message}`);
+        errors.push(`Gemini/${model}: ${sanitizeProviderError(err.name === 'AbortError' ? 'Timeout' : err, env)}`);
       }
     }
+  } else {
+    errors.push('Gemini: GEMINI_API_KEY tidak tersedia di env');
   }
 
   // 2. Groq API (llama-3.3-70b-versatile)
@@ -172,8 +211,10 @@ export async function routeAiRequest({
         errors,
       };
     } catch (err) {
-      errors.push(err.message || 'Groq error');
+      errors.push(`Groq: ${sanitizeProviderError(err, env)}`);
     }
+  } else {
+    errors.push('Groq: GROQ_API_KEY tidak tersedia di env');
   }
 
   // 3. Mistral AI (mistral-small-latest)
@@ -199,8 +240,10 @@ export async function routeAiRequest({
         errors,
       };
     } catch (err) {
-      errors.push(err.message || 'Mistral error');
+      errors.push(`Mistral: ${sanitizeProviderError(err, env)}`);
     }
+  } else {
+    errors.push('Mistral: MISTRAL_API_KEY tidak tersedia di env');
   }
 
   // 4. OpenRouter Free Models
@@ -231,40 +274,48 @@ export async function routeAiRequest({
           errors,
         };
       } catch (err) {
-        errors.push(err.message || `OpenRouter/${model} error`);
+        errors.push(`OpenRouter/${model}: ${sanitizeProviderError(err, env)}`);
       }
     }
+  } else {
+    errors.push('OpenRouter: OPENROUTER_API_KEY tidak tersedia di env');
   }
 
   // 5. Cloudflare Workers AI (Opsional)
   if (env.AI && typeof env.AI.run === 'function') {
     attempts += 1;
     const model = '@cf/meta/llama-3.1-8b-instruct';
-    try {
-      const res = await withTimeout(
-        env.AI.run(model, {
-          messages: chatMessages,
-          max_tokens: requireJson ? 4096 : 700,
-          temperature: requireJson ? 0.2 : 0.5,
-        }),
-        timeoutMs,
-        'workers-ai'
-      );
-      const text = (res && (res.response || res.result?.response)) || '';
-      if (typeof text === 'string' && text.trim()) {
-        return {
-          ok: true,
-          text: text.trim(),
-          providerUsed: 'WorkersAI',
-          modelUsed: model,
-          providerBadge: attempts === 1 ? 'Powered by Workers AI' : 'Fallback: Workers AI',
-          errors,
-        };
+    if (chatMessages.length === 0 || !chatMessages.some((message) => message.role === 'user')) {
+      errors.push('WorkersAI: messages harus berisi setidaknya satu pesan user');
+    } else {
+      try {
+        const res = await withTimeout(
+          env.AI.run(model, {
+            messages: chatMessages,
+            max_tokens: requireJson ? 4096 : 512,
+            temperature: requireJson ? 0.2 : 0.5,
+          }),
+          timeoutMs,
+          'workers-ai'
+        );
+        const text = getWorkersAiText(res);
+        if (text) {
+          return {
+            ok: true,
+            text,
+            providerUsed: 'WorkersAI',
+            modelUsed: model,
+            providerBadge: attempts === 1 ? 'Powered by Workers AI' : 'Fallback: Workers AI',
+            errors,
+          };
+        }
+        errors.push('WorkersAI: empty response');
+      } catch (err) {
+        errors.push(`WorkersAI: ${sanitizeProviderError(err, env)}`);
       }
-      errors.push('WorkersAI: empty response');
-    } catch (err) {
-      errors.push(`WorkersAI: ${err.message}`);
     }
+  } else {
+    errors.push('WorkersAI: binding env.AI tidak tersedia');
   }
 
   return {

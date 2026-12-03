@@ -1929,7 +1929,11 @@
           throw new Error((result && (result.message || result.error)) || 'Sesi admin berakhir. Silakan login ulang.');
         }
 
-        if (!res.ok || !result || !result.success || (!result.updatedData && !Array.isArray(result.operations) && !result.taughtKnowledge)) {
+        const hasCmsResult =
+          Boolean(result && result.updatedData) ||
+          Boolean(result && Array.isArray(result.operations) && result.operations.length > 0) ||
+          Boolean(result && result.taughtKnowledge);
+        if (!res.ok || !result || !result.success || (!hasCmsResult && !result.reply)) {
           throw new Error((result && (result.message || result.error)) || `Gagal menjalankan perintah AI (HTTP ${res.status}).`);
         }
 
@@ -1942,6 +1946,16 @@
           aiInput.value = '';
           loadAiMemory();
           showToast('Pengetahuan baru disimpan ke Memori AI D1!');
+          return;
+        }
+
+        if (result.conversationOnly || !hasCmsResult) {
+          appendAiMessage('assistant', result.reply, {
+            providerBadge: result.providerBadge || result.providerUsed || '',
+            logId: result.logId,
+          });
+          aiLog.classList.add('hidden');
+          aiInput.value = '';
           return;
         }
 
