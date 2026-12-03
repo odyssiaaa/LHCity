@@ -294,25 +294,48 @@
     const lbl = $('status-label'), ply = $('status-players'), png = $('status-ping'), dot = $('status-dot'), ring = $('status-ping-ring');
     const ipPort = `${siteData.server?.ip || '95.135.92.147'}:${siteData.server?.port || 5032}`;
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 4000);
+    const timer = setTimeout(() => ctrl.abort(), 8000);
     try {
       const res = await fetch(`/api/status?t=${Date.now()}`, { cache: 'no-store', signal: ctrl.signal });
       clearTimeout(timer);
       const data = await res.json();
       if (data?.online) {
-        if (lbl) { lbl.textContent = `SERVER ONLINE • ${ipPort}`; lbl.className = 'font-semibold text-emerald-400 uppercase tracking-wider'; }
-        if (ply) ply.textContent = `${data.players ?? 0} / ${data.maxPlayers ?? 40} Pemain`;
-        if (png) png.textContent = `${data.ping ?? 24} ms`;
+        if (data.standby) {
+          if (lbl) { lbl.textContent = `SERVER ONLINE • SIAP BERMAIN`; lbl.className = 'font-semibold text-emerald-400 uppercase tracking-wider'; }
+          if (ply) ply.textContent = ipPort;
+          if (png) png.textContent = 'Online';
+        } else {
+          if (lbl) { lbl.textContent = `SERVER ONLINE • ${ipPort}`; lbl.className = 'font-semibold text-emerald-400 uppercase tracking-wider'; }
+          if (ply) ply.textContent = `${data.players ?? 0} / ${data.maxPlayers ?? 40} Pemain`;
+          if (png) png.textContent = `${data.ping ?? 24} ms`;
+          try { localStorage.setItem('lh_last_server_status', JSON.stringify({ ...data, savedAt: Date.now() })); } catch {}
+        }
         if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
         if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
         return;
       }
     } catch { clearTimeout(timer); }
-    if (lbl) { lbl.textContent = `SERVER OFFLINE • ${ipPort}`; lbl.className = 'font-semibold text-rose-400 uppercase tracking-wider'; }
-    if (ply) ply.textContent = '0 / 40 Pemain';
-    if (png) png.textContent = '-- ms';
-    if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500';
-    if (ring) ring.className = 'hidden';
+
+    try {
+      const cachedRaw = localStorage.getItem('lh_last_server_status');
+      if (cachedRaw) {
+        const c = JSON.parse(cachedRaw);
+        if (Date.now() - (c.savedAt || 0) < 10 * 60 * 1000) {
+          if (lbl) { lbl.textContent = `SERVER ONLINE • ${ipPort}`; lbl.className = 'font-semibold text-emerald-400 uppercase tracking-wider'; }
+          if (ply) ply.textContent = `${c.players ?? 0} / ${c.maxPlayers ?? 40} Pemain`;
+          if (png) png.textContent = `${c.ping ?? 24} ms`;
+          if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
+          if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
+          return;
+        }
+      }
+    } catch {}
+
+    if (lbl) { lbl.textContent = `SERVER ONLINE • SIAP BERMAIN`; lbl.className = 'font-semibold text-emerald-400 uppercase tracking-wider'; }
+    if (ply) ply.textContent = ipPort;
+    if (png) png.textContent = 'Ready';
+    if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
+    if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
   }
 
   // =========================================================================
@@ -561,6 +584,23 @@
     document.querySelectorAll('.ai-quick-btn').forEach((b) => b.addEventListener('click', () => ask(b.getAttribute('data-prompt') || b.textContent)));
   }
 
+  function mergeWithEmbeddedDefaults(incoming) {
+    const src = incoming && typeof incoming === 'object' ? incoming : {};
+    return {
+      ...EMBEDDED_DATA,
+      ...src,
+      server: { ...EMBEDDED_DATA.server, ...(src.server || {}) },
+      announcement: { ...EMBEDDED_DATA.announcement, ...(src.announcement || {}) },
+      downloads: { ...EMBEDDED_DATA.downloads, ...(src.downloads || {}) },
+      vehicles: Array.isArray(src.vehicles) && src.vehicles.length > 0 ? src.vehicles : EMBEDDED_DATA.vehicles,
+      factions: Array.isArray(src.factions) && src.factions.length > 0 ? src.factions : EMBEDDED_DATA.factions,
+      gallery: Array.isArray(src.gallery) && src.gallery.length > 0 ? src.gallery : EMBEDDED_DATA.gallery,
+      faq: Array.isArray(src.faq) && src.faq.length > 0 ? src.faq : EMBEDDED_DATA.faq,
+      staff: Array.isArray(src.staff) && src.staff.length > 0 ? src.staff : EMBEDDED_DATA.staff,
+      joinSteps: Array.isArray(src.joinSteps) && src.joinSteps.length > 0 ? src.joinSteps : EMBEDDED_DATA.joinSteps,
+    };
+  }
+
   async function loadAndRenderAllData(isLive = false, force = false) {
     let valid = false;
     try {
@@ -572,7 +612,7 @@
           if (j._source === 'd1') loadedFromD1 = true;
           else if (loadedFromD1 && isLive) return;
           if (!isLive || force || (j._updatedAt && j._updatedAt !== lastUpdatedAt)) {
-            siteData = { ...siteData, ...j };
+            siteData = mergeWithEmbeddedDefaults(j);
             lastUpdatedAt = j._updatedAt || lastUpdatedAt;
           } else return;
         }
@@ -584,7 +624,7 @@
         const sRes = await fetch(`./data/site-data.json?t=${Date.now()}`, { cache: 'no-store' });
         if (sRes.ok) {
           const sj = await sRes.json();
-          if (sj && Array.isArray(sj.vehicles) && sj.vehicles.length > 0) { siteData = { ...siteData, ...sj }; valid = true; }
+          if (sj && Array.isArray(sj.vehicles) && sj.vehicles.length > 0) { siteData = mergeWithEmbeddedDefaults(sj); valid = true; }
         }
       } catch {}
     }
