@@ -114,23 +114,26 @@
   const loginForm = document.getElementById('login-form');
   const loginError = document.getElementById('login-error');
 
+  function isTokenExpired(token) {
+    if (!token || typeof token !== 'string' || !token.includes('.')) return true;
+    try {
+      const b64 = token.split('.')[0].replace(/-/g, '+').replace(/_/g, '/');
+      const pad = b64 + '==='.slice((b64.length + 3) % 4);
+      const payload = JSON.parse(decodeURIComponent(escape(atob(pad))));
+      return !payload || !payload.exp || Date.now() > payload.exp;
+    } catch {
+      return true;
+    }
+  }
+
   function getSession() {
     try {
-      const raw = sessionStorage.getItem(SESSION_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.token) {
-          const uid = String(parsed.discordId || '');
-          const isFounder = Boolean(parsed.isFounder) || (uid ? DEFAULT_ADMIN_DISCORD_IDS.includes(uid) : parsed.authType !== 'discord');
-          return { ...parsed, isFounder };
-        }
-      }
-
       if (!localStorage.getItem(USER_SESSION_KEY) && localStorage.getItem(LEGACY_DISCORD_KEY)) {
         localStorage.setItem(USER_SESSION_KEY, localStorage.getItem(LEGACY_DISCORD_KEY));
         localStorage.removeItem(LEGACY_DISCORD_KEY);
       }
 
+      // Prioritaskan token terbaru dari Discord SSO jika valid & belum kadaluarsa
       const discordRaw = localStorage.getItem(USER_SESSION_KEY);
       if (discordRaw) {
         const dSession = JSON.parse(discordRaw);
@@ -138,7 +141,7 @@
         const isFounderId = DEFAULT_ADMIN_DISCORD_IDS.includes(uid);
         const isRoleAdmin = dSession?.discordUser?.role === 'admin' || dSession?.discordUser?.role === 'founder';
 
-        if (dSession && (dSession.isAdmin || dSession.isFounder || isRoleAdmin || isFounderId) && dSession.cmsToken) {
+        if (dSession && (dSession.isAdmin || dSession.isFounder || isRoleAdmin || isFounderId) && dSession.cmsToken && !isTokenExpired(dSession.cmsToken)) {
           const sso = {
             token: dSession.cmsToken,
             discordId: uid,
@@ -154,6 +157,18 @@
           return sso;
         }
       }
+
+      const raw = sessionStorage.getItem(SESSION_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.token && !isTokenExpired(parsed.token)) {
+          const uid = String(parsed.discordId || '');
+          const isFounder = Boolean(parsed.isFounder) || (uid ? DEFAULT_ADMIN_DISCORD_IDS.includes(uid) : parsed.authType !== 'discord');
+          return { ...parsed, isFounder };
+        }
+        sessionStorage.removeItem(SESSION_KEY);
+      }
+
       return null;
     } catch {
       return null;
@@ -1349,6 +1364,14 @@
       if (!newFaq.some((nf) => nf.question === of.question)) diffs.push(`- Hapus FAQ: ${of.question}`);
     });
 
+    const oldUsers = Array.isArray(oldData.discordUsers) ? oldData.discordUsers : [];
+    const newUsers = Array.isArray(newData.discordUsers) ? newData.discordUsers : [];
+    newUsers.forEach((nu) => {
+      const ou = oldUsers.find((u) => String(u.id) === String(nu.id));
+      if (!ou) diffs.push(`+ Tambah User Discord: ${nu.username} (ID: ${nu.id}) → ${nu.role}`);
+      else if (ou.role !== nu.role) diffs.push(`Role Discord ${nu.username} (${nu.id}): ${ou.role} → ${nu.role}`);
+    });
+
     return diffs;
   }
 
@@ -1394,6 +1417,28 @@
         if (typeof op.active === 'boolean') next.announcement.active = op.active;
         if (op.text !== undefined) next.announcement.text = String(op.text);
         if (op.link !== undefined) next.announcement.link = String(op.link);
+      } else if (op.action === 'set_discord_role') {
+        if (!Array.isArray(next.discordUsers)) next.discordUsers = [];
+        const uid = String(op.id || '').trim();
+        const role = DEFAULT_ADMIN_DISCORD_IDS.includes(uid) ? 'admin' : op.role === 'admin' ? 'admin' : 'member';
+        const idx = next.discordUsers.findIndex((u) => String(u.id) === uid);
+        if (idx !== -1) next.discordUsers[idx] = { ...next.discordUsers[idx], role };
+        else if (uid) next.discordUsers.push({ id: uid, username: op.username || `User_${uid.slice(-4)}`, avatar: '', role, lastLogin: new Date().toISOString() });
+      } else if (op.action === 'upsert_staff') {
+        if (!Array.isArray(next.staff)) next.staff = [];
+        const did = String(op.discordId || '').trim();
+        const sname = String(op.name || '').trim();
+        const idx = next.staff.findIndex((s) => (did && String(s.discordId || '') === did) || (sname && String(s.name || '').toLowerCase() === sname.toLowerCase()));
+        if (idx !== -1) {
+          next.staff[idx] = { ...next.staff[idx], division: op.division || 'Staff & Helper', role: op.role || 'Staff', ...(sname ? { name: sname } : {}) };
+        } else {
+          const fallbackName = sname || (did ? `Staff_${did.slice(-4)}` : 'Staff_Baru');
+          next.staff.push({ initials: fallbackName.slice(0, 2).toUpperCase(), division: op.division || 'Staff & Helper', role: op.role || 'Staff', name: fallbackName, discordId: did, color: 'emerald' });
+        }
+      } else if (op.action === 'remove_staff' && Array.isArray(next.staff)) {
+        const did = String(op.discordId || '').trim();
+        const sname = String(op.name || '').toLowerCase().trim();
+        next.staff = next.staff.filter((s) => !((did && String(s.discordId || '') === did) || (sname && String(s.name || '').toLowerCase().includes(sname))));
       }
     }
     return next;
@@ -1444,6 +1489,13 @@
           result = JSON.parse(cleaned);
         } catch {
           throw new Error(`Respons server tidak valid (HTTP ${res.status}): ${rawBody.slice(0, 140)}`);
+        }
+
+        if (res.status === 401) {
+          clearSession();
+          localStorage.removeItem(USER_SESSION_KEY);
+          enterDashboard();
+          throw new Error((result && (result.message || result.error)) || 'Sesi admin berakhir. Silakan login ulang.');
         }
 
         if (!res.ok || !result || !result.success || (!result.updatedData && !Array.isArray(result.operations))) {

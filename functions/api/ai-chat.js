@@ -6,6 +6,8 @@
 
 import {
   getAdminDiscordIds,
+  isFounderDiscordId,
+  isTokenFounder,
   jsonResponse,
   verifyTokenPayload,
 } from '../_auth.js';
@@ -345,6 +347,76 @@ function applyPatchOperations(baseData, operations) {
         break;
       }
 
+      case 'set_discord_role': {
+        if (!Array.isArray(next.discordUsers)) next.discordUsers = [];
+        const uid = String(op.id || '').trim();
+        const uname = String(op.username || '').trim();
+        const targetRole = isFounderDiscordId(uid) ? 'admin' : op.role === 'admin' ? 'admin' : 'member';
+        const existingIdx = next.discordUsers.findIndex(
+          (u) => (uid && String(u.id) === uid) || (uname && String(u.username || '').toLowerCase() === uname.toLowerCase())
+        );
+        if (existingIdx !== -1) {
+          next.discordUsers[existingIdx] = {
+            ...next.discordUsers[existingIdx],
+            role: targetRole,
+          };
+        } else if (uid) {
+          next.discordUsers.push({
+            id: uid,
+            username: uname || `User_${uid.slice(-4)}`,
+            avatar: '',
+            role: targetRole,
+            lastLogin: new Date().toISOString(),
+          });
+        }
+        break;
+      }
+
+      case 'upsert_staff': {
+        if (!Array.isArray(next.staff)) next.staff = [];
+        const did = String(op.discordId || '').trim();
+        const sname = String(op.name || '').trim();
+        const division = String(op.division || 'Staff & Helper');
+        const role = String(op.role || 'Staff');
+        const existingIdx = next.staff.findIndex(
+          (s) => (did && String(s.discordId || '') === did) || (sname && String(s.name || '').toLowerCase() === sname.toLowerCase())
+        );
+        if (existingIdx !== -1) {
+          next.staff[existingIdx] = {
+            ...next.staff[existingIdx],
+            division,
+            role,
+            ...(sname ? { name: sname } : {}),
+            ...(did ? { discordId: did } : {}),
+            ...(op.initials ? { initials: String(op.initials).toUpperCase().slice(0, 3) } : {}),
+            ...(op.color ? { color: String(op.color) } : {}),
+          };
+        } else {
+          const fallbackName = sname || (did ? `Staff_${did.slice(-4)}` : 'Staff_Baru');
+          const initials = String(op.initials || fallbackName.replace(/[^A-Za-z0-9]/g, '').slice(0, 2) || 'ST').toUpperCase();
+          next.staff.push({
+            initials,
+            division,
+            role,
+            name: fallbackName,
+            discordId: did,
+            color: String(op.color || 'emerald'),
+          });
+        }
+        break;
+      }
+
+      case 'remove_staff': {
+        if (Array.isArray(next.staff)) {
+          const did = String(op.discordId || '').trim();
+          const sname = String(op.name || '').toLowerCase().trim();
+          next.staff = next.staff.filter(
+            (s) => !((did && String(s.discordId || '') === did) || (sname && String(s.name || '').toLowerCase().includes(sname)))
+          );
+        }
+        break;
+      }
+
       default:
         break;
     }
@@ -356,6 +428,64 @@ function applyPatchOperations(baseData, operations) {
 function tryLocalAdminCommand(message, siteData) {
   const q = String(message || '').trim();
   const lower = q.toLowerCase();
+
+  // 0. Manajemen Staff & Role Discord (cth: "1495455576325492826 jadiin admin juga dan untuk role nya dia itu staff tapi bukan head")
+  const discordIdMatch = q.match(/\b(\d{17,20})\b/);
+  if (discordIdMatch && /(admin|member|role|staff|helper|moderator|developer|head|hapus)/.test(lower)) {
+    const uid = discordIdMatch[1];
+    const users = Array.isArray(siteData.discordUsers) ? siteData.discordUsers : [];
+    const matchedUser = users.find((u) => String(u.id) === uid);
+    const nameMatch = q.match(/(?:nama(?:nya)?|name)\s+([A-Za-z0-9_.-]+)/i);
+    const resolvedName = (matchedUser && matchedUser.username) || (nameMatch && nameMatch[1]) || `Staff_${uid.slice(-4)}`;
+    const ops = [];
+    const notes = [];
+
+    if (/(jadiin|jadikan|jadi|angkat|promosi|set|ubah.*ke|role).*admin|admin\s+juga/.test(lower)) {
+      ops.push({ action: 'set_discord_role', id: uid, role: 'admin', username: resolvedName });
+      notes.push(`Role Discord ID ${uid} dijadikan Admin`);
+    } else if (/(turunkan|jadi|jadikan|set).*member/.test(lower)) {
+      ops.push({ action: 'set_discord_role', id: uid, role: 'member', username: resolvedName });
+      notes.push(`Role Discord ID ${uid} dijadikan Member`);
+    }
+
+    if (/(staff|helper|moderator|developer|head|manajemen)/.test(lower)) {
+      const isNonHead = /(bukan\s+head|non[\s-]?head|not\s+head|biasa)/.test(lower);
+      let division = 'Staff & Helper';
+      let role = 'Staff';
+      if (!isNonHead && /head\s+admin/.test(lower)) {
+        division = 'Admin';
+        role = 'Head Admin';
+      } else if (!isNonHead && /head\s+staff/.test(lower)) {
+        division = 'Staff & Helper';
+        role = 'Head Staff & Helper';
+      } else if (/developer|dev/.test(lower)) {
+        division = 'Developer';
+        role = isNonHead ? 'Developer' : 'Lead Developer';
+      } else if (/moderator/.test(lower)) {
+        division = 'Staff & Helper';
+        role = 'Moderator';
+      } else if (/helper/.test(lower) && !/bukan/.test(lower)) {
+        division = 'Staff & Helper';
+        role = 'Staff & Helper';
+      }
+
+      ops.push({
+        action: 'upsert_staff',
+        discordId: uid,
+        name: resolvedName,
+        division,
+        role,
+      });
+      notes.push(`Ditambahkan ke Tim Staff (${division} - ${role})`);
+    }
+
+    if (ops.length > 0) {
+      return {
+        reply: notes.join(' dan ') + '.',
+        operations: ops,
+      };
+    }
+  }
 
   // 1. Mass update semua harga kendaraan ("buat semua kendaraan jadi 70k", "semua mobil 70 ribu", "harga kendaraan jadi 50000 semua")
   if (/(semua|all|seluruh)/.test(lower) && /(kendaraan|mobil|vehicle|motor)/.test(lower)) {
@@ -650,6 +780,28 @@ function computeDetailedChanges(oldData, newData) {
     }
   });
 
+  const oldStaff = Array.isArray(oldData.staff) ? oldData.staff : [];
+  const newStaff = Array.isArray(newData.staff) ? newData.staff : [];
+  newStaff.forEach((ns) => {
+    const os = oldStaff.find((s) => (ns.discordId && s.discordId === ns.discordId) || s.name === ns.name);
+    if (!os) {
+      changes.push(`+ Tambah Staff: ${ns.name} (${ns.division} - ${ns.role}, ID: ${ns.discordId || '-'})`);
+    } else if (os.role !== ns.role || os.division !== ns.division || (os.discordId || '') !== (ns.discordId || '')) {
+      changes.push(`Ubah Staff ${ns.name}: ${os.division}/${os.role} → ${ns.division}/${ns.role}`);
+    }
+  });
+
+  const oldUsers = Array.isArray(oldData.discordUsers) ? oldData.discordUsers : [];
+  const newUsers = Array.isArray(newData.discordUsers) ? newData.discordUsers : [];
+  newUsers.forEach((nu) => {
+    const ou = oldUsers.find((u) => String(u.id) === String(nu.id));
+    if (!ou) {
+      changes.push(`+ Tambah User Discord: ${nu.username} (ID: ${nu.id}) → ${nu.role}`);
+    } else if (ou.role !== nu.role) {
+      changes.push(`Role Discord ${nu.username} (${nu.id}): ${ou.role} → ${nu.role}`);
+    }
+  });
+
   return changes;
 }
 
@@ -684,6 +836,8 @@ export async function onRequestPost({ request, env }) {
       factions: (siteData.factions || []).map((f) => `${f.name}: ${f.status}`),
       badsideStatus: siteData.badsideImport?.status || 'Open Import',
       announcement: siteData.announcement || {},
+      staff: (siteData.staff || []).map((s) => `${s.name} (${s.division} - ${s.role}, ID:${s.discordId || '-'})`),
+      discordUsers: (siteData.discordUsers || []).map((u) => `${u.username} (ID:${u.id}, role:${u.role})`),
     };
 
     const adminSystemPrompt = `Kamu adalah "LogHorizon AI CMS Copilot".
@@ -699,16 +853,29 @@ Balas HANYA dengan JSON valid murni (tanpa markdown) format:
     { "action": "set_badside_status", "status": "Tutup" },
     { "action": "set_announcement", "active": true, "text": "Teks baru" },
     { "action": "add_rule", "group": "cityRules", "code": "CR-10", "title": "Judul", "description": "Deskripsi" },
-    { "action": "delete_rule", "group": "cityRules", "title": "Judul" }
+    { "action": "delete_rule", "group": "cityRules", "title": "Judul" },
+    { "action": "set_discord_role", "id": "1495455576325492826", "role": "admin", "username": "NamaUser" },
+    { "action": "upsert_staff", "discordId": "1495455576325492826", "name": "NamaStaff", "division": "Staff & Helper", "role": "Staff" },
+    { "action": "remove_staff", "discordId": "1495455576325492826", "name": "NamaStaff" }
   ]
 }
+Catatan khusus:
+- Jika perintah meminta menjadikan Discord ID sebagai admin dan staff bukan head, gabungkan action "set_discord_role" (role: "admin") dan "upsert_staff" (division: "Staff & Helper", role: "Staff").
 Gunakan HANYA action yang relevan dengan perintah admin.`;
 
     const adminUserPrompt = `RINGKASAN DATA SAAT INI:\n${JSON.stringify(compactSummary)}\n\nPERINTAH ADMIN:\n${message}`;
 
+    const requesterIsFounder = isTokenFounder(authCheck.payload);
+
     // Jalankan Local Parser terlebih dahulu untuk perintah natural instan (0.1s), atau teruskan ke Multi-AI Cascade
     const localMatch = tryLocalAdminCommand(message, siteData);
     if (localMatch) {
+      if (!requesterIsFounder && localMatch.operations.some((op) => op.action === 'set_discord_role')) {
+        return jsonResponse(
+          { success: false, message: 'Hanya Owner / Founder (odyssia, Allegrio, Abbasta) yang dapat mengubah hak akses Admin Discord.' },
+          403
+        );
+      }
       const updatedData = applyPatchOperations(siteData, localMatch.operations);
       const changes = computeDetailedChanges(siteData, updatedData);
       return jsonResponse({
@@ -733,6 +900,12 @@ Gunakan HANYA action yang relevan dengan perintah admin.`;
       try {
         const parsed = extractJsonFromText(aiRes.text);
         if (parsed && Array.isArray(parsed.operations) && parsed.operations.length > 0) {
+          if (!requesterIsFounder && parsed.operations.some((op) => op.action === 'set_discord_role')) {
+            return jsonResponse(
+              { success: false, message: 'Hanya Owner / Founder (odyssia, Allegrio, Abbasta) yang dapat mengubah hak akses Admin Discord.' },
+              403
+            );
+          }
           const updatedData = applyPatchOperations(siteData, parsed.operations);
           const changes = computeDetailedChanges(siteData, updatedData);
           return jsonResponse({
