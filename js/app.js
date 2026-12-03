@@ -774,9 +774,20 @@
       addMsg(text, true);
       const wait = addMsg('Sedang mengetik...', false);
       try {
-        const res = await fetch('/api/ai-chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text, mode: 'public', currentSiteData: siteData }) });
+        const res = await fetch('/api/ai-chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text, mode: 'public', currentSiteData: siteData, userId: userSession?.discordUser?.id || 'visitor' }) });
         const data = await res.json();
-        wait.innerHTML = formatAiMd(data?.reply || data?.error || 'Maaf, coba beberapa detik lagi.');
+        const badge = data?.providerBadge ? `<div class="mt-2 flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-[10px] text-zinc-400"><span class="px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-400/25">${escapeHtml(data.providerBadge)}</span>${data?.logId ? `<span class="inline-flex items-center gap-1.5"><button type="button" class="pub-ai-fb px-1.5 py-0.5 rounded bg-white/5 hover:bg-emerald-500/20 cursor-pointer" data-log-id="${data.logId}" data-helpful="1">👍</button><button type="button" class="pub-ai-fb px-1.5 py-0.5 rounded bg-white/5 hover:bg-rose-500/20 cursor-pointer" data-log-id="${data.logId}" data-helpful="0">👎</button></span>` : ''}</div>` : '';
+        wait.innerHTML = formatAiMd(data?.reply || data?.error || 'Maaf, coba beberapa detik lagi.') + badge;
+        wait.querySelectorAll('.pub-ai-fb').forEach((fbBtn) => {
+          fbBtn.addEventListener('click', async () => {
+            const logId = Number(fbBtn.getAttribute('data-log-id'));
+            const helpful = fbBtn.getAttribute('data-helpful') === '1';
+            try {
+              await fetch('/api/ai-memory', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'feedback', logId, helpful }) });
+              fbBtn.parentElement.innerHTML = helpful ? '<span class="text-emerald-300">✓ Membantu</span>' : '<span class="text-amber-300">✓ Dicatat</span>';
+            } catch {}
+          });
+        });
       } catch { wait.textContent = 'Gagal terhubung ke LogHorizon AI.'; }
       msgs.scrollTop = msgs.scrollHeight;
     };

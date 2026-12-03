@@ -12,6 +12,7 @@ import {
   verifyTokenPayload,
 } from '../_auth.js';
 import { ensureTables, saveSiteDataToDb } from '../_db.js';
+import { saveKnowledgeEntry } from '../_ai-memory.js';
 
 export async function onRequestPost({ request, env }) {
   let body;
@@ -129,6 +130,32 @@ export async function onRequestPost({ request, env }) {
     }
 
     const updatedAt = await saveSiteDataToDb(env.DB, siteData);
+
+    // Auto-learning: sinkronkan FAQ & pengumuman ke ai_knowledge_base
+    try {
+      if (Array.isArray(siteData.faq)) {
+        for (const f of siteData.faq.slice(0, 12)) {
+          if (f && f.question && f.answer) {
+            await saveKnowledgeEntry(env.DB, {
+              category: 'faq_sync',
+              topic: f.question,
+              content: f.answer,
+              source: 'cms_sync',
+            });
+          }
+        }
+      }
+      if (siteData.announcement?.active && siteData.announcement?.text) {
+        await saveKnowledgeEntry(env.DB, {
+          category: 'announcement',
+          topic: 'Pengumuman Kota Terbaru',
+          content: siteData.announcement.text,
+          source: 'cms_sync',
+        });
+      }
+    } catch {
+      // Abaikan error auto-learning agar save CMS tidak terganggu
+    }
 
     return jsonResponse({
       success: true,

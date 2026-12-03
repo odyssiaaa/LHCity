@@ -27,6 +27,18 @@ export async function ensureTables(db) {
       "CREATE TABLE IF NOT EXISTS top_spenders (id INTEGER PRIMARY KEY AUTOINCREMENT, nama_ic TEXT NOT NULL, discord_username TEXT DEFAULT '', total_donasi INTEGER NOT NULL DEFAULT 0, badge_title TEXT DEFAULT 'Royal Donatur', periode TEXT NOT NULL DEFAULT 'monthly', is_anonymous INTEGER NOT NULL DEFAULT 0, avatar TEXT DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"
     )
     .run();
+
+  await db
+    .prepare(
+      "CREATE TABLE IF NOT EXISTS ai_knowledge_base (id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT DEFAULT 'general', topic TEXT NOT NULL, content TEXT NOT NULL, source TEXT DEFAULT 'admin', usage_count INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT (datetime('now')))"
+    )
+    .run();
+
+  await db
+    .prepare(
+      "CREATE TABLE IF NOT EXISTS ai_chat_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, role_type TEXT NOT NULL DEFAULT 'public', user_id TEXT DEFAULT 'anonymous', prompt TEXT NOT NULL, response TEXT NOT NULL, provider_used TEXT DEFAULT '', was_helpful INTEGER DEFAULT NULL, created_at TEXT DEFAULT (datetime('now')))"
+    )
+    .run();
 }
 
 export function normalizeTopSpender(item = {}) {

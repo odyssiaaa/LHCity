@@ -342,6 +342,7 @@
       }
       renderAllTabs();
       setDirty(false);
+      loadAiMemory();
     } catch (err) {
       setD1Status(false);
       showBanner('error', err.message);
@@ -1078,6 +1079,117 @@
   }
 
   // =========================================================================
+  // TAB 8: MEMORI & PENGETAHUAN AI (D1 KNOWLEDGE BASE)
+  // =========================================================================
+  async function loadAiMemory() {
+    const kbList = document.getElementById('admin-ai-knowledge-list');
+    const logsList = document.getElementById('admin-ai-logs-list');
+    const kbCount = document.getElementById('admin-ai-knowledge-count');
+    if (!kbList) return;
+
+    const session = getSession();
+    if (!session?.token) return;
+
+    try {
+      const res = await fetch(`/api/ai-memory?t=${Date.now()}`, {
+        credentials: 'include',
+        headers: { Authorization: `Bearer ${session.token}` },
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) return;
+
+      const knowledge = Array.isArray(data.knowledge) ? data.knowledge : [];
+      const logs = Array.isArray(data.logs) ? data.logs : [];
+      if (kbCount) kbCount.textContent = `${knowledge.length} Memori`;
+
+      kbList.innerHTML = knowledge.length
+        ? knowledge
+            .map(
+              (k) => `
+          <div class="p-4 rounded-xl bg-black/35 border border-white/10 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-fuchsia-500/15 text-fuchsia-300 border border-fuchsia-400/30">${escapeHtml(k.category || 'general')}</span>
+                <span class="font-bold text-sm text-white">${escapeHtml(k.topic)}</span>
+                <span class="text-[10px] text-gray-400">(${escapeHtml(k.source || 'admin')} • dipakai ${Number(k.usage_count || 0)}x)</span>
+              </div>
+              <p class="text-xs text-gray-300 whitespace-pre-line">${escapeHtml(k.content)}</p>
+            </div>
+            <button type="button" class="ai-mem-del-btn px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/30 text-xs font-bold text-rose-200 cursor-pointer shrink-0" data-id="${k.id}">Hapus</button>
+          </div>`
+            )
+            .join('')
+        : '<div class="p-5 rounded-xl bg-black/30 border border-white/10 text-center text-xs text-gray-400">Belum ada pengetahuan tersimpan di Memori AI D1.</div>';
+
+      kbList.querySelectorAll('.ai-mem-del-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const id = Number(btn.getAttribute('data-id'));
+          const s = getSession();
+          if (!s?.token || !id) return;
+          const delRes = await fetch(`/api/ai-memory?id=${id}`, {
+            method: 'DELETE',
+            credentials: 'include',
+            headers: { Authorization: `Bearer ${s.token}` },
+          });
+          if (delRes.ok) {
+            showToast('Memori AI dihapus.');
+            loadAiMemory();
+          }
+        });
+      });
+
+      if (logsList) {
+        logsList.innerHTML = logs.length
+          ? logs
+              .slice(0, 15)
+              .map(
+                (l) => `
+            <div class="p-3 rounded-xl bg-black/30 border border-white/10 text-xs space-y-1">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <span class="font-bold text-indigo-300">[${escapeHtml(l.role_type)}] ${escapeHtml(l.prompt)}</span>
+                <span class="text-[10px] text-gray-400">${escapeHtml(l.provider_used || '-')} ${l.was_helpful === 1 ? '• 👍' : l.was_helpful === 0 ? '• 👎' : ''}</span>
+              </div>
+              <p class="text-gray-400 line-clamp-2">${escapeHtml(l.response)}</p>
+            </div>`
+              )
+              .join('')
+          : '<div class="text-xs text-gray-400">Belum ada riwayat chat AI.</div>';
+      }
+    } catch {}
+  }
+
+  document.getElementById('refresh-ai-memory-btn')?.addEventListener('click', loadAiMemory);
+
+  document.getElementById('ai-memory-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const session = getSession();
+    if (!session?.token) return;
+    const topic = document.getElementById('ai-mem-topic')?.value.trim();
+    const category = document.getElementById('ai-mem-category')?.value || 'admin_manual';
+    const content = document.getElementById('ai-mem-content')?.value.trim();
+    if (!topic || !content) return;
+
+    try {
+      const res = await fetch('/api/ai-memory', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session.token}`,
+        },
+        body: JSON.stringify({ topic, category, content }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.message || 'Gagal menyimpan memori.');
+      document.getElementById('ai-memory-form')?.reset();
+      showToast('Pengetahuan baru disimpan ke Memori AI D1!');
+      loadAiMemory();
+    } catch (err) {
+      showToast(err.message || 'Gagal menyimpan memori.', 'error');
+    }
+  });
+
+  // =========================================================================
   // TAB 7: TOP SPENDER / HALL OF FAME DONATUR EDITOR
   // =========================================================================
   let adminSpenderFilter = 'monthly';
@@ -1424,7 +1536,7 @@
   const aiApplyBtn = document.getElementById('ai-apply-publish-btn');
   const aiCancelBtn = document.getElementById('ai-cancel-preview-btn');
 
-  function appendAiMessage(role, text) {
+  function appendAiMessage(role, text, meta = {}) {
     if (!aiMessages) return;
     aiMessages.classList.remove('hidden');
     const isUser = role === 'user';
@@ -1432,7 +1544,37 @@
     bubble.className = isUser
       ? 'ml-auto max-w-[85%] rounded-xl bg-indigo-600/30 border border-indigo-500/40 px-3.5 py-2.5 text-xs sm:text-sm text-white'
       : 'mr-auto max-w-[90%] rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5 text-xs sm:text-sm text-gray-200';
-    bubble.innerHTML = `<div class="text-[10px] font-bold uppercase tracking-wider mb-1 ${isUser ? 'text-indigo-300' : 'text-purple-300'}">${isUser ? 'Admin' : 'AI Copilot'}</div><div>${escapeHtml(text)}</div>`;
+    const badgeHtml =
+      !isUser && meta.providerBadge
+        ? `<span class="ml-2 px-2 py-0.5 rounded-full text-[9px] font-semibold bg-fuchsia-500/15 text-fuchsia-200 border border-fuchsia-400/30">${escapeHtml(meta.providerBadge)}</span>`
+        : '';
+    const feedbackHtml =
+      !isUser && meta.logId
+        ? `<div class="mt-2 pt-1.5 border-t border-white/10 flex items-center gap-2 text-[10px] text-gray-400">
+            <span>Bantu AI belajar:</span>
+            <button type="button" class="ai-fb-btn px-2 py-0.5 rounded bg-white/5 hover:bg-emerald-500/20 border border-white/10 cursor-pointer" data-log-id="${meta.logId}" data-helpful="1">👍</button>
+            <button type="button" class="ai-fb-btn px-2 py-0.5 rounded bg-white/5 hover:bg-rose-500/20 border border-white/10 cursor-pointer" data-log-id="${meta.logId}" data-helpful="0">👎</button>
+          </div>`
+        : '';
+    bubble.innerHTML = `<div class="text-[10px] font-bold uppercase tracking-wider mb-1 flex flex-wrap items-center ${isUser ? 'text-indigo-300' : 'text-purple-300'}"><span>${isUser ? 'Admin' : 'AI Copilot'}</span>${badgeHtml}</div><div>${escapeHtml(text)}</div>${feedbackHtml}`;
+    if (!isUser && meta.logId) {
+      bubble.querySelectorAll('.ai-fb-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const logId = Number(btn.getAttribute('data-log-id'));
+          const helpful = btn.getAttribute('data-helpful') === '1';
+          try {
+            await fetch('/api/ai-memory', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'feedback', logId, helpful }),
+            });
+            btn.parentElement.innerHTML = helpful
+              ? '<span class="text-emerald-300">✓ Terima kasih! Disimpan sebagai referensi baik.</span>'
+              : '<span class="text-amber-300">✓ Feedback dicatat untuk perbaikan AI.</span>';
+          } catch {}
+        });
+      });
+    }
     aiMessages.appendChild(bubble);
     aiMessages.scrollTop = aiMessages.scrollHeight;
   }
@@ -1787,8 +1929,20 @@
           throw new Error((result && (result.message || result.error)) || 'Sesi admin berakhir. Silakan login ulang.');
         }
 
-        if (!res.ok || !result || !result.success || (!result.updatedData && !Array.isArray(result.operations))) {
+        if (!res.ok || !result || !result.success || (!result.updatedData && !Array.isArray(result.operations) && !result.taughtKnowledge)) {
           throw new Error((result && (result.message || result.error)) || `Gagal menjalankan perintah AI (HTTP ${res.status}).`);
+        }
+
+        if (result.taughtKnowledge) {
+          appendAiMessage('assistant', result.reply, {
+            providerBadge: result.providerBadge || 'Tersimpan ke Memori AI (D1)',
+            logId: result.logId,
+          });
+          aiLog.classList.add('hidden');
+          aiInput.value = '';
+          loadAiMemory();
+          showToast('Pengetahuan baru disimpan ke Memori AI D1!');
+          return;
         }
 
         let nextData = result.updatedData ? JSON.parse(JSON.stringify(result.updatedData)) : JSON.parse(JSON.stringify(cmsData));
@@ -1801,7 +1955,10 @@
           updatedData: nextData,
         };
 
-        appendAiMessage('assistant', result.reply);
+        appendAiMessage('assistant', result.reply, {
+          providerBadge: result.providerBadge || result.providerUsed || '',
+          logId: result.logId,
+        });
         aiLog.classList.add('hidden');
 
         if (aiPreview && aiPreviewDiff) {

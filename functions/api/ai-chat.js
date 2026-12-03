@@ -13,6 +13,13 @@ import {
   verifyTokenPayload,
 } from '../_auth.js';
 import { getSiteDataFromDb } from '../_db.js';
+import { routeAiRequest } from '../_ai-router.js';
+import {
+  getRecentChatLogs,
+  getRelevantKnowledge,
+  logAiChat,
+  saveKnowledgeEntry,
+} from '../_ai-memory.js';
 
 const GEMINI_FREE_MODELS = [
   'gemini-2.5-flash-lite',
@@ -804,6 +811,16 @@ function buildPublicSystemPrompt(publicSiteData) {
     .map((f) => `- Q: ${f.question} A: ${f.answer}`)
     .join('\n');
 
+  const topSpendersSummary = ((publicSiteData && publicSiteData.topSpenders) || [])
+    .filter((s) => s && !s.is_anonymous)
+    .slice(0, 6)
+    .map((s) => `- ${s.nama_ic} (${s.periode === 'all_time' ? 'All-Time' : 'Bulan Ini'}): Rp ${Number(s.total_donasi || 0).toLocaleString('id-ID')} [${s.badge_title || 'Donatur'}]`)
+    .join('\n');
+
+  const learnedSummary = (Array.isArray(publicSiteData?._learnedKnowledge) ? publicSiteData._learnedKnowledge : [])
+    .map((k) => `- [${k.category}] ${k.topic}: ${k.content}`)
+    .join('\n');
+
   return `Kamu adalah "LogHorizon AI Guide", asisten resmi server GTA SA-MP Roleplay ${srv.name} (Cross-Platform PC & Android).
 ATURAN KEAMANAN & FORMAT KETAT:
 - Jawab singkat, padat, ramah, dan langsung ke inti (maksimal 3-4 kalimat atau poin pendek).
@@ -823,13 +840,19 @@ ${vehiclesSummary}
 7 LEGAL FACTIONS:
 ${factionsSummary}
 
+TOP SPENDER HALL OF FAME:
+${topSpendersSummary || '- Lihat podium Hall of Fame di website.'}
+
 PERATURAN & KAMUS RP:
 ${cityRules}
 ${criminalRules}
 ${glossaryRules}
 
 FAQ:
-${faqSummary}`;
+${faqSummary}
+
+MEMORI & PENGETAHUAN TAMBAHAN KOTA (D1 KNOWLEDGE BASE):
+${learnedSummary || '- Belum ada catatan tambahan.'}`;
 }
 
 function computeDetailedChanges(oldData, newData) {
@@ -943,6 +966,48 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse({ success: false, message: authCheck.message }, authCheck.status);
     }
 
+    const adminUserId = String(authCheck.payload?.discordId || authCheck.payload?.username || 'admin');
+    const requesterIsFounder = isTokenFounder(authCheck.payload);
+
+    // Perintah "Teach AI": "Pelajari bahwa...", "Ingat aturan baru: ...", "Ajari AI kalau..."
+    const teachMatch = message.match(
+      /^(?:pelajari(?:\s+bahwa)?|ingat(?:\s+aturan(?:\s+baru)?)?|ajari\s+ai(?:\s+kalau|\s+bahwa)?|catat\s+di\s+memori(?:\s+ai)?)[:\s]+(.+)$/i
+    );
+    if (teachMatch && teachMatch[1]) {
+      const learnedText = teachMatch[1].trim();
+      const topic = learnedText.split(/[.!?\n]/)[0].slice(0, 90) || 'Catatan Admin';
+      const savedId = await saveKnowledgeEntry(env.DB, {
+        category: 'admin_taught',
+        topic,
+        content: learnedText,
+        source: `teach_ai:${adminUserId}`,
+      });
+      const replyText = `Siap! Pengetahuan baru sudah disimpan ke Memori AI D1 (ID #${savedId || 'local'}): "${learnedText}". LogHorizon AI Guide di halaman utama kini otomatis mengingat informasi ini.`;
+      const logId = await logAiChat(env.DB, {
+        roleType: 'admin',
+        userId: adminUserId,
+        prompt: message,
+        response: replyText,
+        providerUsed: 'D1MemoryEngine',
+      });
+      return jsonResponse({
+        success: true,
+        reply: replyText,
+        operations: [],
+        taughtKnowledge: { id: savedId, topic, content: learnedText },
+        changes: [`+ Memori AI Baru: "${learnedText}"`],
+        logId,
+        providerUsed: 'D1MemoryEngine',
+        modelUsed: 'teach-ai-v1',
+        providerBadge: 'Tersimpan ke Memori AI (D1)',
+      });
+    }
+
+    const [knowledgeRows, recentLogs] = await Promise.all([
+      getRelevantKnowledge(env.DB, message, 6),
+      getRecentChatLogs(env.DB, { roleType: 'admin', userId: adminUserId, limit: 5 }),
+    ]);
+
     const compactSummary = {
       vehicles: (siteData.vehicles || []).map((v) => `${v.name} (Rp${v.price}, ${v.sold}/${v.maxSlot ?? 'Unlim'})`),
       factions: (siteData.factions || []).map((f) => `${f.name}: ${f.status}`),
@@ -951,6 +1016,7 @@ export async function onRequestPost({ request, env }) {
       staff: (siteData.staff || []).map((s) => `${s.name} (${s.division} - ${s.role}, ID:${s.discordId || '-'})`),
       discordUsers: (siteData.discordUsers || []).map((u) => `${u.username} (ID:${u.id}, role:${u.role})`),
       topSpenders: (siteData.topSpenders || []).map((s) => `${s.nama_ic} (${s.periode}, Rp${s.total_donasi}, badge:${s.badge_title})`),
+      learnedMemory: knowledgeRows.map((k) => `[${k.category}] ${k.topic}: ${k.content}`),
     };
 
     const adminSystemPrompt = `Kamu adalah "LogHorizon AI CMS Copilot".
@@ -981,10 +1047,12 @@ Catatan khusus:
 Gunakan HANYA action yang relevan dengan perintah admin.`;
 
     const adminUserPrompt = `RINGKASAN DATA SAAT INI:\n${JSON.stringify(compactSummary)}\n\nPERINTAH ADMIN:\n${message}`;
+    const historyMessages = recentLogs.flatMap((l) => [
+      { role: 'user', content: l.prompt },
+      { role: 'assistant', content: l.response },
+    ]);
 
-    const requesterIsFounder = isTokenFounder(authCheck.payload);
-
-    // Jalankan Local Parser terlebih dahulu untuk perintah natural instan (0.1s), atau teruskan ke Multi-AI Cascade
+    // Jalankan Local Parser terlebih dahulu untuk perintah natural instan (0.1s), atau teruskan ke Multi-AI Router
     const localMatch = tryLocalAdminCommand(message, siteData);
     if (localMatch) {
       if (!requesterIsFounder && localMatch.operations.some((op) => op.action === 'set_discord_role')) {
@@ -995,21 +1063,31 @@ Gunakan HANYA action yang relevan dengan perintah admin.`;
       }
       const updatedData = applyPatchOperations(siteData, localMatch.operations);
       const changes = computeDetailedChanges(siteData, updatedData);
+      const logId = await logAiChat(env.DB, {
+        roleType: 'admin',
+        userId: adminUserId,
+        prompt: message,
+        response: localMatch.reply,
+        providerUsed: 'LocalRuleEngine',
+      });
       return jsonResponse({
         success: true,
         reply: localMatch.reply,
         operations: localMatch.operations,
         updatedData,
         changes,
-        provider: 'local-deterministic-engine',
+        logId,
+        providerUsed: 'LocalRuleEngine',
+        modelUsed: 'deterministic-parser-v1',
+        providerBadge: 'Instant Local Engine',
       });
     }
 
-    const aiRes = await runMultiAiCascade({
+    const aiRes = await routeAiRequest({
       systemPrompt: adminSystemPrompt,
       userPrompt: adminUserPrompt,
+      historyMessages,
       requireJson: true,
-      isPublic: false,
       env,
     });
 
@@ -1025,24 +1103,46 @@ Gunakan HANYA action yang relevan dengan perintah admin.`;
           }
           const updatedData = applyPatchOperations(siteData, parsed.operations);
           const changes = computeDetailedChanges(siteData, updatedData);
+          const replyText = parsed.reply || 'Perubahan berhasil disiapkan oleh AI Copilot.';
+          const logId = await logAiChat(env.DB, {
+            roleType: 'admin',
+            userId: adminUserId,
+            prompt: message,
+            response: replyText,
+            providerUsed: `${aiRes.providerUsed}:${aiRes.modelUsed}`,
+          });
           return jsonResponse({
             success: true,
-            reply: parsed.reply || 'Perubahan berhasil disiapkan oleh AI Copilot.',
+            reply: replyText,
             operations: parsed.operations,
             updatedData,
             changes,
-            provider: aiRes.provider,
+            logId,
+            providerUsed: aiRes.providerUsed,
+            modelUsed: aiRes.modelUsed,
+            providerBadge: aiRes.providerBadge,
           });
         }
         if (parsed && parsed.updatedData && typeof parsed.updatedData === 'object' && Array.isArray(parsed.updatedData.vehicles)) {
           const changes = computeDetailedChanges(siteData, parsed.updatedData);
+          const replyText = parsed.reply || 'Perubahan berhasil diterapkan oleh AI Copilot.';
+          const logId = await logAiChat(env.DB, {
+            roleType: 'admin',
+            userId: adminUserId,
+            prompt: message,
+            response: replyText,
+            providerUsed: `${aiRes.providerUsed}:${aiRes.modelUsed}`,
+          });
           return jsonResponse({
             success: true,
-            reply: parsed.reply || 'Perubahan berhasil diterapkan oleh AI Copilot.',
+            reply: replyText,
             operations: [],
             updatedData: parsed.updatedData,
             changes,
-            provider: aiRes.provider,
+            logId,
+            providerUsed: aiRes.providerUsed,
+            modelUsed: aiRes.modelUsed,
+            providerBadge: aiRes.providerBadge,
           });
         }
       } catch {
@@ -1054,7 +1154,10 @@ Gunakan HANYA action yang relevan dengan perintah admin.`;
       {
         success: false,
         message:
-          'Semua penyedia AI sedang sibuk dan perintah belum dikenali parser lokal. Coba perintah seperti "buat semua kendaraan jadi 70k", "infernus slot 2", "reset semua slot", atau "tutup police".',
+          'Semua penyedia AI sedang sibuk dan perintah belum dikenali parser lokal. Coba perintah seperti "buat semua kendaraan jadi 70k", "infernus slot 2", "reset semua slot", atau "Pelajari bahwa ...".',
+        providerUsed: aiRes.providerUsed,
+        modelUsed: aiRes.modelUsed,
+        providerBadge: aiRes.providerBadge,
         errors: aiRes.errors,
       },
       503
@@ -1068,29 +1171,71 @@ Gunakan HANYA action yang relevan dengan perintah admin.`;
     return jsonResponse({ success: false, message: 'Pertanyaan maksimal 500 karakter.' }, 400);
   }
 
-  const rawSiteData = await loadLatestSiteData(request, env, body && body.currentSiteData);
-  const publicSafeSiteData = { ...rawSiteData };
+  const publicUserId = String(body?.userId || request.headers.get('CF-Connecting-IP') || 'public-visitor');
+  const [rawSiteData, knowledgeRows, recentLogs] = await Promise.all([
+    loadLatestSiteData(request, env, body && body.currentSiteData),
+    getRelevantKnowledge(env.DB, message, 8),
+    getRecentChatLogs(env.DB, { roleType: 'public', userId: publicUserId, limit: 5 }),
+  ]);
+
+  const publicSafeSiteData = { ...rawSiteData, _learnedKnowledge: knowledgeRows };
   delete publicSafeSiteData.discordUsers;
 
-  const aiRes = await runMultiAiCascade({
+  const historyMessages = recentLogs.flatMap((l) => [
+    { role: 'user', content: l.prompt },
+    { role: 'assistant', content: l.response },
+  ]);
+
+  const aiRes = await routeAiRequest({
     systemPrompt: buildPublicSystemPrompt(publicSafeSiteData),
     userPrompt: message,
+    historyMessages,
     requireJson: false,
-    isPublic: true,
     env,
   });
 
   if (aiRes.ok) {
+    const logId = await logAiChat(env.DB, {
+      roleType: 'public',
+      userId: publicUserId,
+      prompt: message,
+      response: aiRes.text,
+      providerUsed: `${aiRes.providerUsed}:${aiRes.modelUsed}`,
+    });
     return jsonResponse({
       success: true,
       reply: aiRes.text,
-      provider: aiRes.provider,
+      logId,
+      providerUsed: aiRes.providerUsed,
+      modelUsed: aiRes.modelUsed,
+      providerBadge: aiRes.providerBadge,
     });
   }
 
+  // Fallback ke Smart Local Rule-Based Engine + Knowledge Base D1
+  const matchedKb = knowledgeRows.find((k) => {
+    const tokens = message.toLowerCase().split(/[^a-z0-9_]+/).filter((t) => t.length >= 4);
+    const hay = `${k.topic} ${k.content}`.toLowerCase();
+    return tokens.some((t) => hay.includes(t));
+  });
+  const fallbackReply = matchedKb
+    ? `**${matchedKb.topic}**\n${matchedKb.content}`
+    : buildSmartLocalFallback(message, publicSafeSiteData);
+
+  const logId = await logAiChat(env.DB, {
+    roleType: 'public',
+    userId: publicUserId,
+    prompt: message,
+    response: fallbackReply,
+    providerUsed: 'LocalRuleEngine',
+  });
+
   return jsonResponse({
     success: true,
-    reply: buildSmartLocalFallback(message, publicSafeSiteData),
-    provider: 'local-deterministic-fallback',
+    reply: fallbackReply,
+    logId,
+    providerUsed: 'LocalRuleEngine',
+    modelUsed: 'rule-based-v1',
+    providerBadge: 'Fallback: Smart Local Engine',
   });
 }

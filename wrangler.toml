@@ -1,0 +1,33 @@
+# LogHorizon City — Cloudflare Pages Configuration
+name = "loghorizon-city"
+pages_build_output_dir = "."
+compatibility_date = "2024-11-01"
+
+# Binding Cloudflare D1 Database (konfigurasikan database_id di Dashboard Cloudflare Pages -> Settings -> Functions)
+# [[d1_databases]]
+# binding = "DB"
+# database_name = "loghorizon_db"
+# database_id = "<ISI_DATABASE_ID_D1>"
+
+# Opsional: Binding Cloudflare Workers AI (Tier 5 Fallback)
+# [ai]
+# binding = "AI"
+
+# =========================================================================
+# ENVIRONMENT VARIABLES / SECRETS (Set di Cloudflare Pages -> Settings -> Environment Variables)
+# Jangan pernah menuliskan API key rahasia langsung di file ini!
+# =========================================================================
+# Multi-AI Provider Cascade:
+# 1. GEMINI_API_KEY      -> Google Gemini (gemini-2.5-flash -> gemini-2.0-flash)
+# 2. GROQ_API_KEY        -> Groq API (llama-3.3-70b-versatile)
+# 3. MISTRAL_API_KEY     -> Mistral AI (mistral-small-latest)
+# 4. OPENROUTER_API_KEY  -> OpenRouter Free (meta-llama/llama-3.3-70b-instruct:free -> google/gemma-2-9b-it:free)
+#
+# Auth & Admin:
+# - ADMIN_USERNAME
+# - ADMIN_PASSWORD
+# - ADMIN_SESSION_SECRET
+# - ADMIN_DISCORD_IDS
+# - DISCORD_CLIENT_ID
+# - DISCORD_CLIENT_SECRET
+# - DISCORD_BOT_TOKEN

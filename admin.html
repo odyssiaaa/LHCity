@@ -176,6 +176,11 @@
           <span class="truncate">AI CMS Copilot</span>
         </button>
 
+        <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent text-left text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/[0.04] transition-all cursor-pointer" data-cms-tab="ai-memory">
+          <svg class="w-4 h-4 text-fuchsia-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+          <span class="truncate">Memori &amp; Pengetahuan AI</span>
+        </button>
+
         <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent text-left text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/[0.04] transition-all cursor-pointer" data-cms-tab="server">
           <svg class="w-4 h-4 text-purple-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"/></svg>
           <span class="truncate">Server &amp; Video Hero</span>
@@ -257,6 +262,9 @@
         <div class="flex items-center gap-2 w-max">
           <button type="button" class="cms-tab-btn cms-nav-btn active px-3.5 py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-gray-300 whitespace-nowrap cursor-pointer" data-cms-tab="ai-copilot">
             ✨ AI Copilot
+          </button>
+          <button type="button" class="cms-tab-btn cms-nav-btn px-3.5 py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-gray-300 whitespace-nowrap cursor-pointer" data-cms-tab="ai-memory">
+            🧠 Memori AI
           </button>
           <button type="button" class="cms-tab-btn cms-nav-btn px-3.5 py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-gray-300 whitespace-nowrap cursor-pointer" data-cms-tab="server">
             ⚙️ Server &amp; Video
@@ -783,6 +791,60 @@
               <span id="admin-spenders-count" class="text-xs font-semibold text-amber-300">0 Donatur</span>
             </div>
             <div id="admin-top-spenders-list" class="space-y-3"></div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             TAB 8: MEMORI & PENGETAHUAN AI (D1 KNOWLEDGE BASE)
+             =============================================================== -->
+        <section id="cms-tab-ai-memory" class="cms-tab-panel hidden space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="font-display text-2xl sm:text-3xl font-bold text-white">Memori &amp; Pengetahuan AI</h1>
+              <p class="text-xs sm:text-sm text-gray-400 mt-1">Kelola pengetahuan yang dipelajari AI dari perintah "Pelajari bahwa...", sinkronisasi FAQ, dan feedback warga (👍/👎) di D1.</p>
+            </div>
+            <button id="refresh-ai-memory-btn" type="button" class="px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold text-gray-200 cursor-pointer self-start">
+              ↻ Muat Ulang Memori
+            </button>
+          </div>
+
+          <form id="ai-memory-form" class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
+            <h2 class="font-display text-lg font-bold text-white">Ajari AI Pengetahuan Baru</h2>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div class="sm:col-span-2">
+                <label for="ai-mem-topic" class="block text-xs font-semibold text-gray-300 mb-1.5">Topik / Judul *</label>
+                <input id="ai-mem-topic" type="text" required placeholder="Contoh: Event Balap Liar Mingguan" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white" />
+              </div>
+              <div>
+                <label for="ai-mem-category" class="block text-xs font-semibold text-gray-300 mb-1.5">Kategori</label>
+                <select id="ai-mem-category" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white bg-[#0d0d14]">
+                  <option value="admin_manual">Aturan / Info Kota</option>
+                  <option value="event">Event &amp; Promo</option>
+                  <option value="donasi">Info Donasi</option>
+                  <option value="faction">Faction &amp; Karir</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label for="ai-mem-content" class="block text-xs font-semibold text-gray-300 mb-1.5">Isi Pengetahuan *</label>
+              <textarea id="ai-mem-content" rows="2" required placeholder="Contoh: Setiap Sabtu malam pukul 21.00 WIB ada event balap legal di Bandara LS dengan hadiah Rp 500.000 IC." class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white"></textarea>
+            </div>
+            <button type="submit" class="min-h-[42px] px-5 py-2 rounded-xl bg-gradient-to-r from-fuchsia-600 to-indigo-600 hover:from-fuchsia-500 hover:to-indigo-500 text-white text-xs sm:text-sm font-bold cursor-pointer">
+              + Simpan ke Memori AI D1
+            </button>
+          </form>
+
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <h2 class="font-display text-lg font-bold text-white">Knowledge Base Tersimpan</h2>
+              <span id="admin-ai-knowledge-count" class="text-xs font-semibold text-fuchsia-300">0 Memori</span>
+            </div>
+            <div id="admin-ai-knowledge-list" class="space-y-3"></div>
+          </div>
+
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
+            <h2 class="font-display text-lg font-bold text-white">Riwayat Interaksi &amp; Feedback Terbaru</h2>
+            <div id="admin-ai-logs-list" class="space-y-2.5"></div>
           </div>
         </section>
 
