@@ -5,8 +5,8 @@ compatibility_date = "2024-11-01"
 
 [[d1_databases]]
 binding = "DB"
-database_name = "lhcity-db"
-database_id = "PASTE_DATABASE_ID_KAMU_DISINI"
+database_name = "loghorizon-db"
+database_id = "1df3fb99-fc45-4d86-ae8b-c2a99048a9ca"
 
 [ai]
 binding = "AI"
