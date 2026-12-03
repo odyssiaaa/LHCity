@@ -158,3 +158,75 @@ export function jsonResponse(data, status = 200, extraHeaders = {}) {
     },
   });
 }
+
+export function extractTokenFromRequest(request, body = null) {
+  const authHeader = request.headers.get('Authorization') || '';
+  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  if (bearer) return bearer;
+
+  const bodyToken = String((body && (body.adminToken || body.token)) || '').trim();
+  if (bodyToken) return bodyToken;
+
+  const cookieHeader = request.headers.get('Cookie') || '';
+  if (cookieHeader) {
+    const cookies = cookieHeader.split(';');
+    for (const c of cookies) {
+      const idx = c.indexOf('=');
+      if (idx === -1) continue;
+      const k = c.slice(0, idx).trim();
+      const v = c.slice(idx + 1).trim();
+      if (k === 'lh_admin_token' && v) {
+        return decodeURIComponent(v);
+      }
+    }
+  }
+  return '';
+}
+
+export function buildAdminCookieHeader(token, requestUrl) {
+  const isHttps = String(requestUrl || '').startsWith('https://');
+  return `lh_admin_token=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200${isHttps ? '; Secure' : ''}`;
+}
+
+export async function verifyAdminRequestSession(request, env = {}, { body = null, siteData = null } = {}) {
+  const token = extractTokenFromRequest(request, body);
+  if (!token) {
+    return { ok: false, status: 401, message: 'Unauthorized: Sesi admin tidak valid atau sudah berakhir.' };
+  }
+
+  const tokenPayload = await verifyTokenPayload(token, env);
+  if (!tokenPayload) {
+    return { ok: false, status: 401, message: 'Unauthorized: Sesi admin tidak valid atau sudah berakhir.' };
+  }
+
+  if (tokenPayload.authType === 'discord') {
+    const uid = String(tokenPayload.discordId || '');
+    const isEnvAdmin = getAdminDiscordIds(env).includes(uid);
+    const isPayloadAdmin = tokenPayload.role === 'admin' || tokenPayload.role === 'founder' || Boolean(tokenPayload.isFounder);
+    const isSiteUserAdmin = Boolean(
+      (siteData?.discordUsers || []).find((u) => String(u.id) === uid && (u.role === 'admin' || u.role === 'founder'))
+    );
+    const isSiteStaffAdmin = Boolean(
+      (siteData?.staff || []).find((s) => String(s.discordId || '') === uid && s.isAdmin === true)
+    );
+
+    let isDbAdmin = false;
+    if (!isEnvAdmin && !isSiteUserAdmin && !isSiteStaffAdmin && env.DB) {
+      try {
+        const row = await env.DB
+          .prepare('SELECT role FROM discord_users WHERE id = ? LIMIT 1')
+          .bind(uid)
+          .first();
+        isDbAdmin = Boolean(row && (row.role === 'admin' || row.role === 'founder'));
+      } catch {
+        // ignore
+      }
+    }
+
+    if (!isEnvAdmin && !isSiteUserAdmin && !isSiteStaffAdmin && !isDbAdmin && !isPayloadAdmin) {
+      return { ok: false, status: 403, message: 'Akses ditolak. Role Discord Anda bukan Admin.' };
+    }
+  }
+
+  return { ok: true, payload: tokenPayload, token };
+}

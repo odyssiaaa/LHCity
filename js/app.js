@@ -507,22 +507,56 @@
     }
 
     if ($('staff-grid')) {
+      const staffColorMap = {
+        emerald: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+        indigo: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+        purple: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
+        amber: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+        rose: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+        sky: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
+      };
       const avHtml = (m, sz) => {
         const av = m.discordId ? discordAvatars[String(m.discordId).trim()] : '';
-        return av ? `<div class="${sz} mx-auto rounded-full border-2 border-indigo-500/50 mb-3.5 overflow-hidden bg-[#18181b]"><img src="${escapeHtml(av)}" alt="${escapeHtml(m.name)}" onerror="this.style.display='none'" class="w-full h-full object-cover" /></div>`
+        return av
+          ? `<div class="${sz} mx-auto rounded-full border-2 border-indigo-500/50 mb-3.5 overflow-hidden bg-[#18181b]"><img src="${escapeHtml(av)}" alt="${escapeHtml(m.name)}" onerror="this.style.display='none'" class="w-full h-full object-cover" /></div>`
           : `<div class="${sz} mx-auto rounded-full border border-indigo-500/40 bg-indigo-500/10 mb-3.5 flex items-center justify-center font-display text-lg font-bold text-indigo-300">${escapeHtml(m.initials || 'LH')}</div>`;
       };
-      const founders = (siteData.staff || []).filter((m) => m.division === 'Founder');
-      const heads = [{ division: 'Developer', role: 'Lead Developer' }, { division: 'Admin', role: 'Head Admin' }, { division: 'Staff & Helper', role: 'Head Staff & Helper' }];
-      const extra = (siteData.staff || []).filter((m) => m.division !== 'Founder');
+      const allStaff = Array.isArray(siteData.staff) ? siteData.staff : [];
+      const founders = allStaff.filter((m) => m.division === 'Founder' || /\bfounder\b/i.test(m.role || ''));
+      const heads = [
+        { division: 'Developer', role: 'Lead Developer' },
+        { division: 'Admin', role: 'Head Admin' },
+        { division: 'Staff & Helper', role: 'Head Staff & Helper' },
+      ];
+      const assignedHeads = new Set();
+      const headCardsHtml = heads.map((slot) => {
+        const staffHead = allStaff.find(
+          (m) =>
+            m.division !== 'Founder' &&
+            m.division === slot.division &&
+            /\b(head|lead|kepala)\b/i.test(m.role || '')
+        );
+        const legacyHead = (siteData.divisionHeads || []).find(
+          (h) => h?.name && (h.division === slot.division || h.role === slot.role)
+        );
+        const assigned = staffHead || legacyHead;
+        if (staffHead) assignedHeads.add(staffHead);
+
+        if (assigned) {
+          const badgeCls = staffColorMap[assigned.color] || 'bg-indigo-500/15 text-indigo-200 border-indigo-500/30';
+          return `<div class="pro-card h-full rounded-2xl p-6 text-center"><div class="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-3">Divisi ${escapeHtml(slot.division)}</div>${avHtml(assigned, 'w-14 h-14')}<span class="inline-block px-3 py-0.5 rounded-full text-[10px] font-bold uppercase border ${badgeCls} mb-1.5">${escapeHtml(assigned.role || slot.role)}</span><h3 class="font-bold text-base text-white">${escapeHtml(assigned.name)}</h3></div>`;
+        }
+        return `<div class="rounded-2xl h-full p-6 border-2 border-dashed border-white/15 bg-[#111114]/60 text-center flex flex-col justify-between gap-4"><div><div class="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-2">Divisi ${escapeHtml(slot.division)}</div><span class="inline-block px-3 py-1 rounded-full text-[10px] font-bold tracking-widest text-emerald-300 bg-emerald-500/15 border border-emerald-500/35 uppercase mb-2">OPEN RECRUITMENT</span><h3 class="font-bold text-base text-white">${escapeHtml(slot.role)}</h3></div><a href="${escapeHtml(dUrl)}" target="_blank" rel="noopener noreferrer" class="min-h-[42px] inline-flex items-center justify-center px-4 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-xs font-bold text-indigo-200">Daftar via Discord</a></div>`;
+      }).join('');
+
+      const extra = allStaff.filter((m) => !founders.includes(m) && !assignedHeads.has(m));
       $('staff-grid').innerHTML = `
         <div class="space-y-4"><h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-indigo-400 uppercase">FOUNDER</h3><div class="grid grid-cols-1 sm:grid-cols-3 gap-5">${founders.map((m) => `<div class="pro-card h-full rounded-2xl p-6 text-center">${avHtml(m, 'w-16 h-16')}<span class="inline-block px-3 py-0.5 rounded-full text-[10px] font-bold uppercase bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 mb-2">FOUNDER</span><h3 class="font-bold text-base text-white">${escapeHtml(m.name)}</h3><p class="text-xs text-zinc-400 mt-1">${escapeHtml(m.role)}</p></div>`).join('')}</div></div>
-        <div class="space-y-4"><h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-zinc-400 uppercase">KEPALA DIVISI</h3><div class="grid grid-cols-1 sm:grid-cols-3 gap-5">${heads.map((slot) => {
-          const assigned = (siteData.divisionHeads || []).find((h) => h?.name && (h.division === slot.division || h.role === slot.role));
-          return assigned ? `<div class="pro-card h-full rounded-2xl p-6 text-center"><div class="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-3">Divisi ${escapeHtml(slot.division)}</div>${avHtml(assigned, 'w-14 h-14')}<span class="inline-block px-3 py-0.5 rounded-full text-[10px] font-bold uppercase bg-white/5 text-zinc-200 border border-white/15 mb-1.5">${escapeHtml(assigned.role || slot.role)}</span><h3 class="font-bold text-base text-white">${escapeHtml(assigned.name)}</h3></div>`
-            : `<div class="rounded-2xl h-full p-6 border-2 border-dashed border-white/15 bg-[#111114]/60 text-center flex flex-col justify-between gap-4"><div><div class="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-2">Divisi ${escapeHtml(slot.division)}</div><span class="inline-block px-3 py-1 rounded-full text-[10px] font-bold tracking-widest text-emerald-300 bg-emerald-500/15 border border-emerald-500/35 uppercase mb-2">OPEN RECRUITMENT</span><h3 class="font-bold text-base text-white">${escapeHtml(slot.role)}</h3></div><a href="${escapeHtml(dUrl)}" target="_blank" rel="noopener noreferrer" class="min-h-[42px] inline-flex items-center justify-center px-4 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-xs font-bold text-indigo-200">Daftar via Discord</a></div>`;
-        }).join('')}</div></div>
-        ${extra.length ? `<div class="space-y-4"><h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-emerald-400 uppercase">ANGGOTA TIM</h3><div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">${extra.map((m) => `<div class="pro-card rounded-2xl p-5 flex items-center gap-3.5 text-left">${avHtml(m, 'w-12 h-12 shrink-0 !mx-0 !mb-0')}<div class="min-w-0"><div class="text-[10px] font-bold uppercase text-zinc-400">${escapeHtml(m.division)}</div><h4 class="font-bold text-sm text-white truncate">${escapeHtml(m.name)}</h4></div></div>`).join('')}</div></div>` : ''}`;
+        <div class="space-y-4"><h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-zinc-400 uppercase">KEPALA DIVISI / HEAD</h3><div class="grid grid-cols-1 sm:grid-cols-3 gap-5">${headCardsHtml}</div></div>
+        ${extra.length ? `<div class="space-y-4"><h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-emerald-400 uppercase">JAJARAN STAFF &amp; HELPER</h3><div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">${extra.map((m) => {
+          const badgeCls = staffColorMap[m.color] || staffColorMap.emerald;
+          return `<div class="pro-card rounded-2xl p-5 flex items-center gap-3.5 text-left">${avHtml(m, 'w-12 h-12 shrink-0 !mx-0 !mb-0')}<div class="min-w-0 flex-1"><div class="text-[10px] font-bold uppercase text-zinc-400 truncate">${escapeHtml(m.division || 'Staff & Helper')}</div><h4 class="font-bold text-sm text-white truncate">${escapeHtml(m.name)}</h4><span class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${badgeCls}">${escapeHtml(m.role || 'Staff')}</span></div></div>`;
+        }).join('')}</div></div>` : ''}`;
     }
 
     safeRun(renderTopSpenders);
@@ -753,18 +787,20 @@
 
   function mergeWithEmbeddedDefaults(incoming) {
     const src = incoming && typeof incoming === 'object' ? incoming : {};
+    const fromD1 = src._source === 'd1';
     return {
       ...EMBEDDED_DATA,
       ...src,
       server: { ...EMBEDDED_DATA.server, ...(src.server || {}) },
       announcement: { ...EMBEDDED_DATA.announcement, ...(src.announcement || {}) },
       downloads: { ...EMBEDDED_DATA.downloads, ...(src.downloads || {}) },
+      badsideImport: { ...EMBEDDED_DATA.badsideImport, ...(src.badsideImport || {}) },
       vehicles: Array.isArray(src.vehicles) && src.vehicles.length > 0 ? src.vehicles : EMBEDDED_DATA.vehicles,
-      factions: Array.isArray(src.factions) && src.factions.length > 0 ? src.factions : EMBEDDED_DATA.factions,
-      gallery: Array.isArray(src.gallery) && src.gallery.length > 0 ? src.gallery : EMBEDDED_DATA.gallery,
-      faq: Array.isArray(src.faq) && src.faq.length > 0 ? src.faq : EMBEDDED_DATA.faq,
-      staff: Array.isArray(src.staff) && src.staff.length > 0 ? src.staff : EMBEDDED_DATA.staff,
-      joinSteps: Array.isArray(src.joinSteps) && src.joinSteps.length > 0 ? src.joinSteps : EMBEDDED_DATA.joinSteps,
+      factions: Array.isArray(src.factions) && (fromD1 || src.factions.length > 0) ? src.factions : EMBEDDED_DATA.factions,
+      gallery: Array.isArray(src.gallery) && (fromD1 || src.gallery.length > 0) ? src.gallery : EMBEDDED_DATA.gallery,
+      faq: Array.isArray(src.faq) && (fromD1 || src.faq.length > 0) ? src.faq : EMBEDDED_DATA.faq,
+      staff: Array.isArray(src.staff) && (fromD1 || src.staff.length > 0) ? src.staff : EMBEDDED_DATA.staff,
+      joinSteps: Array.isArray(src.joinSteps) && (fromD1 || src.joinSteps.length > 0) ? src.joinSteps : EMBEDDED_DATA.joinSteps,
       topSpenders: Array.isArray(src.topSpenders) ? src.topSpenders : EMBEDDED_DATA.topSpenders,
     };
   }
@@ -798,9 +834,10 @@
     }
 
     if (!valid && !isLive) siteData = JSON.parse(JSON.stringify(EMBEDDED_DATA));
-    if (!isLive) {
-      try { const av = await fetch('/api/discord-avatars'); if (av.ok) discordAvatars = (await av.json())?.avatars || {}; } catch {}
+    if (!isLive || force) {
+      try { const av = await fetch(`/api/discord-avatars?t=${Date.now()}`, { cache: 'no-store' }); if (av.ok) discordAvatars = (await av.json())?.avatars || {}; } catch {}
     }
+    safeRun(initHeroVideo);
     safeRun(renderAllSections);
   }
 
@@ -819,6 +856,9 @@
         if (e.data?.type === 'CMS_UPDATED') safeRun(() => loadAndRenderAllData(true, true));
       });
     }
+    window.addEventListener('storage', (e) => {
+      if (e.key === 'lh_cms_last_published') safeRun(() => loadAndRenderAllData(true, true));
+    });
     setInterval(() => { if (!document.hidden) safeRun(() => loadAndRenderAllData(true, false)); }, 10000);
   }
 

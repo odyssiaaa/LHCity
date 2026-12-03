@@ -2,7 +2,7 @@
  * LogHorizon City — Cloudflare Pages Function: /api/login
  */
 
-import { getAdminAccounts, jsonResponse, signToken } from '../_auth.js';
+import { buildAdminCookieHeader, getAdminAccounts, jsonResponse, signToken } from '../_auth.js';
 
 export async function onRequestPost({ request, env }) {
   let body;
@@ -51,11 +51,15 @@ export async function onRequestPost({ request, env }) {
     env
   );
 
-  return jsonResponse({
-    success: true,
-    username: matchedAdmin.username,
-    role: 'founder',
-    isFounder: true,
-    token,
-  });
+  return jsonResponse(
+    {
+      success: true,
+      username: matchedAdmin.username,
+      role: 'founder',
+      isFounder: true,
+      token,
+    },
+    200,
+    { 'Set-Cookie': buildAdminCookieHeader(token, request.url) }
+  );
 }

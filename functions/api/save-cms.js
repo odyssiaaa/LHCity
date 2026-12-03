@@ -4,6 +4,7 @@
  */
 
 import {
+  extractTokenFromRequest,
   getAdminDiscordIds,
   isFounderDiscordId,
   isTokenFounder,
@@ -13,9 +14,6 @@ import {
 import { ensureTables, saveSiteDataToDb } from '../_db.js';
 
 export async function onRequestPost({ request, env }) {
-  const authHeader = request.headers.get('Authorization') || '';
-  const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-
   let body;
   try {
     body = await request.json();
@@ -23,7 +21,7 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ success: false, message: 'Payload JSON tidak valid.' }, 400);
   }
 
-  const token = bearerToken || (body && body.token) || '';
+  const token = extractTokenFromRequest(request, body);
   const tokenPayload = await verifyTokenPayload(token, env);
 
   if (!tokenPayload) {

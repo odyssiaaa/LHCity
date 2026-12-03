@@ -9,6 +9,7 @@ import {
   isFounderDiscordId,
   isTokenFounder,
   jsonResponse,
+  verifyAdminRequestSession,
   verifyTokenPayload,
 } from '../_auth.js';
 import { getSiteDataFromDb } from '../_db.js';
@@ -60,38 +61,7 @@ function withTimeout(promise, ms, label) {
 }
 
 async function verifyAdminSession(request, body, siteData, env) {
-  const authHeader = request.headers.get('Authorization') || '';
-  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  const adminToken = bearer || String((body && body.adminToken) || '');
-
-  const tokenPayload = await verifyTokenPayload(adminToken, env);
-  if (!tokenPayload) {
-    return { ok: false, status: 401, message: 'Unauthorized: Sesi admin tidak valid atau sudah berakhir.' };
-  }
-
-  if (tokenPayload.authType === 'discord') {
-    const uid = String(tokenPayload.discordId || '');
-    const isEnvAdmin = getAdminDiscordIds(env).includes(uid);
-    let isDbAdmin = Boolean((siteData.discordUsers || []).find((u) => String(u.id) === uid && u.role === 'admin'));
-
-    if (!isEnvAdmin && !isDbAdmin && env.DB) {
-      try {
-        const row = await env.DB
-          .prepare('SELECT role FROM discord_users WHERE id = ? LIMIT 1')
-          .bind(uid)
-          .first();
-        isDbAdmin = Boolean(row && row.role === 'admin');
-      } catch {
-        // ignore
-      }
-    }
-
-    if (!isEnvAdmin && !isDbAdmin) {
-      return { ok: false, status: 403, message: 'Akses ditolak. Role Discord Anda bukan Admin.' };
-    }
-  }
-
-  return { ok: true, payload: tokenPayload };
+  return verifyAdminRequestSession(request, env, { body, siteData });
 }
 
 // =========================================================================
@@ -369,6 +339,11 @@ function applyPatchOperations(baseData, operations) {
             lastLogin: new Date().toISOString(),
           });
         }
+        if (uid && Array.isArray(next.staff)) {
+          next.staff = next.staff.map((s) =>
+            String(s.discordId || '') === uid ? { ...s, isAdmin: targetRole === 'admin' } : s
+          );
+        }
         break;
       }
 
@@ -388,6 +363,7 @@ function applyPatchOperations(baseData, operations) {
             role,
             ...(sname ? { name: sname } : {}),
             ...(did ? { discordId: did } : {}),
+            ...(typeof op.isAdmin === 'boolean' ? { isAdmin: op.isAdmin } : {}),
             ...(op.initials ? { initials: String(op.initials).toUpperCase().slice(0, 3) } : {}),
             ...(op.color ? { color: String(op.color) } : {}),
           };
@@ -400,6 +376,7 @@ function applyPatchOperations(baseData, operations) {
             role,
             name: fallbackName,
             discordId: did,
+            isAdmin: Boolean(op.isAdmin),
             color: String(op.color || 'emerald'),
           });
         }
@@ -590,6 +567,7 @@ function tryLocalAdminCommand(message, siteData) {
         name: resolvedName,
         division,
         role,
+        isAdmin: /(jadiin|jadikan|jadi|angkat|promosi|set|ubah.*ke|role).*admin|admin\s+juga/.test(lower),
       });
       notes.push(`Ditambahkan ke Tim Staff (${division} - ${role})`);
     }

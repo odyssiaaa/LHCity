@@ -5,6 +5,7 @@
  */
 
 import {
+  buildAdminCookieHeader,
   getAdminDiscordIds,
   isFounderDiscordId,
   signToken,
@@ -125,7 +126,11 @@ export async function onRequestGet({ request, env }) {
     };
 
     const encodedSession = utf8ToBase64Url(JSON.stringify(sessionPayload));
-    return Response.redirect(`${url.origin}/#discord_auth=${encodedSession}`, 302);
+    const headers = new Headers({ Location: `${url.origin}/#discord_auth=${encodedSession}` });
+    if (cmsToken) {
+      headers.set('Set-Cookie', buildAdminCookieHeader(cmsToken, request.url));
+    }
+    return new Response(null, { status: 302, headers });
   } catch {
     return Response.redirect(`${url.origin}/?auth_error=server_error`, 302);
   }

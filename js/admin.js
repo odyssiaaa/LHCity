@@ -1357,6 +1357,7 @@
 
       const res = await fetch('/api/save-cms', {
         method: 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${session.token}`,
@@ -1383,6 +1384,7 @@
       }
 
       setDirty(false);
+      try { localStorage.setItem('lh_cms_last_published', String(Date.now())); } catch {}
       if (cmsSyncChannel) {
         cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: result._updatedAt || Date.now() });
       }
@@ -1752,6 +1754,7 @@
       try {
         const res = await fetch('/api/ai-chat', {
           method: 'POST',
+          credentials: 'include',
           headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${session.token}`,
@@ -1777,6 +1780,10 @@
           clearSession();
           localStorage.removeItem(USER_SESSION_KEY);
           enterDashboard();
+          if (loginError) {
+            loginError.textContent = 'Sesi admin berakhir. Silakan login ulang (perintah AI Anda tetap tersimpan).';
+            loginError.classList.remove('hidden');
+          }
           throw new Error((result && (result.message || result.error)) || 'Sesi admin berakhir. Silakan login ulang.');
         }
 
