@@ -6,6 +6,7 @@
 import {
   base64ToUtf8,
   getAdminDiscordIds,
+  isAllowedOriginRequest,
   jsonResponse,
   verifyTokenPayload,
 } from '../_auth.js';
@@ -28,6 +29,10 @@ function uint8ToBase64(bytes) {
 }
 
 export async function onRequestPost({ request, env }) {
+  if (!isAllowedOriginRequest(request)) {
+    return jsonResponse({ success: false, message: 'Origin request tidak diizinkan.' }, 403);
+  }
+
   const authHeader = request.headers.get('Authorization') || '';
   const bearerToken = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
 

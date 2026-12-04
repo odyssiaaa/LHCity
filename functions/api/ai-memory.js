@@ -3,7 +3,7 @@
  * Mengelola Memori & Pengetahuan AI (ai_knowledge_base) dan Feedback (ai_chat_logs).
  */
 
-import { jsonResponse, verifyAdminRequestSession } from '../_auth.js';
+import { isAllowedOriginRequest, jsonResponse, verifyAdminRequestSession } from '../_auth.js';
 import {
   deleteKnowledgeById,
   listAllKnowledge,
@@ -41,6 +41,10 @@ export async function onRequestGet({ request, env }) {
 }
 
 export async function onRequestPost({ request, env }) {
+  if (!isAllowedOriginRequest(request)) {
+    return jsonResponse({ success: false, message: 'Origin request tidak diizinkan.' }, 403);
+  }
+
   let body;
   try {
     body = await request.json();
@@ -92,6 +96,10 @@ export async function onRequestPost({ request, env }) {
 }
 
 export async function onRequestDelete({ request, env }) {
+  if (!isAllowedOriginRequest(request)) {
+    return jsonResponse({ success: false, message: 'Origin request tidak diizinkan.' }, 403);
+  }
+
   const auth = await verifyAdminRequestSession(request, env);
   if (!auth.ok) {
     return jsonResponse({ success: false, message: auth.message }, auth.status);

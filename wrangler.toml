@@ -16,15 +16,15 @@ binding = "AI"
 # Jangan pernah menuliskan API key rahasia langsung di file ini!
 # =========================================================================
 # Multi-AI Provider Cascade:
-# 1. GEMINI_API_KEY      -> Google Gemini (gemini-2.5-flash -> gemini-2.0-flash)
-# 2. GROQ_API_KEY        -> Groq API (llama-3.3-70b-versatile)
+# 1. GEMINI_API_KEY      -> Google Gemini (gemini-3.5-flash-lite -> gemini-3.8-flash)
+# 2. GROQ_API_KEY        -> Groq API (active model discovery)
 # 3. MISTRAL_API_KEY     -> Mistral AI (mistral-small-latest)
-# 4. OPENROUTER_API_KEY  -> OpenRouter Free (meta-llama/llama-3.3-70b-instruct:free -> google/gemma-2-9b-it:free)
+# 4. OPENROUTER_API_KEY  -> OpenRouter Free (active model discovery)
 #
 # Auth & Admin:
 # - ADMIN_USERNAME
 # - ADMIN_PASSWORD
-# - ADMIN_SESSION_SECRET
+# - ADMIN_SESSION_SECRET (minimum 32 characters; required for signed sessions)
 # - ADMIN_DISCORD_IDS
 # - DISCORD_CLIENT_ID
 # - DISCORD_CLIENT_SECRET

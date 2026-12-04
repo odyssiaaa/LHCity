@@ -6,6 +6,7 @@
 
 import {
   buildAdminCookieHeader,
+  clearOAuthStateCookieHeader,
   getAdminDiscordIds,
   isFounderDiscordId,
   signToken,
@@ -22,20 +23,47 @@ function getDiscordAvatarUrl(user) {
   return `https://cdn.discordapp.com/embed/avatars/${index}.png`;
 }
 
+function getCookie(request, name) {
+  const cookies = request.headers.get('Cookie') || '';
+  for (const cookie of cookies.split(';')) {
+    const index = cookie.indexOf('=');
+    if (index >= 0 && cookie.slice(0, index).trim() === name) {
+      try {
+        return decodeURIComponent(cookie.slice(index + 1).trim());
+      } catch {
+        return '';
+      }
+    }
+  }
+  return '';
+}
+
+function redirectToAuthError(origin, reason) {
+  const headers = new Headers({ Location: `${origin}/?auth_error=${encodeURIComponent(reason)}` });
+  headers.set('Set-Cookie', clearOAuthStateCookieHeader());
+  return new Response(null, { status: 302, headers });
+}
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const code = url.searchParams.get('code');
   const oauthError = url.searchParams.get('error');
+  const state = url.searchParams.get('state');
 
   if (oauthError || !code) {
-    return Response.redirect(`${url.origin}/?auth_error=cancelled`, 302);
+    return redirectToAuthError(url.origin, 'cancelled');
+  }
+
+  const expectedState = getCookie(request, 'lh_discord_oauth_state');
+  if (!state || !expectedState || state !== expectedState) {
+    return redirectToAuthError(url.origin, 'invalid_oauth_state');
   }
 
   const clientId = env.DISCORD_CLIENT_ID;
   const clientSecret = env.DISCORD_CLIENT_SECRET;
 
   if (!clientId || !clientSecret) {
-    return Response.redirect(`${url.origin}/?auth_error=discord_not_configured`, 302);
+    return redirectToAuthError(url.origin, 'discord_not_configured');
   }
 
   const redirectUri = `${url.origin}/api/auth/callback`;
@@ -56,7 +84,7 @@ export async function onRequestGet({ request, env }) {
     });
 
     if (!tokenRes.ok) {
-      return Response.redirect(`${url.origin}/?auth_error=token_exchange_failed`, 302);
+      return redirectToAuthError(url.origin, 'token_exchange_failed');
     }
 
     const tokenData = await tokenRes.json();
@@ -67,16 +95,14 @@ export async function onRequestGet({ request, env }) {
     });
 
     if (!userRes.ok) {
-      return Response.redirect(`${url.origin}/?auth_error=user_fetch_failed`, 302);
+      return redirectToAuthError(url.origin, 'user_fetch_failed');
     }
 
     const user = await userRes.json();
     const userId = String(user.id);
-    const rawUsername = String(user.username || '').toLowerCase();
     const displayName = user.global_name || user.username;
     const avatarUrl = getDiscordAvatarUrl(user);
-    const isFounder =
-      isFounderDiscordId(userId) || rawUsername === '.odyssia' || rawUsername === 'odyssia';
+    const isFounder = isFounderDiscordId(userId);
     const isEnvAdmin = isFounder || getAdminDiscordIds(env).includes(userId);
     let userRole = isEnvAdmin ? 'admin' : 'member';
 
@@ -127,11 +153,12 @@ export async function onRequestGet({ request, env }) {
 
     const encodedSession = utf8ToBase64Url(JSON.stringify(sessionPayload));
     const headers = new Headers({ Location: `${url.origin}/#discord_auth=${encodedSession}` });
+    headers.set('Set-Cookie', clearOAuthStateCookieHeader());
     if (cmsToken) {
-      headers.set('Set-Cookie', buildAdminCookieHeader(cmsToken, request.url));
+      headers.append('Set-Cookie', buildAdminCookieHeader(cmsToken, request.url));
     }
     return new Response(null, { status: 302, headers });
   } catch {
-    return Response.redirect(`${url.origin}/?auth_error=server_error`, 302);
+    return redirectToAuthError(url.origin, 'server_error');
   }
 }

@@ -123,6 +123,29 @@
   let loadedFromD1 = false;
 
   const escapeHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  const safeMediaUrl = (value, fallback = FALLBACK_IMG) => {
+    const url = String(value ?? '').trim();
+    const localPath = url.split(/[?#]/, 1)[0];
+    if (
+      /^(?:\/|\.\/)assets\/[A-Za-z0-9._/-]+$/.test(localPath) &&
+      !localPath.split('/').includes('..') &&
+      /^[A-Za-z0-9._~!$&'()*+,;=:@%/?-]+$/.test(url)
+    ) return url;
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'https:' && !parsed.username && !parsed.password) return parsed.href;
+    } catch {}
+    return fallback;
+  };
+  const safeLinkUrl = (value, fallback = '#') => {
+    const url = String(value ?? '').trim();
+    if (/^#[A-Za-z0-9_-]*$/.test(url)) return url;
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'https:' && !parsed.username && !parsed.password) return parsed.href;
+    } catch {}
+    return fallback;
+  };
   const formatRp = (n) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(n) || 0);
   const formatAiMd = (s) => escapeHtml(s).split(/\r?\n/).map((line) => {
     const b = line.replace(/\*\*([^*\n]+)\*\*/g, '<strong class="text-white font-semibold">$1</strong>');
@@ -197,9 +220,9 @@
       $('discord-login-prompt-modal')?.classList.remove('open');
       $('discord-profile-wrapper')?.classList.remove('hidden');
       $('mobile-drawer-profile')?.classList.remove('hidden');
-      if ($('discord-nav-avatar')) $('discord-nav-avatar').src = u.avatarUrl || './assets/logo-fallback.svg';
+      if ($('discord-nav-avatar')) $('discord-nav-avatar').src = safeMediaUrl(u.avatarUrl, './assets/logo-fallback.svg');
       if ($('discord-nav-name')) $('discord-nav-name').textContent = u.displayName || u.username || 'Warga';
-      if ($('mobile-drawer-avatar')) $('mobile-drawer-avatar').src = u.avatarUrl || './assets/logo-fallback.svg';
+      if ($('mobile-drawer-avatar')) $('mobile-drawer-avatar').src = safeMediaUrl(u.avatarUrl, './assets/logo-fallback.svg');
       if ($('mobile-drawer-name')) $('mobile-drawer-name').textContent = u.displayName || u.username || 'Warga';
       $('discord-admin-link')?.classList.toggle('hidden', !isAdmin);
       $('mobile-discord-admin')?.classList.toggle('hidden', !isAdmin);
@@ -373,7 +396,7 @@
       <div class="pro-card h-full rounded-2xl overflow-hidden flex flex-col justify-between group ${out ? 'opacity-75' : ''}">
         <div>
           <div class="relative aspect-video w-full overflow-hidden bg-[#0d0d10]">
-            <img src="${escapeHtml(v.image || FALLBACK_IMG)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(v.name)}" loading="lazy" class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105" />
+            <img src="${escapeHtml(safeMediaUrl(v.image))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(v.name)}" loading="lazy" class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105" />
             <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-black/70 text-indigo-300 border border-white/10">${escapeHtml(v.category)}</span>
           </div>
           <div class="p-5">
@@ -393,7 +416,7 @@
       if (!v || !$('order-modal')) return;
       selectedVehicle = v;
       if ($('modal-vehicle-name')) $('modal-vehicle-name').textContent = v.name;
-      if ($('modal-vehicle-image')) $('modal-vehicle-image').src = v.image || FALLBACK_IMG;
+      if ($('modal-vehicle-image')) $('modal-vehicle-image').src = safeMediaUrl(v.image);
       if ($('modal-vehicle-category')) $('modal-vehicle-category').textContent = v.category;
       if ($('modal-vehicle-price')) $('modal-vehicle-price').textContent = formatRp(v.price);
       if ($('modal-vehicle-slot')) $('modal-vehicle-slot').textContent = v.maxSlot ? `${v.sold || 0}/${v.maxSlot} SLOT` : 'UNLIMITED SLOT';
@@ -406,11 +429,12 @@
   }
 
   function renderAllSections() {
-    const srv = siteData.server || {}, ipPort = `${srv.ip || '95.135.92.147'}:${srv.port || 5032}`, dUrl = srv.discordUrl || 'https://discord.gg/GHypKuzwf';
+    const srv = siteData.server || {}, ipPort = `${srv.ip || '95.135.92.147'}:${srv.port || 5032}`, dUrl = safeLinkUrl(srv.discordUrl, '#');
     if ($('nav-server-name')) $('nav-server-name').textContent = (srv.name || 'LogHorizon City').toUpperCase();
     if ($('copy-ip-btn')) $('copy-ip-btn').setAttribute('data-ip', ipPort);
     if ($('hero-ip-text')) $('hero-ip-text').textContent = ipPort;
-    if ($('direct-connect-btn')) $('direct-connect-btn').setAttribute('href', `samp://${ipPort}`);
+    const safeIpPort = /^[a-z0-9.-]+:\d{1,5}$/i.test(ipPort) ? ipPort : '95.135.92.147:5032';
+    if ($('direct-connect-btn')) $('direct-connect-btn').setAttribute('href', `samp://${safeIpPort}`);
     document.querySelectorAll('.discord-link').forEach((el) => el.setAttribute('href', dUrl));
 
     const ann = siteData.announcement;
@@ -419,14 +443,14 @@
       $('announcement-bar').classList.toggle('hidden', !show);
       if (show) {
         if ($('announcement-text')) $('announcement-text').textContent = ann.text;
-        if ($('announcement-link')) $('announcement-link').setAttribute('href', ann.link || '#cara-main');
+        if ($('announcement-link')) $('announcement-link').setAttribute('href', safeLinkUrl(ann.link, '#cara-main'));
       }
     }
 
     const dl = siteData.downloads || {};
-    if ($('dl-samp-pc')) $('dl-samp-pc').setAttribute('href', dl.pcClientUrl || '#');
-    if ($('dl-samp-android')) $('dl-samp-android').setAttribute('href', dl.androidLauncherUrl || '#');
-    if ($('dl-samp-voice')) $('dl-samp-voice').setAttribute('href', dl.voicePluginUrl || '#');
+    if ($('dl-samp-pc')) $('dl-samp-pc').setAttribute('href', safeLinkUrl(dl.pcClientUrl));
+    if ($('dl-samp-android')) $('dl-samp-android').setAttribute('href', safeLinkUrl(dl.androidLauncherUrl));
+    if ($('dl-samp-voice')) $('dl-samp-voice').setAttribute('href', safeLinkUrl(dl.voicePluginUrl));
 
     if ($('quick-start-grid')) {
       $('quick-start-grid').innerHTML = (siteData.joinSteps || []).map((it, i) => `
@@ -436,7 +460,7 @@
             <h3 class="font-bold text-white text-sm sm:text-base mb-1.5">${escapeHtml(it.title)}</h3>
             <p class="text-xs text-zinc-400 leading-relaxed">${escapeHtml(it.description)}</p>
           </div>
-          ${it.ctaLabel ? `<a href="${escapeHtml(it.ctaUrl || dUrl)}" target="_blank" rel="noopener noreferrer" class="mt-4 min-h-[40px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-xs font-bold text-indigo-200">${escapeHtml(it.ctaLabel)} &rarr;</a>` : ''}
+          ${it.ctaLabel ? `<a href="${escapeHtml(safeLinkUrl(it.ctaUrl, dUrl))}" target="_blank" rel="noopener noreferrer" class="mt-4 min-h-[40px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-xs font-bold text-indigo-200">${escapeHtml(it.ctaLabel)} &rarr;</a>` : ''}
         </div>`).join('');
     }
 
@@ -450,8 +474,8 @@
     if ($('factions-grid')) {
       $('factions-grid').className = 'flex flex-wrap justify-center gap-5';
       $('factions-grid').innerHTML = (siteData.factions || []).map((f) => {
-        const open = (f.status || 'Open Recruitment').toLowerCase().includes('open');
-        const skin = f.skinImage || '';
+        const open = String(f.status || 'Open Recruitment').toLowerCase().includes('open');
+        const skin = f.skinImage ? safeMediaUrl(f.skinImage, '') : '';
         return `
         <div class="pro-card rounded-2xl p-5 flex flex-col justify-between gap-4 w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(25%-0.9375rem)]">
           <div>
@@ -472,7 +496,7 @@
 
     if ($('badside-import-card')) {
       const b = siteData.badsideImport || EMBEDDED_DATA.badsideImport;
-      const open = (b.status || 'Open Import').toLowerCase().includes('open');
+      const open = String(b.status || 'Open Import').toLowerCase().includes('open');
       $('badside-import-card').innerHTML = `
         <div class="pro-card rounded-2xl p-6 border-rose-500/30 flex flex-col lg:flex-row lg:items-center justify-between gap-6">
           <div class="space-y-2.5">
@@ -488,7 +512,7 @@
     if ($('gallery-grid')) {
       $('gallery-grid').innerHTML = (siteData.gallery || []).map((g) => `
         <div class="pro-card rounded-2xl overflow-hidden group">
-          <div class="aspect-video w-full overflow-hidden bg-[#0d0d10]"><img src="${escapeHtml(g.image || FALLBACK_IMG)}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(g.title)}" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" /></div>
+          <div class="aspect-video w-full overflow-hidden bg-[#0d0d10]"><img src="${escapeHtml(safeMediaUrl(g.image))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(g.title)}" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" /></div>
           <div class="p-4"><h3 class="font-bold text-white text-sm sm:text-base">${escapeHtml(g.title)}</h3><p class="text-xs text-zinc-400 mt-1">${escapeHtml(g.caption)}</p></div>
         </div>`).join('');
     }
@@ -516,7 +540,7 @@
         sky: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
       };
       const avHtml = (m, sz) => {
-        const av = m.discordId ? discordAvatars[String(m.discordId).trim()] : '';
+        const av = m.discordId ? safeMediaUrl(discordAvatars[String(m.discordId).trim()], '') : '';
         return av
           ? `<div class="${sz} mx-auto rounded-full border-2 border-indigo-500/50 mb-3.5 overflow-hidden bg-[#18181b]"><img src="${escapeHtml(av)}" alt="${escapeHtml(m.name)}" onerror="this.style.display='none'" class="w-full h-full object-cover" /></div>`
           : `<div class="${sz} mx-auto rounded-full border border-indigo-500/40 bg-indigo-500/10 mb-3.5 flex items-center justify-center font-display text-lg font-bold text-indigo-300">${escapeHtml(m.initials || 'LH')}</div>`;
@@ -799,20 +823,40 @@
   function mergeWithEmbeddedDefaults(incoming) {
     const src = incoming && typeof incoming === 'object' ? incoming : {};
     const fromD1 = src._source === 'd1';
+    const recordsOrDefault = (value, fallback, allowEmpty) => {
+      if (!Array.isArray(value)) return fallback;
+      const records = value.filter((item) => item && typeof item === 'object' && !Array.isArray(item));
+      return allowEmpty || records.length > 0 ? records : fallback;
+    };
+    const incomingRules = src.rules && typeof src.rules === 'object' ? src.rules : {};
     return {
       ...EMBEDDED_DATA,
       ...src,
       server: { ...EMBEDDED_DATA.server, ...(src.server || {}) },
       announcement: { ...EMBEDDED_DATA.announcement, ...(src.announcement || {}) },
       downloads: { ...EMBEDDED_DATA.downloads, ...(src.downloads || {}) },
-      badsideImport: { ...EMBEDDED_DATA.badsideImport, ...(src.badsideImport || {}) },
-      vehicles: Array.isArray(src.vehicles) && src.vehicles.length > 0 ? src.vehicles : EMBEDDED_DATA.vehicles,
-      factions: Array.isArray(src.factions) && (fromD1 || src.factions.length > 0) ? src.factions : EMBEDDED_DATA.factions,
-      gallery: Array.isArray(src.gallery) && (fromD1 || src.gallery.length > 0) ? src.gallery : EMBEDDED_DATA.gallery,
-      faq: Array.isArray(src.faq) && (fromD1 || src.faq.length > 0) ? src.faq : EMBEDDED_DATA.faq,
-      staff: Array.isArray(src.staff) && (fromD1 || src.staff.length > 0) ? src.staff : EMBEDDED_DATA.staff,
-      joinSteps: Array.isArray(src.joinSteps) && (fromD1 || src.joinSteps.length > 0) ? src.joinSteps : EMBEDDED_DATA.joinSteps,
-      topSpenders: Array.isArray(src.topSpenders) ? src.topSpenders : EMBEDDED_DATA.topSpenders,
+      badsideImport: {
+        ...EMBEDDED_DATA.badsideImport,
+        ...(src.badsideImport || {}),
+        tracks: Array.isArray(src.badsideImport?.tracks)
+          ? src.badsideImport.tracks
+          : EMBEDDED_DATA.badsideImport.tracks,
+      },
+      rules: {
+        ...EMBEDDED_DATA.rules,
+        ...incomingRules,
+        cityRules: recordsOrDefault(incomingRules.cityRules, EMBEDDED_DATA.rules.cityRules, fromD1),
+        criminalRules: recordsOrDefault(incomingRules.criminalRules, EMBEDDED_DATA.rules.criminalRules, fromD1),
+        rpGlossary: recordsOrDefault(incomingRules.rpGlossary, EMBEDDED_DATA.rules.rpGlossary, fromD1),
+      },
+      vehicles: recordsOrDefault(src.vehicles, EMBEDDED_DATA.vehicles, false),
+      factions: recordsOrDefault(src.factions, EMBEDDED_DATA.factions, fromD1),
+      gallery: recordsOrDefault(src.gallery, EMBEDDED_DATA.gallery, fromD1),
+      faq: recordsOrDefault(src.faq, EMBEDDED_DATA.faq, fromD1),
+      staff: recordsOrDefault(src.staff, EMBEDDED_DATA.staff, fromD1),
+      joinSteps: recordsOrDefault(src.joinSteps, EMBEDDED_DATA.joinSteps, fromD1),
+      divisionHeads: recordsOrDefault(src.divisionHeads, EMBEDDED_DATA.divisionHeads, true),
+      topSpenders: recordsOrDefault(src.topSpenders, EMBEDDED_DATA.topSpenders, true),
     };
   }
 
@@ -873,6 +917,7 @@
     setInterval(() => { if (!document.hidden) safeRun(() => loadAndRenderAllData(true, false)); }, 10000);
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+  const initializePage = () => safeRun(init);
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', initializePage);
+  else initializePage();
 })();

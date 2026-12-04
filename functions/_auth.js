@@ -33,7 +33,7 @@ export function isFounderDiscordId(id) {
 export function isTokenFounder(payload) {
   if (!payload) return false;
   if (payload.authType !== 'discord') return true;
-  return Boolean(payload.isFounder) || isFounderDiscordId(payload.discordId);
+  return isFounderDiscordId(payload.discordId);
 }
 
 export function getAdminDiscordIds(env = {}) {
@@ -91,7 +91,10 @@ export function utf8ToBase64Url(str) {
 }
 
 async function getHmacKey(env = {}) {
-  const secret = env.ADMIN_SESSION_SECRET || 'loghorizon-city-multi-admin-secret-key';
+  const secret = String(env.ADMIN_SESSION_SECRET || '').trim();
+  if (secret.length < 32) {
+    throw new Error('ADMIN_SESSION_SECRET must be configured with at least 32 characters.');
+  }
   return crypto.subtle.importKey(
     'raw',
     encoder.encode(secret),
@@ -176,7 +179,11 @@ export function extractTokenFromRequest(request, body = null) {
       const k = c.slice(0, idx).trim();
       const v = c.slice(idx + 1).trim();
       if (k === 'lh_admin_token' && v) {
-        return decodeURIComponent(v);
+        try {
+          return decodeURIComponent(v);
+        } catch {
+          return '';
+        }
       }
     }
   }
@@ -184,11 +191,39 @@ export function extractTokenFromRequest(request, body = null) {
 }
 
 export function buildAdminCookieHeader(token, requestUrl) {
-  const isHttps = String(requestUrl || '').startsWith('https://');
-  return `lh_admin_token=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=43200${isHttps ? '; Secure' : ''}`;
+  return `lh_admin_token=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=43200`;
 }
 
-export async function verifyAdminRequestSession(request, env = {}, { body = null, siteData = null } = {}) {
+export function isAllowedOriginRequest(request) {
+  const origin = request.headers.get('Origin');
+  const referer = request.headers.get('Referer');
+  const value = origin || referer;
+  if (!value || value === 'null') return false;
+
+  try {
+    const url = new URL(value);
+    const hostname = url.hostname.toLowerCase();
+    if (hostname === 'logcity.web.id' || hostname === 'www.logcity.web.id') {
+      return url.protocol === 'https:';
+    }
+    return (
+      ['localhost', '127.0.0.1', '[::1]'].includes(hostname) &&
+      (url.protocol === 'http:' || url.protocol === 'https:')
+    );
+  } catch {
+    return false;
+  }
+}
+
+export function buildOAuthStateCookieHeader(state) {
+  return `lh_discord_oauth_state=${encodeURIComponent(state)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=600`;
+}
+
+export function clearOAuthStateCookieHeader() {
+  return 'lh_discord_oauth_state=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0';
+}
+
+export async function verifyAdminRequestSession(request, env = {}, { body = null } = {}) {
   const token = extractTokenFromRequest(request, body);
   if (!token) {
     return { ok: false, status: 401, message: 'Unauthorized: Sesi admin tidak valid atau sudah berakhir.' };
@@ -202,16 +237,8 @@ export async function verifyAdminRequestSession(request, env = {}, { body = null
   if (tokenPayload.authType === 'discord') {
     const uid = String(tokenPayload.discordId || '');
     const isEnvAdmin = getAdminDiscordIds(env).includes(uid);
-    const isPayloadAdmin = tokenPayload.role === 'admin' || tokenPayload.role === 'founder' || Boolean(tokenPayload.isFounder);
-    const isSiteUserAdmin = Boolean(
-      (siteData?.discordUsers || []).find((u) => String(u.id) === uid && (u.role === 'admin' || u.role === 'founder'))
-    );
-    const isSiteStaffAdmin = Boolean(
-      (siteData?.staff || []).find((s) => String(s.discordId || '') === uid && s.isAdmin === true)
-    );
-
     let isDbAdmin = false;
-    if (!isEnvAdmin && !isSiteUserAdmin && !isSiteStaffAdmin && env.DB) {
+    if (!isEnvAdmin && env.DB) {
       try {
         const row = await env.DB
           .prepare('SELECT role FROM discord_users WHERE id = ? LIMIT 1')
@@ -223,7 +250,7 @@ export async function verifyAdminRequestSession(request, env = {}, { body = null
       }
     }
 
-    if (!isEnvAdmin && !isSiteUserAdmin && !isSiteStaffAdmin && !isDbAdmin && !isPayloadAdmin) {
+    if (!uid || (!isEnvAdmin && !isDbAdmin)) {
       return { ok: false, status: 403, message: 'Akses ditolak. Role Discord Anda bukan Admin.' };
     }
   }

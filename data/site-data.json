@@ -555,15 +555,6 @@
       "Mafia"
     ]
   },
-  "discordUsers": [
-    {
-      "id": "706661230835925042",
-      "username": ".odyssia",
-      "avatar": "https://cdn.discordapp.com/avatars/706661230835925042/18dd6068939ee8a5fdf19da5438ac14a.png?size=256",
-      "role": "admin",
-      "lastLogin": "2026-12-02T04:35:07.329Z"
-    }
-  ],
   "topSpenders": [
     {
       "id": 1,
@@ -597,8 +588,8 @@
     },
     {
       "id": 4,
-      "nama_ic": "Raka_Pratama",
-      "discord_username": "rakaprtm",
+      "nama_ic": "Anonymous Sultan",
+      "discord_username": "",
       "total_donasi": 450000,
       "badge_title": "Elite Supporter",
       "periode": "monthly",
@@ -647,8 +638,8 @@
     },
     {
       "id": 9,
-      "nama_ic": "Raka_Pratama",
-      "discord_username": "rakaprtm",
+      "nama_ic": "Anonymous Sultan",
+      "discord_username": "",
       "total_donasi": 920000,
       "badge_title": "Elite Supporter",
       "periode": "all_time",

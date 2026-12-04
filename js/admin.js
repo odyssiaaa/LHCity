@@ -43,6 +43,20 @@
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;')
       .replace(/'/g, '&#39;');
+  const safeMediaUrl = (value, fallback = './assets/logo-fallback.svg') => {
+    const url = String(value ?? '').trim();
+    const localPath = url.split(/[?#]/, 1)[0];
+    if (
+      /^(?:\/|\.\/)assets\/[A-Za-z0-9._/-]+$/.test(localPath) &&
+      !localPath.split('/').includes('..') &&
+      /^[A-Za-z0-9._~!$&'()*+,;=:@%/?-]+$/.test(url)
+    ) return url;
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol === 'https:' && !parsed.username && !parsed.password) return parsed.href;
+    } catch {}
+    return fallback;
+  };
 
   const formatRupiah = (num) => {
     const n = Number(num) || 0;
@@ -201,7 +215,7 @@
     }
 
     const adminName = session.username || 'Admin';
-    const adminAvatar = session.avatar || './assets/logo-fallback.svg';
+    const adminAvatar = safeMediaUrl(session.avatar);
 
     const nameDesktop = document.getElementById('logged-admin-name');
     const nameMobile = document.getElementById('logged-admin-name-mobile');
@@ -455,7 +469,7 @@
         <!-- Card Top: Thumbnail + Title + Badge -->
         <div class="flex items-start gap-3">
           <img
-            src="${escapeHtml(v.image)}"
+            src="${escapeHtml(safeMediaUrl(v.image))}"
             onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
             alt="${escapeHtml(v.name)}"
             class="w-16 h-12 rounded-xl object-cover border border-white/10 bg-black/40 shrink-0"
@@ -772,7 +786,7 @@
       <div class="p-4 rounded-xl bg-black/35 border border-white/10 space-y-3">
         <div class="flex items-start gap-3">
           <img
-            src="${escapeHtml(g.image)}"
+            src="${escapeHtml(safeMediaUrl(g.image))}"
             onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
             alt="${escapeHtml(g.title)}"
             class="w-16 h-12 rounded-lg object-cover border border-white/10 shrink-0"
@@ -1012,7 +1026,7 @@
       <div class="p-4 rounded-xl bg-black/35 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
           <img
-            src="${escapeHtml(u.avatar || './assets/logo-fallback.svg')}"
+            src="${escapeHtml(safeMediaUrl(u.avatar))}"
             onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
             alt="${escapeHtml(u.username)}"
             class="w-11 h-11 rounded-full object-cover border border-purple-500/40 shrink-0"
@@ -1262,14 +1276,14 @@
             <span class="w-9 h-9 rounded-xl border ${rClass} font-display font-extrabold text-xs flex items-center justify-center shrink-0">#${sp.rank}</span>
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="font-bold text-sm text-white truncate">${sp.nama_ic || '-'}</span>
+                <span class="font-bold text-sm text-white truncate">${escapeHtml(sp.nama_ic || '-')}</span>
                 ${periodBadge}
                 ${anonBadge}
               </div>
               <div class="text-xs text-gray-400 mt-0.5 flex flex-wrap items-center gap-2">
-                <span>${sp.discord_username ? '@' + String(sp.discord_username).replace(/^@/, '') : 'Tanpa Discord'}</span>
+                <span>${escapeHtml(sp.discord_username ? '@' + String(sp.discord_username).replace(/^@/, '') : 'Tanpa Discord')}</span>
                 <span>•</span>
-                <span class="text-purple-300 font-semibold">${sp.badge_title || 'Royal Donatur'}</span>
+                <span class="text-purple-300 font-semibold">${escapeHtml(sp.badge_title || 'Royal Donatur')}</span>
               </div>
             </div>
           </div>
@@ -2049,7 +2063,14 @@
     if (!videoEl || !emptyEl) return;
 
     if (url && url.trim()) {
-      videoEl.src = url.trim();
+      const safeUrl = safeMediaUrl(url, '');
+      if (!safeUrl) {
+        videoEl.removeAttribute('src');
+        videoEl.classList.add('hidden');
+        emptyEl.classList.remove('hidden');
+        return;
+      }
+      videoEl.src = safeUrl;
       videoEl.classList.remove('hidden');
       emptyEl.classList.add('hidden');
     } else {

@@ -2,9 +2,26 @@
  * LogHorizon City — Cloudflare Pages Function: /api/login
  */
 
-import { buildAdminCookieHeader, getAdminAccounts, jsonResponse, signToken } from '../_auth.js';
+import {
+  buildAdminCookieHeader,
+  getAdminAccounts,
+  isAllowedOriginRequest,
+  jsonResponse,
+  signToken,
+} from '../_auth.js';
 
 export async function onRequestPost({ request, env }) {
+  if (!isAllowedOriginRequest(request)) {
+    return jsonResponse({ success: false, message: 'Origin request tidak diizinkan.' }, 403);
+  }
+
+  if (String(env.ADMIN_SESSION_SECRET || '').trim().length < 32) {
+    return jsonResponse(
+      { success: false, message: 'ADMIN_SESSION_SECRET belum dikonfigurasi dengan aman.' },
+      500
+    );
+  }
+
   let body;
   try {
     body = await request.json();

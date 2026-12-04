@@ -5,12 +5,11 @@
  */
 
 import {
-  getAdminDiscordIds,
+  isAllowedOriginRequest,
   isFounderDiscordId,
   isTokenFounder,
   jsonResponse,
   verifyAdminRequestSession,
-  verifyTokenPayload,
 } from '../_auth.js';
 import { getDefaultSiteData, getSiteDataFromDb } from '../_db.js';
 import { buildLocalGreetingReply, routeAiRequest } from '../_ai-router.js';
@@ -27,6 +26,97 @@ const GEMINI_FREE_MODELS = [
 ];
 
 const PROVIDER_TIMEOUT_MS = 6000;
+const publicAiRateLimits = new Map();
+const PUBLIC_AI_RATE_LIMIT = 15;
+const PUBLIC_AI_WINDOW_SECONDS = 60;
+const rateLimitTableReady = new WeakMap();
+const rateLimitCleanupWindows = new WeakMap();
+
+async function hashIpAddress(ipAddress) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(ipAddress));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+function checkMemoryRateLimit(key, windowStart) {
+  for (const [storedKey, entry] of publicAiRateLimits) {
+    if (entry.windowStart < windowStart) publicAiRateLimits.delete(storedKey);
+  }
+  const current = publicAiRateLimits.get(key);
+  const count = current?.windowStart === windowStart ? current.count + 1 : 1;
+  publicAiRateLimits.set(key, { windowStart, count });
+  return count;
+}
+
+function removeSensitiveFields(value) {
+  if (Array.isArray(value)) return value.map(removeSensitiveFields);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !/(?:token|secret|password|credential|authorization|api.?key|private.?key)/i.test(key))
+      .map(([key, child]) => [key, removeSensitiveFields(child)])
+  );
+}
+
+async function consumePublicAiRateLimit(env, ipAddress) {
+  const windowStart = Math.floor(Date.now() / (PUBLIC_AI_WINDOW_SECONDS * 1000));
+  const ipHash = await hashIpAddress(ipAddress);
+  let count;
+
+  if (env.DB) {
+    try {
+      let tableReady = rateLimitTableReady.get(env.DB);
+      if (!tableReady) {
+        tableReady = env.DB
+          .prepare(
+            `CREATE TABLE IF NOT EXISTS ai_public_rate_limits (
+              ip_hash TEXT NOT NULL,
+              window_start INTEGER NOT NULL,
+              count INTEGER NOT NULL,
+              PRIMARY KEY (ip_hash, window_start)
+            )`
+          )
+          .run()
+          .catch((error) => {
+            rateLimitTableReady.delete(env.DB);
+            throw error;
+          });
+        rateLimitTableReady.set(env.DB, tableReady);
+      }
+      await tableReady;
+      await env.DB
+        .prepare(
+          `INSERT INTO ai_public_rate_limits (ip_hash, window_start, count)
+           VALUES (?, ?, 1)
+           ON CONFLICT(ip_hash, window_start) DO UPDATE SET count = count + 1`
+        )
+        .bind(ipHash, windowStart)
+        .run();
+      const row = await env.DB
+        .prepare('SELECT count FROM ai_public_rate_limits WHERE ip_hash = ? AND window_start = ?')
+        .bind(ipHash, windowStart)
+        .first();
+      count = Number(row?.count || 0);
+      if (windowStart % 5 === 0 && rateLimitCleanupWindows.get(env.DB) !== windowStart) {
+        rateLimitCleanupWindows.set(env.DB, windowStart);
+        try {
+          await env.DB
+            .prepare('DELETE FROM ai_public_rate_limits WHERE window_start < ?')
+            .bind(windowStart - 5)
+            .run();
+        } catch (error) {
+          console.error('[ai-chat] D1 public rate-limit cleanup failed:', error);
+        }
+      }
+    } catch (error) {
+      console.error('[ai-chat] D1 public rate-limit failed; using isolate memory:', error);
+    }
+  }
+
+  if (!Number.isFinite(count) || count < 1) {
+    count = checkMemoryRateLimit(ipHash, windowStart);
+  }
+  return { allowed: count <= PUBLIC_AI_RATE_LIMIT, count };
+}
 
 function extractJsonFromText(rawText) {
   const cleaned = String(rawText || '')
@@ -101,8 +191,8 @@ function withTimeout(promise, ms, label) {
   return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
 }
 
-async function verifyAdminSession(request, body, siteData, env) {
-  return verifyAdminRequestSession(request, env, { body, siteData });
+async function verifyAdminSession(request, body, env) {
+  return verifyAdminRequestSession(request, env, { body });
 }
 
 // =========================================================================
@@ -1046,12 +1136,21 @@ export async function onRequestPost({ request, env }) {
   // MODE ADMIN: AI CMS COPILOT (VERIFIKASI SESI ADMIN WAJIB)
   // =========================================================================
   if (mode === 'admin') {
-    const siteData = (body && body.currentSiteData) || (await loadLatestSiteData(request, env));
-    const authCheck = await verifyAdminSession(request, body, siteData, env);
+    if (!isAllowedOriginRequest(request)) {
+      return jsonResponse({ success: false, message: 'Origin request tidak diizinkan.' }, 403);
+    }
+
+    const trustedSiteData = await loadLatestSiteData(request, env);
+    const authCheck = await verifyAdminSession(request, body, env);
     if (!authCheck.ok) {
       return jsonResponse({ success: false, message: authCheck.message }, authCheck.status);
     }
 
+    const submittedSiteData = body?.currentSiteData;
+    const siteData =
+      submittedSiteData && typeof submittedSiteData === 'object' && !Array.isArray(submittedSiteData)
+        ? submittedSiteData
+        : trustedSiteData;
     const adminUserId = String(authCheck.payload?.discordId || authCheck.payload?.username || 'admin');
     const requesterIsFounder = isTokenFounder(authCheck.payload);
 
@@ -1332,15 +1431,32 @@ Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSu
     return jsonResponse({ success: false, message: 'Pertanyaan maksimal 500 karakter.' }, 400);
   }
 
-  const publicUserId = String(body?.userId || request.headers.get('CF-Connecting-IP') || 'public-visitor');
+  const ipAddress = request.headers.get('CF-Connecting-IP') || 'unknown';
+  const rateLimit = await consumePublicAiRateLimit(env, ipAddress);
+  if (!rateLimit.allowed) {
+    return jsonResponse(
+      { success: false, message: 'Batas chat tercapai. Coba lagi setelah satu menit.' },
+      429,
+      { 'Retry-After': String(PUBLIC_AI_WINDOW_SECONDS) }
+    );
+  }
+
+  const publicUserId = `visitor:${await hashIpAddress(ipAddress)}`;
   const [rawSiteData, knowledgeRows, recentLogs] = await Promise.all([
-    loadLatestSiteData(request, env, body && body.currentSiteData),
+    loadLatestSiteData(request, env),
     getRelevantKnowledge(env.DB, message, 8),
     getRecentChatLogs(env.DB, { roleType: 'public', userId: publicUserId, limit: 5 }),
   ]);
 
-  const publicSafeSiteData = { ...rawSiteData, _learnedKnowledge: knowledgeRows };
+  const publicSafeSiteData = { ...removeSensitiveFields(rawSiteData), _learnedKnowledge: knowledgeRows };
   delete publicSafeSiteData.discordUsers;
+  if (Array.isArray(publicSafeSiteData.topSpenders)) {
+    publicSafeSiteData.topSpenders = publicSafeSiteData.topSpenders.map((spender) =>
+      spender?.is_anonymous
+        ? { ...spender, nama_ic: 'Anonymous Sultan', discord_username: '', avatar: '' }
+        : spender
+    );
+  }
 
   const historyMessages = recentLogs.flatMap((l) => [
     { role: 'user', content: l.prompt },

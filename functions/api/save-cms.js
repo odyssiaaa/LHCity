@@ -7,6 +7,7 @@ import {
   extractTokenFromRequest,
   getAdminDiscordIds,
   isFounderDiscordId,
+  isAllowedOriginRequest,
   isTokenFounder,
   jsonResponse,
   verifyTokenPayload,
@@ -15,6 +16,10 @@ import { ensureTables, saveSiteDataToDb } from '../_db.js';
 import { saveKnowledgeEntry } from '../_ai-memory.js';
 
 export async function onRequestPost({ request, env }) {
+  if (!isAllowedOriginRequest(request)) {
+    return jsonResponse({ success: false, message: 'Origin request tidak diizinkan.' }, 403);
+  }
+
   let body;
   try {
     body = await request.json();

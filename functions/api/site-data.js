@@ -19,6 +19,17 @@ function noStoreJson(data, status = 200) {
   });
 }
 
+function removeSensitiveFields(value) {
+  if (Array.isArray(value)) return value.map(removeSensitiveFields);
+  if (!value || typeof value !== 'object') return value;
+
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !/(?:token|secret|password|credential|authorization|api.?key|private.?key)/i.test(key))
+      .map(([key, child]) => [key, removeSensitiveFields(child)])
+  );
+}
+
 async function isAuthorizedAdminRequest(request, siteData, env) {
   const authHeader = request.headers.get('Authorization') || '';
   const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
@@ -83,7 +94,7 @@ export async function onRequestGet({ request, env }) {
 
   const isAdmin = await isAuthorizedAdminRequest(request, data, env);
   const responsePayload = {
-    ...data,
+    ...removeSensitiveFields(data),
     _source: source,
     ...(warning ? { _warning: warning } : {}),
   };
@@ -96,7 +107,7 @@ export async function onRequestGet({ request, env }) {
           ? {
               ...s,
               nama_ic: 'Anonymous Sultan',
-              discord_username: 'Disamarkan',
+              discord_username: '',
               avatar: '',
             }
           : s
