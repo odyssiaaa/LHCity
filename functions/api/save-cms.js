@@ -4,13 +4,11 @@
  */
 
 import {
-  extractTokenFromRequest,
-  getAdminDiscordIds,
-  isFounderDiscordId,
   isAllowedOriginRequest,
+  isFounderDiscordId,
   isTokenFounder,
   jsonResponse,
-  verifyTokenPayload,
+  verifyAdminRequestSession,
 } from '../_auth.js';
 import { ensureTables, saveSiteDataToDb } from '../_db.js';
 import { saveKnowledgeEntry } from '../_ai-memory.js';
@@ -27,18 +25,11 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ success: false, message: 'Payload JSON tidak valid.' }, 400);
   }
 
-  const token = extractTokenFromRequest(request, body);
-  const tokenPayload = await verifyTokenPayload(token, env);
-
-  if (!tokenPayload) {
-    return jsonResponse(
-      {
-        success: false,
-        message: 'Sesi admin tidak valid atau sudah kedaluwarsa. Silakan login ulang.',
-      },
-      401
-    );
+  const auth = await verifyAdminRequestSession(request, env, { body });
+  if (!auth.ok) {
+    return jsonResponse({ success: false, message: auth.message }, auth.status);
   }
+  const tokenPayload = auth.payload;
 
   const siteData = body && body.data;
   if (
@@ -72,32 +63,7 @@ export async function onRequestPost({ request, env }) {
   try {
     await ensureTables(env.DB);
 
-    // Jika login via Discord, verifikasi hak akses admin dari ADMIN_DISCORD_IDS atau tabel discord_users di D1
-    if (tokenPayload.authType === 'discord') {
-      const discordId = String(tokenPayload.discordId || '');
-      const isEnvAdmin = getAdminDiscordIds(env).includes(discordId);
-      let isDbAdmin = false;
-
-      if (!isEnvAdmin) {
-        const row = await env.DB
-          .prepare('SELECT role FROM discord_users WHERE id = ? LIMIT 1')
-          .bind(discordId)
-          .first();
-        isDbAdmin = Boolean(row && row.role === 'admin');
-      }
-
-      if (!isEnvAdmin && !isDbAdmin) {
-        return jsonResponse(
-          {
-            success: false,
-            message: 'Akses ditolak. Role Discord Anda bukan Admin.',
-          },
-          403
-        );
-      }
-    }
-
-    const requesterIsFounder = isTokenFounder(tokenPayload);
+    const requesterIsFounder = isTokenFounder(tokenPayload, env);
 
     // Ambil daftar discord_users yang tersimpan saat ini di D1 untuk proteksi role
     const { results: existingDbUsers } = await env.DB
@@ -126,11 +92,27 @@ export async function onRequestPost({ request, env }) {
       }
       // Pastikan tabel discord_users tetap utuh milik D1
       siteData.discordUsers = currentDbUsers;
+
+      const currentConfig = await env.DB
+        .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
+        .bind('site_data')
+        .first();
+      const currentStaff = currentConfig?.value ? JSON.parse(currentConfig.value).staff : [];
+      const staffIds = (list) => (Array.isArray(list) ? list : [])
+        .map((staff) => String(staff?.discordId || staff?.discord_id || staff?.id || '').trim())
+        .filter((id) => /^\d{17,20}$/.test(id))
+        .sort();
+      if (JSON.stringify(staffIds(siteData.staff)) !== JSON.stringify(staffIds(currentStaff))) {
+        return jsonResponse(
+          { success: false, message: 'Hanya Founder yang dapat mengubah daftar akses Staff.' },
+          403
+        );
+      }
     } else if (Array.isArray(siteData.discordUsers)) {
       // Kunci agar 3 ID Founder tidak pernah bisa diturunkan menjadi member
       siteData.discordUsers = siteData.discordUsers.map((u) => ({
         ...u,
-        role: isFounderDiscordId(u.id) ? 'admin' : u.role === 'admin' ? 'admin' : 'member',
+        role: isFounderDiscordId(u.id, env) ? 'admin' : u.role === 'admin' ? 'admin' : 'member',
       }));
     }
 

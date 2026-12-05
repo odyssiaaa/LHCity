@@ -19,6 +19,10 @@ export function isFounderDiscordId(id, env = {}) { return parseIds(env.FOUNDER_D
 export function isTokenFounder(payload, env = {}) {
   return Boolean(payload && payload.authType === 'discord' && isFounderDiscordId(payload.discordId, env));
 }
+export function getDiscordRedirectUri(requestUrl, env = {}) {
+  const configured = String(env.DISCORD_REDIRECT_URI || '').trim();
+  return configured || `${new URL(requestUrl).origin}/api/auth/callback`;
+}
 
 function toBase64Url(bytes) {
   let binary = '';
@@ -95,13 +99,11 @@ export function extractTokenFromRequest(request, body = null) {
   if (auth.startsWith('Bearer ')) return auth.slice(7).trim();
   return String(body?.adminToken || body?.token || '').trim();
 }
-export function buildAdminCookieHeader(token, requestUrl) {
-  const secure = new URL(requestUrl).protocol === 'https:' ? '; Secure' : '';
-  return `lh_admin_token=${encodeURIComponent(token)}; Path=/; HttpOnly${secure}; SameSite=Lax; Max-Age=43200`;
+export function buildAdminCookieHeader(token) {
+  return `lh_admin_token=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=43200`;
 }
-export function clearAdminCookieHeader(requestUrl) {
-  const secure = new URL(requestUrl).protocol === 'https:' ? '; Secure' : '';
-  return `lh_admin_token=; Path=/; HttpOnly${secure}; SameSite=Lax; Max-Age=0`;
+export function clearAdminCookieHeader() {
+  return 'lh_admin_token=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0';
 }
 export function buildOAuthStateCookieHeader(state, requestUrl) {
   const secure = new URL(requestUrl).protocol === 'https:' ? '; Secure' : '';
@@ -121,15 +123,35 @@ export function isAllowedOriginRequest(request) {
   } catch { return false; }
 }
 
+export async function isDiscordStaff(id, env = {}) {
+  const uid = String(id || '');
+  if (!/^\d{17,20}$/.test(uid)) return false;
+  if (!env.DB) return false;
+  try {
+    const row = await env.DB.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('site_data').first();
+    if (!row?.value) return false;
+    const siteData = JSON.parse(row.value);
+    return Array.isArray(siteData.staff) && siteData.staff.some((staff) =>
+      String(staff?.discordId || staff?.discord_id || staff?.id || '').trim() === uid
+    );
+  } catch (error) {
+    console.warn('[Auth] Unable to check D1 staff access:', error?.message || error);
+    return false;
+  }
+}
 export async function isDiscordAdmin(id, env = {}) {
   const uid = String(id || '');
   if (!/^\d{17,20}$/.test(uid)) return false;
   if (getAdminDiscordIds(env).includes(uid)) return true;
-  if (!env.DB) return false;
-  try {
-    const row = await env.DB.prepare('SELECT role FROM discord_users WHERE id = ? LIMIT 1').bind(uid).first();
-    return Boolean(row && ['admin', 'founder'].includes(row.role));
-  } catch { return false; }
+  if (env.DB) {
+    try {
+      const row = await env.DB.prepare('SELECT role FROM discord_users WHERE id = ? LIMIT 1').bind(uid).first();
+      if (row && ['admin', 'founder'].includes(row.role)) return true;
+    } catch (error) {
+      console.warn('[Auth] Unable to check D1 admin role:', error?.message || error);
+    }
+  }
+  return isDiscordStaff(uid, env);
 }
 export async function verifyAdminRequestSession(request, env = {}, { body = null } = {}) {
   const token = extractTokenFromRequest(request, body);

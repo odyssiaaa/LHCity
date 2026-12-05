@@ -16,9 +16,6 @@ const adminApi = (path, method) =>
   (path === '/api/ai-memory' && ['GET', 'DELETE'].includes(method)) ||
   (path === '/api/ai-memory' && method === 'POST') ||
   (path === '/api/top-spenders' && ['POST', 'PUT', 'DELETE'].includes(method));
-function forbiddenPage() {
-  return new Response('<!doctype html><meta charset="utf-8"><title>403 Forbidden</title><p>403 Forbidden — akses ditolak.</p><script>location.replace("/")</script><noscript><a href="/">Kembali ke beranda</a></noscript>', { status: 403, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Location': '/' } });
-}
 function withCookieAuth(request, token) {
   const headers = new Headers(request.headers);
   headers.set('Authorization', `Bearer ${token}`);
@@ -45,10 +42,16 @@ export async function onRequest({ request, env, next }) {
 
   if (requiresAdmin) {
     if (!request.headers.get('Cookie')?.split(';').some((part) => part.trim().startsWith('lh_admin_token='))) {
-      return isAdminPage ? forbiddenPage() : jsonResponse({ success: false, message: 'Sesi Discord diperlukan.' }, 401);
+      return isAdminPage
+        ? Response.redirect(new URL('/?unauthorized=1', request.url), 302)
+        : jsonResponse({ success: false, message: 'Sesi Discord diperlukan.' }, 401);
     }
     const auth = await verifyAdminRequestSession(request, env);
-    if (!auth.ok) return isAdminPage ? forbiddenPage() : jsonResponse({ success: false, message: auth.message }, auth.status);
+    if (!auth.ok) {
+      return isAdminPage
+        ? Response.redirect(new URL('/?unauthorized=1', request.url), 302)
+        : jsonResponse({ success: false, message: auth.message }, auth.status);
+    }
     if (!isAdminPage && method !== 'GET' && (!isAllowedOriginRequest(request) || request.headers.get('Sec-Fetch-Site') === 'cross-site')) {
       return jsonResponse({ success: false, message: 'Permintaan CSRF ditolak.' }, 403);
     }
@@ -59,7 +62,7 @@ export async function onRequest({ request, env, next }) {
     if (!isAdminPage) return next(withCookieAuth(request, auth.token));
   }
 
-  // Remove historic hard-coded IDs from legacy browser bundles; UI authorization comes from /api/auth/session.
+  // Remove historic hard-coded IDs from legacy bundles; UI authorization comes from /api/auth/me.
   const response = await next();
   if ((path === '/js/app.js' || path === '/js/admin.js') && response.ok) {
     let source = await response.text();

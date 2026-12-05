@@ -182,7 +182,7 @@
   async function syncAuthUI() {
     userSession = null;
     try {
-      const response = await fetch('/api/auth/session', { credentials: 'include', cache: 'no-store' });
+      const response = await fetch('/api/auth/me', { credentials: 'include', cache: 'no-store' });
       if (response.ok) {
         const session = await response.json();
         if (session?.authenticated && session.user?.id) {

@@ -4,10 +4,9 @@
  */
 
 import {
-  getAdminDiscordIds,
   isAllowedOriginRequest,
   jsonResponse,
-  verifyTokenPayload,
+  verifyAdminRequestSession,
 } from '../_auth.js';
 import {
   ensureTables,
@@ -15,42 +14,6 @@ import {
   getTopSpendersFromDb,
   normalizeTopSpender,
 } from '../_db.js';
-
-async function verifyAdminRequest(request, env, body = null) {
-  const authHeader = request.headers.get('Authorization') || '';
-  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  const token = bearer || String((body && body.token) || (body && body.adminToken) || '');
-  if (!token) {
-    return { ok: false, status: 401, message: 'Unauthorized: Token admin diperlukan.' };
-  }
-
-  const payload = await verifyTokenPayload(token, env);
-  if (!payload) {
-    return { ok: false, status: 401, message: 'Unauthorized: Sesi admin tidak valid atau berakhir.' };
-  }
-
-  if (payload.authType === 'discord') {
-    const uid = String(payload.discordId || '');
-    const isEnvAdmin = getAdminDiscordIds(env).includes(uid);
-    let isDbAdmin = false;
-    if (!isEnvAdmin && env.DB) {
-      try {
-        const row = await env.DB
-          .prepare('SELECT role FROM discord_users WHERE id = ? LIMIT 1')
-          .bind(uid)
-          .first();
-        isDbAdmin = Boolean(row && row.role === 'admin');
-      } catch {
-        // ignore
-      }
-    }
-    if (!isEnvAdmin && !isDbAdmin) {
-      return { ok: false, status: 403, message: 'Akses ditolak. Role Discord Anda bukan Admin.' };
-    }
-  }
-
-  return { ok: true, payload };
-}
 
 function addRanksAndMask(list, includePrivate = false, limit = 10) {
   const sorted = [...list].sort((a, b) => {
@@ -81,8 +44,8 @@ export async function onRequestGet({ request, env }) {
   const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(50, limitParam) : 10;
 
   let isAdmin = false;
-  if (request.headers.get('Authorization')) {
-    const auth = await verifyAdminRequest(request, env);
+  if (request.headers.get('Cookie') || request.headers.get('Authorization')) {
+    const auth = await verifyAdminRequestSession(request, env);
     isAdmin = auth.ok;
   }
 
@@ -146,7 +109,7 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ success: false, message: 'Payload JSON tidak valid.' }, 400);
   }
 
-  const auth = await verifyAdminRequest(request, env, body);
+  const auth = await verifyAdminRequestSession(request, env, { body });
   if (!auth.ok) {
     return jsonResponse({ success: false, message: auth.message }, auth.status);
   }
@@ -204,7 +167,7 @@ export async function onRequestPut({ request, env }) {
     return jsonResponse({ success: false, message: 'Payload JSON tidak valid.' }, 400);
   }
 
-  const auth = await verifyAdminRequest(request, env, body);
+  const auth = await verifyAdminRequestSession(request, env, { body });
   if (!auth.ok) {
     return jsonResponse({ success: false, message: auth.message }, auth.status);
   }
@@ -300,7 +263,7 @@ export async function onRequestDelete({ request, env }) {
     body = null;
   }
 
-  const auth = await verifyAdminRequest(request, env, body);
+  const auth = await verifyAdminRequestSession(request, env, { body });
   if (!auth.ok) {
     return jsonResponse({ success: false, message: auth.message }, auth.status);
   }

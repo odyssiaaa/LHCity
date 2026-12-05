@@ -4,7 +4,7 @@
  * sehingga halaman utama tidak pernah kosong meski D1 belum di-bind atau bermasalah.
  */
 
-import { getAdminDiscordIds, verifyTokenPayload } from '../_auth.js';
+import { verifyAdminRequestSession } from '../_auth.js';
 import { getDefaultSiteData, getSiteDataFromDb } from '../_db.js';
 
 function noStoreJson(data, status = 200) {
@@ -28,26 +28,6 @@ function removeSensitiveFields(value) {
       .filter(([key]) => !/(?:token|secret|password|credential|authorization|api.?key|private.?key)/i.test(key))
       .map(([key, child]) => [key, removeSensitiveFields(child)])
   );
-}
-
-async function isAuthorizedAdminRequest(request, siteData, env) {
-  const authHeader = request.headers.get('Authorization') || '';
-  const bearer = authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
-  if (!bearer) return false;
-
-  try {
-    const payload = await verifyTokenPayload(bearer, env);
-    if (!payload) return false;
-    if (payload.authType !== 'discord') return true;
-
-    const uid = String(payload.discordId || '');
-    if (getAdminDiscordIds(env).includes(uid)) return true;
-
-    const list = Array.isArray(siteData?.discordUsers) ? siteData.discordUsers : [];
-    return Boolean(list.find((u) => String(u.id) === uid && u.role === 'admin'));
-  } catch {
-    return false;
-  }
 }
 
 export async function onRequestGet({ request, env }) {
@@ -92,7 +72,7 @@ export async function onRequestGet({ request, env }) {
     source = 'bundled-fallback';
   }
 
-  const isAdmin = await isAuthorizedAdminRequest(request, data, env);
+  const isAdmin = (await verifyAdminRequestSession(request, env)).ok;
   const responsePayload = {
     ...removeSensitiveFields(data),
     _source: source,

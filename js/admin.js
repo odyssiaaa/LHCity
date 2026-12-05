@@ -5,13 +5,12 @@
 (() => {
   'use strict';
 
-  const SESSION_KEY = 'lhc_admin_session';
   const USER_SESSION_KEY = 'lh_user_session';
   const LEGACY_DISCORD_KEY = 'lhc_discord_session';
   const DEFAULT_ADMIN_DISCORD_IDS = [
-    '706661230835925042', // odyssia
-    '567958892399689758', // Allegrio
-    '855444922958479400', // Abbasta
+    '706661230835925042',
+    '567958892399689758',
+    '855444922958479400',
   ];
   const CATEGORIES = ['Super Car', 'SUV & Offroad', 'Kendaraan Darat', 'Air Vehicle', 'Boats'];
   const STAFF_COLORS = ['purple', 'indigo', 'fuchsia', 'amber', 'emerald'];
@@ -123,80 +122,15 @@
   // =========================================================================
   // AUTHENTICATION & SESSION
   // =========================================================================
-  const loginView = document.getElementById('login-view');
   const dashboardView = document.getElementById('dashboard-view');
-  const loginForm = document.getElementById('login-form');
-  const loginError = document.getElementById('login-error');
   let serverSession = null;
 
-  function isTokenExpired(token) {
-    if (!token || typeof token !== 'string' || !token.includes('.')) return true;
-    try {
-      const b64 = token.split('.')[0].replace(/-/g, '+').replace(/_/g, '/');
-      const pad = b64 + '==='.slice((b64.length + 3) % 4);
-      const payload = JSON.parse(decodeURIComponent(escape(atob(pad))));
-      return !payload || !payload.exp || Date.now() > payload.exp;
-    } catch {
-      return true;
-    }
-  }
-
   function getSession() {
-    if (serverSession) return serverSession;
-    try {
-      if (!localStorage.getItem(USER_SESSION_KEY) && localStorage.getItem(LEGACY_DISCORD_KEY)) {
-        localStorage.setItem(USER_SESSION_KEY, localStorage.getItem(LEGACY_DISCORD_KEY));
-        localStorage.removeItem(LEGACY_DISCORD_KEY);
-      }
-
-      // Prioritaskan token terbaru dari Discord SSO jika valid & belum kadaluarsa
-      const discordRaw = localStorage.getItem(USER_SESSION_KEY);
-      if (discordRaw) {
-        const dSession = JSON.parse(discordRaw);
-        const uid = String(dSession?.discordUser?.id || '');
-        const isFounderId = DEFAULT_ADMIN_DISCORD_IDS.includes(uid);
-        const isRoleAdmin = dSession?.discordUser?.role === 'admin' || dSession?.discordUser?.role === 'founder';
-
-        if (dSession && (dSession.isAdmin || dSession.isFounder || isRoleAdmin || isFounderId) && dSession.cmsToken && !isTokenExpired(dSession.cmsToken)) {
-          const sso = {
-            token: dSession.cmsToken,
-            discordId: uid,
-            authType: 'discord',
-            isFounder: Boolean(dSession.isFounder || isFounderId || dSession?.discordUser?.role === 'founder'),
-            username:
-              (dSession.discordUser &&
-                (dSession.discordUser.displayName || dSession.discordUser.username)) ||
-              'Discord Admin',
-            avatar: dSession.discordUser?.avatarUrl || dSession.discordUser?.avatar || './assets/logo-fallback.svg',
-          };
-          setSession(sso);
-          return sso;
-        }
-      }
-
-      const raw = sessionStorage.getItem(SESSION_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && parsed.token && !isTokenExpired(parsed.token)) {
-          const uid = String(parsed.discordId || '');
-          const isFounder = Boolean(parsed.isFounder) || (uid ? DEFAULT_ADMIN_DISCORD_IDS.includes(uid) : parsed.authType !== 'discord');
-          return { ...parsed, isFounder };
-        }
-        sessionStorage.removeItem(SESSION_KEY);
-      }
-
-      return null;
-    } catch {
-      return null;
-    }
-  }
-
-  function setSession(session) {
-    sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    return serverSession;
   }
 
   function clearSession() {
-    sessionStorage.removeItem(SESSION_KEY);
+    serverSession = null;
   }
 
   async function handleLogout() {
@@ -213,38 +147,35 @@
 
   async function enterDashboard() {
     try {
-      const response = await fetch('/api/auth/session', {
+      const response = await fetch('/api/auth/me', {
         credentials: 'include',
         cache: 'no-store',
       });
       const session = response.ok ? await response.json() : null;
       if (session?.authenticated && session.isAdmin && session.user?.id) {
         serverSession = {
-          token: 'cookie-session',
           username: session.user.displayName || session.user.username || 'Admin',
           discordId: session.user.id,
           isFounder: Boolean(session.isFounder),
+          isStaff: Boolean(session.isStaff),
           authType: 'discord',
           avatar: session.user.avatarUrl || './assets/logo-fallback.svg',
         };
       } else {
         serverSession = null;
-        if (loginError && response.status !== 401) {
-          loginError.textContent = 'Akun Discord ini belum terdaftar sebagai Admin. Minta pemilik menambahkan Discord ID ke ADMIN_DISCORD_IDS.';
-          loginError.classList.remove('hidden');
-        }
+        window.location.replace('/?unauthorized=1');
+        return;
       }
     } catch (error) {
       console.error('[LHC Admin] Failed to verify the server session:', error);
       serverSession = null;
+      window.location.replace('/?unauthorized=1');
+      return;
     }
 
     const session = getSession();
-    if (!session || !session.token) {
-      loginView.style.display = '';
-      loginView.classList.remove('hidden');
-      dashboardView.style.display = 'none';
-      dashboardView.classList.add('hidden');
+    if (!session) {
+      window.location.replace('/?unauthorized=1');
       return;
     }
 
@@ -261,54 +192,13 @@
     if (avatarDesktop) avatarDesktop.src = adminAvatar;
     if (avatarMobile) avatarMobile.src = adminAvatar;
     const roleLabel = document.getElementById('logged-admin-role-label');
-    if (roleLabel) roleLabel.textContent = session.isFounder ? 'Owner / Founder' : 'Administrator';
+    if (roleLabel) {
+      roleLabel.textContent = session.isFounder ? 'Owner / Founder' : session.isStaff ? 'Staff' : 'Administrator';
+    }
 
-    loginView.style.display = 'none';
-    loginView.classList.add('hidden');
     dashboardView.style.display = '';
     dashboardView.classList.remove('hidden');
     await loadCmsData();
-  }
-
-  if (loginForm) {
-    loginForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const username = document.getElementById('admin-username').value.trim();
-      const password = document.getElementById('admin-password').value;
-      const submitBtn = document.getElementById('login-submit-btn');
-
-      loginError.classList.add('hidden');
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Memverifikasi...';
-
-      try {
-        const res = await fetch('/api/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ username, password }),
-        });
-        const data = await res.json();
-        if (!res.ok || !data.success) {
-          throw new Error(data.message || 'Login gagal.');
-        }
-
-        setSession({
-          token: data.token,
-          username: data.username,
-          isFounder: Boolean(data.isFounder ?? true),
-          authType: 'password',
-          avatar: './assets/logo-fallback.svg',
-        });
-        await enterDashboard();
-        showToast('Login berhasil!');
-      } catch (err) {
-        loginError.textContent = err.message || 'Terjadi kesalahan koneksi ke /api/login.';
-        loginError.classList.remove('hidden');
-      } finally {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Masuk ke Dashboard';
-      }
-    });
   }
 
   document.getElementById('logout-btn')?.addEventListener('click', handleLogout);
@@ -364,13 +254,11 @@
 
   async function loadCmsData() {
     try {
-      const session = getSession();
-      const headers = session && session.token ? { Authorization: `Bearer ${session.token}` } : {};
       let res = null;
       try {
         const apiRes = await fetch(`/api/site-data?t=${Date.now()}`, {
           cache: 'no-store',
-          headers,
+          credentials: 'include',
         });
         if (apiRes.ok) res = apiRes;
       } catch {
@@ -1136,12 +1024,11 @@
     if (!kbList) return;
 
     const session = getSession();
-    if (!session?.token) return;
+    if (!session) return;
 
     try {
       const res = await fetch(`/api/ai-memory?t=${Date.now()}`, {
         credentials: 'include',
-        headers: { Authorization: `Bearer ${session.token}` },
       });
       const data = await res.json();
       if (!res.ok || !data.success) return;
@@ -1173,11 +1060,10 @@
         btn.addEventListener('click', async () => {
           const id = Number(btn.getAttribute('data-id'));
           const s = getSession();
-          if (!s?.token || !id) return;
+          if (!s || !id) return;
           const delRes = await fetch(`/api/ai-memory?id=${id}`, {
             method: 'DELETE',
             credentials: 'include',
-            headers: { Authorization: `Bearer ${s.token}` },
           });
           if (delRes.ok) {
             showToast('Memori AI dihapus.');
@@ -1211,7 +1097,7 @@
   document.getElementById('ai-memory-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const session = getSession();
-    if (!session?.token) return;
+    if (!session) return;
     const topic = document.getElementById('ai-mem-topic')?.value.trim();
     const category = document.getElementById('ai-mem-category')?.value || 'admin_manual';
     const content = document.getElementById('ai-mem-content')?.value.trim();
@@ -1221,10 +1107,7 @@
       const res = await fetch('/api/ai-memory', {
         method: 'POST',
         credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.token}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ topic, category, content }),
       });
       const data = await res.json();
@@ -1356,11 +1239,11 @@
         const id = Number(btn.getAttribute('data-id'));
         if (!Number.isFinite(id) || id <= 0) return;
         const session = getSession();
-        if (!session?.token) return;
+        if (!session) return;
         try {
           const res = await fetch(`/api/top-spenders?id=${id}`, {
             method: 'DELETE',
-            headers: { Authorization: `Bearer ${session.token}` },
+            credentials: 'include',
           });
           const data = await res.json();
           if (!res.ok || !data.success) throw new Error(data.message || 'Gagal menghapus Top Spender.');
@@ -1376,14 +1259,15 @@
 
     const handleMove = async (id, delta) => {
       const session = getSession();
-      if (!session?.token) return;
+      if (!session) return;
       const item = (cmsData.topSpenders || []).find((x) => Number(x.id) === id);
       if (!item) return;
       const nextOrder = Number(item.sort_order || 0) + delta;
       try {
         const res = await fetch('/api/top-spenders', {
           method: 'PUT',
-          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.token}` },
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ id, sort_order: nextOrder }),
         });
         const data = await res.json();
@@ -1426,7 +1310,7 @@
   document.getElementById('top-spender-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const session = getSession();
-    if (!session?.token) {
+    if (!session) {
       clearSession();
       enterDashboard();
       return;
@@ -1446,9 +1330,9 @@
     try {
       const res = await fetch('/api/top-spenders', {
         method: editIdVal ? 'PUT' : 'POST',
+        credentials: 'include',
         headers: {
           'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.token}`,
         },
         body: JSON.stringify(payload),
       });
@@ -1472,7 +1356,7 @@
 
   async function saveAndPublishCms(syncFromInputs = true) {
     const session = getSession();
-    if (!session || !session.token) {
+    if (!session) {
       clearSession();
       enterDashboard();
       return false;
@@ -1518,10 +1402,7 @@
       const res = await fetch('/api/save-cms', {
         method: 'POST',
         credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${session.token}`,
-        },
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ data: payloadToSave }),
       });
 
@@ -1932,7 +1813,7 @@
       e.preventDefault();
       const command = aiInput.value.trim();
       const session = getSession();
-      if (!command || !session || !session.token) return;
+      if (!command || !session) return;
 
       appendAiMessage('user', command);
       aiSubmit.disabled = true;
@@ -1945,15 +1826,11 @@
         const res = await fetch('/api/ai-chat', {
           method: 'POST',
           credentials: 'include',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${session.token}`,
-          },
+          headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             message: command,
             mode: 'admin',
             currentSiteData: cmsData,
-            adminToken: session.token,
           }),
         });
 
@@ -1969,12 +1846,8 @@
         if (res.status === 401) {
           clearSession();
           localStorage.removeItem(USER_SESSION_KEY);
-          enterDashboard();
-          if (loginError) {
-            loginError.textContent = 'Sesi admin berakhir. Silakan login ulang (perintah AI Anda tetap tersimpan).';
-            loginError.classList.remove('hidden');
-          }
-          throw new Error((result && (result.message || result.error)) || 'Sesi admin berakhir. Silakan login ulang.');
+          window.location.replace('/?unauthorized=1');
+          throw new Error((result && (result.message || result.error)) || 'Sesi admin berakhir.');
         }
 
         const hasCmsResult =
@@ -2128,7 +2001,7 @@
       const bar = document.getElementById('upload-video-bar');
       const session = getSession();
 
-      if (!session || !session.token) {
+      if (!session) {
         clearSession();
         enterDashboard();
         return;
@@ -2156,11 +2029,9 @@
       try {
         const formData = new FormData();
         formData.append('file', file);
-        formData.append('token', session.token);
-
         const res = await fetch('/api/upload-video', {
           method: 'POST',
-          headers: { Authorization: `Bearer ${session.token}` },
+          credentials: 'include',
           body: formData,
         });
 

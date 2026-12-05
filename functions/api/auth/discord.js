@@ -1,5 +1,5 @@
 /** Discord OAuth2 authorization redirect. State is single-use, random, HttpOnly and SameSite=Lax. */
-import { buildOAuthStateCookieHeader } from '../../_auth.js';
+import { buildOAuthStateCookieHeader, getDiscordRedirectUri } from '../../_auth.js';
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const clientId = String(env.DISCORD_CLIENT_ID || '').trim();
@@ -9,10 +9,13 @@ export async function onRequestGet({ request, env }) {
     return Response.redirect(new URL('/?auth_error=discord_not_configured', url.origin), 302);
   }
   const state = crypto.randomUUID();
-  const redirectUri = `${url.origin}/api/auth/callback`;
+  const redirectUri = getDiscordRedirectUri(request.url, env);
+  if (/[\r\n]/.test(redirectUri)) {
+    return Response.redirect(new URL('/?auth_error=invalid_redirect_uri', url.origin), 302);
+  }
   const target = new URL('https://discord.com/oauth2/authorize');
   target.searchParams.set('client_id', clientId);
-  target.searchParams.set('redirect_uri', redirectUri);
+  target.searchParams.set('redirect_uri', redirectUri.trim());
   target.searchParams.set('response_type', 'code');
   target.searchParams.set('scope', 'identify');
   target.searchParams.set('state', state);
