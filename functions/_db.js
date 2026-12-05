@@ -9,6 +9,96 @@ export function getDefaultSiteData() {
   return JSON.parse(JSON.stringify(defaultSiteData || {}));
 }
 
+export function isUnlimitedVehicleSlot(vehicle) {
+  const maxSlot = vehicle?.maxSlot ?? vehicle?.maxSlots;
+  return Boolean(vehicle?.isUnlimited) || maxSlot === null || maxSlot === undefined || maxSlot === '' || Number(maxSlot) <= 0;
+}
+
+export function getOfficialVehiclePrice(category, maxSlot, isUnlimited = false) {
+  const unlimited = Boolean(isUnlimited) || maxSlot === null || maxSlot === undefined || maxSlot === '' || Number(maxSlot) <= 0;
+  if (unlimited) return 30000;
+  const prices = {
+    'Super Car': { 1: 150000, 2: 125000, 3: 100000 },
+    'Air Vehicle': { 1: 150000, 2: 125000, 3: 100000 },
+    Boats: { 2: 115000, 3: 85000 },
+    'SUV & Offroad': { 2: 105000, 3: 85000, 4: 60000 },
+    'Kendaraan Darat': { 2: 105000, 3: 80000, 4: 70000, 5: 55000 },
+  };
+  return prices[category]?.[Number(maxSlot)] ?? null;
+}
+
+function reconcileOfficialVehicles(vehicles) {
+  const officialVehicles = getDefaultSiteData().vehicles || [];
+  const officialById = new Map(officialVehicles.map((vehicle) => [String(vehicle.id || '').toLowerCase(), vehicle]));
+  const seenIds = new Set();
+  const reconciled = (Array.isArray(vehicles) ? vehicles : []).map((vehicle) => {
+    const official = officialById.get(String(vehicle.id || '').toLowerCase());
+    if (!official) return vehicle;
+    seenIds.add(String(official.id).toLowerCase());
+    const sold = Math.max(0, Math.round(Number(vehicle.sold) || 0));
+    return {
+      ...vehicle,
+      ...official,
+      sold: isUnlimitedVehicleSlot(official) ? sold : Math.min(sold, Number(official.maxSlot)),
+    };
+  });
+  for (const official of officialVehicles) {
+    if (!seenIds.has(String(official.id).toLowerCase())) reconciled.push({ ...official });
+  }
+  return reconciled;
+}
+
+function buildVehicleCatalogKnowledge(vehicles) {
+  return `Katalog Donasi Kendaraan Eksklusif LogHorizon City — harga resmi berdasarkan kategori dan jumlah slot. Semua kendaraan Unlimited Slot berharga Rp30.000. Kendaraan Limited menampilkan kuota terjual/total, dan penuh jika kuota habis.\n${vehicles
+    .map((vehicle) => {
+      const slots = isUnlimitedVehicleSlot(vehicle) ? 'Unlimited Slot' : `${vehicle.maxSlot} Slot`;
+      return `- ${vehicle.name} (ID ${vehicle.modelId}), ${vehicle.category}, ${slots}: Rp${Number(vehicle.price).toLocaleString('id-ID')}; ${vehicle.specs}.`;
+    })
+    .join('\n')}`;
+}
+
+async function syncOfficialVehicleCatalog(db, siteData, updatedAt) {
+  const migration = await db
+    .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
+    .bind('vehicle_catalog_v1')
+    .first();
+  let vehicles = Array.isArray(siteData.vehicles) ? siteData.vehicles : [];
+  if (migration?.value !== '1') {
+    vehicles = reconcileOfficialVehicles(vehicles);
+    siteData.vehicles = vehicles;
+    const configPayload = { ...siteData };
+    delete configPayload.discordUsers;
+    delete configPayload.topSpenders;
+    delete configPayload._updatedAt;
+    await db
+      .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+      .bind('site_data', JSON.stringify(configPayload), updatedAt)
+      .run();
+    await db
+      .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+      .bind('vehicle_catalog_v1', '1', updatedAt)
+      .run();
+  }
+
+  const topic = 'Katalog Donasi Kendaraan Resmi';
+  const content = buildVehicleCatalogKnowledge(getDefaultSiteData().vehicles || []);
+  const existingKnowledge = await db
+    .prepare('SELECT id, content FROM ai_knowledge_base WHERE topic = ? LIMIT 1')
+    .bind(topic)
+    .first();
+  if (!existingKnowledge) {
+    await db
+      .prepare('INSERT INTO ai_knowledge_base (category, topic, content, source) VALUES (?, ?, ?, ?)')
+      .bind('vehicles', topic, content, 'system')
+      .run();
+  } else if (existingKnowledge.content !== content) {
+    await db
+      .prepare("UPDATE ai_knowledge_base SET content = ?, source = 'system', updated_at = ? WHERE id = ?")
+      .bind(content, updatedAt, existingKnowledge.id)
+      .run();
+  }
+}
+
 export async function ensureTables(db) {
   await db
     .prepare(
@@ -169,7 +259,10 @@ export async function ensureSchemaAndSeed(db) {
     .first();
 
   if (existing && existing.value) {
-    return { value: existing.value, updatedAt: existing.updated_at || new Date().toISOString() };
+    const updatedAt = existing.updated_at || new Date().toISOString();
+    const parsed = JSON.parse(existing.value);
+    await syncOfficialVehicleCatalog(db, parsed, updatedAt);
+    return { value: JSON.stringify(parsed), updatedAt };
   }
 
   const seedData = getDefaultSiteData();
@@ -211,7 +304,9 @@ export async function ensureSchemaAndSeed(db) {
       .run();
   }
 
-  return { value: serialized, updatedAt: nowIso };
+  const parsedConfig = { ...configPayload };
+  await syncOfficialVehicleCatalog(db, parsedConfig, nowIso);
+  return { value: JSON.stringify(parsedConfig), updatedAt: nowIso };
 }
 
 export async function getSiteDataFromDb(db) {
@@ -241,7 +336,7 @@ export async function getSiteDataFromDb(db) {
 }
 
 export async function saveSiteDataToDb(db, siteData) {
-  await ensureTables(db);
+  await ensureSchemaAndSeed(db);
 
   const nowIso = new Date().toISOString();
   const users = Array.isArray(siteData.discordUsers) ? siteData.discordUsers : [];

@@ -11,7 +11,7 @@ import {
   jsonResponse,
   verifyAdminRequestSession,
 } from '../_auth.js';
-import { getDefaultSiteData, getSiteDataFromDb } from '../_db.js';
+import { getDefaultSiteData, getOfficialVehiclePrice, getSiteDataFromDb, isUnlimitedVehicleSlot } from '../_db.js';
 import { buildLocalGreetingReply, routeAiRequest } from '../_ai-router.js';
 import {
   getRecentChatLogs,
@@ -55,6 +55,12 @@ function removeSensitiveFields(value) {
       .filter(([key]) => !/(?:token|secret|password|credential|authorization|api.?key|private.?key)/i.test(key))
       .map(([key, child]) => [key, removeSensitiveFields(child)])
   );
+}
+
+function formatVehicleSlot(vehicle) {
+  return isUnlimitedVehicleSlot(vehicle)
+    ? 'Unlimited Slot'
+    : `${Number(vehicle.sold) || 0}/${Number(vehicle.maxSlot)} Slot`;
 }
 
 async function consumePublicAiRateLimit(env, ipAddress) {
@@ -359,7 +365,10 @@ function applyPatchOperations(baseData, operations) {
       case 'set_all_vehicle_price': {
         const price = Number(op.price);
         if (Number.isFinite(price) && price >= 0 && Array.isArray(next.vehicles)) {
-          next.vehicles = next.vehicles.map((v) => ({ ...v, price }));
+          next.vehicles = next.vehicles.map((v) => ({
+            ...v,
+            price: getOfficialVehiclePrice(v.category, v.maxSlot, v.isUnlimited) ?? price,
+          }));
         }
         break;
       }
@@ -381,9 +390,18 @@ function applyPatchOperations(baseData, operations) {
               if (op.price !== undefined && Number.isFinite(Number(op.price))) updated.price = Number(op.price);
               if (op.sold !== undefined && Number.isFinite(Number(op.sold))) updated.sold = Math.max(0, Number(op.sold));
               if (op.maxSlot !== undefined) {
-                updated.maxSlot = op.maxSlot === null || op.maxSlot === '' ? null : Math.max(1, Number(op.maxSlot) || 1);
+                const maxSlot = Number(op.maxSlot);
+                updated.maxSlot = op.maxSlot === null || op.maxSlot === '' || !Number.isFinite(maxSlot) || maxSlot <= 0
+                  ? -1
+                  : Math.max(1, maxSlot);
+                updated.isUnlimited = updated.maxSlot <= 0;
+              }
+              if (op.isUnlimited === true) {
+                updated.isUnlimited = true;
+                updated.maxSlot = -1;
               }
               if (op.category) updated.category = String(op.category);
+              updated.price = getOfficialVehiclePrice(updated.category, updated.maxSlot, updated.isUnlimited) ?? updated.price;
               return updated;
             }
             return v;
@@ -847,6 +865,9 @@ function tryLocalAdminCommand(message, siteData, env) {
         op.sold = Math.max(0, Number(slotMatch[1]) || 0);
         if (slotMatch[2]) op.maxSlot = Math.max(1, Number(slotMatch[2]) || 1);
         notes.push(`slot ${op.sold}/${op.maxSlot ?? matchedVeh.maxSlot ?? 'Unlim'}`);
+      } else if (/(?:max\s*slot|slot)\s*(?:jadi|menjadi|=|:)?\s*(?:unlimited|unlim|bebas)/i.test(lower)) {
+        op.maxSlot = -1;
+        notes.push('Unlimited Slot');
       }
 
       const priceMatch = lower.match(/(?:harga(?:\s+[a-z0-9\s]+)?\s*(?:jadi|menjadi|=|:)?|rp\.?)\s*(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta))?)/i);
@@ -855,8 +876,13 @@ function tryLocalAdminCommand(message, siteData, env) {
       if (rawPrice) {
         const nextPrice = parseRupiahAmount(rawPrice);
         if (nextPrice !== null) {
-          op.price = nextPrice;
-          notes.push(`harga Rp ${nextPrice.toLocaleString('id-ID')}`);
+          const officialPrice = getOfficialVehiclePrice(matchedVeh.category, op.maxSlot ?? matchedVeh.maxSlot, op.maxSlot === undefined && matchedVeh.isUnlimited);
+          if (officialPrice !== null) {
+            notes.push(`harga resmi tetap Rp ${officialPrice.toLocaleString('id-ID')} sesuai kategori dan slot`);
+          } else {
+            op.price = nextPrice;
+            notes.push(`harga Rp ${nextPrice.toLocaleString('id-ID')}`);
+          }
         }
       }
 
@@ -898,10 +924,10 @@ function buildSmartLocalFallback(message, siteData) {
     const vehicles = Array.isArray(siteData && siteData.vehicles) ? siteData.vehicles : [];
     const matched = vehicles.find((v) => String(v.name || '').toLowerCase().length >= 3 && q.includes(String(v.name).toLowerCase()));
     if (matched) {
-      const slotTxt = matched.maxSlot === null || matched.maxSlot === undefined ? 'Unlimited' : `${matched.sold}/${matched.maxSlot}`;
+      const slotTxt = isUnlimitedVehicleSlot(matched) ? 'Unlimited Slot' : `${matched.sold}/${matched.maxSlot}`;
       return `**${matched.name}** (${matched.category}) tersedia dengan donasi **Rp ${Number(matched.price).toLocaleString('id-ID')}** (Slot: ${slotTxt}). Pemesanan diproses lewat tiket di Discord (${srv.discordUrl}).`;
     }
-    return `Katalog Donasi **${srv.name}** memiliki **${vehicles.length || 30} kendaraan** serta opsi Rumah/Properti Custom.\n\n* Klik **"Beli via Discord"** pada kendaraan pilihanmu untuk membuat tiket di ${srv.discordUrl}.`;
+    return `Katalog Donasi **${srv.name}** memiliki **${vehicles.length || 44} kendaraan eksklusif** serta opsi Rumah/Properti Custom.\n\n* Klik **"Beli via Discord"** pada kendaraan pilihanmu untuk membuat tiket di ${srv.discordUrl}.`;
   }
 
   if (/(faction|instansi|karir|polisi|police|ems|dokter|mekanik|bengkel|pemerintah|government|militer|tentara|restoran|transport|badside|gang|mc|cartel|mafia|whitelist)/.test(q)) {
@@ -955,7 +981,7 @@ function buildPublicSystemPrompt(publicSiteData) {
     .map(
       (v) =>
         `- ${v.name} (${v.category}): Rp ${Number(v.price).toLocaleString('id-ID')} | Slot: ${
-          v.maxSlot === null ? 'Unlimited' : `${v.sold}/${v.maxSlot}`
+          isUnlimitedVehicleSlot(v) ? 'Unlimited Slot' : `${v.sold}/${v.maxSlot}`
         }`
     )
     .join('\n');
@@ -1045,8 +1071,8 @@ function computeDetailedChanges(oldData, newData) {
     }
     const parts = [];
     if (Number(ov.price) !== Number(nv.price)) parts.push(`Harga ${fmtRp(ov.price)} → ${fmtRp(nv.price)}`);
-    const os = `${ov.sold ?? 0}/${ov.maxSlot ?? 'Unlim'}`;
-    const ns = `${nv.sold ?? 0}/${nv.maxSlot ?? 'Unlim'}`;
+    const os = formatVehicleSlot(ov);
+    const ns = formatVehicleSlot(nv);
     if (os !== ns) parts.push(`Slot ${os} → ${ns}`);
     if (parts.length > 0) changes.push(`${nv.name}: ${parts.join(' | ')}`);
   });
@@ -1194,7 +1220,7 @@ export async function onRequestPost({ request, env }) {
     ]);
 
     const compactSummary = {
-      vehicles: (siteData.vehicles || []).map((v) => `${v.name} (Rp${v.price}, ${v.sold}/${v.maxSlot ?? 'Unlim'})`),
+      vehicles: (siteData.vehicles || []).map((v) => `${v.name} (${v.category}, Rp${v.price}, ${isUnlimitedVehicleSlot(v) ? 'Unlimited Slot' : `${v.sold}/${v.maxSlot} Slot`})`),
       factions: (siteData.factions || []).map((f) => `${f.name}: ${f.status}`),
       badsideStatus: siteData.badsideImport?.status || 'Open Import',
       announcement: siteData.announcement || {},

@@ -9,23 +9,58 @@
   const safeRun = (fn) => { try { fn(); } catch (e) { console.error('[LHC]', e); } };
   const FALLBACK_IMG = './assets/vehicle-placeholder.svg';
   const SESSION_KEY = 'lh_user_session';
+  const isUnlimitedSlot = (vehicle) =>
+    Boolean(vehicle?.isUnlimited) ||
+    vehicle?.maxSlot === null ||
+    vehicle?.maxSlot === undefined ||
+    vehicle?.maxSlot === '' ||
+    Number(vehicle.maxSlot) <= 0;
 
   const RAW_VEHICLES = [
-    ['infernus', 'Infernus', 'Super Car', 350000, 0, 3, 411], ['turismo', 'Turismo', 'Super Car', 300000, 0, 3, 451],
-    ['bullet', 'Bullet', 'Super Car', 300000, 0, 3, 541], ['banshee', 'Banshee', 'Super Car', 250000, 0, 3, 429],
-    ['cheetah', 'Cheetah', 'Super Car', 250000, 0, 3, 415], ['super-gt', 'Super GT', 'Super Car', 225000, 0, 3, 506],
-    ['zr-350', 'ZR-350', 'Super Car', 200000, 0, 5, 477], ['comet', 'Comet', 'Super Car', 180000, 0, 5, 480],
-    ['buffalo', 'Buffalo', 'Super Car', 175000, 0, 5, 402], ['hotring-racer', 'Hotring Racer', 'Super Car', 300000, 0, 2, 494],
-    ['huntley', 'Huntley', 'SUV & Offroad', 150000, 0, null, 579], ['rancher', 'Rancher', 'SUV & Offroad', 120000, 0, null, 489],
-    ['sandking', 'Sandking', 'SUV & Offroad', 220000, 0, 3, 495], ['patriot', 'Patriot', 'SUV & Offroad', 250000, 0, 3, 470],
-    ['mesa', 'Mesa', 'SUV & Offroad', 125000, 0, null, 500], ['sultan', 'Sultan', 'Kendaraan Darat', 150000, 0, null, 560],
-    ['elegy', 'Elegy', 'Kendaraan Darat', 140000, 0, null, 562], ['jester', 'Jester', 'Kendaraan Darat', 140000, 0, null, 559],
-    ['flash', 'Flash', 'Kendaraan Darat', 125000, 0, null, 565], ['nrg-500', 'NRG-500', 'Kendaraan Darat', 250000, 0, 3, 522],
-    ['fcr-900', 'FCR-900', 'Kendaraan Darat', 175000, 0, 5, 521], ['pcj-600', 'PCJ-600', 'Kendaraan Darat', 135000, 0, null, 461],
-    ['sanchez', 'Sanchez', 'Kendaraan Darat', 100000, 0, null, 468], ['bf-400', 'BF-400', 'Kendaraan Darat', 130000, 0, null, 581],
-    ['maverick', 'Maverick', 'Air Vehicle', 350000, 0, 3, 487], ['sparrow', 'Sparrow', 'Air Vehicle', 300000, 0, 3, 469],
-    ['shamal', 'Shamal', 'Air Vehicle', 350000, 0, 2, 519], ['dodo', 'Dodo', 'Air Vehicle', 225000, 0, 3, 593],
-    ['jetmax', 'Jetmax', 'Boats', 200000, 0, 5, 493], ['speeder', 'Speeder', 'Boats', 175000, 0, null, 452],
+    ['hotring-racer', 'Hotring Racer', 'Super Car', 'Racing NASCAR', 150000, 1, 494],
+    ['infernus', 'Infernus', 'Super Car', 'Hyper Supercar', 125000, 2, 411],
+    ['bullet', 'Bullet', 'Super Car', 'GT Supercar', 125000, 2, 541],
+    ['turismo', 'Turismo', 'Super Car', 'Exotic Supercar', 125000, 2, 451],
+    ['nrg-500', 'NRG-500', 'Super Car', 'Motor Balap MotoGP', 125000, 2, 522],
+    ['cheetah', 'Cheetah', 'Super Car', 'Classic Supercar', 100000, 3, 415],
+    ['banshee', 'Banshee', 'Super Car', 'Sport Convertible', 100000, 3, 429],
+    ['super-gt', 'Super GT', 'Super Car', 'Sport Coupe', 100000, 3, 506],
+    ['zr-350', 'ZR-350', 'Super Car', 'JDM Pop-Up Sport', 100000, 3, 477],
+    ['comet', 'Comet', 'Super Car', 'Sport Targa', 100000, 3, 480],
+    ['shamal', 'Shamal', 'Air Vehicle', 'Private Luxury Jet', 150000, 1, 519],
+    ['maverick', 'Maverick', 'Air Vehicle', '4-Seat Helicopter', 125000, 2, 487],
+    ['seasparrow', 'Seasparrow', 'Air Vehicle', 'Amphibian Helicopter', 125000, 2, 447],
+    ['stuntplane', 'Stuntplane', 'Air Vehicle', 'Acrobatic Plane', 125000, 2, 513],
+    ['sparrow', 'Sparrow', 'Air Vehicle', 'Light Helicopter', 100000, 3, 469],
+    ['dodo', 'Dodo', 'Air Vehicle', 'Light Propeller Plane', 100000, 3, 593],
+    ['tropic', 'Tropic', 'Boats', 'Luxury Party Yacht', 115000, 2, 454],
+    ['jetmax', 'Jetmax', 'Boats', 'Racing Speedboat', 85000, 3, 493],
+    ['squalo', 'Squalo', 'Boats', 'Sport Speedboat', 85000, 3, 446],
+    ['marquis', 'Marquis', 'Boats', 'Luxury Sailboat', 85000, 3, 484],
+    ['speeder', 'Speeder', 'Boats', 'Classic Speedboat', 30000, -1, 452],
+    ['patriot', 'Patriot', 'SUV & Offroad', 'Civilian Hummer H1', 105000, 2, 470],
+    ['vortex', 'Vortex', 'SUV & Offroad', 'Amphibious Hovercraft', 105000, 2, 539],
+    ['sandking', 'Sandking', 'SUV & Offroad', 'Monster Rally Offroad', 85000, 3, 495],
+    ['journey', 'Journey', 'SUV & Offroad', 'Luxury Motorhome RV', 85000, 3, 508],
+    ['mesa', 'Mesa', 'SUV & Offroad', 'Jeep Wrangler Offroad', 60000, 4, 500],
+    ['bandito', 'Bandito', 'SUV & Offroad', 'Offroad Buggy', 60000, 4, 568],
+    ['bf-injection', 'BF Injection', 'SUV & Offroad', 'Beach Buggy', 30000, -1, 424],
+    ['camper', 'Camper', 'SUV & Offroad', 'Classic Retro Van', 30000, -1, 483],
+    ['quad', 'Quad', 'SUV & Offroad', 'ATV 4-Wheels', 30000, -1, 471],
+    ['stretch', 'Stretch', 'Kendaraan Darat', 'VIP Limousine', 105000, 2, 409],
+    ['hotknife', 'Hotknife', 'Kendaraan Darat', 'Rare Hot Rod', 105000, 2, 434],
+    ['buffalo', 'Buffalo', 'Kendaraan Darat', 'Muscle Sport', 80000, 3, 402],
+    ['phoenix', 'Phoenix', 'Kendaraan Darat', 'Classic Muscle', 80000, 3, 603],
+    ['sultan', 'Sultan', 'Kendaraan Darat', '4-Door JDM Tuner', 70000, 4, 560],
+    ['elegy', 'Elegy', 'Kendaraan Darat', 'JDM Drift Coupe', 70000, 4, 562],
+    ['jester', 'Jester', 'Kendaraan Darat', 'JDM Coupe', 70000, 4, 559],
+    ['slamvan', 'Slamvan', 'Kendaraan Darat', 'Classic Lowrider', 70000, 4, 535],
+    ['flash', 'Flash', 'Kendaraan Darat', 'JDM Hatchback', 55000, 5, 565],
+    ['uranus', 'Uranus', 'Kendaraan Darat', 'Sport Coupe', 55000, 5, 558],
+    ['stratum', 'Stratum', 'Kendaraan Darat', 'JDM Sport Wagon', 55000, 5, 561],
+    ['windsor', 'Windsor', 'Kendaraan Darat', 'Classic Roadster', 30000, -1, 555],
+    ['sentinel', 'Sentinel', 'Kendaraan Darat', 'Executive Sedan', 30000, -1, 405],
+    ['sabre', 'Sabre', 'Kendaraan Darat', 'Classic Muscle', 30000, -1, 475],
   ];
 
   const EMBEDDED_DATA = {
@@ -39,8 +74,9 @@
       { step: '04', title: 'Buka SA-MP & Connect', description: 'Masukkan IP 95.135.92.147:5032 di PC atau Android.' },
       { step: '05', title: 'Klaim Starterpack Bandara', description: 'Buat karakter IC dan klaim Starterpack Gratis di Bandara.' },
     ],
-    vehicles: RAW_VEHICLES.map(([id, name, category, price, sold, maxSlot, modelId]) => ({
-      id, name, category, price, sold, maxSlot, image: `https://assets.open.mp/assets/images/vehiclePictures/Vehicle_${modelId}.jpg`,
+    vehicles: RAW_VEHICLES.map(([id, name, category, specs, price, maxSlot, modelId]) => ({
+      id, name, modelId, category, specs, price, sold: 0, maxSlot, ...(maxSlot <= 0 ? { isUnlimited: true } : {}),
+      image: `https://assets.open.mp/assets/images/vehiclePictures/Vehicle_${modelId}.jpg`,
     })),
     rules: {
       cityRules: [
@@ -388,13 +424,13 @@
     if (list.length === 0) { grid.innerHTML = ''; empty?.classList.remove('hidden'); return; }
     empty?.classList.add('hidden');
     grid.innerHTML = list.map((v) => {
-      const sold = Number(v.sold) || 0, max = v.maxSlot;
-      const out = max !== null && max !== undefined && sold >= Number(max);
-      const pct = max ? Math.min(100, Math.round((sold / Number(max)) * 100)) : 0;
-      const badge = max === null || max === undefined ? '<span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">UNLIMITED SLOT</span>'
-        : out ? `<span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold uppercase bg-rose-500/20 text-rose-400 border border-rose-500/40">SOLD OUT (${sold}/${max})</span>`
-        : `<span class="text-[11px] font-bold uppercase text-indigo-300">TERISI: ${sold}/${max} SLOT</span>`;
-      const bar = max ? `<div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-2"><div class="h-full ${out ? 'bg-rose-500' : 'bg-indigo-500'}" style="width:${pct}%"></div></div>` : '';
+      const sold = Number(v.sold) || 0, unlimited = isUnlimitedSlot(v), max = Number(v.maxSlot);
+      const out = !unlimited && sold >= max;
+      const pct = !unlimited ? Math.min(100, Math.round((sold / max) * 100)) : 0;
+      const badge = unlimited ? '<span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">UNLIMITED SLOT</span>'
+        : out ? '<span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold uppercase bg-rose-500/20 text-rose-400 border border-rose-500/40">FULL SLOT</span>'
+        : `<span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold uppercase text-indigo-300">${sold}/${max} SLOT</span>`;
+      const bar = !unlimited ? `<div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-2"><div class="h-full ${out ? 'bg-rose-500' : 'bg-indigo-500'}" style="width:${pct}%"></div></div>` : '';
       const spec = v.specs || SPECS[String(v.name || '').toLowerCase()] || 'Top Speed: 185 km/h • Street';
       return `
       <div class="pro-card h-full rounded-2xl overflow-hidden flex flex-col justify-between group ${out ? 'opacity-75' : ''}">
@@ -423,7 +459,11 @@
       if ($('modal-vehicle-image')) $('modal-vehicle-image').src = safeMediaUrl(v.image);
       if ($('modal-vehicle-category')) $('modal-vehicle-category').textContent = v.category;
       if ($('modal-vehicle-price')) $('modal-vehicle-price').textContent = formatRp(v.price);
-      if ($('modal-vehicle-slot')) $('modal-vehicle-slot').textContent = v.maxSlot ? `${v.sold || 0}/${v.maxSlot} SLOT` : 'UNLIMITED SLOT';
+      if ($('modal-vehicle-slot')) {
+        const sold = Number(v.sold) || 0;
+        const max = Number(v.maxSlot);
+        $('modal-vehicle-slot').textContent = isUnlimitedSlot(v) ? 'UNLIMITED SLOT' : sold >= max ? 'FULL SLOT' : `${sold}/${max} SLOT`;
+      }
       const u = userSession?.discordUser;
       const af = $('modal-discord-autofill');
       if (af) { af.classList.toggle('hidden', !u); if (u) af.textContent = `Terhubung sebagai Discord: @${u.username}`; }
