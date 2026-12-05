@@ -9,12 +9,15 @@
   const safeRun = (fn) => { try { fn(); } catch (e) { console.error('[LHC]', e); } };
   const FALLBACK_IMG = './assets/vehicle-placeholder.svg';
   const SESSION_KEY = 'lh_user_session';
-  const isUnlimitedSlot = (vehicle) =>
-    Boolean(vehicle?.isUnlimited) ||
-    vehicle?.maxSlot === null ||
-    vehicle?.maxSlot === undefined ||
-    vehicle?.maxSlot === '' ||
-    Number(vehicle.maxSlot) <= 0;
+  const getVehicleMaxSlots = (vehicle) => vehicle?.maxSlots ?? vehicle?.maxSlot;
+  const isUnlimitedSlot = (vehicle) => {
+    const maxSlots = getVehicleMaxSlots(vehicle);
+    return Boolean(vehicle?.isUnlimited) ||
+      maxSlots === null ||
+      maxSlots === undefined ||
+      maxSlots === '' ||
+      Number(maxSlots) <= 0;
+  };
 
   const RAW_VEHICLES = [
     ['hotring-racer', 'Hotring Racer', 'Super Car', 'Mobil balap NASCAR eksklusif 2-kursi dengan akselerasi ekstrem dan bodi aerodinamis penuh.', 150000, 1, 494],
@@ -424,7 +427,7 @@
     if (list.length === 0) { grid.innerHTML = ''; empty?.classList.remove('hidden'); return; }
     empty?.classList.add('hidden');
     grid.innerHTML = list.map((v) => {
-      const sold = Number(v.sold) || 0, unlimited = isUnlimitedSlot(v), max = Number(v.maxSlot);
+      const sold = Number(v.sold) || 0, unlimited = isUnlimitedSlot(v), max = Number(getVehicleMaxSlots(v));
       const out = !unlimited && sold >= max;
       const pct = !unlimited ? Math.min(100, Math.round((sold / max) * 100)) : 0;
       const badge = unlimited ? '<span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">UNLIMITED SLOT</span>'
@@ -463,7 +466,7 @@
       if ($('modal-vehicle-price')) $('modal-vehicle-price').textContent = formatRp(v.price);
       if ($('modal-vehicle-slot')) {
         const sold = Number(v.sold) || 0;
-        const max = Number(v.maxSlot);
+        const max = Number(getVehicleMaxSlots(v));
         $('modal-vehicle-slot').textContent = isUnlimitedSlot(v) ? 'UNLIMITED SLOT' : `${sold}/${max} SLOT`;
       }
       const u = userSession?.discordUser;
