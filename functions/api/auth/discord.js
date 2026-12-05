@@ -2,7 +2,8 @@
 import { buildOAuthStateCookieHeader } from '../../_auth.js';
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
-  if (!env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET || String(env.ADMIN_SESSION_SECRET || env.JWT_SECRET || '').length < 32) {
+  const sessionSecret = env.ADMIN_SESSION_SECRET || env.JWT_SECRET || env.DISCORD_CLIENT_SECRET;
+  if (!env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET || String(sessionSecret || '').trim().length < 32) {
     return Response.redirect(new URL('/?auth_error=discord_not_configured', url.origin), 302);
   }
   const state = crypto.randomUUID();

@@ -9,7 +9,6 @@
   const safeRun = (fn) => { try { fn(); } catch (e) { console.error('[LHC]', e); } };
   const FALLBACK_IMG = './assets/vehicle-placeholder.svg';
   const SESSION_KEY = 'lh_user_session';
-  const FOUNDER_IDS = ['706661230835925042', '567958892399689758', '855444922958479400'];
 
   const RAW_VEHICLES = [
     ['infernus', 'Infernus', 'Super Car', 350000, 0, 3, 411], ['turismo', 'Turismo', 'Super Car', 300000, 0, 3, 451],
@@ -178,34 +177,31 @@
   // =========================================================================
   // 1. AUTH & OPTIONAL DISCORD PROMPT
   // =========================================================================
-  function getSession() {
-    try {
-      const raw = localStorage.getItem(SESSION_KEY) || localStorage.getItem('lhc_discord_session') || localStorage.getItem('discord_user');
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (parsed && !parsed.discordUser && parsed.id) {
-        return { discordUser: parsed, isAdmin: parsed.role === 'admin' };
-      }
-      return parsed;
-    } catch { return null; }
-  }
-
   let loginPromptTimer = null;
 
-  function syncAuthUI() {
-    if (window.location.hash.startsWith('#discord_auth=')) {
-      try {
-        const b64 = window.location.hash.slice('#discord_auth='.length).replace(/-/g, '+').replace(/_/g, '/');
-        const json = decodeURIComponent(escape(atob(b64)));
-        const parsed = JSON.parse(json);
-        if (parsed?.discordUser?.id) localStorage.setItem(SESSION_KEY, JSON.stringify(parsed));
-      } catch {}
-      history.replaceState(null, '', window.location.pathname + window.location.search);
+  async function syncAuthUI() {
+    userSession = null;
+    try {
+      const response = await fetch('/api/auth/session', { credentials: 'include', cache: 'no-store' });
+      if (response.ok) {
+        const session = await response.json();
+        if (session?.authenticated && session.user?.id) {
+          userSession = {
+            discordUser: {
+              ...session.user,
+              role: session.isAdmin ? (session.isFounder ? 'founder' : 'admin') : 'member',
+            },
+            isAdmin: Boolean(session.isAdmin),
+            isFounder: Boolean(session.isFounder),
+          };
+        }
+      }
+    } catch (error) {
+      console.error('[LHC] Gagal memeriksa sesi Discord:', error);
     }
 
-    userSession = getSession();
     const u = userSession?.discordUser;
-    const isAdmin = Boolean(userSession && (userSession.isAdmin || u?.role === 'admin' || FOUNDER_IDS.includes(String(u?.id || ''))));
+    const isAdmin = Boolean(userSession?.isAdmin);
     const loginEls = document.querySelectorAll('#discord-login-btn, #mobile-discord-login, #nav-login-btn, #mobile-login-btn, [data-auth-login]');
 
     if (u?.id) {
@@ -242,7 +238,15 @@
     syncAuthUI();
     $('discord-profile-btn')?.addEventListener('click', (e) => { e.stopPropagation(); $('discord-nav-dropdown')?.classList.toggle('hidden'); });
     document.addEventListener('click', () => $('discord-nav-dropdown')?.classList.add('hidden'));
-    const doLogout = () => {
+    const doLogout = async () => {
+      try {
+        await fetch('/api/auth/logout', {
+          method: 'POST',
+          credentials: 'include',
+        });
+      } catch (error) {
+        console.error('[LHC] Gagal mengakhiri sesi Discord:', error);
+      }
       localStorage.removeItem(SESSION_KEY);
       localStorage.removeItem('lhc_discord_session');
       localStorage.removeItem('discord_user');

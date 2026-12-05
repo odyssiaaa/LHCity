@@ -39,9 +39,19 @@ export function base64ToUtf8(value) { return decoder.decode(Uint8Array.from(atob
 export function utf8ToBase64Url(str) { return toBase64Url(encoder.encode(str)); }
 
 async function getHmacKey(env = {}) {
-  const secret = String(env.ADMIN_SESSION_SECRET || env.JWT_SECRET || '').trim();
-  if (secret.length < 32) throw new Error('ADMIN_SESSION_SECRET (or JWT_SECRET) must be at least 32 characters.');
-  return crypto.subtle.importKey('raw', encoder.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
+  const configuredSecret = String(env.ADMIN_SESSION_SECRET || env.JWT_SECRET || '').trim();
+  const discordClientSecret = String(env.DISCORD_CLIENT_SECRET || '').trim();
+  const secret = configuredSecret || discordClientSecret;
+  if (secret.length < 32) {
+    throw new Error('Configure ADMIN_SESSION_SECRET, JWT_SECRET, or a Discord client secret with at least 32 characters.');
+  }
+  const keyMaterial = configuredSecret
+    ? encoder.encode(secret)
+    : await crypto.subtle.digest(
+        'SHA-256',
+        encoder.encode(`LogHorizonCity:admin-session:v1:${discordClientSecret}`)
+      );
+  return crypto.subtle.importKey('raw', keyMaterial, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign', 'verify']);
 }
 export async function signToken(payload, env = {}) {
   const key = await getHmacKey(env);

@@ -127,6 +127,7 @@
   const dashboardView = document.getElementById('dashboard-view');
   const loginForm = document.getElementById('login-form');
   const loginError = document.getElementById('login-error');
+  let serverSession = null;
 
   function isTokenExpired(token) {
     if (!token || typeof token !== 'string' || !token.includes('.')) return true;
@@ -141,6 +142,7 @@
   }
 
   function getSession() {
+    if (serverSession) return serverSession;
     try {
       if (!localStorage.getItem(USER_SESSION_KEY) && localStorage.getItem(LEGACY_DISCORD_KEY)) {
         localStorage.setItem(USER_SESSION_KEY, localStorage.getItem(LEGACY_DISCORD_KEY));
@@ -197,7 +199,12 @@
     sessionStorage.removeItem(SESSION_KEY);
   }
 
-  function handleLogout() {
+  async function handleLogout() {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' });
+    } catch (error) {
+      console.error('[LHC Admin] Failed to clear the server session:', error);
+    }
     clearSession();
     localStorage.removeItem(USER_SESSION_KEY);
     localStorage.removeItem(LEGACY_DISCORD_KEY);
@@ -205,6 +212,33 @@
   }
 
   async function enterDashboard() {
+    try {
+      const response = await fetch('/api/auth/session', {
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      const session = response.ok ? await response.json() : null;
+      if (session?.authenticated && session.isAdmin && session.user?.id) {
+        serverSession = {
+          token: 'cookie-session',
+          username: session.user.displayName || session.user.username || 'Admin',
+          discordId: session.user.id,
+          isFounder: Boolean(session.isFounder),
+          authType: 'discord',
+          avatar: session.user.avatarUrl || './assets/logo-fallback.svg',
+        };
+      } else {
+        serverSession = null;
+        if (loginError && response.status !== 401) {
+          loginError.textContent = 'Akun Discord ini belum terdaftar sebagai Admin. Minta pemilik menambahkan Discord ID ke ADMIN_DISCORD_IDS.';
+          loginError.classList.remove('hidden');
+        }
+      }
+    } catch (error) {
+      console.error('[LHC Admin] Failed to verify the server session:', error);
+      serverSession = null;
+    }
+
     const session = getSession();
     if (!session || !session.token) {
       loginView.style.display = '';
