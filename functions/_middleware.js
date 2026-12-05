@@ -58,7 +58,6 @@ export async function onRequest({ request, env, next }) {
     if (!isAdminPage && method !== 'GET' && limited(`write:${auth.payload.discordId}:${ip}`, 60, 60000)) {
       return jsonResponse({ success: false, message: 'Batas permintaan tercapai. Coba lagi sebentar.' }, 429, { 'Retry-After': '60' });
     }
-    if (isAdminPage && path === '/admin') return Response.redirect(new URL('/admin.html', request.url), 302);
     if (!isAdminPage) return next(withCookieAuth(request, auth.token));
   }
 
