@@ -19,10 +19,12 @@ export async function onRequestGet({ request, env }) {
   if (url.searchParams.has('error') || !code) return failure(url, 'cancelled', request);
   const expected = cookie(request, 'lh_discord_oauth_state');
   if (!state || !expected || state.length > 128 || state !== expected) return failure(url, 'invalid_oauth_state', request);
-  if (!env.DISCORD_CLIENT_ID || !env.DISCORD_CLIENT_SECRET) return failure(url, 'discord_not_configured', request);
+  const clientId = String(env.DISCORD_CLIENT_ID || '').trim();
+  const clientSecret = String(env.DISCORD_CLIENT_SECRET || '').trim();
+  if (!clientId || !clientSecret) return failure(url, 'discord_not_configured', request);
   const redirectUri = `${url.origin}/api/auth/callback`;
   try {
-    const tokenRes = await fetch('https://discord.com/api/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: new URLSearchParams({ client_id: env.DISCORD_CLIENT_ID, client_secret: env.DISCORD_CLIENT_SECRET, grant_type: 'authorization_code', code, redirect_uri: redirectUri }) });
+    const tokenRes = await fetch('https://discord.com/api/oauth2/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded', Accept: 'application/json' }, body: new URLSearchParams({ client_id: clientId, client_secret: clientSecret, grant_type: 'authorization_code', code, redirect_uri: redirectUri }) });
     if (!tokenRes.ok) return failure(url, 'token_exchange_failed', request);
     const tokenData = await tokenRes.json();
     if (!tokenData.access_token) return failure(url, 'token_exchange_failed', request);
