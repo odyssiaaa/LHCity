@@ -14,3 +14,15 @@ CREATE TABLE IF NOT EXISTS discord_users (
   role TEXT NOT NULL DEFAULT 'member',
   last_login TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS vehicles (
+  model_id INTEGER PRIMARY KEY,
+  name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+  category TEXT NOT NULL,
+  description TEXT NOT NULL,
+  price INTEGER NOT NULL,
+  sold INTEGER NOT NULL DEFAULT 0,
+  max_slot INTEGER NOT NULL,
+  image TEXT NOT NULL,
+  sort_order INTEGER NOT NULL UNIQUE
+);

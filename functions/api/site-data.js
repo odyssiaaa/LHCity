@@ -5,7 +5,7 @@
  */
 
 import { verifyAdminRequestSession } from '../_auth.js';
-import { getDefaultSiteData, getSiteDataFromDb } from '../_db.js';
+import { getDefaultSiteData, getSiteDataFromDb, normalizeVehicleCatalog } from '../_db.js';
 
 function noStoreJson(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -71,6 +71,7 @@ export async function onRequestGet({ request, env }) {
     data = getDefaultSiteData();
     source = 'bundled-fallback';
   }
+  data.vehicles = normalizeVehicleCatalog(data.vehicles);
 
   const isAdmin = (await verifyAdminRequestSession(request, env)).ok;
   const responsePayload = {

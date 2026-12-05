@@ -27,32 +27,138 @@ export function getOfficialVehiclePrice(category, maxSlot, isUnlimited = false) 
   return prices[category]?.[Number(maxSlot)] ?? null;
 }
 
-function reconcileOfficialVehicles(vehicles) {
+const VEHICLE_CATEGORY_ORDER = ['Super Car', 'Air Vehicle', 'Boats', 'SUV & Offroad', 'Kendaraan Darat'];
+
+function normalizeVehicleKey(value) {
+  return String(value || '').trim().toLocaleLowerCase('id-ID').replace(/\s+/g, ' ');
+}
+
+export function normalizeVehicleCatalog(vehicles) {
   const officialVehicles = getDefaultSiteData().vehicles || [];
-  const officialById = new Map(officialVehicles.map((vehicle) => [String(vehicle.id || '').toLowerCase(), vehicle]));
-  const seenIds = new Set();
-  const reconciled = (Array.isArray(vehicles) ? vehicles : []).map((vehicle) => {
-    const official = officialById.get(String(vehicle.id || '').toLowerCase());
-    if (!official) return vehicle;
-    seenIds.add(String(official.id).toLowerCase());
+  const byModelId = new Map(officialVehicles.map((vehicle) => [Number(vehicle.modelId), vehicle]));
+  const byName = new Map(officialVehicles.map((vehicle) => [normalizeVehicleKey(vehicle.name), vehicle]));
+  const soldByModelId = new Map();
+  const matchedModelIds = new Set();
+
+  for (const vehicle of Array.isArray(vehicles) ? vehicles : []) {
+    if (!vehicle || typeof vehicle !== 'object') continue;
+    const official = byModelId.get(Number(vehicle.modelId)) || byName.get(normalizeVehicleKey(vehicle.name)) ||
+      officialVehicles.find((entry) => normalizeVehicleKey(entry.id) === normalizeVehicleKey(vehicle.id));
+    if (!official) continue;
+    const modelId = Number(official.modelId);
+    matchedModelIds.add(modelId);
     const sold = Math.max(0, Math.round(Number(vehicle.sold) || 0));
-    return {
-      ...vehicle,
-      ...official,
-      sold: isUnlimitedVehicleSlot(official) ? sold : Math.min(sold, Number(official.maxSlot)),
-    };
-  });
-  for (const official of officialVehicles) {
-    if (!seenIds.has(String(official.id).toLowerCase())) reconciled.push({ ...official });
+    soldByModelId.set(modelId, Math.max(soldByModelId.get(modelId) || 0, sold));
   }
-  return reconciled;
+  if ((Array.isArray(vehicles) ? vehicles.length : 0) !== officialVehicles.length ||
+    matchedModelIds.size !== officialVehicles.length) {
+    console.warn(
+      `[D1 vehicle catalog] Replacing ${Array.isArray(vehicles) ? vehicles.length : 0} rows with ${officialVehicles.length} canonical vehicles.`
+    );
+  }
+
+  return officialVehicles
+    .map((vehicle, index) => {
+      const maxSlot = Number(vehicle.maxSlot);
+      const sold = soldByModelId.get(Number(vehicle.modelId)) || 0;
+      const description = String(vehicle.description || vehicle.specs || '').trim();
+      return {
+        ...vehicle,
+        description,
+        specs: description,
+        price: getOfficialVehiclePrice(vehicle.category, maxSlot, vehicle.isUnlimited) ?? Number(vehicle.price),
+        sold: isUnlimitedVehicleSlot(vehicle) ? sold : Math.min(sold, maxSlot),
+        maxSlot,
+        ...(isUnlimitedVehicleSlot(vehicle) ? { isUnlimited: true } : {}),
+        _catalogIndex: index,
+      };
+    })
+    .sort((a, b) => {
+      const categoryDiff = VEHICLE_CATEGORY_ORDER.indexOf(a.category) - VEHICLE_CATEGORY_ORDER.indexOf(b.category);
+      return categoryDiff || b.price - a.price || a._catalogIndex - b._catalogIndex;
+    })
+    .map(({ _catalogIndex, ...vehicle }) => vehicle);
+}
+
+async function syncVehicleTable(db, vehicles) {
+  const { results } = await db
+    .prepare('SELECT model_id, name, category, description, price, sold, max_slot, image, sort_order FROM vehicles ORDER BY sort_order')
+    .all();
+  const current = Array.isArray(results) ? results : [];
+  const matches = current.length === vehicles.length && current.every((row, index) => {
+    const vehicle = vehicles[index];
+    return Number(row.model_id) === Number(vehicle.modelId) &&
+      normalizeVehicleKey(row.name) === normalizeVehicleKey(vehicle.name) &&
+      row.category === vehicle.category &&
+      row.description === vehicle.description &&
+      Number(row.price) === Number(vehicle.price) &&
+      Number(row.sold) === Number(vehicle.sold) &&
+      Number(row.max_slot) === Number(vehicle.maxSlot) &&
+      row.image === vehicle.image &&
+      Number(row.sort_order) === index;
+  });
+  if (matches) {
+    await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS vehicles_model_id_unique ON vehicles(model_id)').run();
+    await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS vehicles_name_unique ON vehicles(name COLLATE NOCASE)').run();
+    return;
+  }
+  console.warn(`[D1 vehicle catalog] Repairing vehicle table (${current.length} rows found; ${vehicles.length} expected).`);
+
+  const statements = [
+    db.prepare('DELETE FROM vehicles'),
+    ...vehicles.map((vehicle, index) => db
+      .prepare(
+        `INSERT INTO vehicles (model_id, name, category, description, price, sold, max_slot, image, sort_order)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        Number(vehicle.modelId),
+        vehicle.name,
+        vehicle.category,
+        vehicle.description,
+        Number(vehicle.price),
+        Number(vehicle.sold),
+        Number(vehicle.maxSlot),
+        vehicle.image,
+        index
+      )),
+  ];
+  await db.batch(statements);
+  await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS vehicles_model_id_unique ON vehicles(model_id)').run();
+  await db.prepare('CREATE UNIQUE INDEX IF NOT EXISTS vehicles_name_unique ON vehicles(name COLLATE NOCASE)').run();
+}
+
+async function ensureVehicleTableSchema(db) {
+  const { results } = await db.prepare('PRAGMA table_info(vehicles)').all();
+  const columns = new Set((Array.isArray(results) ? results : []).map((column) => column.name));
+  const requiredColumns = ['model_id', 'name', 'category', 'description', 'price', 'sold', 'max_slot', 'image', 'sort_order'];
+  if (requiredColumns.every((column) => columns.has(column))) return;
+  if (columns.size > 0) {
+    console.warn('[D1 vehicle catalog] Rebuilding an outdated vehicles table schema.');
+    await db.prepare('DROP TABLE vehicles').run();
+  }
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS vehicles (
+        model_id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL COLLATE NOCASE UNIQUE,
+        category TEXT NOT NULL,
+        description TEXT NOT NULL,
+        price INTEGER NOT NULL,
+        sold INTEGER NOT NULL DEFAULT 0,
+        max_slot INTEGER NOT NULL,
+        image TEXT NOT NULL,
+        sort_order INTEGER NOT NULL UNIQUE
+      )`
+    )
+    .run();
 }
 
 function buildVehicleCatalogKnowledge(vehicles) {
   return `Katalog Donasi Kendaraan Eksklusif LogHorizon City — harga resmi berdasarkan kategori dan jumlah slot. Semua kendaraan Unlimited Slot berharga Rp30.000. Kendaraan Limited menampilkan kuota terjual/total, dan penuh jika kuota habis.\n${vehicles
     .map((vehicle) => {
       const slots = isUnlimitedVehicleSlot(vehicle) ? 'Unlimited Slot' : `${vehicle.maxSlot} Slot`;
-      return `- ${vehicle.name} (ID ${vehicle.modelId}), ${vehicle.category}, ${slots}: Rp${Number(vehicle.price).toLocaleString('id-ID')}; ${vehicle.specs}.`;
+      return `- ${vehicle.name} (ID ${vehicle.modelId}), ${vehicle.category}, ${slots}: Rp${Number(vehicle.price).toLocaleString('id-ID')}; ${vehicle.description}.`;
     })
     .join('\n')}`;
 }
@@ -62,23 +168,30 @@ async function syncOfficialVehicleCatalog(db, siteData, updatedAt) {
     .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
     .bind('vehicle_catalog_v1')
     .first();
-  let vehicles = Array.isArray(siteData.vehicles) ? siteData.vehicles : [];
-  if (migration?.value !== '1') {
-    vehicles = reconcileOfficialVehicles(vehicles);
-    siteData.vehicles = vehicles;
-    const configPayload = { ...siteData };
-    delete configPayload.discordUsers;
-    delete configPayload.topSpenders;
-    delete configPayload._updatedAt;
+  const vehicles = normalizeVehicleCatalog(siteData.vehicles);
+  siteData.vehicles = vehicles;
+  const configPayload = { ...siteData };
+  delete configPayload.discordUsers;
+  delete configPayload.topSpenders;
+  delete configPayload._updatedAt;
+  const serialized = JSON.stringify(configPayload);
+  const storedPayload = await db
+    .prepare('SELECT value, updated_at FROM site_config WHERE key = ? LIMIT 1')
+    .bind('site_data')
+    .first();
+  let syncedAt = storedPayload?.updated_at || updatedAt;
+  if (migration?.value !== '2' || storedPayload?.value !== serialized) {
+    syncedAt = new Date().toISOString();
     await db
       .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
-      .bind('site_data', JSON.stringify(configPayload), updatedAt)
+      .bind('site_data', serialized, syncedAt)
       .run();
     await db
       .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
-      .bind('vehicle_catalog_v1', '1', updatedAt)
+      .bind('vehicle_catalog_v1', '2', syncedAt)
       .run();
   }
+  await syncVehicleTable(db, vehicles);
 
   const topic = 'Katalog Donasi Kendaraan Resmi';
   const content = buildVehicleCatalogKnowledge(getDefaultSiteData().vehicles || []);
@@ -94,9 +207,10 @@ async function syncOfficialVehicleCatalog(db, siteData, updatedAt) {
   } else if (existingKnowledge.content !== content) {
     await db
       .prepare("UPDATE ai_knowledge_base SET content = ?, source = 'system', updated_at = ? WHERE id = ?")
-      .bind(content, updatedAt, existingKnowledge.id)
+      .bind(content, new Date().toISOString(), existingKnowledge.id)
       .run();
   }
+  return syncedAt;
 }
 
 export async function ensureTables(db) {
@@ -105,6 +219,7 @@ export async function ensureTables(db) {
       "CREATE TABLE IF NOT EXISTS site_config (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT DEFAULT (datetime('now')))"
     )
     .run();
+  await ensureVehicleTableSchema(db);
 
   await db
     .prepare(
@@ -259,9 +374,9 @@ export async function ensureSchemaAndSeed(db) {
     .first();
 
   if (existing && existing.value) {
-    const updatedAt = existing.updated_at || new Date().toISOString();
+    let updatedAt = existing.updated_at || new Date().toISOString();
     const parsed = JSON.parse(existing.value);
-    await syncOfficialVehicleCatalog(db, parsed, updatedAt);
+    updatedAt = await syncOfficialVehicleCatalog(db, parsed, updatedAt);
     return { value: JSON.stringify(parsed), updatedAt };
   }
 
@@ -305,8 +420,8 @@ export async function ensureSchemaAndSeed(db) {
   }
 
   const parsedConfig = { ...configPayload };
-  await syncOfficialVehicleCatalog(db, parsedConfig, nowIso);
-  return { value: JSON.stringify(parsedConfig), updatedAt: nowIso };
+  const updatedAt = await syncOfficialVehicleCatalog(db, parsedConfig, nowIso);
+  return { value: JSON.stringify(parsedConfig), updatedAt };
 }
 
 export async function getSiteDataFromDb(db) {
@@ -341,7 +456,10 @@ export async function saveSiteDataToDb(db, siteData) {
   const nowIso = new Date().toISOString();
   const users = Array.isArray(siteData.discordUsers) ? siteData.discordUsers : [];
   const hasTopSpenders = Array.isArray(siteData.topSpenders);
-  const configPayload = { ...siteData };
+  const configPayload = {
+    ...siteData,
+    vehicles: normalizeVehicleCatalog(siteData.vehicles),
+  };
   delete configPayload.discordUsers;
   delete configPayload.topSpenders;
   delete configPayload._updatedAt;
@@ -353,6 +471,7 @@ export async function saveSiteDataToDb(db, siteData) {
     )
     .bind('site_data', JSON.stringify(configPayload), nowIso)
     .run();
+  await syncOfficialVehicleCatalog(db, configPayload, nowIso);
 
   await db.prepare('DELETE FROM discord_users').run();
 

@@ -17,50 +17,50 @@
     Number(vehicle.maxSlot) <= 0;
 
   const RAW_VEHICLES = [
-    ['hotring-racer', 'Hotring Racer', 'Super Car', 'Racing NASCAR', 150000, 1, 494],
-    ['infernus', 'Infernus', 'Super Car', 'Hyper Supercar', 125000, 2, 411],
-    ['bullet', 'Bullet', 'Super Car', 'GT Supercar', 125000, 2, 541],
-    ['turismo', 'Turismo', 'Super Car', 'Exotic Supercar', 125000, 2, 451],
-    ['nrg-500', 'NRG-500', 'Super Car', 'Motor Balap MotoGP', 125000, 2, 522],
-    ['cheetah', 'Cheetah', 'Super Car', 'Classic Supercar', 100000, 3, 415],
-    ['banshee', 'Banshee', 'Super Car', 'Sport Convertible', 100000, 3, 429],
-    ['super-gt', 'Super GT', 'Super Car', 'Sport Coupe', 100000, 3, 506],
-    ['zr-350', 'ZR-350', 'Super Car', 'JDM Pop-Up Sport', 100000, 3, 477],
-    ['comet', 'Comet', 'Super Car', 'Sport Targa', 100000, 3, 480],
-    ['shamal', 'Shamal', 'Air Vehicle', 'Private Luxury Jet', 150000, 1, 519],
-    ['maverick', 'Maverick', 'Air Vehicle', '4-Seat Helicopter', 125000, 2, 487],
-    ['seasparrow', 'Seasparrow', 'Air Vehicle', 'Amphibian Helicopter', 125000, 2, 447],
-    ['stuntplane', 'Stuntplane', 'Air Vehicle', 'Acrobatic Plane', 125000, 2, 513],
-    ['sparrow', 'Sparrow', 'Air Vehicle', 'Light Helicopter', 100000, 3, 469],
-    ['dodo', 'Dodo', 'Air Vehicle', 'Light Propeller Plane', 100000, 3, 593],
-    ['tropic', 'Tropic', 'Boats', 'Luxury Party Yacht', 115000, 2, 454],
-    ['jetmax', 'Jetmax', 'Boats', 'Racing Speedboat', 85000, 3, 493],
-    ['squalo', 'Squalo', 'Boats', 'Sport Speedboat', 85000, 3, 446],
-    ['marquis', 'Marquis', 'Boats', 'Luxury Sailboat', 85000, 3, 484],
-    ['speeder', 'Speeder', 'Boats', 'Classic Speedboat', 30000, -1, 452],
-    ['patriot', 'Patriot', 'SUV & Offroad', 'Civilian Hummer H1', 105000, 2, 470],
-    ['vortex', 'Vortex', 'SUV & Offroad', 'Amphibious Hovercraft', 105000, 2, 539],
-    ['sandking', 'Sandking', 'SUV & Offroad', 'Monster Rally Offroad', 85000, 3, 495],
-    ['journey', 'Journey', 'SUV & Offroad', 'Luxury Motorhome RV', 85000, 3, 508],
-    ['mesa', 'Mesa', 'SUV & Offroad', 'Jeep Wrangler Offroad', 60000, 4, 500],
-    ['bandito', 'Bandito', 'SUV & Offroad', 'Offroad Buggy', 60000, 4, 568],
-    ['bf-injection', 'BF Injection', 'SUV & Offroad', 'Beach Buggy', 30000, -1, 424],
-    ['camper', 'Camper', 'SUV & Offroad', 'Classic Retro Van', 30000, -1, 483],
-    ['quad', 'Quad', 'SUV & Offroad', 'ATV 4-Wheels', 30000, -1, 471],
-    ['stretch', 'Stretch', 'Kendaraan Darat', 'VIP Limousine', 105000, 2, 409],
-    ['hotknife', 'Hotknife', 'Kendaraan Darat', 'Rare Hot Rod', 105000, 2, 434],
-    ['buffalo', 'Buffalo', 'Kendaraan Darat', 'Muscle Sport', 80000, 3, 402],
-    ['phoenix', 'Phoenix', 'Kendaraan Darat', 'Classic Muscle', 80000, 3, 603],
-    ['sultan', 'Sultan', 'Kendaraan Darat', '4-Door JDM Tuner', 70000, 4, 560],
-    ['elegy', 'Elegy', 'Kendaraan Darat', 'JDM Drift Coupe', 70000, 4, 562],
-    ['jester', 'Jester', 'Kendaraan Darat', 'JDM Coupe', 70000, 4, 559],
-    ['slamvan', 'Slamvan', 'Kendaraan Darat', 'Classic Lowrider', 70000, 4, 535],
-    ['flash', 'Flash', 'Kendaraan Darat', 'JDM Hatchback', 55000, 5, 565],
-    ['uranus', 'Uranus', 'Kendaraan Darat', 'Sport Coupe', 55000, 5, 558],
-    ['stratum', 'Stratum', 'Kendaraan Darat', 'JDM Sport Wagon', 55000, 5, 561],
-    ['windsor', 'Windsor', 'Kendaraan Darat', 'Classic Roadster', 30000, -1, 555],
-    ['sentinel', 'Sentinel', 'Kendaraan Darat', 'Executive Sedan', 30000, -1, 405],
-    ['sabre', 'Sabre', 'Kendaraan Darat', 'Classic Muscle', 30000, -1, 475],
+    ['hotring-racer', 'Hotring Racer', 'Super Car', 'Mobil balap NASCAR eksklusif 2-kursi dengan akselerasi ekstrem dan bodi aerodinamis penuh.', 150000, 1, 494],
+    ['infernus', 'Infernus', 'Super Car', 'Hypercar 2-kursi tercepat di jalanan kota dengan top speed tertinggi di kelasnya.', 125000, 2, 411],
+    ['bullet', 'Bullet', 'Super Car', 'Supercar GT 2-kursi dengan handling sangat stabil untuk kecepatan tinggi di jalan raya.', 125000, 2, 541],
+    ['turismo', 'Turismo', 'Super Car', 'Supercar eksotis 2-kursi bergaya Eropa dengan pengendalian tajam di setiap tikungan.', 125000, 2, 451],
+    ['nrg-500', 'NRG-500', 'Super Car', 'Motor balap MotoGP 2-kursi tercepat dengan kelincahan tinggi untuk membelah kemacetan kota.', 125000, 2, 522],
+    ['cheetah', 'Cheetah', 'Super Car', 'Supercar klasik 2-kursi dengan tampilan elegan dan performa mesin bertenaga.', 100000, 3, 415],
+    ['banshee', 'Banshee', 'Super Car', 'Sport convertible 2-kursi atap terbuka dengan tarikan mesin responsif.', 100000, 3, 429],
+    ['super-gt', 'Super GT', 'Super Car', 'Sport coupe 2-kursi berdesain modern dengan akselerasi cepat.', 100000, 3, 506],
+    ['zr-350', 'ZR-350', 'Super Car', 'Mobil sport JDM 2-kursi ikonik dengan lampu pop-up dan suara mesin khas.', 100000, 3, 477],
+    ['comet', 'Comet', 'Super Car', 'Sport targa 2-kursi berdesain timeless dengan keseimbangan kecepatan dan kontrol.', 100000, 3, 480],
+    ['shamal', 'Shamal', 'Air Vehicle', 'Pesawat jet pribadi mewah berkapasitas besar untuk perjalanan VIP lintas kota.', 150000, 1, 519],
+    ['maverick', 'Maverick', 'Air Vehicle', 'Helikopter sipil 4-kursi serbaguna yang nyaman untuk mobilitas udara tim maupun pribadi.', 125000, 2, 487],
+    ['seasparrow', 'Seasparrow', 'Air Vehicle', 'Helikopter amfibi 2-kursi yang mampu mendarat dengan aman di permukaan air maupun darat.', 125000, 2, 447],
+    ['stuntplane', 'Stuntplane', 'Air Vehicle', 'Pesawat akrobatik 1-kursi super lincah untuk manuver udara presisi tinggi.', 125000, 2, 513],
+    ['sparrow', 'Sparrow', 'Air Vehicle', 'Helikopter ringan 2-kursi yang gesit dan mudah diparkir di helipad perkotaan.', 100000, 3, 469],
+    ['dodo', 'Dodo', 'Air Vehicle', 'Pesawat baling-baling ringan 2-kursi yang mudah dikendalikan untuk penerbangan santai.', 100000, 3, 593],
+    ['tropic', 'Tropic', 'Boats', 'Kapal yacht mewah dengan dek luas untuk pesta privat dan bersantai di laut lepas.', 115000, 2, 454],
+    ['jetmax', 'Jetmax', 'Boats', 'Speedboat balap berkecepatan tinggi dengan desain aerodinamis untuk menjelajah perairan.', 85000, 3, 493],
+    ['squalo', 'Squalo', 'Boats', 'Speedboat sport mewah dengan akselerasi mulus dan tampilan modern.', 85000, 3, 446],
+    ['marquis', 'Marquis', 'Boats', 'Kapal layar klasik berkapasitas besar untuk pelayaran jarak jauh bersama kru.', 85000, 3, 484],
+    ['speeder', 'Speeder', 'Boats', 'Speedboat klasik lincah dengan perawatan mudah untuk transportasi laut harian.', 30000, -1, 452],
+    ['patriot', 'Patriot', 'SUV & Offroad', 'Kendaraan taktis Hummer 4-kursi berbodi kokoh dan tangguh di segala medan.', 105000, 2, 470],
+    ['vortex', 'Vortex', 'SUV & Offroad', 'Hovercraft amfibi 1-kursi unik yang dapat melaju mulus di daratan maupun permukaan air.', 105000, 2, 539],
+    ['sandking', 'Sandking', 'SUV & Offroad', 'Mobil rally offroad 2-kursi dengan suspensi tinggi untuk menaklukkan medan pegunungan.', 85000, 3, 495],
+    ['journey', 'Journey', 'SUV & Offroad', 'Motorhome RV besar bergaya rumah berjalan untuk touring jarak jauh lintas kota.', 85000, 3, 508],
+    ['mesa', 'Mesa', 'SUV & Offroad', 'Jeep offroad 2-kursi atap terbuka yang tangguh untuk petualangan alam bebas.', 60000, 4, 500],
+    ['bandito', 'Bandito', 'SUV & Offroad', 'Buggy offroad rangka pipa 1-kursi ringan dengan traksi tinggi di jalur tanah dan pasir.', 60000, 4, 568],
+    ['bf-injection', 'BF Injection', 'SUV & Offroad', 'Buggy pantai klasik 2-kursi dengan ban besar yang santai dikendarai di pesisir.', 30000, -1, 424],
+    ['camper', 'Camper', 'SUV & Offroad', 'Van retro klasik bergaya hippie yang unik untuk berkumpul bersama teman.', 30000, -1, 483],
+    ['quad', 'Quad', 'SUV & Offroad', 'Motor ATV 4-roda 2-kursi yang gesit untuk jalur pedesaan dan pantai.', 30000, -1, 471],
+    ['stretch', 'Stretch', 'Kendaraan Darat', 'Limousine panjang eksklusif 4-kursi khusus pejabat, pengusaha, dan tamu VIP.', 105000, 2, 409],
+    ['hotknife', 'Hotknife', 'Kendaraan Darat', 'Mobil klasik Hot Rod 2-kursi langka dengan mesin terbuka dan tampilan kolektor.', 105000, 2, 434],
+    ['buffalo', 'Buffalo', 'Kendaraan Darat', 'Mobil muscle sport 2-kursi bertenaga besar dengan akselerasi mantap di jalan lurus.', 80000, 3, 402],
+    ['phoenix', 'Phoenix', 'Kendaraan Darat', 'Muscle car klasik 2-kursi dengan desain kap mesin ikonik dan performa tinggi.', 80000, 3, 603],
+    ['sultan', 'Sultan', 'Kendaraan Darat', 'Sedan sport JDM 4-kursi penggerak AWD yang mendukung modifikasi penuh di bengkel tuner.', 70000, 4, 560],
+    ['elegy', 'Elegy', 'Kendaraan Darat', 'Coupe JDM 2-kursi legendaris spesialis drift dengan dukungan modifikasi bodi lengkap.', 70000, 4, 562],
+    ['jester', 'Jester', 'Kendaraan Darat', 'Coupe JDM 2-kursi bergaya street racing dengan handling presisi dan full modifikasi.', 70000, 4, 559],
+    ['slamvan', 'Slamvan', 'Kendaraan Darat', 'Pickup lowrider klasik 2-kursi bergaya kustom dengan suspensi hidrolik ikonik.', 70000, 4, 535],
+    ['flash', 'Flash', 'Kendaraan Darat', 'Hatchback JDM 2-kursi lincah dan kompak dengan dukungan modifikasi tuner lengkap.', 55000, 5, 565],
+    ['uranus', 'Uranus', 'Kendaraan Darat', 'Sport coupe JDM 2-kursi berdesain aerodinamis yang mudah dimodifikasi.', 55000, 5, 558],
+    ['stratum', 'Stratum', 'Kendaraan Darat', 'Station wagon sport JDM 4-kursi berkapasitas luas dengan dukungan modifikasi lengkap.', 55000, 5, 561],
+    ['windsor', 'Windsor', 'Kendaraan Darat', 'Roadster klasik Inggris 2-kursi atap terbuka dengan gaya vintage berkelas.', 30000, -1, 555],
+    ['sentinel', 'Sentinel', 'Kendaraan Darat', 'Sedan eksekutif 4-kursi bergaya Eropa yang nyaman dan elegan untuk aktivitas harian.', 30000, -1, 405],
+    ['sabre', 'Sabre', 'Kendaraan Darat', 'Muscle car klasik 2-kursi bertenaga dengan desain retro Amerika yang gagah.', 30000, -1, 475],
   ];
 
   const EMBEDDED_DATA = {
@@ -74,8 +74,8 @@
       { step: '04', title: 'Buka SA-MP & Connect', description: 'Masukkan IP 95.135.92.147:5032 di PC atau Android.' },
       { step: '05', title: 'Klaim Starterpack Bandara', description: 'Buat karakter IC dan klaim Starterpack Gratis di Bandara.' },
     ],
-    vehicles: RAW_VEHICLES.map(([id, name, category, specs, price, maxSlot, modelId]) => ({
-      id, name, modelId, category, specs, price, sold: 0, maxSlot, ...(maxSlot <= 0 ? { isUnlimited: true } : {}),
+    vehicles: RAW_VEHICLES.map(([id, name, category, description, price, maxSlot, modelId]) => ({
+      id, name, modelId, category, description, specs: description, price, sold: 0, maxSlot, ...(maxSlot <= 0 ? { isUnlimited: true } : {}),
       image: `https://assets.open.mp/assets/images/vehiclePictures/Vehicle_${modelId}.jpg`,
     })),
     rules: {
@@ -428,20 +428,20 @@
       const out = !unlimited && sold >= max;
       const pct = !unlimited ? Math.min(100, Math.round((sold / max) * 100)) : 0;
       const badge = unlimited ? '<span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">UNLIMITED SLOT</span>'
-        : out ? '<span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold uppercase bg-rose-500/20 text-rose-400 border border-rose-500/40">FULL SLOT</span>'
         : `<span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold uppercase text-indigo-300">${sold}/${max} SLOT</span>`;
       const bar = !unlimited ? `<div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-2"><div class="h-full ${out ? 'bg-rose-500' : 'bg-indigo-500'}" style="width:${pct}%"></div></div>` : '';
-      const spec = v.specs || SPECS[String(v.name || '').toLowerCase()] || 'Top Speed: 185 km/h • Street';
+      const description = v.description || v.specs || SPECS[String(v.name || '').toLowerCase()] || '';
       return `
       <div class="pro-card h-full rounded-2xl overflow-hidden flex flex-col justify-between group ${out ? 'opacity-75' : ''}">
         <div>
           <div class="relative aspect-video w-full overflow-hidden bg-[#0d0d10]">
             <img src="${escapeHtml(safeMediaUrl(v.image))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(v.name)}" loading="lazy" class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105" />
             <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-black/70 text-indigo-300 border border-white/10">${escapeHtml(v.category)}</span>
+            <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-bold font-mono bg-black/70 text-zinc-200 border border-white/10">ID: ${escapeHtml(v.modelId)}</span>
           </div>
           <div class="p-5">
             <h3 class="font-display text-xl font-bold text-white">${escapeHtml(v.name)}</h3>
-            <div class="inline-flex items-center gap-1.5 mt-1.5 px-2.5 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-[11px] font-mono text-zinc-300">${escapeHtml(spec)}</div>
+            <p class="mt-1.5 min-h-12 text-xs leading-relaxed text-zinc-400">${escapeHtml(description)}</p>
             <div class="text-2xl font-extrabold text-indigo-300 mt-2">${formatRp(v.price)}</div>
             <div class="mt-4 pt-3 border-t border-white/10">${badge}${bar}</div>
           </div>
@@ -456,13 +456,15 @@
       if (!v || !$('order-modal')) return;
       selectedVehicle = v;
       if ($('modal-vehicle-name')) $('modal-vehicle-name').textContent = v.name;
+      if ($('modal-vehicle-model')) $('modal-vehicle-model').textContent = `ID: ${v.modelId}`;
       if ($('modal-vehicle-image')) $('modal-vehicle-image').src = safeMediaUrl(v.image);
       if ($('modal-vehicle-category')) $('modal-vehicle-category').textContent = v.category;
+      if ($('modal-vehicle-description')) $('modal-vehicle-description').textContent = v.description || v.specs || '';
       if ($('modal-vehicle-price')) $('modal-vehicle-price').textContent = formatRp(v.price);
       if ($('modal-vehicle-slot')) {
         const sold = Number(v.sold) || 0;
         const max = Number(v.maxSlot);
-        $('modal-vehicle-slot').textContent = isUnlimitedSlot(v) ? 'UNLIMITED SLOT' : sold >= max ? 'FULL SLOT' : `${sold}/${max} SLOT`;
+        $('modal-vehicle-slot').textContent = isUnlimitedSlot(v) ? 'UNLIMITED SLOT' : `${sold}/${max} SLOT`;
       }
       const u = userSession?.discordUser;
       const af = $('modal-discord-autofill');
@@ -872,6 +874,26 @@
       const records = value.filter((item) => item && typeof item === 'object' && !Array.isArray(item));
       return allowEmpty || records.length > 0 ? records : fallback;
     };
+    const normalizeVehicles = (value) => {
+      const incomingVehicles = Array.isArray(value) ? value : [];
+      const soldByModelId = new Map();
+      for (const candidate of incomingVehicles) {
+        if (!candidate || typeof candidate !== 'object') continue;
+        const official = EMBEDDED_DATA.vehicles.find((vehicle) =>
+          Number(vehicle.modelId) === Number(candidate.modelId) ||
+          String(vehicle.name).trim().toLowerCase() === String(candidate.name || '').trim().toLowerCase() ||
+          String(vehicle.id).trim().toLowerCase() === String(candidate.id || '').trim().toLowerCase()
+        );
+        if (!official) continue;
+        const sold = Math.max(0, Math.round(Number(candidate.sold) || 0));
+        soldByModelId.set(official.modelId, Math.max(soldByModelId.get(official.modelId) || 0, sold));
+      }
+      return EMBEDDED_DATA.vehicles.map((vehicle) => {
+        const max = Number(vehicle.maxSlot);
+        const sold = soldByModelId.get(vehicle.modelId) || 0;
+        return { ...vehicle, sold: max > 0 ? Math.min(sold, max) : sold };
+      });
+    };
     const incomingRules = src.rules && typeof src.rules === 'object' ? src.rules : {};
     return {
       ...EMBEDDED_DATA,
@@ -893,7 +915,7 @@
         criminalRules: recordsOrDefault(incomingRules.criminalRules, EMBEDDED_DATA.rules.criminalRules, fromD1),
         rpGlossary: recordsOrDefault(incomingRules.rpGlossary, EMBEDDED_DATA.rules.rpGlossary, fromD1),
       },
-      vehicles: recordsOrDefault(src.vehicles, EMBEDDED_DATA.vehicles, false),
+      vehicles: normalizeVehicles(src.vehicles),
       factions: recordsOrDefault(src.factions, EMBEDDED_DATA.factions, fromD1),
       gallery: recordsOrDefault(src.gallery, EMBEDDED_DATA.gallery, fromD1),
       faq: recordsOrDefault(src.faq, EMBEDDED_DATA.faq, fromD1),

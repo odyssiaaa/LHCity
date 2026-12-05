@@ -10,7 +10,7 @@ import {
   jsonResponse,
   verifyAdminRequestSession,
 } from '../_auth.js';
-import { ensureTables, saveSiteDataToDb } from '../_db.js';
+import { ensureTables, normalizeVehicleCatalog, saveSiteDataToDb } from '../_db.js';
 import { saveKnowledgeEntry } from '../_ai-memory.js';
 
 export async function onRequestPost({ request, env }) {
@@ -49,6 +49,7 @@ export async function onRequestPost({ request, env }) {
       400
     );
   }
+  siteData.vehicles = normalizeVehicleCatalog(siteData.vehicles);
 
   if (!env.DB) {
     return jsonResponse(

@@ -345,9 +345,6 @@
     }
     const max = Number(maxSlot) || 1;
     const s = Number(sold) || 0;
-    if (s >= max) {
-      return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/20 text-rose-300 border border-rose-500/35">FULL SLOT</span>';
-    }
     return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/20 text-purple-200 border border-purple-500/35">${s}/${max} SLOT</span>`;
   }
 
@@ -435,17 +432,22 @@
               type="text"
               data-v-idx="${idx}"
               data-v-field="name"
+              readonly
               value="${escapeHtml(v.name)}"
               class="v-input mt-1 w-full px-2.5 py-1.5 rounded-lg cms-input text-sm font-bold text-white"
             />
+            <div class="mt-1 flex items-center gap-2">
+              <span class="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-[10px] font-mono text-zinc-300">ID: ${escapeHtml(v.modelId)}</span>
+            </div>
           </div>
         </div>
+        <p class="text-xs leading-relaxed text-gray-400">${escapeHtml(v.description || v.specs || '')}</p>
 
         <!-- Category & Price -->
         <div class="grid grid-cols-2 gap-2.5">
           <div>
             <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Kategori</label>
-            <select data-v-idx="${idx}" data-v-field="category" class="v-input w-full px-2.5 py-2 rounded-lg cms-input bg-[#0d0d14] text-xs text-white">
+            <select data-v-idx="${idx}" data-v-field="category" disabled class="v-input w-full px-2.5 py-2 rounded-lg cms-input bg-[#0d0d14] text-xs text-white">
               ${CATEGORIES.map((c) => `<option value="${c}" ${v.category === c ? 'selected' : ''}>${c}</option>`).join('')}
             </select>
           </div>
@@ -493,6 +495,7 @@
               placeholder="-1"
               data-v-idx="${idx}"
               data-v-field="maxSlot"
+              readonly
               value="${maxSlotVal}"
               class="v-input w-full px-2.5 py-2 rounded-lg cms-input text-xs text-white font-mono"
             />
@@ -503,15 +506,9 @@
         <div class="flex items-end gap-2 pt-1 border-t border-white/5">
           <div class="flex-1 min-w-0">
             <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">URL Gambar</label>
-            <input type="url" data-v-idx="${idx}" data-v-field="image" value="${escapeHtml(v.image)}" class="v-input w-full px-2.5 py-1.5 rounded-lg cms-input text-[11px] text-gray-200" />
+            <input type="url" data-v-idx="${idx}" data-v-field="image" readonly value="${escapeHtml(v.image)}" class="v-input w-full px-2.5 py-1.5 rounded-lg cms-input text-[11px] text-gray-200" />
           </div>
-          <button
-            type="button"
-            data-v-del="${idx}"
-            class="v-del-btn px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-bold cursor-pointer shrink-0"
-          >
-            Hapus
-          </button>
+          <span class="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-zinc-400 text-xs font-semibold shrink-0">Katalog resmi</span>
         </div>
       </div>`;
       })
@@ -529,7 +526,9 @@
           const fmtEl = container.querySelector(`[data-v-price-fmt="${idx}"]`);
           if (fmtEl) fmtEl.textContent = formatRupiah(item.price);
         } else if (field === 'sold') {
-          item.sold = Math.max(0, Number(el.value) || 0);
+          const maxAllowed = Number(item.maxSlot) > 0 ? Number(item.maxSlot) : Number.POSITIVE_INFINITY;
+          item.sold = Math.min(maxAllowed, Math.max(0, Number(el.value) || 0));
+          el.value = item.sold;
           const badgeEl = container.querySelector(`[data-v-badge="${idx}"]`);
           if (badgeEl) badgeEl.innerHTML = getSlotBadgeHtml(item.sold, item.maxSlot, item.isUnlimited);
         } else if (field === 'maxSlot') {
@@ -572,14 +571,6 @@
       });
     });
 
-    container.querySelectorAll('.v-del-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const idx = Number(btn.getAttribute('data-v-del'));
-        cmsData.vehicles.splice(idx, 1);
-        setDirty(true);
-        renderVehiclesEditor();
-      });
-    });
   }
 
   document.getElementById('admin-vehicle-search')?.addEventListener('input', (e) => {
@@ -592,25 +583,13 @@
     renderVehiclesEditor();
   });
 
-  document.getElementById('add-vehicle-btn')?.addEventListener('click', () => {
-    cmsData.vehicles.unshift({
-      id: `vehicle-${Date.now()}`,
-      name: 'Kendaraan Baru',
-      category: 'Super Car',
-      price: 150000,
-      sold: 0,
-      maxSlot: 1,
-      image: 'https://assets.open.mp/assets/images/vehiclePictures/Vehicle_411.jpg',
-    });
-    vehicleSearchQuery = '';
-    vehicleCategoryFilter = 'ALL';
-    const sEl = document.getElementById('admin-vehicle-search');
-    const cEl = document.getElementById('admin-vehicle-category');
-    if (sEl) sEl.value = '';
-    if (cEl) cEl.value = 'ALL';
-    setDirty(true);
-    renderVehiclesEditor();
-  });
+  const addVehicleButton = document.getElementById('add-vehicle-btn');
+  if (addVehicleButton) {
+    addVehicleButton.disabled = true;
+    addVehicleButton.textContent = '44 Kendaraan Resmi';
+    addVehicleButton.title = 'Katalog resmi dikunci agar tidak ada data duplikat atau nonresmi.';
+    addVehicleButton.classList.add('opacity-60', 'cursor-not-allowed');
+  }
 
   // =========================================================================
   // TAB 6: RULES, GALLERY & FAQ
