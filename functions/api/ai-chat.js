@@ -506,7 +506,9 @@ function applyPatchOperations(baseData, operations) {
         const division = String(op.division || 'Staff & Helper');
         const role = String(op.role || 'Staff');
         const existingIdx = next.staff.findIndex(
-          (s) => (did && String(s.discordId || '') === did) || (sname && String(s.name || '').toLowerCase() === sname.toLowerCase())
+          (s) =>
+            (s.division || 'Staff & Helper') === division &&
+            ((did && String(s.discordId || '') === did) || (sname && String(s.name || '').toLowerCase() === sname.toLowerCase()))
         );
         if (existingIdx !== -1) {
           next.staff[existingIdx] = {
@@ -712,20 +714,20 @@ function tryLocalAdminCommand(message, siteData, env) {
     }
   }
 
-  // 0. Manajemen Staff & Role Discord (mendukung 1 atau banyak Discord ID sekaligus, cth: "untuk Lead Developer isi 754..., untuk Head Admin 156..., Head Staff & Helper 567...")
-  const allDiscordIds = q.match(/\b\d{17,20}\b/g) || [];
-  if (allDiscordIds.length > 0 && /(admin|member|role|staff|helper|moderator|developer|head|lead|isi|hapus)/.test(lower)) {
+  // 0. Manajemen Staff & Role Discord (mendukung 1 atau banyak Discord ID sekaligus, dan 1 orang bisa memegang beberapa role/divisi)
+  const allDiscordIds = q.match(/(?<!\d)\d{17,20}(?!\d)/g) || [];
+  if (allDiscordIds.length > 0 && /(admin|member|role|staff|helper|moderator|developer|dev|head|lead|founder|owner|isi|hapus)/.test(lower)) {
     const users = Array.isArray(siteData.discordUsers) ? siteData.discordUsers : [];
     const staffList = Array.isArray(siteData.staff) ? siteData.staff : [];
     const clauses = allDiscordIds.length > 1
-      ? q.split(/[,;\n]+/).map((s) => s.trim()).filter((s) => /\b\d{17,20}\b/.test(s))
+      ? q.split(/[,;\n]+/).map((s) => s.trim()).filter((s) => /(?<!\d)\d{17,20}(?!\d)/.test(s))
       : [q];
 
     const ops = [];
     const notes = [];
 
     for (const clause of clauses) {
-      const clauseIds = clause.match(/\b\d{17,20}\b/g) || [];
+      const clauseIds = clause.match(/(?<!\d)\d{17,20}(?!\d)/g) || [];
       const clauseLower = clause.toLowerCase();
       for (const uid of clauseIds) {
         const matchedUser = users.find((u) => String(u.id) === uid);
@@ -737,7 +739,7 @@ function tryLocalAdminCommand(message, siteData, env) {
           (nameMatch && nameMatch[1]) ||
           `Staff_${uid.slice(-4)}`;
 
-        const wantsAdmin = /(jadiin|jadikan|jadi|angkat|promosi|set|ubah.*ke|role).*admin|admin\s+juga|head\s+admin|lead\s+developer|head\s+staff/.test(clauseLower);
+        const wantsAdmin = /(jadiin|jadikan|jadi|angkat|promosi|set|ubah.*ke|role).*admin|admin\s+juga|head\s+admin|lead\s+developer|head\s+staff|founder|owner/.test(clauseLower);
         const wantsMember = /(turunkan|jadi|jadikan|set).*member/.test(clauseLower);
 
         if (wantsAdmin) {
@@ -748,7 +750,8 @@ function tryLocalAdminCommand(message, siteData, env) {
           notes.push(`Role Discord ID ${uid} dijadikan Member`);
         }
 
-        if (/(staff|helper|moderator|developer|dev|head|lead|manajemen|admin)/.test(clauseLower)) {
+        const hasNonFounderRole = /(staff|helper|moderator|developer|dev|head|lead|manajemen|admin)/.test(clauseLower);
+        if (hasNonFounderRole) {
           const isNonHead = /(bukan\s+head|non[\s-]?head|not\s+head|biasa)/.test(clauseLower);
           let division = 'Staff & Helper';
           let role = 'Staff';
@@ -790,6 +793,19 @@ function tryLocalAdminCommand(message, siteData, env) {
             isAdmin: wantsAdmin,
           });
           notes.push(`${resolvedName} (${uid}) → ${division} - ${role}`);
+        }
+
+        if (/(founder|owner)/.test(clauseLower)) {
+          ops.push({
+            action: 'upsert_staff',
+            discordId: uid,
+            name: resolvedName,
+            division: 'Founder',
+            role: 'Founder LogHorizon City',
+            color: 'indigo',
+            isAdmin: true,
+          });
+          notes.push(`${resolvedName} (${uid}) → Founder - Founder LogHorizon City`);
         }
       }
     }
@@ -1122,7 +1138,11 @@ function computeDetailedChanges(oldData, newData) {
   const oldStaff = Array.isArray(oldData.staff) ? oldData.staff : [];
   const newStaff = Array.isArray(newData.staff) ? newData.staff : [];
   newStaff.forEach((ns) => {
-    const os = oldStaff.find((s) => (ns.discordId && s.discordId === ns.discordId) || s.name === ns.name);
+    const os = oldStaff.find(
+      (s) =>
+        (s.division || 'Staff & Helper') === (ns.division || 'Staff & Helper') &&
+        ((ns.discordId && s.discordId === ns.discordId) || s.name === ns.name)
+    );
     if (!os) {
       changes.push(`+ Tambah Staff: ${ns.name} (${ns.division} - ${ns.role}, ID: ${ns.discordId || '-'})`);
     } else if (os.role !== ns.role || os.division !== ns.division || (os.discordId || '') !== (ns.discordId || '')) {
@@ -1209,7 +1229,7 @@ export async function onRequestPost({ request, env }) {
         ? submittedSiteData
         : trustedSiteData;
     const adminUserId = String(authCheck.payload?.discordId || authCheck.payload?.username || 'admin');
-    const requesterIsFounder = isTokenFounder(authCheck.payload);
+    const requesterIsFounder = isTokenFounder(authCheck.payload, env);
 
     // Perintah "Teach AI": "Pelajari bahwa...", "Ingat aturan baru: ...", "Ajari AI kalau..."
     const teachMatch = message.match(

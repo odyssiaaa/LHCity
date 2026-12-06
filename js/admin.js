@@ -1623,8 +1623,11 @@
     // Tim Staff
     const oldStaff = Array.isArray(oldData.staff) ? oldData.staff : [];
     const newStaff = Array.isArray(newData.staff) ? newData.staff : [];
+    const matchStaffSlot = (a, b) =>
+      (a.division || 'Staff & Helper') === (b.division || 'Staff & Helper') &&
+      ((a.discordId && b.discordId && String(a.discordId) === String(b.discordId)) || a.name === b.name);
     newStaff.forEach((ns) => {
-      const os = oldStaff.find((s) => s.name === ns.name || (ns.discordId && s.discordId === ns.discordId));
+      const os = oldStaff.find((s) => matchStaffSlot(s, ns));
       if (!os) {
         diffs.push(`+ Tambah Staff: ${ns.name} (${ns.division} - ${ns.role})`);
       } else if (os.role !== ns.role || os.division !== ns.division || (os.discordId || '') !== (ns.discordId || '')) {
@@ -1632,8 +1635,8 @@
       }
     });
     oldStaff.forEach((os) => {
-      if (!newStaff.some((ns) => ns.name === os.name || (os.discordId && ns.discordId === os.discordId))) {
-        diffs.push(`- Hapus Staff: ${os.name}`);
+      if (!newStaff.some((ns) => matchStaffSlot(os, ns))) {
+        diffs.push(`- Hapus Staff: ${os.name} (${os.division})`);
       }
     });
 
@@ -1780,12 +1783,17 @@
         if (!Array.isArray(next.staff)) next.staff = [];
         const did = String(op.discordId || '').trim();
         const sname = String(op.name || '').trim();
-        const idx = next.staff.findIndex((s) => (did && String(s.discordId || '') === did) || (sname && String(s.name || '').toLowerCase() === sname.toLowerCase()));
+        const division = op.division || 'Staff & Helper';
+        const idx = next.staff.findIndex(
+          (s) =>
+            (s.division || 'Staff & Helper') === division &&
+            ((did && String(s.discordId || '') === did) || (sname && String(s.name || '').toLowerCase() === sname.toLowerCase()))
+        );
         if (idx !== -1) {
-          next.staff[idx] = { ...next.staff[idx], division: op.division || 'Staff & Helper', role: op.role || 'Staff', ...(sname ? { name: sname } : {}) };
+          next.staff[idx] = { ...next.staff[idx], division, role: op.role || 'Staff', ...(sname ? { name: sname } : {}), ...(op.color ? { color: op.color } : {}) };
         } else {
           const fallbackName = sname || (did ? `Staff_${did.slice(-4)}` : 'Staff_Baru');
-          next.staff.push({ initials: fallbackName.slice(0, 2).toUpperCase(), division: op.division || 'Staff & Helper', role: op.role || 'Staff', name: fallbackName, discordId: did, color: 'emerald' });
+          next.staff.push({ initials: fallbackName.slice(0, 2).toUpperCase(), division, role: op.role || 'Staff', name: fallbackName, discordId: did, color: op.color || 'emerald' });
         }
       } else if (op.action === 'remove_staff' && Array.isArray(next.staff)) {
         const did = String(op.discordId || '').trim();
