@@ -589,13 +589,60 @@
         sky: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
       };
       const avHtml = (m, sz) => {
-        const av = m.discordId ? safeMediaUrl(discordAvatars[String(m.discordId).trim()], '') : '';
+        const directAv = m.avatar ? safeMediaUrl(m.avatar, '') : '';
+        const fetchedAv = m.discordId ? safeMediaUrl(discordAvatars[String(m.discordId).trim()], '') : '';
+        const av = directAv || fetchedAv;
+        const initText = escapeHtml(m.initials || 'LH');
         return av
-          ? `<div class="${sz} mx-auto rounded-full border-2 border-indigo-500/50 mb-3.5 overflow-hidden bg-[#18181b]"><img src="${escapeHtml(av)}" alt="${escapeHtml(m.name)}" onerror="this.style.display='none'" class="w-full h-full object-cover" /></div>`
-          : `<div class="${sz} mx-auto rounded-full border border-indigo-500/40 bg-indigo-500/10 mb-3.5 flex items-center justify-center font-display text-lg font-bold text-indigo-300">${escapeHtml(m.initials || 'LH')}</div>`;
+          ? `<div class="${sz} mx-auto rounded-full border-2 border-indigo-500/50 mb-3.5 overflow-hidden bg-[#18181b] relative flex items-center justify-center"><img src="${escapeHtml(av)}" alt="${escapeHtml(m.name)}" onerror="this.remove();" class="w-full h-full object-cover" /><span class="sr-only">${initText}</span></div>`
+          : `<div class="${sz} mx-auto rounded-full border border-indigo-500/40 bg-indigo-500/10 mb-3.5 flex items-center justify-center font-display text-lg font-bold text-indigo-300">${initText}</div>`;
       };
-      const allStaff = Array.isArray(siteData.staff) ? siteData.staff : [];
-      const founders = allStaff.filter((m) => m.division === 'Founder' || /\bfounder\b/i.test(m.role || ''));
+
+      const rawStaff = Array.isArray(siteData.staff) ? siteData.staff : [];
+      const expandedStaff = [];
+      const rolesByPerson = new Map();
+
+      const addPersonRole = (m, division, role) => {
+        const key = m.discordId ? `id:${String(m.discordId).trim()}` : `name:${String(m.name || '').toLowerCase().trim()}`;
+        if (!rolesByPerson.has(key)) rolesByPerson.set(key, []);
+        const arr = rolesByPerson.get(key);
+        const label = role || division;
+        if (label && !arr.some((x) => x.label.toLowerCase() === label.toLowerCase())) {
+          arr.push({ label, color: m.color || (division === 'Founder' ? 'indigo' : 'emerald') });
+        }
+      };
+
+      rawStaff.forEach((m) => {
+        if (!m) return;
+        expandedStaff.push(m);
+        addPersonRole(m, m.division, m.role);
+        if (Array.isArray(m.extraRoles)) {
+          m.extraRoles.forEach((er) => {
+            if (!er || !er.role) return;
+            const cloned = {
+              ...m,
+              division: er.division || m.division,
+              role: er.role,
+            };
+            expandedStaff.push(cloned);
+            addPersonRole(m, cloned.division, cloned.role);
+          });
+        }
+      });
+
+      const renderRoleBadges = (m, max = 4) => {
+        const key = m.discordId ? `id:${String(m.discordId).trim()}` : `name:${String(m.name || '').toLowerCase().trim()}`;
+        const list = rolesByPerson.get(key) || [{ label: m.role || 'Staff', color: m.color || 'emerald' }];
+        return `<div class="flex flex-wrap items-center justify-center gap-1.5 mb-2">${list
+          .slice(0, max)
+          .map((r) => {
+            const cls = staffColorMap[r.color] || staffColorMap.indigo;
+            return `<span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${cls}">${escapeHtml(r.label)}</span>`;
+          })
+          .join('')}</div>`;
+      };
+
+      const founders = expandedStaff.filter((m) => m.division === 'Founder' || /\bfounder\b/i.test(m.role || ''));
       const heads = [
         { division: 'Developer', role: 'Lead Developer' },
         { division: 'Admin', role: 'Head Admin' },
@@ -603,7 +650,7 @@
       ];
       const assignedHeads = new Set();
       const headCardsHtml = heads.map((slot) => {
-        const staffHead = allStaff.find(
+        const staffHead = expandedStaff.find(
           (m) =>
             m.division !== 'Founder' &&
             m.division === slot.division &&
@@ -616,15 +663,14 @@
         if (staffHead) assignedHeads.add(staffHead);
 
         if (assigned) {
-          const badgeCls = staffColorMap[assigned.color] || 'bg-indigo-500/15 text-indigo-200 border-indigo-500/30';
-          return `<div class="pro-card h-full rounded-2xl p-6 text-center"><div class="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-3">Divisi ${escapeHtml(slot.division)}</div>${avHtml(assigned, 'w-14 h-14')}<span class="inline-block px-3 py-0.5 rounded-full text-[10px] font-bold uppercase border ${badgeCls} mb-1.5">${escapeHtml(assigned.role || slot.role)}</span><h3 class="font-bold text-base text-white">${escapeHtml(assigned.name)}</h3></div>`;
+          return `<div class="pro-card h-full rounded-2xl p-6 text-center"><div class="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-3">Divisi ${escapeHtml(slot.division)}</div>${avHtml(assigned, 'w-14 h-14')}${renderRoleBadges(assigned)}<h3 class="font-bold text-base text-white">${escapeHtml(assigned.name)}</h3></div>`;
         }
         return `<div class="rounded-2xl h-full p-6 border-2 border-dashed border-white/15 bg-[#111114]/60 text-center flex flex-col justify-between gap-4"><div><div class="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-2">Divisi ${escapeHtml(slot.division)}</div><span class="inline-block px-3 py-1 rounded-full text-[10px] font-bold tracking-widest text-emerald-300 bg-emerald-500/15 border border-emerald-500/35 uppercase mb-2">OPEN RECRUITMENT</span><h3 class="font-bold text-base text-white">${escapeHtml(slot.role)}</h3></div><a href="${escapeHtml(dUrl)}" target="_blank" rel="noopener noreferrer" class="min-h-[42px] inline-flex items-center justify-center px-4 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-xs font-bold text-indigo-200">Daftar via Discord</a></div>`;
       }).join('');
 
-      const extra = allStaff.filter((m) => !founders.includes(m) && !assignedHeads.has(m));
+      const extra = expandedStaff.filter((m) => !founders.includes(m) && !assignedHeads.has(m));
       $('staff-grid').innerHTML = `
-        <div class="space-y-4"><h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-indigo-400 uppercase">FOUNDER</h3><div class="grid grid-cols-1 sm:grid-cols-3 gap-5">${founders.map((m) => `<div class="pro-card h-full rounded-2xl p-6 text-center">${avHtml(m, 'w-16 h-16')}<span class="inline-block px-3 py-0.5 rounded-full text-[10px] font-bold uppercase bg-indigo-500/15 text-indigo-300 border border-indigo-500/30 mb-2">FOUNDER</span><h3 class="font-bold text-base text-white">${escapeHtml(m.name)}</h3><p class="text-xs text-zinc-400 mt-1">${escapeHtml(m.role)}</p></div>`).join('')}</div></div>
+        <div class="space-y-4"><h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-indigo-400 uppercase">FOUNDER</h3><div class="grid grid-cols-1 sm:grid-cols-3 gap-5">${founders.map((m) => `<div class="pro-card h-full rounded-2xl p-6 text-center">${avHtml(m, 'w-16 h-16')}${renderRoleBadges(m)}<h3 class="font-bold text-base text-white">${escapeHtml(m.name)}</h3><p class="text-xs text-zinc-400 mt-1">${escapeHtml(m.role)}</p></div>`).join('')}</div></div>
         <div class="space-y-4"><h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-zinc-400 uppercase">KEPALA DIVISI / HEAD</h3><div class="grid grid-cols-1 sm:grid-cols-3 gap-5">${headCardsHtml}</div></div>
         ${extra.length ? `<div class="space-y-4"><h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-emerald-400 uppercase">JAJARAN STAFF &amp; HELPER</h3><div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">${extra.map((m) => {
           const badgeCls = staffColorMap[m.color] || staffColorMap.emerald;

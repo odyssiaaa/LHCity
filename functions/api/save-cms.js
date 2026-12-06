@@ -12,6 +12,7 @@ import {
 } from '../_auth.js';
 import { ensureTables, normalizeVehicleCatalog, saveSiteDataToDb } from '../_db.js';
 import { saveKnowledgeEntry } from '../_ai-memory.js';
+import { resolveDiscordProfiles } from './discord-user.js';
 
 export async function onRequestPost({ request, env }) {
   if (!isAllowedOriginRequest(request)) {
@@ -115,6 +116,28 @@ export async function onRequestPost({ request, env }) {
         ...u,
         role: isFounderDiscordId(u.id, env) ? 'admin' : u.role === 'admin' ? 'admin' : 'member',
       }));
+    }
+
+    // Sinkronkan avatar Discord otomatis untuk staff yang memiliki discordId
+    if (Array.isArray(siteData.staff)) {
+      const missingIds = siteData.staff
+        .filter((s) => s && s.discordId && !s.avatar)
+        .map((s) => String(s.discordId).trim());
+      if (missingIds.length > 0) {
+        try {
+          const profiles = await resolveDiscordProfiles(missingIds, env);
+          siteData.staff = siteData.staff.map((s) => {
+            const did = String(s?.discordId || '').trim();
+            const prof = did ? profiles[did] : null;
+            if (prof && prof.avatarUrl && !s.avatar) {
+              return { ...s, avatar: prof.avatarUrl };
+            }
+            return s;
+          });
+        } catch {
+          // Abaikan error sync avatar agar save CMS tetap berjalan
+        }
+      }
     }
 
     const updatedAt = await saveSiteDataToDb(env.DB, siteData);

@@ -19,6 +19,7 @@ import {
   logAiChat,
   saveKnowledgeEntry,
 } from '../_ai-memory.js';
+import { resolveDiscordProfiles } from './discord-user.js';
 
 const GEMINI_FREE_MODELS = [
   'gemini-3.5-flash-lite',
@@ -354,6 +355,32 @@ async function runMultiAiCascade({ systemPrompt, userPrompt, requireJson = false
 // =========================================================================
 // SMART PATCH ENGINE & NATURAL LANGUAGE LOCAL PARSER
 // =========================================================================
+async function enrichUpdatedStaffProfiles(updatedData, env) {
+  if (!updatedData || !Array.isArray(updatedData.staff)) return updatedData;
+  const ids = updatedData.staff
+    .filter((s) => s && s.discordId && (!s.avatar || /^Staff_\d{4}$/i.test(String(s.name || ''))))
+    .map((s) => String(s.discordId).trim());
+  if (ids.length === 0) return updatedData;
+  try {
+    const profiles = await resolveDiscordProfiles(ids, env);
+    updatedData.staff = updatedData.staff.map((s) => {
+      const did = String(s?.discordId || '').trim();
+      const prof = did ? profiles[did] : null;
+      if (!prof) return s;
+      const next = { ...s };
+      if (!next.avatar && prof.avatarUrl) next.avatar = prof.avatarUrl;
+      if (/^Staff_\d{4}$/i.test(String(next.name || '')) && (prof.displayName || prof.username)) {
+        next.name = prof.displayName || prof.username;
+        next.initials = String(next.name).replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || next.initials;
+      }
+      return next;
+    });
+  } catch {
+    // Abaikan jika gagal mengambil profil Discord
+  }
+  return updatedData;
+}
+
 function applyPatchOperations(baseData, operations) {
   const next = JSON.parse(JSON.stringify(baseData || {}));
   if (!Array.isArray(operations)) return next;
@@ -1305,6 +1332,7 @@ Balas HANYA dengan JSON valid murni (tanpa markdown) format:
   ]
 }
 Catatan khusus:
+- Satu orang (discordId yang sama) dapat memegang lebih dari 1 role/divisi (mis. Founder sekaligus Lead Developer atau Head Staff & Helper). Action "upsert_staff" menambah/memperbarui per pasangan (discordId + division), sehingga TIDAK menghapus role di divisi lain.
 - Jika perintah meminta menjadikan Discord ID sebagai admin dan staff bukan head, gabungkan action "set_discord_role" (role: "admin") dan "upsert_staff" (division: "Staff & Helper", role: "Staff").
 Gunakan HANYA action yang relevan dengan perintah admin.`;
 
@@ -1346,7 +1374,10 @@ Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSu
           403
         );
       }
-      const updatedData = applyPatchOperations(siteData, localMatch.operations);
+      const updatedData = await enrichUpdatedStaffProfiles(
+        applyPatchOperations(siteData, localMatch.operations),
+        env
+      );
       const changes = computeDetailedChanges(siteData, updatedData);
       const logId = await logAiChat(env.DB, {
         roleType: 'admin',

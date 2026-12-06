@@ -853,49 +853,96 @@
   }
 
   // =========================================================================
-  // TAB 5: STAFF & DISCORD USERS ROLE
+  // TAB 5: STAFF & DISCORD USERS ROLE (MULTI-ROLE + AUTO AVATAR DISCORD)
   // =========================================================================
+  const EXTRA_ROLE_PRESETS = [
+    { key: 'Founder', division: 'Founder', role: 'Founder LogHorizon City' },
+    { key: 'Lead Developer', division: 'Developer', role: 'Lead Developer' },
+    { key: 'Head Admin', division: 'Admin', role: 'Head Admin' },
+    { key: 'Head Staff & Helper', division: 'Staff & Helper', role: 'Head Staff & Helper' },
+    { key: 'Developer', division: 'Developer', role: 'Developer' },
+    { key: 'Moderator', division: 'Staff & Helper', role: 'Moderator' },
+    { key: 'Staff & Helper', division: 'Staff & Helper', role: 'Staff & Helper' },
+  ];
+
   function renderStaffEditor() {
     const container = document.getElementById('admin-staff-list');
     if (!container) return;
 
+    const usersMap = new Map((cmsData.discordUsers || []).map((u) => [String(u.id || ''), u]));
+
     container.innerHTML = (cmsData.staff || [])
-      .map(
-        (s, idx) => `
-      <div class="p-4 rounded-xl bg-black/35 border border-white/10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-        <div class="lg:col-span-1">
-          <label class="block text-[11px] text-gray-400 mb-1">Inisial</label>
-          <input type="text" maxlength="3" data-s-idx="${idx}" data-s-field="initials" value="${escapeHtml(s.initials)}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white uppercase" />
+      .map((s, idx) => {
+        const did = String(s.discordId || '').trim();
+        const linkedUser = did ? usersMap.get(did) : null;
+        const resolvedAvatar = s.avatar || linkedUser?.avatar || '';
+        const extraRoles = Array.isArray(s.extraRoles) ? s.extraRoles : [];
+
+        return `
+      <div class="p-4 rounded-xl bg-black/35 border border-white/10 space-y-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
+          <div class="lg:col-span-1 flex items-center gap-2">
+            ${
+              resolvedAvatar
+                ? `<img src="${escapeHtml(safeMediaUrl(resolvedAvatar))}" onerror="this.style.display='none'" alt="${escapeHtml(s.name)}" class="w-9 h-9 rounded-full object-cover border border-indigo-400/50 shrink-0" />`
+                : `<div class="w-9 h-9 rounded-full bg-indigo-500/15 border border-indigo-400/40 flex items-center justify-center text-xs font-bold text-indigo-300 shrink-0">${escapeHtml(s.initials || 'ST')}</div>`
+            }
+            <input type="text" maxlength="3" data-s-idx="${idx}" data-s-field="initials" value="${escapeHtml(s.initials)}" title="Inisial" class="s-input w-full px-2 py-2 rounded-lg cms-input text-xs text-white uppercase text-center" />
+          </div>
+          <div class="lg:col-span-2">
+            <label class="block text-[11px] text-gray-400 mb-1">Divisi Utama</label>
+            <select data-s-idx="${idx}" data-s-field="division" class="s-input w-full px-3 py-2 rounded-lg cms-input bg-[#0d0d14] text-sm text-white">
+              ${STAFF_DIVISIONS.map((d) => `<option value="${d}" ${(s.division || 'Staff & Helper') === d ? 'selected' : ''}>${d}</option>`).join('')}
+            </select>
+          </div>
+          <div class="lg:col-span-2">
+            <label class="block text-[11px] text-gray-400 mb-1">Role / Jabatan Utama</label>
+            <input type="text" placeholder="cth: Head Admin" data-s-idx="${idx}" data-s-field="role" value="${escapeHtml(s.role)}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white" />
+          </div>
+          <div class="lg:col-span-2">
+            <label class="block text-[11px] text-gray-400 mb-1">Nama Staff</label>
+            <input type="text" data-s-idx="${idx}" data-s-field="name" value="${escapeHtml(s.name)}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white" />
+          </div>
+          <div class="lg:col-span-2">
+            <label class="block text-[11px] text-gray-400 mb-1">Discord User ID</label>
+            <input type="text" placeholder="123456789012345678" data-s-idx="${idx}" data-s-field="discordId" value="${escapeHtml(s.discordId || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white font-mono" />
+          </div>
+          <div class="lg:col-span-2">
+            <label class="block text-[11px] text-gray-400 mb-1">URL Avatar (Opsional)</label>
+            <input type="url" placeholder="https://cdn.discordapp.com/..." data-s-idx="${idx}" data-s-field="avatar" value="${escapeHtml(s.avatar || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
+          </div>
+          <div class="lg:col-span-1 flex items-center justify-between gap-2">
+            <select data-s-idx="${idx}" data-s-field="color" title="Warna Badge" class="s-input w-full px-2 py-2 rounded-lg cms-input bg-[#0d0d14] text-xs text-white">
+              ${STAFF_COLORS.map((c) => `<option value="${c}" ${s.color === c ? 'selected' : ''}>${c}</option>`).join('')}
+            </select>
+            <button type="button" data-s-del="${idx}" class="s-del-btn px-2.5 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-bold cursor-pointer shrink-0">✕</button>
+          </div>
         </div>
-        <div class="lg:col-span-2">
-          <label class="block text-[11px] text-gray-400 mb-1">Division</label>
-          <select data-s-idx="${idx}" data-s-field="division" class="s-input w-full px-3 py-2 rounded-lg cms-input bg-[#0d0d14] text-sm text-white">
-            ${STAFF_DIVISIONS.map((d) => `<option value="${d}" ${(s.division || 'Staff & Helper') === d ? 'selected' : ''}>${d}</option>`).join('')}
-          </select>
+
+        <!-- Multi-Role Checkboxes -->
+        <div class="pt-2 border-t border-white/10 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+          <span class="text-[11px] font-semibold text-purple-300">Role Tambahan (Multi-Role):</span>
+          ${EXTRA_ROLE_PRESETS.map((preset) => {
+            const isSamePrimary =
+              (s.division || '') === preset.division &&
+              String(s.role || '').toLowerCase() === preset.role.toLowerCase();
+            const isChecked =
+              extraRoles.some(
+                (er) =>
+                  er &&
+                  ((er.role && er.role.toLowerCase() === preset.role.toLowerCase()) ||
+                    (er.key && er.key === preset.key))
+              );
+            if (isSamePrimary) return '';
+            return `
+              <label class="inline-flex items-center gap-1.5 text-[11px] text-gray-300 cursor-pointer select-none">
+                <input type="checkbox" class="s-extra-role w-3.5 h-3.5 rounded border-white/20 bg-black/40 text-indigo-500" data-s-idx="${idx}" data-role-key="${escapeHtml(preset.key)}" ${isChecked ? 'checked' : ''} />
+                <span>${escapeHtml(preset.key)}</span>
+              </label>`;
+          }).join('')}
         </div>
-        <div class="lg:col-span-3">
-          <label class="block text-[11px] text-gray-400 mb-1">Role / Jabatan</label>
-          <input type="text" placeholder="cth: Head Admin" data-s-idx="${idx}" data-s-field="role" value="${escapeHtml(s.role)}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white" />
-        </div>
-        <div class="lg:col-span-2">
-          <label class="block text-[11px] text-gray-400 mb-1">Nama Staff</label>
-          <input type="text" data-s-idx="${idx}" data-s-field="name" value="${escapeHtml(s.name)}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white" />
-        </div>
-        <div class="lg:col-span-2">
-          <label class="block text-[11px] text-gray-400 mb-1">Discord User ID</label>
-          <input type="text" placeholder="123456789012345678" data-s-idx="${idx}" data-s-field="discordId" value="${escapeHtml(s.discordId || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white font-mono" />
-        </div>
-        <div class="lg:col-span-1">
-          <label class="block text-[11px] text-gray-400 mb-1">Warna</label>
-          <select data-s-idx="${idx}" data-s-field="color" class="s-input w-full px-2.5 py-2 rounded-lg cms-input bg-[#0d0d14] text-xs text-white">
-            ${STAFF_COLORS.map((c) => `<option value="${c}" ${s.color === c ? 'selected' : ''}>${c}</option>`).join('')}
-          </select>
-        </div>
-        <div class="lg:col-span-1 flex justify-end">
-          <button type="button" data-s-del="${idx}" class="s-del-btn px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-bold cursor-pointer">Hapus</button>
-        </div>
-      </div>`
-      )
+      </div>`;
+      })
       .join('');
 
     container.querySelectorAll('.s-input').forEach((el) => {
@@ -909,6 +956,25 @@
       });
     });
 
+    container.querySelectorAll('.s-extra-role').forEach((cb) => {
+      cb.addEventListener('change', () => {
+        const idx = Number(cb.getAttribute('data-s-idx'));
+        const key = cb.getAttribute('data-role-key');
+        const preset = EXTRA_ROLE_PRESETS.find((p) => p.key === key);
+        const target = cmsData.staff[idx];
+        if (!target || !preset) return;
+        if (!Array.isArray(target.extraRoles)) target.extraRoles = [];
+        if (cb.checked) {
+          if (!target.extraRoles.some((er) => er.key === preset.key || er.role === preset.role)) {
+            target.extraRoles.push({ key: preset.key, division: preset.division, role: preset.role });
+          }
+        } else {
+          target.extraRoles = target.extraRoles.filter((er) => er.key !== preset.key && er.role !== preset.role);
+        }
+        setDirty(true);
+      });
+    });
+
     container.querySelectorAll('.s-del-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         cmsData.staff.splice(Number(btn.getAttribute('data-s-del')), 1);
@@ -917,6 +983,78 @@
       });
     });
   }
+
+  document.getElementById('sync-staff-avatars-btn')?.addEventListener('click', async () => {
+    const session = getSession();
+    const btn = document.getElementById('sync-staff-avatars-btn');
+    const ids = Array.from(
+      new Set([
+        ...(cmsData.staff || []).map((s) => String(s?.discordId || '').trim()),
+        ...(cmsData.divisionHeads || []).map((h) => String(h?.discordId || '').trim()),
+      ])
+    ).filter((id) => /^\d{17,20}$/.test(id));
+
+    if (ids.length === 0) {
+      showToast('Tidak ada Discord User ID valid pada daftar Staff.', 'error');
+      return;
+    }
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Menyinkronkan...';
+    }
+
+    try {
+      const res = await fetch('/api/discord-user', {
+        method: 'POST',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
+        },
+        body: JSON.stringify({ ids }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.success) {
+        throw new Error(data.message || 'Gagal menyinkronkan avatar Discord.');
+      }
+
+      const users = data.users || {};
+      let updatedCount = 0;
+      cmsData.staff = (cmsData.staff || []).map((s) => {
+        const did = String(s?.discordId || '').trim();
+        const prof = did ? users[did] : null;
+        if (!prof) return s;
+        const next = { ...s };
+        if (prof.avatarUrl && prof.avatarUrl !== next.avatar) {
+          next.avatar = prof.avatarUrl;
+          updatedCount += 1;
+        }
+        if (/^Staff_\d{4}$/i.test(String(next.name || '')) && (prof.displayName || prof.username)) {
+          next.name = prof.displayName || prof.username;
+          next.initials = String(next.name).replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || next.initials;
+        }
+        return next;
+      });
+
+      renderStaffEditor();
+      if (updatedCount > 0) setDirty(true);
+      showToast(
+        updatedCount > 0
+          ? `${updatedCount} foto profil Discord berhasil disinkronkan! Klik Simpan & Publish.`
+          : data.hasBotToken
+            ? 'Semua avatar Discord sudah terbaru.'
+            : 'Sinkronisasi selesai dari cache D1 (set DISCORD_BOT_TOKEN di Cloudflare untuk fetch user baru).'
+      );
+    } catch (err) {
+      showToast(err.message || 'Gagal sinkronisasi avatar Discord.', 'error');
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = '🔄 Sync Avatar Discord';
+      }
+    }
+  });
 
   document.getElementById('add-staff-btn')?.addEventListener('click', () => {
     cmsData.staff.push({
