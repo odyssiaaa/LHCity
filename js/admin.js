@@ -156,7 +156,7 @@
         serverSession = {
           username: session.user.displayName || session.user.username || 'Admin',
           discordId: session.user.id,
-          isFounder: Boolean(session.isFounder),
+          isFounder: Boolean(session.isFounder) || DEFAULT_ADMIN_DISCORD_IDS.includes(String(session.user.id)),
           isStaff: Boolean(session.isStaff),
           authType: 'discord',
           avatar: session.user.avatarUrl || './assets/logo-fallback.svg',
@@ -1368,8 +1368,10 @@
   // SAVE & PUBLISH TO GITHUB / CLOUDFLARE PAGES
   // =========================================================================
   const publishBtn = document.getElementById('publish-btn');
+  let lastSaveError = '';
 
   async function saveAndPublishCms(syncFromInputs = true) {
+    lastSaveError = '';
     const session = getSession();
     if (!session) {
       clearSession();
@@ -1451,6 +1453,7 @@
       return true;
     } catch (err) {
       const errMsg = err.message || 'Gagal menyimpan perubahan ke Database D1.';
+      lastSaveError = errMsg;
       showBanner('error', errMsg);
       showToast(errMsg, 'error');
       return false;
@@ -1976,7 +1979,7 @@
         pendingAiUpdate = null;
       } else if (aiLog) {
         aiLog.classList.remove('hidden');
-        aiLog.textContent = '❌ Gagal menyimpan perubahan ke Database D1. Periksa pesan error di atas (pastikan binding D1 "DB" aktif dan sesi admin valid).';
+        aiLog.textContent = `❌ ${lastSaveError || 'Gagal menyimpan perubahan ke Database D1. Periksa pesan error di atas (pastikan binding D1 "DB" aktif dan sesi admin valid).'}`;
       }
 
       aiApplyBtn.disabled = false;

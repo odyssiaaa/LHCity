@@ -11,11 +11,20 @@ export function getAdminAccounts(env = {}) {
     : [];
 }
 
+export const FOUNDER_IDS = [
+  '706661230835925042', // odyssia
+  '567958892399689758', // Allegrio
+  '855444922958479400', // Abbasta
+];
+
 function parseIds(value) {
   return String(value || '').split(',').map((id) => id.trim()).filter((id) => /^\d{17,20}$/.test(id));
 }
-export function getAdminDiscordIds(env = {}) { return [...new Set(parseIds(env.ADMIN_DISCORD_IDS))]; }
-export function isFounderDiscordId(id, env = {}) { return parseIds(env.FOUNDER_DISCORD_IDS).includes(String(id || '').trim()); }
+export function getAdminDiscordIds(env = {}) { return [...new Set([...FOUNDER_IDS, ...parseIds(env.ADMIN_DISCORD_IDS)])]; }
+export function isFounderDiscordId(id, env = {}) {
+  const uid = String(id || '').trim();
+  return [...FOUNDER_IDS, ...parseIds(env.FOUNDER_DISCORD_IDS)].includes(uid);
+}
 export function isTokenFounder(payload, env = {}) {
   return Boolean(payload && payload.authType === 'discord' && isFounderDiscordId(payload.discordId, env));
 }

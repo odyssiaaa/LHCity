@@ -712,60 +712,91 @@ function tryLocalAdminCommand(message, siteData, env) {
     }
   }
 
-  // 0. Manajemen Staff & Role Discord (cth: "1495455576325492826 jadiin admin juga dan untuk role nya dia itu staff tapi bukan head")
-  const discordIdMatch = q.match(/\b(\d{17,20})\b/);
-  if (discordIdMatch && /(admin|member|role|staff|helper|moderator|developer|head|hapus)/.test(lower)) {
-    const uid = discordIdMatch[1];
+  // 0. Manajemen Staff & Role Discord (mendukung 1 atau banyak Discord ID sekaligus, cth: "untuk Lead Developer isi 754..., untuk Head Admin 156..., Head Staff & Helper 567...")
+  const allDiscordIds = q.match(/\b\d{17,20}\b/g) || [];
+  if (allDiscordIds.length > 0 && /(admin|member|role|staff|helper|moderator|developer|head|lead|isi|hapus)/.test(lower)) {
     const users = Array.isArray(siteData.discordUsers) ? siteData.discordUsers : [];
-    const matchedUser = users.find((u) => String(u.id) === uid);
-    const nameMatch = q.match(/(?:nama(?:nya)?|name)\s+([A-Za-z0-9_.-]+)/i);
-    const resolvedName = (matchedUser && matchedUser.username) || (nameMatch && nameMatch[1]) || `Staff_${uid.slice(-4)}`;
+    const staffList = Array.isArray(siteData.staff) ? siteData.staff : [];
+    const clauses = allDiscordIds.length > 1
+      ? q.split(/[,;\n]+/).map((s) => s.trim()).filter((s) => /\b\d{17,20}\b/.test(s))
+      : [q];
+
     const ops = [];
     const notes = [];
 
-    if (/(jadiin|jadikan|jadi|angkat|promosi|set|ubah.*ke|role).*admin|admin\s+juga/.test(lower)) {
-      ops.push({ action: 'set_discord_role', id: uid, role: 'admin', username: resolvedName });
-      notes.push(`Role Discord ID ${uid} dijadikan Admin`);
-    } else if (/(turunkan|jadi|jadikan|set).*member/.test(lower)) {
-      ops.push({ action: 'set_discord_role', id: uid, role: 'member', username: resolvedName });
-      notes.push(`Role Discord ID ${uid} dijadikan Member`);
-    }
+    for (const clause of clauses) {
+      const clauseIds = clause.match(/\b\d{17,20}\b/g) || [];
+      const clauseLower = clause.toLowerCase();
+      for (const uid of clauseIds) {
+        const matchedUser = users.find((u) => String(u.id) === uid);
+        const matchedStaff = staffList.find((s) => String(s.discordId || '') === uid);
+        const nameMatch = clause.match(/(?:nama(?:nya)?|name)\s+([A-Za-z0-9_.-]+)/i);
+        const resolvedName =
+          (matchedStaff && matchedStaff.name) ||
+          (matchedUser && matchedUser.username) ||
+          (nameMatch && nameMatch[1]) ||
+          `Staff_${uid.slice(-4)}`;
 
-    if (/(staff|helper|moderator|developer|head|manajemen)/.test(lower)) {
-      const isNonHead = /(bukan\s+head|non[\s-]?head|not\s+head|biasa)/.test(lower);
-      let division = 'Staff & Helper';
-      let role = 'Staff';
-      if (!isNonHead && /head\s+admin/.test(lower)) {
-        division = 'Admin';
-        role = 'Head Admin';
-      } else if (!isNonHead && /head\s+staff/.test(lower)) {
-        division = 'Staff & Helper';
-        role = 'Head Staff & Helper';
-      } else if (/developer|dev/.test(lower)) {
-        division = 'Developer';
-        role = isNonHead ? 'Developer' : 'Lead Developer';
-      } else if (/moderator/.test(lower)) {
-        division = 'Staff & Helper';
-        role = 'Moderator';
-      } else if (/helper/.test(lower) && !/bukan/.test(lower)) {
-        division = 'Staff & Helper';
-        role = 'Staff & Helper';
+        const wantsAdmin = /(jadiin|jadikan|jadi|angkat|promosi|set|ubah.*ke|role).*admin|admin\s+juga|head\s+admin|lead\s+developer|head\s+staff/.test(clauseLower);
+        const wantsMember = /(turunkan|jadi|jadikan|set).*member/.test(clauseLower);
+
+        if (wantsAdmin) {
+          ops.push({ action: 'set_discord_role', id: uid, role: 'admin', username: resolvedName });
+          notes.push(`Role Discord ID ${uid} dijadikan Admin`);
+        } else if (wantsMember) {
+          ops.push({ action: 'set_discord_role', id: uid, role: 'member', username: resolvedName });
+          notes.push(`Role Discord ID ${uid} dijadikan Member`);
+        }
+
+        if (/(staff|helper|moderator|developer|dev|head|lead|manajemen|admin)/.test(clauseLower)) {
+          const isNonHead = /(bukan\s+head|non[\s-]?head|not\s+head|biasa)/.test(clauseLower);
+          let division = 'Staff & Helper';
+          let role = 'Staff';
+          let color = 'emerald';
+
+          if (!isNonHead && /(head\s+staff|staff\s*&\s*helper|head\s+helper)/.test(clauseLower)) {
+            division = 'Staff & Helper';
+            role = 'Head Staff & Helper';
+            color = 'amber';
+          } else if (!isNonHead && /head\s+admin/.test(clauseLower)) {
+            division = 'Admin';
+            role = 'Head Admin';
+            color = 'purple';
+          } else if (/(lead\s+dev|head\s+dev|developer|dev)/.test(clauseLower)) {
+            division = 'Developer';
+            role = isNonHead ? 'Developer' : 'Lead Developer';
+            color = 'indigo';
+          } else if (/moderator/.test(clauseLower)) {
+            division = 'Staff & Helper';
+            role = 'Moderator';
+            color = 'emerald';
+          } else if (/helper/.test(clauseLower) && !/bukan/.test(clauseLower)) {
+            division = 'Staff & Helper';
+            role = 'Staff & Helper';
+            color = 'emerald';
+          } else if (/admin/.test(clauseLower) && !/staff/.test(clauseLower)) {
+            division = 'Admin';
+            role = isNonHead ? 'Admin' : 'Head Admin';
+            color = 'purple';
+          }
+
+          ops.push({
+            action: 'upsert_staff',
+            discordId: uid,
+            name: resolvedName,
+            division,
+            role,
+            color,
+            isAdmin: wantsAdmin,
+          });
+          notes.push(`${resolvedName} (${uid}) → ${division} - ${role}`);
+        }
       }
-
-      ops.push({
-        action: 'upsert_staff',
-        discordId: uid,
-        name: resolvedName,
-        division,
-        role,
-        isAdmin: /(jadiin|jadikan|jadi|angkat|promosi|set|ubah.*ke|role).*admin|admin\s+juga/.test(lower),
-      });
-      notes.push(`Ditambahkan ke Tim Staff (${division} - ${role})`);
     }
 
     if (ops.length > 0) {
       return {
-        reply: notes.join(' dan ') + '.',
+        reply: notes.join(' | ') + '.',
         operations: ops,
       };
     }
