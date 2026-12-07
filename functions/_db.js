@@ -621,6 +621,70 @@ export async function upsertRegisteredUser(db, { discordId, username, globalName
     .run();
 }
 
+export async function backfillRegisteredUsers(db, staffList = []) {
+  if (!db) return;
+  await ensureTables(db);
+  const nowIso = new Date().toISOString();
+
+  // 1. Backfill dari discord_users
+  try {
+    const { results: duRows } = await db
+      .prepare('SELECT id, username, avatar, last_login FROM discord_users')
+      .all();
+    for (const u of Array.isArray(duRows) ? duRows : []) {
+      const uid = String(u?.id || '').trim();
+      if (!/^\d{17,20}$/.test(uid)) continue;
+      await db
+        .prepare(
+          `INSERT INTO registered_users (discord_id, username, global_name, avatar_url, last_login_at)
+           VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(discord_id) DO UPDATE SET
+             avatar_url = CASE WHEN COALESCE(registered_users.avatar_url, '') = '' THEN excluded.avatar_url ELSE registered_users.avatar_url END`
+        )
+        .bind(uid, String(u.username || 'User'), String(u.username || 'User'), String(u.avatar || ''), String(u.last_login || nowIso))
+        .run();
+    }
+  } catch {}
+
+  // 2. Backfill dari staff di site_data
+  for (const s of Array.isArray(staffList) ? staffList : []) {
+    const uid = String(s?.discordId || s?.discord_id || '').trim();
+    if (!/^\d{17,20}$/.test(uid)) continue;
+    const uname = String(s?.name || `Staff_${uid.slice(-4)}`).trim();
+    try {
+      await db
+        .prepare(
+          `INSERT INTO registered_users (discord_id, username, global_name, avatar_url, last_login_at)
+           VALUES (?, ?, ?, ?, ?)
+           ON CONFLICT(discord_id) DO UPDATE SET
+             avatar_url = CASE WHEN COALESCE(registered_users.avatar_url, '') = '' THEN excluded.avatar_url ELSE registered_users.avatar_url END`
+        )
+        .bind(uid, uname, uname, String(s?.avatar || ''), nowIso)
+        .run();
+    } catch {}
+  }
+
+  // 3. Backfill dari top_spenders yang memiliki discord_id
+  try {
+    const { results: tsRows } = await db
+      .prepare("SELECT discord_id, discord_username, nama_ic, avatar, MAX(total_donasi) AS max_don FROM top_spenders WHERE COALESCE(discord_id, '') != '' GROUP BY discord_id")
+      .all();
+    for (const t of Array.isArray(tsRows) ? tsRows : []) {
+      const uid = String(t?.discord_id || '').trim();
+      if (!/^\d{17,20}$/.test(uid)) continue;
+      const uname = String(t?.discord_username || t?.nama_ic || `User_${uid.slice(-4)}`).trim();
+      await db
+        .prepare(
+          `INSERT INTO registered_users (discord_id, username, global_name, avatar_url, ic_name, total_donated, last_login_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT(discord_id) DO NOTHING`
+        )
+        .bind(uid, uname, uname, String(t?.avatar || ''), String(t?.nama_ic || ''), Number(t?.max_don || 0), nowIso)
+        .run();
+    }
+  } catch {}
+}
+
 export async function getRegisteredUsersFromDb(db) {
   await ensureTables(db);
   const { results } = await db
@@ -967,6 +1031,7 @@ export async function getSiteDataFromDb(db) {
       .all();
 
     parsed.discordUsers = Array.isArray(results) ? results : [];
+    await backfillRegisteredUsers(db, parsed.staff);
     parsed.registeredUsers = await getRegisteredUsersFromDb(db);
     parsed.donationOrders = await getDonationOrdersFromDb(db, { limit: 100 });
     parsed.topSpenders = await getTopSpendersFromDb(db, null, { currentMonthOnly: true });

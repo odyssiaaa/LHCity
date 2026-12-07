@@ -1517,141 +1517,139 @@
     return Array.from(map.values());
   }
 
-  function populateSpenderRegisteredUsers(searchQuery = '') {
-    const sel = document.getElementById('spender-user-select');
-    if (!sel) return;
+  let selectedSpenderUser = null;
+  let editingSpenderPeriod = 'monthly';
+
+  function renderSpenderUserResults(searchQuery = '') {
+    const grid = document.getElementById('spender-user-results');
+    if (!grid) return;
     const q = String(searchQuery || '').trim().toLowerCase();
     const list = getRegisteredWargaList().filter((u) => {
       if (!q) return true;
       return (
         u.discord_id.toLowerCase().includes(q) ||
         u.username.toLowerCase().includes(q) ||
-        u.global_name.toLowerCase().includes(q)
+        u.global_name.toLowerCase().includes(q) ||
+        u.ic_name.toLowerCase().includes(q) ||
+        u.ucp_name.toLowerCase().includes(q)
       );
     });
-    const currentVal = sel.value;
-    sel.innerHTML =
-      '<option value="">-- Pilih Warga Discord (Opsional / Input Manual) --</option>' +
-      list
-        .map(
-          (u) =>
-            `<option value="${escapeHtml(u.discord_id)}">${escapeHtml(u.global_name || u.username)} (@${escapeHtml(u.username)}) • ${escapeHtml(u.discord_id)}</option>`
-        )
-        .join('');
-    if (currentVal && list.some((u) => u.discord_id === currentVal)) {
-      sel.value = currentVal;
+
+    if (list.length === 0) {
+      grid.innerHTML =
+        '<div class="col-span-full p-4 rounded-xl bg-black/30 border border-white/10 text-center text-xs text-gray-400">Tidak ada akun warga yang cocok. Klik "🔄 Refresh Daftar Warga" atau gunakan "Input Manual Tanpa Akun".</div>';
+      return;
     }
+
+    grid.innerHTML = list
+      .slice(0, 18)
+      .map((u) => {
+        const isSelected = selectedSpenderUser && selectedSpenderUser.discord_id === u.discord_id;
+        return `
+          <button type="button" class="spender-user-card text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${
+            isSelected
+              ? 'bg-indigo-600/30 border-indigo-400'
+              : 'bg-black/35 hover:bg-white/[0.06] border-white/10'
+          }" data-uid="${escapeHtml(u.discord_id)}">
+            <img src="${escapeHtml(safeMediaUrl(u.avatar_url))}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="${escapeHtml(u.username)}" class="w-9 h-9 rounded-full object-cover border border-indigo-400/50 shrink-0" />
+            <div class="min-w-0 flex-1">
+              <div class="text-xs font-bold text-white truncate">${escapeHtml(u.global_name || u.username)}</div>
+              <div class="text-[10px] font-mono text-indigo-300 truncate">@${escapeHtml(u.username)}${u.ic_name ? ` • ${escapeHtml(u.ic_name)}` : ''}</div>
+              <div class="text-[10px] text-amber-300 font-semibold truncate">${u.ucp_name ? `UCP: ${escapeHtml(u.ucp_name)} • ` : ''}${formatRupiah(u.total_donated || 0)}</div>
+            </div>
+          </button>`;
+      })
+      .join('');
+
+    grid.querySelectorAll('.spender-user-card').forEach((card) => {
+      card.addEventListener('click', () => {
+        const did = card.getAttribute('data-uid');
+        const user = getRegisteredWargaList().find((u) => u.discord_id === did);
+        if (user) selectSpenderCitizen(user);
+      });
+    });
   }
 
-  document.getElementById('spender-user-search')?.addEventListener('input', (e) => {
-    populateSpenderRegisteredUsers(e.target.value);
-  });
-
-  document.getElementById('spender-user-select')?.addEventListener('change', (e) => {
-    const did = String(e.target.value || '').trim();
+  function selectSpenderCitizen(user) {
+    selectedSpenderUser = user || null;
     const preview = document.getElementById('spender-selected-user-preview');
     const avEl = document.getElementById('spender-selected-avatar');
     const nameEl = document.getElementById('spender-selected-name');
     const metaEl = document.getElementById('spender-selected-meta');
+    const totalEl = document.getElementById('spender-selected-total');
     const idInput = document.getElementById('spender-discord-id');
     const avInput = document.getElementById('spender-avatar');
     const discordInput = document.getElementById('spender-discord');
+    const icInput = document.getElementById('spender-nama-ic');
+    const anonEl = document.getElementById('spender-anonymous');
 
-    const user = did ? getRegisteredWargaList().find((u) => u.discord_id === did) : null;
     if (!user) {
       if (preview) preview.classList.add('hidden');
       if (idInput) idInput.value = '';
       if (avInput) avInput.value = '';
+      if (anonEl) anonEl.value = '0';
+      renderSpenderUserResults(document.getElementById('spender-live-search')?.value || '');
       return;
     }
 
     if (idInput) idInput.value = user.discord_id;
     if (avInput) avInput.value = user.avatar_url || '';
     if (discordInput) discordInput.value = user.username || user.global_name || '';
-    const icInput = document.getElementById('spender-nama-ic');
     if (icInput && !document.getElementById('spender-edit-id')?.value) {
       icInput.value = user.ic_name || user.global_name || user.username || '';
     }
-    const anonEl = document.getElementById('spender-anonymous');
-    if (anonEl) anonEl.checked = Boolean(user.is_anonymous_spender);
+    if (anonEl) anonEl.value = user.is_anonymous_spender ? '1' : '0';
     if (avEl) avEl.src = safeMediaUrl(user.avatar_url, './assets/logo-fallback.svg');
     if (nameEl) nameEl.textContent = `${user.global_name || user.username || 'Warga'}${user.ic_name ? ` (${user.ic_name})` : ''}`;
-    if (metaEl) metaEl.textContent = `@${user.username} • UCP: ${user.ucp_name || '-'} • Akumulasi: ${formatRupiah(user.total_donated || 0)}`;
+    if (metaEl) metaEl.textContent = `@${user.username} • UCP: ${user.ucp_name || '-'} • ID: ${user.discord_id}`;
+    if (totalEl) totalEl.textContent = `Total: ${formatRupiah(user.total_donated || 0)}`;
     if (preview) preview.classList.remove('hidden');
+    renderSpenderUserResults(document.getElementById('spender-live-search')?.value || '');
+  }
+
+  document.getElementById('spender-live-search')?.addEventListener('input', (e) => {
+    renderSpenderUserResults(e.target.value);
   });
 
-  const SPENDER_TIER_PRESETS = [
-    '👑 Sultan LogHorizon',
-    '💎 Diamond Donatur',
-    '🥇 Royal Gold Donatur',
-    '🥈 Silver Supporter',
-    '🥉 Bronze Citizen',
-  ];
+  document.getElementById('spender-clear-user-btn')?.addEventListener('click', () => {
+    selectSpenderCitizen(null);
+  });
 
-  function syncSpenderTierFromAmount(amount) {
-    const tierSel = document.getElementById('spender-badge-tier');
-    const autoPreview = document.getElementById('spender-tier-auto-preview');
-    const suggested = calculateSpenderTier(amount);
-    if (autoPreview) {
-      autoPreview.textContent = `Tier otomatis: ${suggested}`;
-      autoPreview.classList.toggle('hidden', tierSel && tierSel.value !== '__auto__');
-    }
-  }
-
-  function setSpenderBadgeValue(badgeTitle) {
-    const tierSel = document.getElementById('spender-badge-tier');
-    const customInput = document.getElementById('spender-badge-custom');
-    if (!tierSel) return;
-    const title = String(badgeTitle || '').trim();
-    if (!title || title === '__auto__') {
-      tierSel.value = '__auto__';
-      if (customInput) customInput.classList.add('hidden');
-    } else if (SPENDER_TIER_PRESETS.includes(title)) {
-      tierSel.value = title;
-      if (customInput) customInput.classList.add('hidden');
-    } else {
-      tierSel.value = '__custom__';
-      if (customInput) {
-        customInput.value = title;
-        customInput.classList.remove('hidden');
+  document.getElementById('toggle-manual-spender-btn')?.addEventListener('click', () => {
+    const manualBox = document.getElementById('spender-manual-fields');
+    if (manualBox) {
+      manualBox.classList.toggle('hidden');
+      if (!manualBox.classList.contains('hidden')) {
+        document.getElementById('spender-nama-ic')?.focus();
       }
     }
-    syncSpenderTierFromAmount(document.getElementById('spender-total')?.value || 0);
-  }
+  });
 
-  function getSelectedSpenderBadge() {
-    const tierSel = document.getElementById('spender-badge-tier');
-    const customInput = document.getElementById('spender-badge-custom');
-    if (!tierSel || tierSel.value === '__auto__') {
-      return calculateSpenderTier(document.getElementById('spender-total')?.value || 0);
-    }
-    if (tierSel.value === '__custom__') {
-      return (customInput?.value || '').trim() || calculateSpenderTier(document.getElementById('spender-total')?.value || 0);
-    }
-    return tierSel.value;
-  }
-
-  document.getElementById('spender-badge-tier')?.addEventListener('change', (e) => {
-    const customInput = document.getElementById('spender-badge-custom');
-    const autoPreview = document.getElementById('spender-tier-auto-preview');
-    if (customInput) {
-      const isCustom = e.target.value === '__custom__';
-      customInput.classList.toggle('hidden', !isCustom);
-      if (isCustom) customInput.focus();
-    }
-    if (autoPreview) {
-      autoPreview.classList.toggle('hidden', e.target.value !== '__auto__');
+  document.getElementById('refresh-warga-btn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('refresh-warga-btn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Memuat...'; }
+    try {
+      const res = await fetch(`/api/admin/users?t=${Date.now()}`, { credentials: 'include', cache: 'no-store' });
+      const data = await res.json();
+      if (!res.ok || !data.success) throw new Error(data.message || 'Gagal memuat daftar warga.');
+      cmsData.registeredUsers = Array.isArray(data.users) ? data.users : [];
+      renderSpenderUserResults(document.getElementById('spender-live-search')?.value || '');
+      renderRegisteredUsersDirectory();
+      showToast(`Daftar warga diperbarui (${cmsData.registeredUsers.length} akun).`);
+    } catch (err) {
+      showToast(err.message || 'Gagal refresh daftar warga.', 'error');
+    } finally {
+      if (btn) { btn.disabled = false; btn.textContent = '🔄 Refresh Daftar Warga'; }
     }
   });
 
   function updateSpenderTotalPreview() {
     const input = document.getElementById('spender-total');
     const preview = document.getElementById('spender-total-preview');
+    const autoPreview = document.getElementById('spender-tier-auto-preview');
     const val = Number(input?.value || 0);
-    if (preview && input) {
-      preview.textContent = `Preview: ${formatRupiah(val)}`;
-    }
-    syncSpenderTierFromAmount(val);
+    if (preview) preview.textContent = `Preview: ${formatRupiah(val)}`;
+    if (autoPreview) autoPreview.textContent = `Tier: ${calculateSpenderTier(val)}`;
   }
 
   let selectedCalcVehicle = null;
@@ -1670,7 +1668,7 @@
       } catch {}
     }
     sel.innerHTML =
-      '<option value="">-- Pilih Kendaraan untuk Tambah Nominal --</option>' +
+      '<option value="">-- Pilih Paket Kendaraan (Opsional) --</option>' +
       vehicles
         .map((v) => `<option value="${escapeHtml(v.id || v.name)}" data-price="${Number(v.price) || 0}" data-name="${escapeHtml(v.name)}">${escapeHtml(v.name)} (${escapeHtml(v.category || 'Umum')}) — ${formatRupiah(v.price)}</option>`)
         .join('');
@@ -1688,11 +1686,20 @@
       const cur = Number(totalInput.value || 0);
       totalInput.value = String(cur + val);
       updateSpenderTotalPreview();
-      const incSlotCb = document.getElementById('spender-inc-vehicle-slot');
-      if (incSlotCb) incSlotCb.checked = true;
-      showToast(`+${formatRupiah(val)} (${vName}) ditambahkan ke kolom Total Donasi.`);
+      showToast(`+${formatRupiah(val)} (${vName}) — otomatis +1 slot saat disimpan.`);
     }
     e.target.value = '';
+  });
+
+  document.querySelectorAll('.spender-form-quick-amt').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const add = Number(btn.getAttribute('data-amt') || 0);
+      const totalInput = document.getElementById('spender-total');
+      if (add > 0 && totalInput) {
+        totalInput.value = String((Number(totalInput.value || 0)) + add);
+        updateSpenderTotalPreview();
+      }
+    });
   });
 
   function resetSpenderForm() {
@@ -1700,27 +1707,16 @@
     const formTitle = document.getElementById('spender-form-title');
     const submitBtn = document.getElementById('spender-submit-btn');
     const cancelBtn = document.getElementById('spender-cancel-edit-btn');
-    const totalLabel = document.getElementById('spender-total-label');
     if (editId) editId.value = '';
-    if (formTitle) formTitle.textContent = 'Tambah / Perbarui Donatur';
-    if (submitBtn) submitBtn.textContent = '+ Simpan & Akumulasikan ke Top Spender';
+    editingSpenderPeriod = 'monthly';
+    if (formTitle) formTitle.textContent = 'Tambah Donasi Warga';
+    if (submitBtn) submitBtn.textContent = '+ Tambahkan Donasi & Update Podium';
     if (cancelBtn) cancelBtn.classList.add('hidden');
-    if (totalLabel) totalLabel.textContent = 'Nominal Donasi (Rp — Otomatis Akumulasi) *';
     const f = document.getElementById('top-spender-form');
     if (f) f.reset();
     selectedCalcVehicle = null;
-    if (document.getElementById('spender-discord-id')) document.getElementById('spender-discord-id').value = '';
-    if (document.getElementById('spender-avatar')) document.getElementById('spender-avatar').value = '';
-    document.getElementById('spender-selected-user-preview')?.classList.add('hidden');
-    const customInput = document.getElementById('spender-badge-custom');
-    if (customInput) {
-      customInput.value = '';
-      customInput.classList.add('hidden');
-    }
-    const tierSel = document.getElementById('spender-badge-tier');
-    if (tierSel) tierSel.value = '__auto__';
-    const syncEl = document.getElementById('spender-sync-alltime');
-    if (syncEl) syncEl.checked = true;
+    selectSpenderCitizen(null);
+    document.getElementById('spender-manual-fields')?.classList.add('hidden');
     updateSpenderTotalPreview();
   }
 
@@ -1731,7 +1727,7 @@
     if (monthlyBtn) {
       monthlyBtn.textContent = `Bulan Ini (${formatMonthLabelId(cmsData._currentMonthKey || getJakartaMonthKey())})`;
     }
-    populateSpenderRegisteredUsers(document.getElementById('spender-user-search')?.value || '');
+    renderSpenderUserResults(document.getElementById('spender-live-search')?.value || '');
     if (!listEl) return;
 
     const items = getSortedSpendersWithRank(adminSpenderFilter);
@@ -1799,19 +1795,16 @@
         const item = (cmsData.topSpenders || []).find((x) => Number(x.id) === id);
         if (!item) return;
         document.getElementById('spender-edit-id').value = String(item.id);
+        editingSpenderPeriod = item.periode === 'all_time' ? 'all_time' : 'monthly';
         if (document.getElementById('spender-discord-id')) document.getElementById('spender-discord-id').value = item.discord_id || '';
         if (document.getElementById('spender-avatar')) document.getElementById('spender-avatar').value = item.avatar || '';
-        document.getElementById('spender-nama-ic').value = item.nama_ic || '';
-        document.getElementById('spender-discord').value = item.discord_username || '';
+        if (document.getElementById('spender-nama-ic')) document.getElementById('spender-nama-ic').value = item.nama_ic || '';
+        if (document.getElementById('spender-discord')) document.getElementById('spender-discord').value = item.discord_username || '';
+        document.getElementById('spender-manual-fields')?.classList.remove('hidden');
         document.getElementById('spender-total').value = Number(item.total_donasi || 0);
-        setSpenderBadgeValue(item.badge_title || '');
-        document.getElementById('spender-periode').value = item.periode === 'all_time' ? 'all_time' : 'monthly';
-        document.getElementById('spender-anonymous').checked = Boolean(item.is_anonymous);
+        if (document.getElementById('spender-anonymous')) document.getElementById('spender-anonymous').value = item.is_anonymous ? '1' : '0';
         document.getElementById('spender-form-title').textContent = `Edit Donatur: ${item.nama_ic}`;
         document.getElementById('spender-submit-btn').textContent = 'Simpan Perubahan';
-        if (document.getElementById('spender-total-label')) {
-          document.getElementById('spender-total-label').textContent = 'Total Donasi (Rp — Mode Edit) *';
-        }
         document.getElementById('spender-cancel-edit-btn').classList.remove('hidden');
         updateSpenderTotalPreview();
         document.getElementById('top-spender-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -1928,22 +1921,34 @@
     }
 
     const editIdVal = document.getElementById('spender-edit-id')?.value.trim();
-    const tierVal = document.getElementById('spender-badge-tier')?.value || '__auto__';
-    const syncAllTime = Boolean(document.getElementById('spender-sync-alltime')?.checked);
+    const manualIc = document.getElementById('spender-nama-ic')?.value.trim();
+    const manualDiscord = document.getElementById('spender-discord')?.value.trim();
+    const resolvedNamaIc =
+      manualIc ||
+      selectedSpenderUser?.ic_name ||
+      selectedSpenderUser?.global_name ||
+      selectedSpenderUser?.username ||
+      '';
+    if (!resolvedNamaIc) {
+      showToast('Pilih warga Discord di Langkah 1 atau isi Nama Karakter di Input Manual.', 'error');
+      return;
+    }
+
+    const totalAmount = Number(document.getElementById('spender-total')?.value || 0);
     const payload = {
       ...(editIdVal ? { id: Number(editIdVal) } : {}),
-      nama_ic: document.getElementById('spender-nama-ic')?.value.trim(),
-      discord_id: document.getElementById('spender-discord-id')?.value.trim() || '',
-      discord_username: document.getElementById('spender-discord')?.value.trim(),
-      avatar: document.getElementById('spender-avatar')?.value.trim() || '',
-      total_donasi: Number(document.getElementById('spender-total')?.value || 0),
-      badge_title: getSelectedSpenderBadge(),
-      auto_tier: tierVal === '__auto__',
-      sync_all_time: syncAllTime,
+      nama_ic: resolvedNamaIc,
+      discord_id: document.getElementById('spender-discord-id')?.value.trim() || selectedSpenderUser?.discord_id || '',
+      discord_username: manualDiscord || selectedSpenderUser?.username || '',
+      avatar: document.getElementById('spender-avatar')?.value.trim() || selectedSpenderUser?.avatar_url || '',
+      total_donasi: totalAmount,
+      badge_title: calculateSpenderTier(totalAmount),
+      auto_tier: true,
+      sync_all_time: true,
       mode: editIdVal ? 'set' : 'add',
-      periode: document.getElementById('spender-periode')?.value === 'all_time' ? 'all_time' : 'monthly',
-      is_anonymous: Boolean(document.getElementById('spender-anonymous')?.checked),
-      ...(selectedCalcVehicle && document.getElementById('spender-inc-vehicle-slot')?.checked
+      periode: editIdVal ? editingSpenderPeriod : 'monthly',
+      is_anonymous: document.getElementById('spender-anonymous')?.value === '1',
+      ...(selectedCalcVehicle
         ? {
             vehicle_id: selectedCalcVehicle.id,
             vehicle_name: selectedCalcVehicle.name,
@@ -1965,11 +1970,15 @@
       if (!res.ok || !data.success) throw new Error(data.message || 'Gagal menyimpan Top Spender.');
 
       cmsData.topSpenders = [...(data.monthly || []), ...(data.all_time || [])];
+      if (payload.increment_vehicle_slot) {
+        await loadCmsData();
+      } else {
+        renderTopSpendersEditor();
+        updateDashboardMetrics();
+      }
       resetSpenderForm();
-      renderTopSpendersEditor();
-      updateDashboardMetrics();
       if (cmsSyncChannel) cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
-      showToast(data.message || (editIdVal ? 'Data Top Spender diperbarui!' : 'Donatur baru ditambahkan ke Hall of Fame!'));
+      showToast(data.message || (editIdVal ? 'Data Top Spender diperbarui!' : 'Donasi ditambahkan & Podium diperbarui!'));
     } catch (err) {
       showToast(err.message || 'Gagal menyimpan Top Spender.', 'error');
     }
@@ -2016,7 +2025,7 @@
             ${
               isPending
                 ? `<div class="flex items-center gap-2 shrink-0">
-                    <button type="button" class="order-approve-btn px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white cursor-pointer" data-order-id="${o.id}">✅ Konfirmasi Donasi</button>
+                    <button type="button" class="order-approve-btn px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white cursor-pointer" data-order-id="${o.id}">✅ Approve</button>
                     <button type="button" class="order-reject-btn px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/30 text-xs font-bold text-rose-200 cursor-pointer" data-order-id="${o.id}">Tolak</button>
                   </div>`
                 : ''

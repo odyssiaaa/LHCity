@@ -777,13 +777,13 @@
         </section>
 
         <!-- ===============================================================
-             TAB 7: TOP SPENDER / HALL OF FAME DONATUR
+             TAB 7: TOP SPENDER / HALL OF FAME DONATUR (SUPER SIMPEL 3 LANGKAH)
              =============================================================== -->
         <section id="cms-tab-top-spenders" class="cms-tab-panel hidden space-y-6">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <h1 class="font-display text-2xl sm:text-3xl font-bold text-white">Hall of Fame — Top Spender</h1>
-              <p class="text-xs sm:text-sm text-gray-400 mt-1">Kelola peringkat donatur Bulan Ini &amp; All-Time. Peringkat #1–#10 dihitung otomatis dari total donasi tertinggi.</p>
+              <p class="text-xs sm:text-sm text-gray-400 mt-1">Akumulasi Bulan Ini, All-Time, dan Klasifikasi Tier dihitung 100% otomatis oleh sistem.</p>
             </div>
             <div class="inline-flex items-center p-1 rounded-xl bg-black/40 border border-white/10 self-start">
               <button id="admin-spender-monthly-btn" type="button" class="admin-spender-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-200 border border-amber-400/30 cursor-pointer" data-period="monthly">Bulan Ini</button>
@@ -792,113 +792,134 @@
             </div>
           </div>
 
-          <!-- Form Tambah / Edit Top Spender -->
-          <form id="top-spender-form" class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
-            <div class="flex items-center justify-between gap-3">
-              <h2 id="spender-form-title" class="font-display text-lg font-bold text-white">Tambah / Perbarui Donatur</h2>
-              <button id="spender-cancel-edit-btn" type="button" class="hidden px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-gray-300 cursor-pointer">Batal Edit</button>
-            </div>
-            <input id="spender-edit-id" type="hidden" value="" />
-            <input id="spender-discord-id" type="hidden" value="" />
-            <input id="spender-avatar" type="hidden" value="" />
-
-            <!-- Selector Warga Discord Terdaftar -->
-            <div class="p-4 rounded-xl bg-indigo-500/10 border border-indigo-500/25 space-y-3">
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div>
-                  <label for="spender-user-select" class="block text-xs font-bold uppercase tracking-wider text-indigo-300">Pilih Akun Discord Warga (Dari Database Login)</label>
-                  <p class="text-[11px] text-gray-400">Otomatis mengisi Username Discord, Discord ID, dan Avatar warga (atau ketik manual di bawah).</p>
-                </div>
-                <input id="spender-user-search" type="search" placeholder="Cari nama / @username / ID..." class="cms-input w-full sm:w-64 px-3 py-1.5 rounded-lg text-xs text-white" />
-              </div>
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-3 items-center">
-                <select id="spender-user-select" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white bg-[#0d0d14]">
-                  <option value="">-- Pilih Warga Discord (Opsional / Input Manual) --</option>
-                </select>
-                <div id="spender-selected-user-preview" class="hidden flex items-center gap-2.5 px-3 py-2 rounded-xl bg-black/40 border border-white/10">
-                  <img id="spender-selected-avatar" src="./assets/logo-fallback.svg" alt="Avatar" class="w-8 h-8 rounded-full object-cover border border-indigo-400/50 shrink-0" />
-                  <div class="min-w-0">
-                    <div id="spender-selected-name" class="text-xs font-bold text-white truncate">-</div>
-                    <div id="spender-selected-meta" class="text-[10px] font-mono text-indigo-300 truncate">-</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          <!-- Antrian Order Masuk dari Web Utama -->
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4 border-emerald-500/30">
+            <div class="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <label for="spender-nama-ic" class="block text-xs font-semibold text-gray-300 mb-1.5">Nama Karakter (IC) *</label>
-                <input id="spender-nama-ic" type="text" required placeholder="Contoh: Budi_Santoso" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white" />
+                <h2 class="font-display text-lg font-bold text-white">Antrian Order dari Web Utama</h2>
+                <p class="text-xs text-gray-400">Klik <strong class="text-emerald-300">✅ Approve</strong> untuk otomatis menambah akumulasi Top Spender, upgrade Tier, dan +1 slot terjual.</p>
               </div>
-              <div>
-                <label for="spender-discord" class="block text-xs font-semibold text-gray-300 mb-1.5">Username Discord</label>
-                <input id="spender-discord" type="text" placeholder="Contoh: budisantoso" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white" />
-              </div>
-              <div>
-                <label for="spender-vehicle-calc" class="block text-xs font-semibold text-gray-300 mb-1.5">Kalkulator Cepat (Paket/Kendaraan Donasi)</label>
-                <select id="spender-vehicle-calc" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white bg-[#0d0d14]">
-                  <option value="">-- Pilih Kendaraan untuk Tambah Nominal --</option>
-                </select>
-              </div>
-              <div>
-                <label id="spender-total-label" for="spender-total" class="block text-xs font-semibold text-gray-300 mb-1.5">Nominal Donasi (Rp — Otomatis Akumulasi) *</label>
-                <input id="spender-total" type="number" min="0" step="1000" required placeholder="500000" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white" />
-                <div id="spender-total-preview" class="text-[11px] font-semibold text-amber-300 mt-1">Preview: Rp 0</div>
-              </div>
-              <div>
-                <label for="spender-badge-tier" class="block text-xs font-semibold text-gray-300 mb-1.5">Klasifikasi Tier / Gelar Donatur</label>
-                <select id="spender-badge-tier" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white bg-[#0d0d14]">
-                  <option value="__auto__" selected>✨ Otomatis Sesuai Akumulasi (Direkomendasikan)</option>
-                  <option value="👑 Sultan LogHorizon">👑 Sultan LogHorizon (≥ Rp 500.000)</option>
-                  <option value="💎 Diamond Donatur">💎 Diamond Donatur (Rp 250.000 – 499.999)</option>
-                  <option value="🥇 Royal Gold Donatur">🥇 Royal Gold Donatur (Rp 125.000 – 249.999)</option>
-                  <option value="🥈 Silver Supporter">🥈 Silver Supporter (Rp 60.000 – 124.999)</option>
-                  <option value="🥉 Bronze Citizen">🥉 Bronze Citizen (Rp 30.000 – 59.999)</option>
-                  <option value="__custom__">✏️ Custom Gelar...</option>
-                </select>
-                <div id="spender-tier-auto-preview" class="text-[11px] font-semibold text-emerald-300 mt-1">Tier otomatis: 🥉 Bronze Citizen</div>
-                <input id="spender-badge-custom" type="text" placeholder="Ketik gelar custom..." class="hidden cms-input w-full mt-2 px-3.5 py-2 rounded-xl text-sm text-white" />
-              </div>
-              <div>
-                <label for="spender-periode" class="block text-xs font-semibold text-gray-300 mb-1.5">Periode</label>
-                <select id="spender-periode" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white bg-[#0d0d14]">
-                  <option value="monthly">Bulan Ini (Monthly)</option>
-                  <option value="all_time">All-Time</option>
-                </select>
-              </div>
-              <div class="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center gap-x-6 gap-y-2 pt-1">
-                <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
-                  <input id="spender-sync-alltime" type="checkbox" checked class="w-4 h-4 rounded border-white/20 bg-black/40 text-emerald-500 focus:ring-emerald-500" />
-                  <span class="text-xs sm:text-sm font-semibold text-emerald-300">Otomatis akumulasi ke All-Time</span>
-                </label>
-                <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
-                  <input id="spender-anonymous" type="checkbox" class="w-4 h-4 rounded border-white/20 bg-black/40 text-amber-500 focus:ring-amber-500" />
-                  <span class="text-xs sm:text-sm font-semibold text-gray-200">Samarkan Nama (Anonymous Sultan)</span>
-                </label>
-                <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
-                  <input id="spender-inc-vehicle-slot" type="checkbox" class="w-4 h-4 rounded border-white/20 bg-black/40 text-indigo-500 focus:ring-indigo-500" />
-                  <span class="text-xs sm:text-sm font-semibold text-indigo-300">Tambah +1 Slot Terjual pada Kendaraan Terpilih</span>
-                </label>
-              </div>
-            </div>
-            <div class="flex flex-wrap items-center gap-3 pt-1">
-              <button id="spender-submit-btn" type="submit" class="min-h-[42px] px-5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-purple-600 hover:from-amber-400 hover:to-purple-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-amber-600/20 cursor-pointer">
-                + Simpan ke Top Spender
-              </button>
-            </div>
-          </form>
-
-          <!-- Antrian Order Masuk dari Warga -->
-          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4 border-emerald-500/25">
-            <div class="flex items-center justify-between gap-3">
-              <div>
-                <h2 class="font-display text-lg font-bold text-white">Antrian Order Kendaraan Donasi</h2>
-                <p class="text-xs text-gray-400">Klik <strong class="text-emerald-300">Konfirmasi Donasi</strong> untuk otomatis menambah akumulasi Top Spender, upgrade Tier, dan menambah +1 slot terjual.</p>
-              </div>
-              <span id="admin-orders-count" class="text-xs font-semibold text-emerald-300 shrink-0">0 Order</span>
+              <span id="admin-orders-count" class="px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-xs font-bold text-emerald-300 shrink-0">0 Order</span>
             </div>
             <div id="admin-orders-list" class="space-y-2.5"></div>
           </div>
+
+          <!-- Form Tambah Donasi 3 Langkah Ultra-Ringkas -->
+          <form id="top-spender-form" class="cms-card rounded-2xl p-5 sm:p-6 space-y-6 border-amber-500/25">
+            <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
+              <h2 id="spender-form-title" class="font-display text-xl font-bold text-white">Tambah Donasi Warga</h2>
+              <button id="spender-cancel-edit-btn" type="button" class="hidden px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-gray-300 cursor-pointer">Batal Edit</button>
+            </div>
+
+            <input id="spender-edit-id" type="hidden" value="" />
+            <input id="spender-discord-id" type="hidden" value="" />
+            <input id="spender-avatar" type="hidden" value="" />
+            <input id="spender-anonymous" type="hidden" value="0" />
+
+            <!-- LANGKAH 1: CARI & PILIH WARGA (LIVE SEARCH BOX) -->
+            <div class="space-y-3">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-extrabold flex items-center justify-center shrink-0">1</span>
+                  <span class="text-sm font-bold text-white">Cari &amp; Pilih Warga</span>
+                </div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <button id="refresh-warga-btn" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/30 text-xs font-bold text-indigo-200 cursor-pointer">
+                    🔄 Refresh Daftar Warga
+                  </button>
+                  <button id="toggle-manual-spender-btn" type="button" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-gray-300 cursor-pointer">
+                    Input Manual Tanpa Akun
+                  </button>
+                </div>
+              </div>
+
+              <input
+                id="spender-live-search"
+                type="search"
+                autocomplete="off"
+                placeholder="Cari Nama Discord / Username / Nama IC / UCP / Discord ID..."
+                class="cms-input w-full px-4 py-3 rounded-xl text-sm text-white"
+              />
+
+              <!-- Live Search Results (Clickable Cards) -->
+              <div id="spender-user-results" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-56 overflow-y-auto pr-1"></div>
+
+              <!-- Kartu Preview Warga Terpilih -->
+              <div id="spender-selected-user-preview" class="hidden p-4 rounded-xl bg-indigo-500/15 border border-indigo-400/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <img id="spender-selected-avatar" src="./assets/logo-fallback.svg" alt="Avatar" class="w-11 h-11 rounded-full object-cover border-2 border-indigo-400/70 shrink-0" />
+                  <div class="min-w-0">
+                    <div id="spender-selected-name" class="text-sm font-extrabold text-white truncate">-</div>
+                    <div id="spender-selected-meta" class="text-xs font-mono text-indigo-200 truncate">-</div>
+                  </div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span id="spender-selected-total" class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-xs font-bold text-amber-200">Total: Rp 0</span>
+                  <button id="spender-clear-user-btn" type="button" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer" title="Ganti Warga">✕</button>
+                </div>
+              </div>
+
+              <!-- Cadangan Input Manual Tanpa Akun -->
+              <div id="spender-manual-fields" class="hidden p-4 rounded-xl bg-black/35 border border-white/10 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="spender-nama-ic" class="block text-xs font-semibold text-gray-300 mb-1">Nama Karakter (IC) *</label>
+                  <input id="spender-nama-ic" type="text" placeholder="Contoh: Budi_Santoso" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white" />
+                </div>
+                <div>
+                  <label for="spender-discord" class="block text-xs font-semibold text-gray-300 mb-1">Username Discord (Opsional)</label>
+                  <input id="spender-discord" type="text" placeholder="Contoh: budisantoso" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white" />
+                </div>
+              </div>
+            </div>
+
+            <!-- LANGKAH 2: PILIH PAKET KENDARAAN ATAU MASUKKAN NOMINAL -->
+            <div class="space-y-3 pt-2 border-t border-white/10">
+              <div class="flex items-center gap-2">
+                <span class="w-6 h-6 rounded-full bg-amber-500 text-black text-xs font-extrabold flex items-center justify-center shrink-0">2</span>
+                <span class="text-sm font-bold text-white">Pilih Paket Kendaraan ATAU Masukkan Nominal</span>
+              </div>
+
+              <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label for="spender-vehicle-calc" class="block text-xs font-semibold text-gray-300 mb-1.5">Paket Kendaraan Donasi (Otomatis +1 Slot Terjual)</label>
+                  <select id="spender-vehicle-calc" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white bg-[#0d0d14]">
+                    <option value="">-- Pilih Paket Kendaraan (Opsional) --</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="spender-total" class="block text-xs font-semibold text-gray-300 mb-1.5">Nominal Donasi (Rp) *</label>
+                  <input id="spender-total" type="number" min="0" step="1000" required placeholder="Contoh: 125000" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white font-bold" />
+                  <div class="flex flex-wrap items-center justify-between gap-2 mt-1.5">
+                    <span id="spender-total-preview" class="text-xs font-bold text-amber-300">Preview: Rp 0</span>
+                    <span id="spender-tier-auto-preview" class="text-xs font-bold text-emerald-300">Tier: 🥉 Bronze Citizen</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Tombol Cepat Nominal -->
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-[11px] text-gray-400 font-semibold mr-1">Tambah Cepat:</span>
+                <button type="button" class="spender-form-quick-amt px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-xs font-bold text-emerald-300 cursor-pointer" data-amt="50000">+50k</button>
+                <button type="button" class="spender-form-quick-amt px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-xs font-bold text-emerald-300 cursor-pointer" data-amt="100000">+100k</button>
+                <button type="button" class="spender-form-quick-amt px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-xs font-bold text-emerald-300 cursor-pointer" data-amt="125000">+125k</button>
+                <button type="button" class="spender-form-quick-amt px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-xs font-bold text-emerald-300 cursor-pointer" data-amt="250000">+250k</button>
+                <button type="button" class="spender-form-quick-amt px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/30 text-xs font-bold text-amber-300 cursor-pointer" data-amt="500000">+500k</button>
+              </div>
+            </div>
+
+            <!-- LANGKAH 3: SIMPAN OTOMATIS -->
+            <div class="space-y-3 pt-2 border-t border-white/10">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="flex items-center gap-2">
+                  <span class="w-6 h-6 rounded-full bg-emerald-500 text-black text-xs font-extrabold flex items-center justify-center shrink-0">3</span>
+                  <span class="text-xs text-gray-300">Otomatis akumulasi ke <strong class="text-amber-300">Bulan Ini</strong> &amp; <strong class="text-indigo-300">All-Time</strong> + Upgrade Tier otomatis.</span>
+                </div>
+                <button id="spender-submit-btn" type="submit" class="min-h-[46px] px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-purple-600 hover:from-amber-400 hover:to-purple-500 text-white text-sm font-extrabold shadow-lg shadow-amber-600/25 cursor-pointer shrink-0">
+                  + Tambahkan Donasi &amp; Update Podium
+                </button>
+              </div>
+            </div>
+          </form>
 
           <!-- Daftar Top Spender -->
           <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
