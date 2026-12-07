@@ -5,6 +5,7 @@
  */
 
 import {
+  getUserFinancePermission,
   isAllowedOriginRequest,
   isFounderDiscordId,
   isTokenFounder,
@@ -14,7 +15,10 @@ import {
 } from '../_auth.js';
 import {
   calculateSpenderTier,
+  createFinanceTransaction,
   getDefaultSiteData,
+  getFinanceSummaryFromDb,
+  getFinanceTransactionsFromDb,
   getJakartaMonthKey,
   getOfficialVehiclePrice,
   getSiteDataFromDb,
@@ -1312,10 +1316,72 @@ export async function onRequestPost({ request, env }) {
       });
     }
 
-    const [knowledgeRows, recentLogs] = await Promise.all([
+    const [knowledgeRows, recentLogs, financePerm] = await Promise.all([
       getRelevantKnowledge(env.DB, message, 6),
       getRecentChatLogs(env.DB, { roleType: 'admin', userId: adminUserId, limit: 5 }),
+      getUserFinancePermission(authCheck.payload?.discordId, env),
     ]);
+
+    let financeContext = null;
+    if (financePerm.canAccess && env.DB) {
+      try {
+        const [finSummary, finRecent] = await Promise.all([
+          getFinanceSummaryFromDb(env.DB, { monthKey: getJakartaMonthKey() }),
+          getFinanceTransactionsFromDb(env.DB, { limit: 10 }),
+        ]);
+        financeContext = {
+          netBalance: finSummary.netBalance,
+          monthKey: finSummary.currentMonthKey,
+          monthIncome: finSummary.periodIncome,
+          monthExpense: finSummary.periodExpense,
+          allTimeIncome: finSummary.allTimeIncome,
+          allTimeExpense: finSummary.allTimeExpense,
+          pendingCount: finSummary.pendingCount,
+          categoryBreakdown: finSummary.categoryBreakdown,
+          recentTransactions: finRecent.map((t) => `${t.type === 'income' ? '+' : '-'}Rp${t.amount} [${t.category}] ${t.title} (${t.status})`),
+        };
+      } catch {}
+    }
+
+    // Instant finance balance/summary query for authorized finance roles
+    if (
+      financeContext &&
+      /\b(?:saldo\s*kas|buku\s*kas|rekap\s*(?:kas|keuangan)|laporan\s*keuangan|total\s*(?:pemasukan|pengeluaran)|uang\s*kas)\b/i.test(message) &&
+      !/\b(?:catat|tambah|input|masukkan|buat)\b/i.test(message)
+    ) {
+      const fmt = (n) => `Rp ${Number(n || 0).toLocaleString('id-ID')}`;
+      const topCats = (financeContext.categoryBreakdown || [])
+        .slice(0, 4)
+        .map((c) => `• ${c.category}: ${fmt(c.total)} (${c.percent}%)`)
+        .join('\n');
+      const replyText = [
+        `Ringkasan Buku Kas LogHorizon City (${financeContext.monthKey}):`,
+        `• Saldo Kas Bersih: ${fmt(financeContext.netBalance)}`,
+        `• Pemasukan Bulan Ini: +${fmt(financeContext.monthIncome)} (All-Time: ${fmt(financeContext.allTimeIncome)})`,
+        `• Pengeluaran Bulan Ini: -${fmt(financeContext.monthExpense)} (All-Time: ${fmt(financeContext.allTimeExpense)})`,
+        `• Pengajuan Pending ACC: ${financeContext.pendingCount} transaksi`,
+        topCats ? `\nPengeluaran per Kategori Bulan Ini:\n${topCats}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+      const logId = await logAiChat(env.DB, {
+        roleType: 'admin',
+        userId: adminUserId,
+        prompt: message,
+        response: replyText,
+        providerUsed: 'D1FinanceEngine',
+      });
+      return jsonResponse({
+        success: true,
+        reply: replyText,
+        conversationOnly: true,
+        operations: [],
+        logId,
+        providerUsed: 'D1FinanceEngine',
+        modelUsed: 'finance-summary-v1',
+        providerBadge: 'LogHorizon AI (Buku Kas)',
+      });
+    }
 
     const compactSummary = {
       vehicles: (siteData.vehicles || []).map((v) => `${v.name} (${v.category}, Rp${v.price}, ${isUnlimitedVehicleSlot(v) ? 'Unlimited Slot' : `${v.sold}/${v.maxSlot} Slot`})`),
@@ -1326,6 +1392,7 @@ export async function onRequestPost({ request, env }) {
       discordUsers: (siteData.discordUsers || []).map((u) => `${u.username} (ID:${u.id}, role:${u.role})`),
       topSpenders: (siteData.topSpenders || []).map((s) => `${s.nama_ic} (${s.periode}, Rp${s.total_donasi}, badge:${s.badge_title})`),
       donationHistory: (siteData.donationHistory || []).slice(0, 40).map((h) => `${h.ic_name} (@${h.username || '-'}): ${h.item_name} Rp${h.amount} [${h.month_key}]`),
+      ...(financeContext ? { finance: financeContext } : {}),
       learnedMemory: knowledgeRows.map((k) => `[${k.category}] ${k.topic}: ${k.content}`),
     };
 
@@ -1350,7 +1417,8 @@ Balas HANYA dengan JSON valid murni (tanpa markdown) format:
     { "action": "add_top_spender_donation", "nama_ic": "Budi_Santoso", "amount": 500000, "periode": "monthly", "badge_title": "Royal Donatur" },
     { "action": "upsert_top_spender", "nama_ic": "Budi_Santoso", "discord_username": "budi", "total_donasi": 1500000, "badge_title": "Sultan Kota", "periode": "monthly", "is_anonymous": false },
     { "action": "set_top_spender_rank", "nama_ic": "Budi_Santoso", "periode": "monthly", "badge_title": "Sultan Kota" },
-    { "action": "remove_top_spender", "nama_ic": "Budi_Santoso", "periode": "monthly" }
+    { "action": "remove_top_spender", "nama_ic": "Budi_Santoso", "periode": "monthly" }${financePerm.canAccess ? `,
+    { "action": "record_finance_transaction", "type": "expense", "category": "Sewa VPS & Hosting", "title": "Perpanjangan VPS Bulan Ini", "amount": 150000, "description": "Catatan opsional" }` : ''}
   ]
 }
 Catatan khusus:
@@ -1462,8 +1530,43 @@ Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSu
             message: 'Hanya Owner / Founder (odyssia, Allegrio, Abbasta) yang dapat mengubah hak akses Admin Discord.',
           }, 403);
         }
-        const updatedData = applyPatchOperations(siteData, parsed.operations);
-        const changes = computeDetailedChanges(siteData, updatedData);
+        const financeOps = parsed.operations.filter((op) => op?.action === 'record_finance_transaction');
+        const cmsOps = parsed.operations.filter((op) => op?.action !== 'record_finance_transaction');
+        if (financeOps.length > 0 && !financePerm.canAccess) {
+          return jsonResponse({
+            success: false,
+            message: 'Akses ditolak. Hanya Founder, Developer, atau Admin yang dapat mencatat transaksi Buku Kas.',
+          }, 403);
+        }
+        const financeChanges = [];
+        for (const fop of financeOps) {
+          if (fop.category === 'Saldo Awal Kas' && !financePerm.isFinanceApprover) {
+            return jsonResponse({
+              success: false,
+              message: 'Hanya Founder atau Developer yang dapat mencatat Saldo Awal Kas.',
+            }, 403);
+          }
+          const actorName = `${authCheck.payload?.username || 'Admin'} (${financePerm.roleLabel || 'Staff'})`;
+          const status = financePerm.isFinanceApprover ? 'approved' : 'pending';
+          const created = await createFinanceTransaction(env.DB, {
+            type: fop.type === 'income' ? 'income' : 'expense',
+            category: fop.category || 'Operasional Lainnya',
+            title: fop.title || 'Transaksi Kas via AI Copilot',
+            amount: Number(fop.amount) || 0,
+            description: fop.description || 'Dicatat melalui LogHorizon AI Copilot',
+            status,
+            submitted_by_id: authCheck.payload?.discordId || adminUserId,
+            submitted_by_name: actorName,
+            approved_by_id: status === 'approved' ? (authCheck.payload?.discordId || adminUserId) : '',
+            approved_by_name: status === 'approved' ? actorName : '',
+            month_key: getJakartaMonthKey(),
+          });
+          financeChanges.push(
+            `Buku Kas (${created.status === 'approved' ? 'Auto-ACC' : 'Pending ACC'}): ${created.type === 'income' ? '+' : '-'}Rp ${created.amount.toLocaleString('id-ID')} [${created.category}] ${created.title}`
+          );
+        }
+        const updatedData = cmsOps.length > 0 ? applyPatchOperations(siteData, cmsOps) : null;
+        const changes = [...financeChanges, ...(cmsOps.length > 0 ? computeDetailedChanges(siteData, updatedData) : [])];
         const replyText = parsed.reply || 'Perubahan berhasil disiapkan oleh AI Copilot.';
         const logId = await logAiChat(env.DB, {
           roleType: 'admin',
@@ -1476,7 +1579,9 @@ Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSu
           success: true,
           reply: replyText,
           operations: parsed.operations,
-          updatedData,
+          ...(updatedData ? { updatedData } : {}),
+          ...(financeChanges.length > 0 ? { financeRecorded: true } : {}),
+          ...(financeChanges.length > 0 && cmsOps.length === 0 ? { conversationOnly: true } : {}),
           changes,
           logId,
           providerUsed: aiRes.providerUsed,

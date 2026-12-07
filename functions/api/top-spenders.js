@@ -11,6 +11,7 @@ import {
 import {
   accumulateTopSpenderDonation,
   calculateSpenderTier,
+  createFinanceTransaction,
   ensureTables,
   getDefaultSiteData,
   getDonationHistoryFromDb,
@@ -150,6 +151,24 @@ export async function onRequestPost({ request, env }) {
     } catch {}
   }
 
+  if (item.total_donasi > 0 && body?.mode !== 'set') {
+    try {
+      await createFinanceTransaction(env.DB, {
+        type: 'income',
+        category: 'Donasi & VIP',
+        title: `Donasi ${body?.vehicle_name || body?.item_name || 'Paket'} — ${item.nama_ic}`,
+        amount: item.total_donasi,
+        description: `Auto-catat dari Top Spender CMS (${item.periode === 'all_time' ? 'All-Time' : 'Bulanan'})`,
+        status: 'approved',
+        submitted_by_id: auth.payload?.discordId || 'system',
+        submitted_by_name: auth.payload?.username || 'Admin Top Spender',
+        approved_by_id: auth.payload?.discordId || 'system',
+        approved_by_name: auth.payload?.username || 'Auto-ACC Top Spender',
+        month_key: getJakartaMonthKey(),
+      });
+    } catch {}
+  }
+
   const [allItems, donationHistory] = await Promise.all([
     getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true }),
     getDonationHistoryFromDb(env.DB, { limit: 300 }),
@@ -258,6 +277,22 @@ export async function onRequestPut({ request, env }) {
       });
     }
 
+    try {
+      await createFinanceTransaction(env.DB, {
+        type: 'income',
+        category: 'Donasi & VIP',
+        title: `Donasi Tambahan — ${existing.nama_ic}`,
+        amount: Math.round(addAmount),
+        description: `Auto-catat dari Tambah Cepat Top Spender (${body?.item_name || 'Custom'})`,
+        status: 'approved',
+        submitted_by_id: auth.payload?.discordId || 'system',
+        submitted_by_name: auth.payload?.username || 'Admin Top Spender',
+        approved_by_id: auth.payload?.discordId || 'system',
+        approved_by_name: auth.payload?.username || 'Auto-ACC Top Spender',
+        month_key: getJakartaMonthKey(),
+      });
+    } catch {}
+
     const [allItems, donationHistory] = await Promise.all([
       getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true }),
       getDonationHistoryFromDb(env.DB, { limit: 300 }),
@@ -308,6 +343,24 @@ export async function onRequestPut({ request, env }) {
       await incrementVehicleSoldInDb(env.DB, {
         vehicle_id: body.vehicle_id,
         vehicle_name: body.vehicle_name,
+      });
+    } catch {}
+  }
+
+  if (item.total_donasi > 0 && body?.mode !== 'set') {
+    try {
+      await createFinanceTransaction(env.DB, {
+        type: 'income',
+        category: 'Donasi & VIP',
+        title: `Donasi ${body?.vehicle_name || body?.item_name || 'Paket'} — ${item.nama_ic}`,
+        amount: item.total_donasi,
+        description: `Auto-catat dari Top Spender CMS (${item.periode === 'all_time' ? 'All-Time' : 'Bulanan'})`,
+        status: 'approved',
+        submitted_by_id: auth.payload?.discordId || 'system',
+        submitted_by_name: auth.payload?.username || 'Admin Top Spender',
+        approved_by_id: auth.payload?.discordId || 'system',
+        approved_by_name: auth.payload?.username || 'Auto-ACC Top Spender',
+        month_key: getJakartaMonthKey(),
       });
     } catch {}
   }

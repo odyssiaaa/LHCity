@@ -16,18 +16,92 @@ export const ADMIN_PANEL_ALLOWED_ROLES = new Set([
   'Head Staff & Helper',
 ]);
 
-export function hasAdminPanelStaffRole(staffEntry) {
-  if (!staffEntry || typeof staffEntry !== 'object') return false;
-  const primary = resolveCanonicalStaffRole(staffEntry.role, staffEntry.division).role;
-  if (ADMIN_PANEL_ALLOWED_ROLES.has(primary)) return true;
+export const FINANCE_APPROVER_ROLES = new Set([
+  'Founder',
+  'Lead Developer',
+  'Developer',
+]);
+
+export const FINANCE_SUBMITTER_ROLES = new Set([
+  'Head Admin',
+  'Admin',
+]);
+
+function getStaffCanonicalRoles(staffEntry) {
+  if (!staffEntry || typeof staffEntry !== 'object') return [];
+  const roles = [resolveCanonicalStaffRole(staffEntry.role, staffEntry.division).role];
   if (Array.isArray(staffEntry.extraRoles)) {
-    return staffEntry.extraRoles.some((er) => {
-      if (!er || typeof er !== 'object') return false;
-      const r = resolveCanonicalStaffRole(er.role || er.key, er.division).role;
-      return ADMIN_PANEL_ALLOWED_ROLES.has(r);
-    });
+    for (const er of staffEntry.extraRoles) {
+      if (!er || typeof er !== 'object') continue;
+      roles.push(resolveCanonicalStaffRole(er.role || er.key, er.division).role);
+    }
   }
-  return false;
+  return [...new Set(roles)];
+}
+
+export function hasAdminPanelStaffRole(staffEntry) {
+  return getStaffCanonicalRoles(staffEntry).some((r) => ADMIN_PANEL_ALLOWED_ROLES.has(r));
+}
+
+export async function getUserFinancePermission(id, env = {}) {
+  const uid = String(id || '').trim();
+  const denied = { canAccess: false, isFinanceApprover: false, isFinanceSubmitter: false, roleLabel: '' };
+  if (!/^\d{17,20}$/.test(uid)) return denied;
+
+  if (isFounderDiscordId(uid, env)) {
+    return { canAccess: true, isFinanceApprover: true, isFinanceSubmitter: true, roleLabel: 'Founder' };
+  }
+
+  let matchedStaff = [];
+  if (env.DB) {
+    try {
+      const row = await env.DB.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('site_data').first();
+      if (row?.value) {
+        const siteData = JSON.parse(row.value);
+        if (Array.isArray(siteData.staff)) {
+          matchedStaff = siteData.staff.filter(
+            (s) => String(s?.discordId || s?.discord_id || s?.id || '').trim() === uid
+          );
+        }
+      }
+    } catch (error) {
+      console.warn('[Auth] Unable to check D1 staff finance permission:', error?.message || error);
+    }
+  }
+
+  const allRoles = matchedStaff.flatMap(getStaffCanonicalRoles);
+  const approverRole = allRoles.find((r) => FINANCE_APPROVER_ROLES.has(r));
+  if (approverRole) {
+    return { canAccess: true, isFinanceApprover: true, isFinanceSubmitter: true, roleLabel: approverRole };
+  }
+
+  const submitterRole = allRoles.find((r) => FINANCE_SUBMITTER_ROLES.has(r));
+  if (submitterRole) {
+    return { canAccess: true, isFinanceApprover: false, isFinanceSubmitter: true, roleLabel: submitterRole };
+  }
+
+  // If user is explicitly listed in staff with a non-finance role (e.g. Head Staff & Helper), deny finance access.
+  if (allRoles.length > 0) {
+    return denied;
+  }
+
+  if (getAdminDiscordIds(env).includes(uid)) {
+    return { canAccess: true, isFinanceApprover: true, isFinanceSubmitter: true, roleLabel: 'Administrator' };
+  }
+
+  if (env.DB) {
+    try {
+      const row = await env.DB.prepare('SELECT role FROM discord_users WHERE id = ? LIMIT 1').bind(uid).first();
+      if (row?.role === 'founder') {
+        return { canAccess: true, isFinanceApprover: true, isFinanceSubmitter: true, roleLabel: 'Founder' };
+      }
+      if (row?.role === 'admin') {
+        return { canAccess: true, isFinanceApprover: false, isFinanceSubmitter: true, roleLabel: 'Admin' };
+      }
+    } catch {}
+  }
+
+  return denied;
 }
 
 export const FOUNDER_IDS = [

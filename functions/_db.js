@@ -393,6 +393,28 @@ export async function ensureTables(db) {
 
   await db
     .prepare(
+      `CREATE TABLE IF NOT EXISTS finance_transactions (
+        id TEXT PRIMARY KEY,
+        type TEXT NOT NULL DEFAULT 'expense',
+        category TEXT NOT NULL DEFAULT 'Operasional Lainnya',
+        title TEXT NOT NULL,
+        amount INTEGER NOT NULL DEFAULT 0,
+        description TEXT DEFAULT '',
+        proof_image TEXT DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending',
+        submitted_by_id TEXT DEFAULT '',
+        submitted_by_name TEXT DEFAULT '',
+        approved_by_id TEXT DEFAULT '',
+        approved_by_name TEXT DEFAULT '',
+        month_key TEXT NOT NULL DEFAULT '',
+        created_at TEXT DEFAULT (datetime('now')),
+        approved_at TEXT DEFAULT ''
+      )`
+    )
+    .run();
+
+  await db
+    .prepare(
       "CREATE TABLE IF NOT EXISTS ai_knowledge_base (id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT DEFAULT 'general', topic TEXT NOT NULL, content TEXT NOT NULL, source TEXT DEFAULT 'admin', usage_count INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT (datetime('now')))"
     )
     .run();
@@ -932,7 +954,7 @@ export async function incrementVehicleSoldInDb(db, vehicleMatch = {}) {
   return updatedVehicle;
 }
 
-export async function approveDonationOrder(db, orderId) {
+export async function approveDonationOrder(db, orderId, approver = {}) {
   await ensureTables(db);
   const id = Number(orderId);
   if (!Number.isFinite(id) || id <= 0) throw new Error('ID Order tidak valid.');
@@ -966,6 +988,27 @@ export async function approveDonationOrder(db, orderId) {
     model_id: order.model_id,
     vehicle_name: order.vehicle_name,
   });
+
+  const orderAmount = Math.round(Number(order.price) || 0);
+  if (orderAmount > 0) {
+    try {
+      await createFinanceTransaction(db, {
+        type: 'income',
+        category: 'Donasi & VIP',
+        title: `Donasi ${order.vehicle_name || 'Kendaraan'} — ${order.ic_name || order.discord_username || 'Warga'}`,
+        amount: orderAmount,
+        description: `Auto-catat dari ACC Order #${order.id} (UCP: ${order.ucp_name || '-'}, Discord: ${order.discord_username || order.discord_id || '-'})`,
+        status: 'approved',
+        submitted_by_id: approver?.discordId || 'system',
+        submitted_by_name: approver?.name || 'Sistem Order Donasi',
+        approved_by_id: approver?.discordId || 'system',
+        approved_by_name: approver?.name || 'Auto-ACC Order',
+        month_key: getJakartaMonthKey(),
+      });
+    } catch (finErr) {
+      console.warn('[Finance] Auto-record order income warning:', finErr?.message || finErr);
+    }
+  }
 
   return { order: { ...order, status: 'approved', updated_at: nowIso } };
 }
@@ -1199,4 +1242,196 @@ export async function upsertDiscordUser(db, { id, username, avatar, role, forceA
     .run();
 
   return resolvedRole;
+}
+
+export const FINANCE_CATEGORIES = [
+  'Donasi & VIP',
+  'Sewa VPS & Hosting',
+  'Domain & Infrastruktur',
+  'Script & Mapping',
+  'Event & Hadiah',
+  'Promosi & Streamer',
+  'Sponsorship',
+  'Saldo Awal Kas',
+  'Operasional Lainnya',
+];
+
+export async function createFinanceTransaction(db, entry = {}) {
+  await ensureTables(db);
+  const nowIso = new Date().toISOString();
+  const id = String(entry.id || `fin_${Date.now()}_${crypto.randomUUID().slice(0, 8)}`).trim();
+  const type = entry.type === 'income' ? 'income' : 'expense';
+  const category = FINANCE_CATEGORIES.includes(String(entry.category || '').trim())
+    ? String(entry.category).trim()
+    : 'Operasional Lainnya';
+  const title = String(entry.title || '').trim().slice(0, 180);
+  const amount = Math.max(0, Math.round(Number(entry.amount) || 0));
+  const description = String(entry.description || '').trim().slice(0, 1000);
+  const proof_image = String(entry.proof_image || '').trim();
+  const status = ['pending', 'approved', 'rejected'].includes(entry.status) ? entry.status : 'pending';
+  const submitted_by_id = String(entry.submitted_by_id || '').trim();
+  const submitted_by_name = String(entry.submitted_by_name || '').trim().slice(0, 120);
+  const approved_by_id = status === 'approved' ? String(entry.approved_by_id || submitted_by_id).trim() : '';
+  const approved_by_name = status === 'approved' ? String(entry.approved_by_name || submitted_by_name).trim().slice(0, 120) : '';
+  const month_key = /^\d{4}-\d{2}$/.test(String(entry.month_key || '').trim())
+    ? String(entry.month_key).trim()
+    : getJakartaMonthKey();
+  const approved_at = status === 'approved' ? String(entry.approved_at || nowIso) : '';
+
+  if (!title) throw new Error('Judul transaksi wajib diisi.');
+  if (amount <= 0) throw new Error('Nominal transaksi harus lebih dari Rp 0.');
+
+  await db
+    .prepare(
+      `INSERT INTO finance_transactions (
+        id, type, category, title, amount, description, proof_image, status,
+        submitted_by_id, submitted_by_name, approved_by_id, approved_by_name,
+        month_key, created_at, approved_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      id,
+      type,
+      category,
+      title,
+      amount,
+      description,
+      proof_image,
+      status,
+      submitted_by_id,
+      submitted_by_name,
+      approved_by_id,
+      approved_by_name,
+      month_key,
+      nowIso,
+      approved_at
+    )
+    .run();
+
+  return {
+    id,
+    type,
+    category,
+    title,
+    amount,
+    description,
+    proof_image,
+    status,
+    submitted_by_id,
+    submitted_by_name,
+    approved_by_id,
+    approved_by_name,
+    month_key,
+    created_at: nowIso,
+    approved_at,
+  };
+}
+
+export async function getFinanceTransactionsFromDb(db, { monthKey = '', status = '', limit = 300 } = {}) {
+  await ensureTables(db);
+  const clauses = [];
+  const binds = [];
+  if (monthKey && monthKey !== 'all') {
+    clauses.push('month_key = ?');
+    binds.push(String(monthKey).trim());
+  }
+  if (status && ['pending', 'approved', 'rejected'].includes(status)) {
+    clauses.push('status = ?');
+    binds.push(status);
+  }
+  const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
+  const maxLimit = Math.min(Math.max(1, Number(limit) || 300), 1000);
+  const { results } = await db
+    .prepare(`SELECT * FROM finance_transactions ${where} ORDER BY created_at DESC LIMIT ?`)
+    .bind(...binds, maxLimit)
+    .all();
+  return Array.isArray(results) ? results : [];
+}
+
+export async function getFinanceSummaryFromDb(db, { monthKey = '' } = {}) {
+  await ensureTables(db);
+  const allRows = await getFinanceTransactionsFromDb(db, { limit: 1000 });
+  const targetMonth = monthKey && monthKey !== 'all' ? String(monthKey).trim() : '';
+  const scopedRows = targetMonth ? allRows.filter((r) => r.month_key === targetMonth) : allRows;
+
+  let allTimeIncome = 0;
+  let allTimeExpense = 0;
+  let scopedIncome = 0;
+  let scopedExpense = 0;
+  let pendingCount = 0;
+  const expenseByCategory = {};
+
+  for (const r of allRows) {
+    const amt = Math.max(0, Number(r.amount) || 0);
+    if (r.status === 'pending') pendingCount += 1;
+    if (r.status === 'approved') {
+      if (r.type === 'income') allTimeIncome += amt;
+      else allTimeExpense += amt;
+    }
+  }
+
+  for (const r of scopedRows) {
+    const amt = Math.max(0, Number(r.amount) || 0);
+    if (r.status === 'approved') {
+      if (r.type === 'income') {
+        scopedIncome += amt;
+      } else {
+        scopedExpense += amt;
+        const cat = r.category || 'Operasional Lainnya';
+        expenseByCategory[cat] = (expenseByCategory[cat] || 0) + amt;
+      }
+    }
+  }
+
+  const categoryBreakdown = Object.entries(expenseByCategory)
+    .map(([category, total]) => ({
+      category,
+      total,
+      percent: scopedExpense > 0 ? Math.round((total / scopedExpense) * 100) : 0,
+    }))
+    .sort((a, b) => b.total - a.total);
+
+  return {
+    netBalance: allTimeIncome - allTimeExpense,
+    allTimeIncome,
+    allTimeExpense,
+    periodIncome: scopedIncome,
+    periodExpense: scopedExpense,
+    pendingCount,
+    categoryBreakdown,
+    currentMonthKey: getJakartaMonthKey(),
+  };
+}
+
+export async function reviewFinanceTransaction(db, id, action, reviewer = {}) {
+  await ensureTables(db);
+  const txId = String(id || '').trim();
+  if (!txId) throw new Error('ID transaksi tidak valid.');
+  const existing = await db.prepare('SELECT * FROM finance_transactions WHERE id = ? LIMIT 1').bind(txId).first();
+  if (!existing) throw new Error('Transaksi tidak ditemukan.');
+  const nextStatus = action === 'reject' ? 'rejected' : 'approved';
+  const nowIso = new Date().toISOString();
+  await db
+    .prepare(
+      `UPDATE finance_transactions
+       SET status = ?, approved_by_id = ?, approved_by_name = ?, approved_at = ?
+       WHERE id = ?`
+    )
+    .bind(
+      nextStatus,
+      String(reviewer.discordId || ''),
+      String(reviewer.name || 'Founder/Developer').slice(0, 120),
+      nowIso,
+      txId
+    )
+    .run();
+  return { ...existing, status: nextStatus, approved_by_id: reviewer.discordId || '', approved_by_name: reviewer.name || 'Founder/Developer', approved_at: nowIso };
+}
+
+export async function deleteFinanceTransaction(db, id) {
+  await ensureTables(db);
+  const txId = String(id || '').trim();
+  if (!txId) throw new Error('ID transaksi tidak valid.');
+  await db.prepare('DELETE FROM finance_transactions WHERE id = ?').bind(txId).run();
+  return true;
 }

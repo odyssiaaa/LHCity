@@ -123,7 +123,10 @@ export async function onRequestPut({ request, env }) {
         .bind(new Date().toISOString(), id)
         .run();
     } else {
-      await approveDonationOrder(env.DB, id);
+      await approveDonationOrder(env.DB, id, {
+        discordId: auth.payload?.discordId || '',
+        name: auth.payload?.username || 'Admin',
+      });
     }
 
     const [orders, allSpenders, siteData, donationHistory] = await Promise.all([
