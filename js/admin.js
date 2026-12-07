@@ -13,8 +13,57 @@
     '855444922958479400',
   ];
   const CATEGORIES = ['Super Car', 'SUV & Offroad', 'Kendaraan Darat', 'Air Vehicle', 'Boats'];
-  const STAFF_COLORS = ['purple', 'indigo', 'fuchsia', 'amber', 'emerald'];
-  const STAFF_DIVISIONS = ['Founder', 'Management', 'Developer', 'Admin', 'Staff & Helper'];
+  const STAFF_COLORS = ['purple', 'indigo', 'fuchsia', 'amber', 'emerald', 'sky', 'rose'];
+  const STAFF_DIVISIONS = ['Founder', 'Developer', 'Admin', 'Staff & Helper', 'Official Streamer'];
+  const OFFICIAL_STAFF_ROLES = [
+    { key: 'Founder', division: 'Founder', role: 'Founder', color: 'amber' },
+    { key: 'Lead Developer', division: 'Developer', role: 'Lead Developer', color: 'sky' },
+    { key: 'Developer', division: 'Developer', role: 'Developer', color: 'sky' },
+    { key: 'Head Admin', division: 'Admin', role: 'Head Admin', color: 'purple' },
+    { key: 'Admin', division: 'Admin', role: 'Admin', color: 'purple' },
+    { key: 'Head Staff & Helper', division: 'Staff & Helper', role: 'Head Staff & Helper', color: 'emerald' },
+    { key: 'Staff & Helper', division: 'Staff & Helper', role: 'Staff & Helper', color: 'emerald' },
+    { key: 'Official Streamer', division: 'Official Streamer', role: 'Official Streamer', color: 'rose' },
+  ];
+
+  function resolveCanonicalStaffRole(rawRole, rawDivision) {
+    const r = String(rawRole || '').trim().toLowerCase();
+    const d = String(rawDivision || '').trim().toLowerCase();
+    if (/\b(founder|owner)\b/.test(r) || (d === 'founder' && !r)) return { role: 'Founder', division: 'Founder' };
+    if (/\b(lead|head|kepala)\b.*\b(dev|developer)\b/.test(r)) return { role: 'Lead Developer', division: 'Developer' };
+    if (/\b(dev|developer)\b/.test(r) || (d === 'developer' && !r)) return { role: 'Developer', division: 'Developer' };
+    if (/\b(head|lead|kepala)\b.*\badmin\b/.test(r)) return { role: 'Head Admin', division: 'Admin' };
+    if (/\badmin\b/.test(r) || (d === 'admin' && !r)) return { role: 'Admin', division: 'Admin' };
+    if (/\b(head|lead|kepala)\b.*\b(staff|helper)\b/.test(r)) return { role: 'Head Staff & Helper', division: 'Staff & Helper' };
+    if (/\b(streamer|creator|konten)\b/.test(r) || d === 'official streamer' || d === 'streamer') return { role: 'Official Streamer', division: 'Official Streamer' };
+    return { role: 'Staff & Helper', division: 'Staff & Helper' };
+  }
+
+  function normalizeStaffList(list) {
+    return (Array.isArray(list) ? list : []).filter(Boolean).map((item) => {
+      const canonical = resolveCanonicalStaffRole(item.role, item.division);
+      const seenExtra = new Set([canonical.role.toLowerCase()]);
+      const extraRoles = [];
+      if (Array.isArray(item.extraRoles)) {
+        item.extraRoles.forEach((er) => {
+          if (!er || (!er.role && !er.key)) return;
+          const c = resolveCanonicalStaffRole(er.role || er.key, er.division);
+          const k = c.role.toLowerCase();
+          if (seenExtra.has(k)) return;
+          seenExtra.add(k);
+          extraRoles.push({ key: c.role, division: c.division, role: c.role });
+        });
+      }
+      const streamUrl = String(item.streamUrl || '').trim();
+      return {
+        ...item,
+        division: canonical.division,
+        role: canonical.role,
+        ...(extraRoles.length ? { extraRoles } : {}),
+        ...(streamUrl ? { streamUrl } : {}),
+      };
+    });
+  }
 
   let cmsData = {
     server: { name: 'LogHorizon City', ip: '95.135.92.147', port: 5032, discordUrl: 'https://discord.gg/GHypKuzwf' },
@@ -855,20 +904,11 @@
   // =========================================================================
   // TAB 5: STAFF & DISCORD USERS ROLE (MULTI-ROLE + AUTO AVATAR DISCORD)
   // =========================================================================
-  const EXTRA_ROLE_PRESETS = [
-    { key: 'Founder', division: 'Founder', role: 'Founder LogHorizon City' },
-    { key: 'Lead Developer', division: 'Developer', role: 'Lead Developer' },
-    { key: 'Head Admin', division: 'Admin', role: 'Head Admin' },
-    { key: 'Head Staff & Helper', division: 'Staff & Helper', role: 'Head Staff & Helper' },
-    { key: 'Developer', division: 'Developer', role: 'Developer' },
-    { key: 'Moderator', division: 'Staff & Helper', role: 'Moderator' },
-    { key: 'Staff & Helper', division: 'Staff & Helper', role: 'Staff & Helper' },
-  ];
-
   function renderStaffEditor() {
     const container = document.getElementById('admin-staff-list');
     if (!container) return;
 
+    cmsData.staff = normalizeStaffList(cmsData.staff);
     const usersMap = new Map((cmsData.discordUsers || []).map((u) => [String(u.id || ''), u]));
 
     container.innerHTML = (cmsData.staff || [])
@@ -877,6 +917,9 @@
         const linkedUser = did ? usersMap.get(did) : null;
         const resolvedAvatar = s.avatar || linkedUser?.avatar || '';
         const extraRoles = Array.isArray(s.extraRoles) ? s.extraRoles : [];
+        const hasStreamerRole =
+          s.role === 'Official Streamer' ||
+          extraRoles.some((er) => er && (er.role === 'Official Streamer' || er.key === 'Official Streamer'));
 
         return `
       <div class="p-4 rounded-xl bg-black/35 border border-white/10 space-y-3">
@@ -897,7 +940,9 @@
           </div>
           <div class="lg:col-span-2">
             <label class="block text-[11px] text-gray-400 mb-1">Role / Jabatan Utama</label>
-            <input type="text" placeholder="cth: Head Admin" data-s-idx="${idx}" data-s-field="role" value="${escapeHtml(s.role)}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white" />
+            <select data-s-idx="${idx}" data-s-field="role" class="s-input s-role-select w-full px-3 py-2 rounded-lg cms-input bg-[#0d0d14] text-sm text-white">
+              ${OFFICIAL_STAFF_ROLES.map((r) => `<option value="${escapeHtml(r.role)}" ${s.role === r.role ? 'selected' : ''}>${escapeHtml(r.role)}</option>`).join('')}
+            </select>
           </div>
           <div class="lg:col-span-2">
             <label class="block text-[11px] text-gray-400 mb-1">Nama Staff</label>
@@ -919,20 +964,26 @@
           </div>
         </div>
 
+        ${
+          hasStreamerRole
+            ? `<div class="pt-2 border-t border-rose-500/20">
+                <label class="block text-[11px] font-semibold text-rose-300 mb-1">Link Channel Streamer (YouTube / TikTok / Kick — Opsional)</label>
+                <input type="url" placeholder="https://www.youtube.com/@namachannel atau https://www.tiktok.com/@username" data-s-idx="${idx}" data-s-field="streamUrl" value="${escapeHtml(s.streamUrl || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
+              </div>`
+            : ''
+        }
+
         <!-- Multi-Role Checkboxes -->
         <div class="pt-2 border-t border-white/10 flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <span class="text-[11px] font-semibold text-purple-300">Role Tambahan (Multi-Role):</span>
-          ${EXTRA_ROLE_PRESETS.map((preset) => {
-            const isSamePrimary =
-              (s.division || '') === preset.division &&
-              String(s.role || '').toLowerCase() === preset.role.toLowerCase();
-            const isChecked =
-              extraRoles.some(
-                (er) =>
-                  er &&
-                  ((er.role && er.role.toLowerCase() === preset.role.toLowerCase()) ||
-                    (er.key && er.key === preset.key))
-              );
+          ${OFFICIAL_STAFF_ROLES.map((preset) => {
+            const isSamePrimary = String(s.role || '').toLowerCase() === preset.role.toLowerCase();
+            const isChecked = extraRoles.some(
+              (er) =>
+                er &&
+                ((er.role && er.role.toLowerCase() === preset.role.toLowerCase()) ||
+                  (er.key && er.key === preset.key))
+            );
             if (isSamePrimary) return '';
             return `
               <label class="inline-flex items-center gap-1.5 text-[11px] text-gray-300 cursor-pointer select-none">
@@ -946,13 +997,26 @@
       .join('');
 
     container.querySelectorAll('.s-input').forEach((el) => {
-      el.addEventListener('input', () => {
+      const eventName = el.tagName === 'SELECT' ? 'change' : 'input';
+      el.addEventListener(eventName, () => {
         const idx = Number(el.getAttribute('data-s-idx'));
         const field = el.getAttribute('data-s-field');
-        if (cmsData.staff[idx]) {
-          cmsData.staff[idx][field] = el.value;
+        const target = cmsData.staff[idx];
+        if (!target) return;
+        target[field] = el.value;
+        if (field === 'role') {
+          const matched = OFFICIAL_STAFF_ROLES.find((r) => r.role === el.value);
+          if (matched) {
+            target.division = matched.division;
+            if (Array.isArray(target.extraRoles)) {
+              target.extraRoles = target.extraRoles.filter((er) => er.role !== matched.role && er.key !== matched.key);
+            }
+          }
           setDirty(true);
+          renderStaffEditor();
+          return;
         }
+        setDirty(true);
       });
     });
 
@@ -960,7 +1024,7 @@
       cb.addEventListener('change', () => {
         const idx = Number(cb.getAttribute('data-s-idx'));
         const key = cb.getAttribute('data-role-key');
-        const preset = EXTRA_ROLE_PRESETS.find((p) => p.key === key);
+        const preset = OFFICIAL_STAFF_ROLES.find((p) => p.key === key);
         const target = cmsData.staff[idx];
         if (!target || !preset) return;
         if (!Array.isArray(target.extraRoles)) target.extraRoles = [];
@@ -972,6 +1036,9 @@
           target.extraRoles = target.extraRoles.filter((er) => er.key !== preset.key && er.role !== preset.role);
         }
         setDirty(true);
+        if (preset.key === 'Official Streamer') {
+          renderStaffEditor();
+        }
       });
     });
 
@@ -1060,7 +1127,7 @@
     cmsData.staff.push({
       initials: 'ST',
       division: 'Staff & Helper',
-      role: 'Community Helper',
+      role: 'Staff & Helper',
       name: 'Staff_Baru',
       discordId: '',
       color: 'emerald',
@@ -1921,17 +1988,35 @@
         if (!Array.isArray(next.staff)) next.staff = [];
         const did = String(op.discordId || '').trim();
         const sname = String(op.name || '').trim();
-        const division = op.division || 'Staff & Helper';
+        const canonical = resolveCanonicalStaffRole(op.role, op.division);
+        const division = canonical.division;
+        const role = canonical.role;
+        const streamUrl = op.streamUrl ? String(op.streamUrl).trim() : '';
         const idx = next.staff.findIndex(
           (s) =>
             (s.division || 'Staff & Helper') === division &&
             ((did && String(s.discordId || '') === did) || (sname && String(s.name || '').toLowerCase() === sname.toLowerCase()))
         );
         if (idx !== -1) {
-          next.staff[idx] = { ...next.staff[idx], division, role: op.role || 'Staff', ...(sname ? { name: sname } : {}), ...(op.color ? { color: op.color } : {}) };
+          next.staff[idx] = {
+            ...next.staff[idx],
+            division,
+            role,
+            ...(sname ? { name: sname } : {}),
+            ...(op.color ? { color: op.color } : {}),
+            ...(streamUrl ? { streamUrl } : {}),
+          };
         } else {
           const fallbackName = sname || (did ? `Staff_${did.slice(-4)}` : 'Staff_Baru');
-          next.staff.push({ initials: fallbackName.slice(0, 2).toUpperCase(), division, role: op.role || 'Staff', name: fallbackName, discordId: did, color: op.color || 'emerald' });
+          next.staff.push({
+            initials: fallbackName.slice(0, 2).toUpperCase(),
+            division,
+            role,
+            name: fallbackName,
+            discordId: did,
+            color: op.color || 'emerald',
+            ...(streamUrl ? { streamUrl } : {}),
+          });
         }
       } else if (op.action === 'remove_staff' && Array.isArray(next.staff)) {
         const did = String(op.discordId || '').trim();

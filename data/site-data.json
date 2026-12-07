@@ -200,55 +200,29 @@
       "answer": "Pilih kendaraan yang Anda inginkan di bagian Katalog Donasi, klik tombol Beli via Discord, lalu isi Nama Akun UCP dan Nama Karakter (IC) Anda. Klik Salin Format & Buka Discord, kemudian tempel (paste) format tersebut di channel tiket donasi Discord kami untuk diproses oleh admin."
     }
   ],
-  "divisionHeads": [
-    {
-      "division": "Developer",
-      "initials": "OD",
-      "name": "odyssia",
-      "role": "Lead Developer",
-      "color": "indigo",
-      "discordId": "706661230835925042"
-    },
-    {
-      "division": "Admin",
-      "initials": "AL",
-      "name": "Allegrio",
-      "role": "Head Admin",
-      "color": "amber",
-      "discordId": "567958892399689758"
-    },
-    {
-      "division": "Staff & Helper",
-      "initials": "AB",
-      "name": "Abbasta",
-      "role": "Head Staff & Helper",
-      "color": "emerald",
-      "discordId": "855444922958479400"
-    }
-  ],
   "staff": [
     {
       "initials": "AL",
       "division": "Founder",
-      "role": "Founder LogHorizon City",
+      "role": "Founder",
       "name": "Allegrio",
-      "color": "purple",
+      "color": "amber",
       "discordId": "567958892399689758"
     },
     {
       "initials": "AB",
       "division": "Founder",
-      "role": "Founder LogHorizon City",
+      "role": "Founder",
       "name": "Abbasta",
-      "color": "indigo",
+      "color": "amber",
       "discordId": "855444922958479400"
     },
     {
       "initials": "OD",
       "division": "Founder",
-      "role": "Founder LogHorizon City",
+      "role": "Founder",
       "name": "odyssia",
-      "color": "fuchsia",
+      "color": "amber",
       "discordId": "706661230835925042"
     }
   ],

@@ -29,6 +29,82 @@ export function getOfficialVehiclePrice(category, maxSlot, isUnlimited = false) 
 
 const VEHICLE_CATEGORY_ORDER = ['Super Car', 'Air Vehicle', 'Boats', 'SUV & Offroad', 'Kendaraan Darat'];
 
+export const OFFICIAL_STAFF_ROLES = [
+  { role: 'Founder', division: 'Founder', color: 'amber' },
+  { role: 'Lead Developer', division: 'Developer', color: 'sky' },
+  { role: 'Developer', division: 'Developer', color: 'sky' },
+  { role: 'Head Admin', division: 'Admin', color: 'purple' },
+  { role: 'Admin', division: 'Admin', color: 'purple' },
+  { role: 'Head Staff & Helper', division: 'Staff & Helper', color: 'emerald' },
+  { role: 'Staff & Helper', division: 'Staff & Helper', color: 'emerald' },
+  { role: 'Official Streamer', division: 'Official Streamer', color: 'rose' },
+];
+
+export function resolveCanonicalStaffRole(rawRole, rawDivision) {
+  const r = String(rawRole || '').trim().toLowerCase();
+  const d = String(rawDivision || '').trim().toLowerCase();
+
+  if (/\b(founder|owner)\b/.test(r) || (d === 'founder' && !r)) {
+    return { role: 'Founder', division: 'Founder' };
+  }
+  if (/\b(lead|head|kepala)\b.*\b(dev|developer)\b/.test(r)) {
+    return { role: 'Lead Developer', division: 'Developer' };
+  }
+  if (/\b(dev|developer)\b/.test(r) || (d === 'developer' && !r)) {
+    return { role: 'Developer', division: 'Developer' };
+  }
+  if (/\b(head|lead|kepala)\b.*\badmin\b/.test(r)) {
+    return { role: 'Head Admin', division: 'Admin' };
+  }
+  if (/\badmin\b/.test(r) || (d === 'admin' && !r)) {
+    return { role: 'Admin', division: 'Admin' };
+  }
+  if (/\b(head|lead|kepala)\b.*\b(staff|helper)\b/.test(r)) {
+    return { role: 'Head Staff & Helper', division: 'Staff & Helper' };
+  }
+  if (/\b(streamer|creator|konten)\b/.test(r) || d === 'official streamer' || d === 'streamer') {
+    return { role: 'Official Streamer', division: 'Official Streamer' };
+  }
+  return { role: 'Staff & Helper', division: 'Staff & Helper' };
+}
+
+export function normalizeStaffCatalog(staffList) {
+  return (Array.isArray(staffList) ? staffList : [])
+    .filter((item) => item && typeof item === 'object')
+    .map((item) => {
+      const canonical = resolveCanonicalStaffRole(item.role, item.division);
+      const streamUrl = String(item.streamUrl || '').trim();
+      const seenExtra = new Set([canonical.role.toLowerCase()]);
+      const extraRoles = [];
+      if (Array.isArray(item.extraRoles)) {
+        for (const er of item.extraRoles) {
+          if (!er || typeof er !== 'object') continue;
+          const c = resolveCanonicalStaffRole(er.role || er.key, er.division);
+          const keyLower = c.role.toLowerCase();
+          if (seenExtra.has(keyLower)) continue;
+          seenExtra.add(keyLower);
+          extraRoles.push({ key: c.role, division: c.division, role: c.role });
+        }
+      }
+      const nextItem = {
+        ...item,
+        division: canonical.division,
+        role: canonical.role,
+      };
+      if (extraRoles.length > 0) {
+        nextItem.extraRoles = extraRoles;
+      } else {
+        delete nextItem.extraRoles;
+      }
+      if (streamUrl) {
+        nextItem.streamUrl = streamUrl;
+      } else {
+        delete nextItem.streamUrl;
+      }
+      return nextItem;
+    });
+}
+
 function normalizeVehicleKey(value) {
   return String(value || '').trim().toLocaleLowerCase('id-ID').replace(/\s+/g, ' ');
 }
@@ -376,6 +452,20 @@ export async function ensureSchemaAndSeed(db) {
   if (existing && existing.value) {
     let updatedAt = existing.updated_at || new Date().toISOString();
     const parsed = JSON.parse(existing.value);
+    const prevStaffJson = JSON.stringify(parsed.staff || []);
+    parsed.staff = normalizeStaffCatalog(parsed.staff);
+    const staffMigrated = JSON.stringify(parsed.staff) !== prevStaffJson;
+    if (staffMigrated) {
+      const configPayload = { ...parsed };
+      delete configPayload.discordUsers;
+      delete configPayload.topSpenders;
+      delete configPayload._updatedAt;
+      updatedAt = new Date().toISOString();
+      await db
+        .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+        .bind('site_data', JSON.stringify(configPayload), updatedAt)
+        .run();
+    }
     updatedAt = await syncOfficialVehicleCatalog(db, parsed, updatedAt);
     return { value: JSON.stringify(parsed), updatedAt };
   }
@@ -459,6 +549,7 @@ export async function saveSiteDataToDb(db, siteData) {
   const configPayload = {
     ...siteData,
     vehicles: normalizeVehicleCatalog(siteData.vehicles),
+    staff: normalizeStaffCatalog(siteData.staff),
   };
   delete configPayload.discordUsers;
   delete configPayload.topSpenders;

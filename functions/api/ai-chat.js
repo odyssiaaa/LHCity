@@ -11,7 +11,13 @@ import {
   jsonResponse,
   verifyAdminRequestSession,
 } from '../_auth.js';
-import { getDefaultSiteData, getOfficialVehiclePrice, getSiteDataFromDb, isUnlimitedVehicleSlot } from '../_db.js';
+import {
+  getDefaultSiteData,
+  getOfficialVehiclePrice,
+  getSiteDataFromDb,
+  isUnlimitedVehicleSlot,
+  resolveCanonicalStaffRole,
+} from '../_db.js';
 import { buildLocalGreetingReply, routeAiRequest } from '../_ai-router.js';
 import {
   getRecentChatLogs,
@@ -530,8 +536,10 @@ function applyPatchOperations(baseData, operations) {
         if (!Array.isArray(next.staff)) next.staff = [];
         const did = String(op.discordId || '').trim();
         const sname = String(op.name || '').trim();
-        const division = String(op.division || 'Staff & Helper');
-        const role = String(op.role || 'Staff');
+        const canonical = resolveCanonicalStaffRole(op.role, op.division);
+        const division = canonical.division;
+        const role = canonical.role;
+        const streamUrl = op.streamUrl ? String(op.streamUrl).trim() : '';
         const existingIdx = next.staff.findIndex(
           (s) =>
             (s.division || 'Staff & Helper') === division &&
@@ -547,6 +555,7 @@ function applyPatchOperations(baseData, operations) {
             ...(typeof op.isAdmin === 'boolean' ? { isAdmin: op.isAdmin } : {}),
             ...(op.initials ? { initials: String(op.initials).toUpperCase().slice(0, 3) } : {}),
             ...(op.color ? { color: String(op.color) } : {}),
+            ...(streamUrl ? { streamUrl } : {}),
           };
         } else {
           const fallbackName = sname || (did ? `Staff_${did.slice(-4)}` : 'Staff_Baru');
@@ -558,7 +567,8 @@ function applyPatchOperations(baseData, operations) {
             name: fallbackName,
             discordId: did,
             isAdmin: Boolean(op.isAdmin),
-            color: String(op.color || 'emerald'),
+            color: String(op.color || (division === 'Official Streamer' ? 'rose' : 'emerald')),
+            ...(streamUrl ? { streamUrl } : {}),
           });
         }
         break;
@@ -743,7 +753,7 @@ function tryLocalAdminCommand(message, siteData, env) {
 
   // 0. Manajemen Staff & Role Discord (mendukung 1 atau banyak Discord ID sekaligus, dan 1 orang bisa memegang beberapa role/divisi)
   const allDiscordIds = q.match(/(?<!\d)\d{17,20}(?!\d)/g) || [];
-  if (allDiscordIds.length > 0 && /(admin|member|role|staff|helper|moderator|developer|dev|head|lead|founder|owner|isi|hapus)/.test(lower)) {
+  if (allDiscordIds.length > 0 && /(admin|member|role|staff|helper|moderator|developer|dev|head|lead|founder|owner|streamer|creator|konten|isi|hapus)/.test(lower)) {
     const users = Array.isArray(siteData.discordUsers) ? siteData.discordUsers : [];
     const staffList = Array.isArray(siteData.staff) ? siteData.staff : [];
     const clauses = allDiscordIds.length > 1
@@ -756,6 +766,8 @@ function tryLocalAdminCommand(message, siteData, env) {
     for (const clause of clauses) {
       const clauseIds = clause.match(/(?<!\d)\d{17,20}(?!\d)/g) || [];
       const clauseLower = clause.toLowerCase();
+      const streamUrlMatch = clause.match(/https?:\/\/[^\s,;"'<>]+/i);
+      const streamUrl = streamUrlMatch ? streamUrlMatch[0] : '';
       for (const uid of clauseIds) {
         const matchedUser = users.find((u) => String(u.id) === uid);
         const matchedStaff = staffList.find((s) => String(s.discordId || '') === uid);
@@ -777,17 +789,21 @@ function tryLocalAdminCommand(message, siteData, env) {
           notes.push(`Role Discord ID ${uid} dijadikan Member`);
         }
 
-        const hasNonFounderRole = /(staff|helper|moderator|developer|dev|head|lead|manajemen|admin)/.test(clauseLower);
+        const hasNonFounderRole = /(staff|helper|moderator|developer|dev|head|lead|manajemen|admin|streamer|creator|konten)/.test(clauseLower);
         if (hasNonFounderRole) {
           const isNonHead = /(bukan\s+head|non[\s-]?head|not\s+head|biasa)/.test(clauseLower);
           let division = 'Staff & Helper';
-          let role = 'Staff';
+          let role = 'Staff & Helper';
           let color = 'emerald';
 
-          if (!isNonHead && /(head\s+staff|staff\s*&\s*helper|head\s+helper)/.test(clauseLower)) {
+          if (/(streamer|creator|konten)/.test(clauseLower)) {
+            division = 'Official Streamer';
+            role = 'Official Streamer';
+            color = 'rose';
+          } else if (!isNonHead && /(head\s+staff|head\s+helper)/.test(clauseLower)) {
             division = 'Staff & Helper';
             role = 'Head Staff & Helper';
-            color = 'amber';
+            color = 'emerald';
           } else if (!isNonHead && /head\s+admin/.test(clauseLower)) {
             division = 'Admin';
             role = 'Head Admin';
@@ -795,16 +811,12 @@ function tryLocalAdminCommand(message, siteData, env) {
           } else if (/(lead\s+dev|head\s+dev|developer|dev)/.test(clauseLower)) {
             division = 'Developer';
             role = isNonHead ? 'Developer' : 'Lead Developer';
-            color = 'indigo';
-          } else if (/moderator/.test(clauseLower)) {
-            division = 'Staff & Helper';
-            role = 'Moderator';
-            color = 'emerald';
-          } else if (/helper/.test(clauseLower) && !/bukan/.test(clauseLower)) {
+            color = 'sky';
+          } else if (/(staff|helper|moderator)/.test(clauseLower)) {
             division = 'Staff & Helper';
             role = 'Staff & Helper';
             color = 'emerald';
-          } else if (/admin/.test(clauseLower) && !/staff/.test(clauseLower)) {
+          } else if (/admin/.test(clauseLower)) {
             division = 'Admin';
             role = isNonHead ? 'Admin' : 'Head Admin';
             color = 'purple';
@@ -818,8 +830,9 @@ function tryLocalAdminCommand(message, siteData, env) {
             role,
             color,
             isAdmin: wantsAdmin,
+            ...(streamUrl && division === 'Official Streamer' ? { streamUrl } : {}),
           });
-          notes.push(`${resolvedName} (${uid}) → ${division} - ${role}`);
+          notes.push(`${resolvedName} (${uid}) → ${division} - ${role}${streamUrl && division === 'Official Streamer' ? ` (${streamUrl})` : ''}`);
         }
 
         if (/(founder|owner)/.test(clauseLower)) {
@@ -828,11 +841,11 @@ function tryLocalAdminCommand(message, siteData, env) {
             discordId: uid,
             name: resolvedName,
             division: 'Founder',
-            role: 'Founder LogHorizon City',
-            color: 'indigo',
+            role: 'Founder',
+            color: 'amber',
             isAdmin: true,
           });
-          notes.push(`${resolvedName} (${uid}) → Founder - Founder LogHorizon City`);
+          notes.push(`${resolvedName} (${uid}) → Founder`);
         }
       }
     }
@@ -1323,7 +1336,7 @@ Balas HANYA dengan JSON valid murni (tanpa markdown) format:
     { "action": "add_rule", "group": "cityRules", "code": "CR-10", "title": "Judul", "description": "Deskripsi" },
     { "action": "delete_rule", "group": "cityRules", "title": "Judul" },
     { "action": "set_discord_role", "id": "1495455576325492826", "role": "admin", "username": "NamaUser" },
-    { "action": "upsert_staff", "discordId": "1495455576325492826", "name": "NamaStaff", "division": "Staff & Helper", "role": "Staff" },
+    { "action": "upsert_staff", "discordId": "1495455576325492826", "name": "NamaStaff", "division": "Staff & Helper", "role": "Staff & Helper", "streamUrl": "https://www.youtube.com/@channel" },
     { "action": "remove_staff", "discordId": "1495455576325492826", "name": "NamaStaff" },
     { "action": "add_top_spender_donation", "nama_ic": "Budi_Santoso", "amount": 500000, "periode": "monthly", "badge_title": "Royal Donatur" },
     { "action": "upsert_top_spender", "nama_ic": "Budi_Santoso", "discord_username": "budi", "total_donasi": 1500000, "badge_title": "Sultan Kota", "periode": "monthly", "is_anonymous": false },
@@ -1332,8 +1345,17 @@ Balas HANYA dengan JSON valid murni (tanpa markdown) format:
   ]
 }
 Catatan khusus:
+- Daftar 8 Role Resmi (baku) untuk "upsert_staff" adalah:
+  1. "Founder" (division: "Founder")
+  2. "Lead Developer" (division: "Developer")
+  3. "Developer" (division: "Developer")
+  4. "Head Admin" (division: "Admin")
+  5. "Admin" (division: "Admin")
+  6. "Head Staff & Helper" (division: "Staff & Helper")
+  7. "Staff & Helper" (division: "Staff & Helper" — mencakup seluruh Staff & Helper)
+  8. "Official Streamer" (division: "Official Streamer" — sertakan "streamUrl" jika admin memberikan link YouTube/TikTok/Kick)
 - Satu orang (discordId yang sama) dapat memegang lebih dari 1 role/divisi (mis. Founder sekaligus Lead Developer atau Head Staff & Helper). Action "upsert_staff" menambah/memperbarui per pasangan (discordId + division), sehingga TIDAK menghapus role di divisi lain.
-- Jika perintah meminta menjadikan Discord ID sebagai admin dan staff bukan head, gabungkan action "set_discord_role" (role: "admin") dan "upsert_staff" (division: "Staff & Helper", role: "Staff").
+- Jika perintah meminta menjadikan Discord ID sebagai admin dan staff bukan head, gabungkan action "set_discord_role" (role: "admin") dan "upsert_staff" (division: "Staff & Helper", role: "Staff & Helper").
 Gunakan HANYA action yang relevan dengan perintah admin.`;
 
     const adminUserPrompt = `RINGKASAN DATA SAAT INI:\n${JSON.stringify(compactSummary)}\n\nPERINTAH ADMIN:\n${message}`;

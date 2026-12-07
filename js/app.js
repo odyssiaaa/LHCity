@@ -119,9 +119,9 @@
       { question: 'Di mana klaim Starterpack?', answer: 'Setelah masuk ke kota, langsung klaim Starterpack Gratis di Bandara.' },
     ],
     staff: [
-      { initials: 'AL', division: 'Founder', role: 'Founder LogHorizon City', name: 'Allegrio', discordId: '567958892399689758' },
-      { initials: 'AB', division: 'Founder', role: 'Founder LogHorizon City', name: 'Abbasta', discordId: '855444922958479400' },
-      { initials: 'OD', division: 'Founder', role: 'Founder LogHorizon City', name: 'odyssia', discordId: '706661230835925042' },
+      { initials: 'AL', division: 'Founder', role: 'Founder', name: 'Allegrio', discordId: '567958892399689758', color: 'amber' },
+      { initials: 'AB', division: 'Founder', role: 'Founder', name: 'Abbasta', discordId: '855444922958479400', color: 'amber' },
+      { initials: 'OD', division: 'Founder', role: 'Founder', name: 'odyssia', discordId: '706661230835925042', color: 'amber' },
     ],
     divisionHeads: [],
     topSpenders: [
@@ -598,6 +598,19 @@
           : `<div class="${sz} mx-auto rounded-full border border-indigo-500/40 bg-indigo-500/10 mb-3.5 flex items-center justify-center font-display text-lg font-bold text-indigo-300">${initText}</div>`;
       };
 
+      const resolveCanonicalRole = (rawRole, rawDivision) => {
+        const r = String(rawRole || '').trim().toLowerCase();
+        const d = String(rawDivision || '').trim().toLowerCase();
+        if (/\b(founder|owner)\b/.test(r) || (d === 'founder' && !r)) return { role: 'Founder', division: 'Founder' };
+        if (/\b(lead|head|kepala)\b.*\b(dev|developer)\b/.test(r)) return { role: 'Lead Developer', division: 'Developer' };
+        if (/\b(dev|developer)\b/.test(r) || (d === 'developer' && !r)) return { role: 'Developer', division: 'Developer' };
+        if (/\b(head|lead|kepala)\b.*\badmin\b/.test(r)) return { role: 'Head Admin', division: 'Admin' };
+        if (/\badmin\b/.test(r) || (d === 'admin' && !r)) return { role: 'Admin', division: 'Admin' };
+        if (/\b(head|lead|kepala)\b.*\b(staff|helper)\b/.test(r)) return { role: 'Head Staff & Helper', division: 'Staff & Helper' };
+        if (/\b(streamer|creator|konten)\b/.test(r) || d === 'official streamer' || d === 'streamer') return { role: 'Official Streamer', division: 'Official Streamer' };
+        return { role: 'Staff & Helper', division: 'Staff & Helper' };
+      };
+
       const rawStaff = Array.isArray(siteData.staff) ? siteData.staff : [];
       const expandedStaff = [];
       const rolesByPerson = new Map();
@@ -608,24 +621,27 @@
         const arr = rolesByPerson.get(key);
         const label = role || division;
         if (label && !arr.some((x) => x.label.toLowerCase() === label.toLowerCase())) {
-          arr.push({ label, color: m.color || (division === 'Founder' ? 'indigo' : 'emerald') });
+          arr.push({ label, color: m.color || (division === 'Founder' ? 'amber' : 'emerald') });
         }
       };
 
       rawStaff.forEach((m) => {
         if (!m) return;
-        expandedStaff.push(m);
-        addPersonRole(m, m.division, m.role);
+        const canonical = resolveCanonicalRole(m.role, m.division);
+        const normalizedPrimary = { ...m, division: canonical.division, role: canonical.role };
+        expandedStaff.push(normalizedPrimary);
+        addPersonRole(normalizedPrimary, normalizedPrimary.division, normalizedPrimary.role);
         if (Array.isArray(m.extraRoles)) {
           m.extraRoles.forEach((er) => {
-            if (!er || !er.role) return;
+            if (!er || (!er.role && !er.key)) return;
+            const c = resolveCanonicalRole(er.role || er.key, er.division);
             const cloned = {
-              ...m,
-              division: er.division || m.division,
-              role: er.role,
+              ...normalizedPrimary,
+              division: c.division,
+              role: c.role,
             };
             expandedStaff.push(cloned);
-            addPersonRole(m, cloned.division, cloned.role);
+            addPersonRole(normalizedPrimary, cloned.division, cloned.role);
           });
         }
       });
@@ -735,25 +751,78 @@
         .join('');
 
       const nonFounderNonHead = expandedStaff.filter(
-        (m) => m.division !== 'Founder' && !/\bfounder\b|\bowner\b/i.test(m.role || '') && !assignedHeads.has(m)
+        (m) =>
+          m.division !== 'Founder' &&
+          m.role !== 'Founder' &&
+          m.division !== 'Official Streamer' &&
+          m.role !== 'Official Streamer' &&
+          !assignedHeads.has(m)
       );
 
       const membersByDivision = {
         Developer: dedupeByPerson(
-          nonFounderNonHead.filter((m) => m.division === 'Developer' || /\bdeveloper\b|\bdev\b/i.test(m.role || ''))
+          nonFounderNonHead.filter((m) => m.division === 'Developer' || m.role === 'Developer')
         ),
         Admin: dedupeByPerson(
-          nonFounderNonHead.filter((m) => m.division === 'Admin' || /\badmin\b/i.test(m.role || ''))
+          nonFounderNonHead.filter((m) => m.division === 'Admin' || m.role === 'Admin')
         ),
         'Staff & Helper': dedupeByPerson(
-          nonFounderNonHead.filter(
-            (m) =>
-              m.division !== 'Developer' &&
-              m.division !== 'Admin' &&
-              !/\bdeveloper\b|\bdev\b|\badmin\b/i.test(m.role || '')
-          )
+          nonFounderNonHead.filter((m) => m.division === 'Staff & Helper')
         ),
       };
+
+      const streamers = dedupeByPerson(
+        expandedStaff.filter((m) => m.division === 'Official Streamer' || m.role === 'Official Streamer')
+      );
+
+      const getStreamPlatformLabel = (url) => {
+        const low = String(url || '').toLowerCase();
+        if (low.includes('youtube.com') || low.includes('youtu.be')) return 'YouTube';
+        if (low.includes('tiktok.com')) return 'TikTok';
+        if (low.includes('kick.com')) return 'Kick';
+        if (low.includes('twitch.tv')) return 'Twitch';
+        return 'Channel Live';
+      };
+
+      const streamerCardsHtml = streamers.length
+        ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            ${streamers
+              .map((m) => {
+                const safeStream = m.streamUrl ? safeLinkUrl(m.streamUrl, '') : '';
+                const platformLabel = safeStream ? getStreamPlatformLabel(safeStream) : '';
+                return `
+              <div class="flex flex-col items-center text-center p-4 rounded-2xl bg-black/35 border border-rose-500/20 hover:border-rose-400/45 transition-colors">
+                ${avCircle(m, 'w-16 h-16', 'border-rose-400/70')}
+                <div class="font-bold text-sm text-white mt-3 truncate max-w-full">${escapeHtml(m.name)}</div>
+                <span class="mt-1.5 inline-block px-2.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider border bg-rose-500/15 text-rose-300 border-rose-400/40">OFFICIAL STREAMER</span>
+                ${
+                  safeStream
+                    ? `<a href="${escapeHtml(safeStream)}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 border border-rose-400/35 text-[11px] font-bold text-rose-200 transition-colors"><span>${escapeHtml(platformLabel)}</span><span aria-hidden="true">↗</span></a>`
+                    : ''
+                }
+              </div>`;
+              })
+              .join('')}
+          </div>`
+        : `<div class="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl bg-black/25 border border-dashed border-rose-500/25 p-5 text-center sm:text-left">
+            <div>
+              <div class="text-xs font-bold text-rose-300 uppercase tracking-wider">Rekrutmen Content Creator Terbuka</div>
+              <p class="text-xs text-zinc-400 mt-1">Belum ada Official Streamer terdaftar. Aktif live YouTube / TikTok / Kick di LogHorizon City? Daftar via Discord!</p>
+            </div>
+            <a href="${escapeHtml(dUrl)}" target="_blank" rel="noopener noreferrer" class="shrink-0 min-h-[40px] inline-flex items-center justify-center px-4 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 text-xs font-bold text-rose-200">Daftar Streamer</a>
+          </div>`;
+
+      const streamerSectionHtml = `
+        <div class="rounded-3xl border p-6 sm:p-7 border-rose-500/30 bg-gradient-to-br from-rose-950/25 via-[#140d14] to-[#0a0b10]">
+          <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-3 border-b border-white/10">
+            <div>
+              <h3 class="font-display text-sm sm:text-base font-extrabold tracking-[0.18em] text-rose-400 uppercase">OFFICIAL STREAMER / CONTENT CREATOR</h3>
+              <p class="text-xs text-zinc-400 mt-0.5">Kreator &amp; streamer resmi yang menyiarkan kehidupan warga LogHorizon City.</p>
+            </div>
+            <span class="text-[11px] font-semibold text-zinc-400">${streamers.length} Kreator</span>
+          </div>
+          ${streamerCardsHtml}
+        </div>`;
 
       const divisionContainersHtml = divisionHeadsResolved
         .map((cfg) => {
@@ -822,7 +891,9 @@
           <div class="grid grid-cols-1 md:grid-cols-3 gap-5">${headCardsHtml}</div>
         </div>
 
-        <div class="space-y-6">${divisionContainersHtml}</div>`;
+        <div class="space-y-6">${divisionContainersHtml}</div>
+
+        ${streamerSectionHtml}`;
     }
 
     safeRun(renderTopSpenders);
