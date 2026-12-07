@@ -1197,16 +1197,21 @@
     safeRun(maybeShowPopupAnnouncement);
   }
 
-  function maybeShowPopupAnnouncement() {
+  function populateAndBindPopupAnnouncement() {
     const modal = $('server-announcement-modal');
+    const infoBtn = $('navbar-info-server-btn');
     const popup = siteData.popupAnnouncement;
-    if (!modal || !popup || !popup.active) return;
-    if (!String(popup.title || '').trim() && !String(popup.message || '').trim()) return;
+    const hasContent = Boolean(popup && popup.active && (String(popup.title || '').trim() || String(popup.message || '').trim()));
 
-    const ver = String(popup.version || '1');
-    try {
-      if (localStorage.getItem('lh_dismissed_popup_v') === ver) return;
-    } catch {}
+    if (infoBtn) {
+      infoBtn.classList.toggle('hidden', !hasContent);
+      infoBtn.classList.toggle('inline-flex', hasContent);
+      if (!infoBtn.dataset.bound) {
+        infoBtn.dataset.bound = '1';
+        infoBtn.addEventListener('click', () => openPopupAnnouncementModal(true));
+      }
+    }
+    if (!modal || !hasContent) return null;
 
     const badgeEl = $('popup-ann-modal-badge');
     const titleEl = $('popup-ann-modal-title');
@@ -1234,24 +1239,49 @@
       }
     }
 
-    const closePopup = () => {
+    const announcementVersionKey = `${popup.version || 1}:${String(popup.title || '').trim()}:${String(popup.message || '').trim()}`;
+    modal.dataset.versionKey = announcementVersionKey;
+    const closeTemp = () => {
       modal.classList.remove('open');
       modal.setAttribute('aria-hidden', 'true');
-      try { localStorage.setItem('lh_dismissed_popup_v', ver); } catch {}
+      try { sessionStorage.setItem('lh_session_closed_popup_v', modal.dataset.versionKey || ''); } catch {}
+    };
+    const closeForeverForVersion = () => {
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden', 'true');
+      try { localStorage.setItem('lh_dismissed_popup_v', modal.dataset.versionKey || ''); } catch {}
     };
     if (!modal.dataset.bound) {
       modal.dataset.bound = '1';
-      $('close-popup-ann-btn')?.addEventListener('click', closePopup);
-      $('dismiss-popup-ann-btn')?.addEventListener('click', closePopup);
+      $('close-popup-ann-btn')?.addEventListener('click', closeTemp);
+      $('dismiss-popup-ann-btn')?.addEventListener('click', closeTemp);
+      $('never-show-popup-ann-btn')?.addEventListener('click', closeForeverForVersion);
       modal.addEventListener('click', (e) => {
-        if (e.target === modal) closePopup();
+        if (e.target === modal) closeTemp();
       });
     }
+    return announcementVersionKey;
+  }
 
-    if (!$('discord-login-prompt-modal')?.classList.contains('open')) {
-      modal.classList.add('open');
-      modal.setAttribute('aria-hidden', 'false');
+  function openPopupAnnouncementModal(manual = false) {
+    const modal = $('server-announcement-modal');
+    const versionKey = populateAndBindPopupAnnouncement();
+    if (!modal || !versionKey) return;
+
+    if (!manual) {
+      try {
+        if (localStorage.getItem('lh_dismissed_popup_v') === versionKey) return;
+        if (sessionStorage.getItem('lh_session_closed_popup_v') === versionKey) return;
+      } catch {}
+      if ($('discord-login-prompt-modal')?.classList.contains('open')) return;
     }
+
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+  }
+
+  function maybeShowPopupAnnouncement() {
+    openPopupAnnouncementModal(false);
   }
 
   function init() {
