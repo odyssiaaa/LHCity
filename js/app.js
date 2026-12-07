@@ -642,7 +642,19 @@
           .join('')}</div>`;
       };
 
-      const founders = expandedStaff.filter((m) => m.division === 'Founder' || /\bfounder\b/i.test(m.role || ''));
+      const dedupeByPerson = (list) => {
+        const seen = new Set();
+        return list.filter((m) => {
+          const k = m.discordId ? `id:${String(m.discordId).trim()}` : `name:${String(m.name || '').toLowerCase().trim()}`;
+          if (seen.has(k)) return false;
+          seen.add(k);
+          return true;
+        });
+      };
+
+      const founders = dedupeByPerson(
+        expandedStaff.filter((m) => m.division === 'Founder' || /\bfounder\b|\bowner\b/i.test(m.role || ''))
+      );
       const heads = [
         { division: 'Developer', role: 'Lead Developer' },
         { division: 'Admin', role: 'Head Admin' },
@@ -663,19 +675,74 @@
         if (staffHead) assignedHeads.add(staffHead);
 
         if (assigned) {
-          return `<div class="pro-card h-full rounded-2xl p-6 text-center"><div class="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-3">Divisi ${escapeHtml(slot.division)}</div>${avHtml(assigned, 'w-14 h-14')}${renderRoleBadges(assigned)}<h3 class="font-bold text-base text-white">${escapeHtml(assigned.name)}</h3></div>`;
+          return `<div class="pro-card h-full rounded-2xl p-6 text-center flex flex-col items-center justify-between"><div class="w-full"><div class="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-3">Divisi ${escapeHtml(slot.division)}</div>${avHtml(assigned, 'w-14 h-14')}${renderRoleBadges(assigned)}</div><h3 class="font-bold text-base text-white">${escapeHtml(assigned.name)}</h3></div>`;
         }
         return `<div class="rounded-2xl h-full p-6 border-2 border-dashed border-white/15 bg-[#111114]/60 text-center flex flex-col justify-between gap-4"><div><div class="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-2">Divisi ${escapeHtml(slot.division)}</div><span class="inline-block px-3 py-1 rounded-full text-[10px] font-bold tracking-widest text-emerald-300 bg-emerald-500/15 border border-emerald-500/35 uppercase mb-2">OPEN RECRUITMENT</span><h3 class="font-bold text-base text-white">${escapeHtml(slot.role)}</h3></div><a href="${escapeHtml(dUrl)}" target="_blank" rel="noopener noreferrer" class="min-h-[42px] inline-flex items-center justify-center px-4 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-xs font-bold text-indigo-200">Daftar via Discord</a></div>`;
       }).join('');
 
-      const extra = expandedStaff.filter((m) => !founders.includes(m) && !assignedHeads.has(m));
+      const nonFounderNonHead = expandedStaff.filter(
+        (m) => m.division !== 'Founder' && !/\bfounder\b|\bowner\b/i.test(m.role || '') && !assignedHeads.has(m)
+      );
+
+      const devMembers = dedupeByPerson(
+        nonFounderNonHead.filter((m) => m.division === 'Developer' || /\bdeveloper\b|\bdev\b/i.test(m.role || ''))
+      );
+      const adminMembers = dedupeByPerson(
+        nonFounderNonHead.filter((m) => m.division === 'Admin' || /\badmin\b/i.test(m.role || ''))
+      );
+      const staffHelperMembers = dedupeByPerson(
+        nonFounderNonHead.filter(
+          (m) =>
+            m.division !== 'Developer' &&
+            m.division !== 'Admin' &&
+            !/\bdeveloper\b|\bdev\b|\badmin\b/i.test(m.role || '')
+        )
+      );
+
+      const renderDivisionSection = (title, titleColorClass, borderAccentClass, members, defaultBadgeColor) => {
+        if (!members.length) return '';
+        return `
+          <div class="space-y-4">
+            <h3 class="text-center font-display text-sm font-bold tracking-[0.22em] ${titleColorClass} uppercase">${title}</h3>
+            <div class="flex flex-wrap justify-center gap-5">
+              ${members
+                .map((m) => {
+                  const roleItem = { ...m, color: m.color || defaultBadgeColor };
+                  return `
+                  <div class="pro-card rounded-2xl p-6 text-center flex flex-col items-center justify-center w-full sm:w-[calc(50%-0.625rem)] md:w-[calc(33.333%-0.875rem)] ${borderAccentClass}">
+                    ${avHtml(roleItem, 'w-14 h-14')}
+                    ${renderRoleBadges(roleItem)}
+                    <h4 class="font-bold text-base text-white truncate max-w-full">${escapeHtml(m.name)}</h4>
+                  </div>`;
+                })
+                .join('')}
+            </div>
+          </div>`;
+      };
+
       $('staff-grid').innerHTML = `
-        <div class="space-y-4"><h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-indigo-400 uppercase">FOUNDER</h3><div class="grid grid-cols-1 sm:grid-cols-3 gap-5">${founders.map((m) => `<div class="pro-card h-full rounded-2xl p-6 text-center">${avHtml(m, 'w-16 h-16')}${renderRoleBadges(m)}<h3 class="font-bold text-base text-white">${escapeHtml(m.name)}</h3><p class="text-xs text-zinc-400 mt-1">${escapeHtml(m.role)}</p></div>`).join('')}</div></div>
-        <div class="space-y-4"><h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-zinc-400 uppercase">KEPALA DIVISI / HEAD</h3><div class="grid grid-cols-1 sm:grid-cols-3 gap-5">${headCardsHtml}</div></div>
-        ${extra.length ? `<div class="space-y-4"><h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-emerald-400 uppercase">JAJARAN STAFF &amp; HELPER</h3><div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">${extra.map((m) => {
-          const badgeCls = staffColorMap[m.color] || staffColorMap.emerald;
-          return `<div class="pro-card rounded-2xl p-5 flex items-center gap-3.5 text-left">${avHtml(m, 'w-12 h-12 shrink-0 !mx-0 !mb-0')}<div class="min-w-0 flex-1"><div class="text-[10px] font-bold uppercase text-zinc-400 truncate">${escapeHtml(m.division || 'Staff & Helper')}</div><h4 class="font-bold text-sm text-white truncate">${escapeHtml(m.name)}</h4><span class="inline-block mt-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${badgeCls}">${escapeHtml(m.role || 'Staff')}</span></div></div>`;
-        }).join('')}</div></div>` : ''}`;
+        <div class="space-y-4">
+          <h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-indigo-400 uppercase">FOUNDER &amp; OWNER</h3>
+          <div class="flex flex-wrap justify-center gap-5">
+            ${founders
+              .map(
+                (m) => `
+              <div class="pro-card rounded-2xl p-6 text-center flex flex-col items-center justify-center w-full sm:w-[calc(50%-0.625rem)] md:w-[calc(33.333%-0.875rem)] border-indigo-500/25">
+                ${avHtml(m, 'w-16 h-16')}
+                ${renderRoleBadges(m)}
+                <h3 class="font-bold text-base text-white">${escapeHtml(m.name)}</h3>
+              </div>`
+              )
+              .join('')}
+          </div>
+        </div>
+        <div class="space-y-4">
+          <h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-zinc-400 uppercase">KEPALA DIVISI (HEAD OF DIVISION)</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">${headCardsHtml}</div>
+        </div>
+        ${renderDivisionSection('DIVISI DEVELOPER', 'text-sky-400', 'border-sky-500/25', devMembers, 'sky')}
+        ${renderDivisionSection('DIVISI ADMIN', 'text-purple-400', 'border-purple-500/25', adminMembers, 'purple')}
+        ${renderDivisionSection('DIVISI STAFF &amp; HELPER', 'text-emerald-400', 'border-emerald-500/25', staffHelperMembers, 'emerald')}`;
     }
 
     safeRun(renderTopSpenders);
