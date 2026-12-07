@@ -170,9 +170,9 @@ function isCmsChangeRequest(message) {
   ) {
     return false;
   }
-  return /\b(?:ubah(?:kan|lah)?|mengubah|ganti(?:kan)?|atur|set(?:el)?|jadikan|reset|hapus|tambah(?:kan)?|kurangi|naikkan|turunkan|perbarui|update|edit|delete|remove|add|change|clear|publish|simpan|nonaktifkan|aktifkan|make)\b/i.test(
+  return /\b(?:ubah(?:kan|lah)?|mengubah|ganti(?:kan)?|atur|set(?:el)?|jadikan|reset|hapus|tambah(?:kan)?|kurangi|naikkan|turunkan|perbarui|update|edit|delete|remove|add|change|clear|publish|simpan|nonaktifkan|aktifkan|make|kirim|pasang|masukkan|terapkan)\b/i.test(
     normalized
-  ) || /\bbuat\s+(?:(?:semua|seluruh)\s+)?(?:kendaraan|vehicle|harga|slot|faction|instansi|banner|top spender|staff)\b/i.test(
+  ) || /\bbuat\s+(?:(?:semua|seluruh)\s+)?(?:kendaraan|vehicle|harga|slot|faction|instansi|banner|top spender|staff|pengumuman|popup)\b/i.test(
     normalized
   );
 }
@@ -515,7 +515,49 @@ function applyPatchOperations(baseData, operations) {
   return next;
 }
 
-function tryLocalAdminCommand(message, siteData, env) {
+function cleanDraftText(raw) {
+  return String(raw || '')
+    .replace(/\*\*\*([^*]+)\*\*\*/g, '$1')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*\n]+)\*/g, '$1')
+    .replace(/^\s*#{1,6}\s*/gm, '')
+    .replace(/\*{2,}/g, '')
+    .trim();
+}
+
+function extractDraftAnnouncementFromHistory(historyMessages = []) {
+  const lastAssistant = [...historyMessages].reverse().find((m) => m && m.role === 'assistant' && m.content);
+  if (!lastAssistant) return null;
+  let text = cleanDraftText(lastAssistant.content);
+  text = text.replace(/^(?:tentu|siap|berikut|ini)[^\n]*?:\s*\n+/i, '').trim();
+  if (!text) return null;
+
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+  let title = 'Pengumuman Penting LogHorizon City';
+  let message = text;
+
+  const explicitTitleIdx = lines.findIndex((l) => /^judul\s*:/i.test(l));
+  if (explicitTitleIdx !== -1) {
+    title = lines[explicitTitleIdx].replace(/^judul\s*:/i, '').trim() || title;
+    const rest = lines.filter((_, idx) => idx !== explicitTitleIdx).map((l) => l.replace(/^(?:pesan|isi)\s*:/i, '').trim());
+    if (rest.length > 0) message = rest.join('\n');
+  } else if (lines.length >= 2 && lines[0].length <= 80) {
+    title = lines[0].replace(/^["']|["']$/g, '').trim();
+    message = lines.slice(1).join('\n').trim();
+  }
+
+  const badge = /badai|maintenance|konfigurasi|restart/i.test(text)
+    ? 'MAINTENANCE'
+    : /event|lomba|balap/i.test(text)
+      ? 'EVENT KOTA'
+      : /update|patch|fitur/i.test(text)
+        ? 'UPDATE SERVER'
+        : 'PENGUMUMAN PENTING';
+
+  return { title, message, badge };
+}
+
+function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
   const q = String(message || '').trim();
   const lower = q.toLowerCase();
 
@@ -772,6 +814,26 @@ function tryLocalAdminCommand(message, siteData, env) {
   }
 
   // 6. Ubah pengumuman / banner announcement / popup announcement
+  // 6. Ubah pengumuman / banner announcement / popup announcement
+  if (/(?:kirim|pasang|masukkan|jadikan|terapkan|publish).*(?:pengumuman|popup|announcement)/i.test(lower) && !/(?:judul|pesan|isi)\s+/i.test(lower)) {
+    const draft = extractDraftAnnouncementFromHistory(historyMessages);
+    if (draft) {
+      return {
+        reply: `Draf pengumuman dari percakapan sebelumnya siap dipublikasikan ke Popup Announcement: "${draft.title}".`,
+        operations: [
+          {
+            action: 'set_popup_announcement',
+            active: true,
+            badge: draft.badge,
+            title: draft.title,
+            message: draft.message,
+            republish: true,
+          },
+        ],
+      };
+    }
+  }
+
   if (/(popup|modal)/.test(lower) && /(pengumuman|announcement|info|server|event|maintenance)/.test(lower)) {
     if (/(nonaktif|matikan|sembunyikan|tutup)/.test(lower)) {
       return {
@@ -1248,15 +1310,23 @@ Gunakan HANYA action yang relevan dengan perintah admin.`;
 
     const adminUserPrompt = `RINGKASAN DATA SAAT INI:\n${JSON.stringify(compactSummary)}\n\nPERINTAH ADMIN:\n${message}`;
     const adminConversationPrompt = `Kamu adalah "LogHorizon AI CMS Copilot", asisten percakapan untuk admin LogHorizon City.
-Jawab pertanyaan atau sapaan secara alami dan informatif dalam bahasa Indonesia. Jangan keluarkan JSON, jangan mengubah data CMS, dan jangan pernah mengklaim perubahan sudah dilakukan.
+Jawab pertanyaan, sapaan, atau permintaan draf pengumuman secara alami, rapi, dan informatif dalam bahasa Indonesia. Jangan keluarkan JSON, jangan gunakan simbol bintang mentah (** atau ***) di dalam draf pengumuman, jangan mengubah data CMS, dan jangan pernah mengklaim perubahan sudah dilakukan.
 Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSummary)}`;
-    const historyMessages = recentLogs.flatMap((l) => [
-      { role: 'user', content: l.prompt },
-      { role: 'assistant', content: l.response },
-    ]);
+    const clientHistory = Array.isArray(body?.historyMessages)
+      ? body.historyMessages
+          .filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant'))
+          .slice(-6)
+          .map((m) => ({ role: m.role, content: m.content.slice(0, 1200) }))
+      : [];
+    const historyMessages = clientHistory.length > 0
+      ? clientHistory
+      : recentLogs.flatMap((l) => [
+          { role: 'user', content: l.prompt },
+          { role: 'assistant', content: l.response },
+        ]);
 
     // Jalankan Local Parser terlebih dahulu untuk perintah natural instan (0.1s), atau teruskan ke Multi-AI Router
-    const localMatch = tryLocalAdminCommand(message, siteData, env);
+    const localMatch = tryLocalAdminCommand(message, siteData, env, historyMessages);
     if (localMatch) {
       if (localMatch.conversationOnly) {
         const logId = await logAiChat(env.DB, {

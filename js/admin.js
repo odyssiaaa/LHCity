@@ -114,6 +114,10 @@
       dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
       text.textContent = 'Tersimpan & Live';
     }
+    const bottomBar = document.getElementById('bottom-sticky-save-bar');
+    if (bottomBar) {
+      bottomBar.classList.toggle('hidden', !isDirty);
+    }
   }
 
   window.addEventListener('beforeunload', (e) => {
@@ -229,7 +233,10 @@
   document.querySelectorAll('.cms-tab-btn').forEach((btn) => {
     btn.addEventListener('click', () => {
       const target = btn.getAttribute('data-cms-tab');
-      if (target) switchTab(target);
+      if (target) {
+        switchTab(target);
+        if (target === 'top-spenders') populateSpenderVehicleCalculator();
+      }
     });
   });
 
@@ -272,6 +279,7 @@
         (Array.isArray(s?.extraRoles) && s.extraRoles.some((er) => er?.role === 'Official Streamer'))
     ).length;
 
+    const factions = Array.isArray(cmsData.factions) ? cmsData.factions : [];
     const mv = document.getElementById('metric-vehicles');
     const ms = document.getElementById('metric-slots');
     const msp = document.getElementById('metric-spenders');
@@ -282,6 +290,15 @@
     if (msp) msp.textContent = String(spenders.length);
     if (mst) mst.textContent = String(staff.length);
     if (mstr) mstr.textContent = `${streamerCount} Official Streamer`;
+
+    const nc = document.getElementById('nav-count-catalog');
+    const nsp = document.getElementById('nav-count-spenders');
+    const nf = document.getElementById('nav-count-factions');
+    const nst = document.getElementById('nav-count-staff');
+    if (nc) nc.textContent = String(vehicles.length);
+    if (nsp) nsp.textContent = String(spenders.length);
+    if (nf) nf.textContent = String(factions.length);
+    if (nst) nst.textContent = String(staff.length);
   }
 
   async function loadCmsData() {
@@ -1367,22 +1384,94 @@
     return [...byPeriod('monthly'), ...byPeriod('all_time')];
   }
 
-  function updateSpenderTotalPreview() {
-    const input = document.getElementById('spender-total');
-    const preview = document.getElementById('spender-total-preview');
-    if (preview && input) {
-      preview.textContent = `Preview: ${formatRupiah(Number(input.value || 0))}`;
+  const SPENDER_TIER_PRESETS = [
+    '👑 Sultan LogHorizon',
+    '💎 Diamond Donatur',
+    '🥇 Royal Gold Donatur',
+    '🥈 Silver Supporter',
+    '🥉 Bronze Citizen',
+  ];
+
+  function suggestTierForAmount(amount) {
+    const val = Number(amount) || 0;
+    if (val >= 500000) return '👑 Sultan LogHorizon';
+    if (val >= 250000) return '💎 Diamond Donatur';
+    if (val >= 125000) return '🥇 Royal Gold Donatur';
+    if (val >= 60000) return '🥈 Silver Supporter';
+    return '🥉 Bronze Citizen';
+  }
+
+  function syncSpenderTierFromAmount(amount) {
+    const tierSel = document.getElementById('spender-badge-tier');
+    if (!tierSel || tierSel.value === '__custom__') return;
+    tierSel.value = suggestTierForAmount(amount);
+  }
+
+  function setSpenderBadgeValue(badgeTitle) {
+    const tierSel = document.getElementById('spender-badge-tier');
+    const customInput = document.getElementById('spender-badge-custom');
+    if (!tierSel) return;
+    const title = String(badgeTitle || '').trim();
+    if (SPENDER_TIER_PRESETS.includes(title)) {
+      tierSel.value = title;
+      if (customInput) customInput.classList.add('hidden');
+    } else if (title) {
+      tierSel.value = '__custom__';
+      if (customInput) {
+        customInput.value = title;
+        customInput.classList.remove('hidden');
+      }
+    } else {
+      tierSel.value = '🥉 Bronze Citizen';
+      if (customInput) customInput.classList.add('hidden');
     }
   }
 
-  function populateSpenderVehicleCalculator() {
+  function getSelectedSpenderBadge() {
+    const tierSel = document.getElementById('spender-badge-tier');
+    const customInput = document.getElementById('spender-badge-custom');
+    if (!tierSel) return 'Royal Donatur';
+    if (tierSel.value === '__custom__') {
+      return (customInput?.value || '').trim() || 'Royal Donatur';
+    }
+    return tierSel.value || '🥉 Bronze Citizen';
+  }
+
+  document.getElementById('spender-badge-tier')?.addEventListener('change', (e) => {
+    const customInput = document.getElementById('spender-badge-custom');
+    if (!customInput) return;
+    const isCustom = e.target.value === '__custom__';
+    customInput.classList.toggle('hidden', !isCustom);
+    if (isCustom) customInput.focus();
+  });
+
+  function updateSpenderTotalPreview() {
+    const input = document.getElementById('spender-total');
+    const preview = document.getElementById('spender-total-preview');
+    const val = Number(input?.value || 0);
+    if (preview && input) {
+      preview.textContent = `Preview: ${formatRupiah(val)}`;
+    }
+    syncSpenderTierFromAmount(val);
+  }
+
+  async function populateSpenderVehicleCalculator() {
     const sel = document.getElementById('spender-vehicle-calc');
     if (!sel) return;
-    const vehicles = Array.isArray(cmsData?.vehicles) ? cmsData.vehicles : [];
+    let vehicles = Array.isArray(cmsData?.vehicles) ? cmsData.vehicles : [];
+    if (vehicles.length === 0) {
+      try {
+        const res = await fetch('./data/site-data.json', { cache: 'no-store' });
+        if (res.ok) {
+          const fallback = await res.json();
+          if (Array.isArray(fallback?.vehicles)) vehicles = fallback.vehicles;
+        }
+      } catch {}
+    }
     sel.innerHTML =
       '<option value="">-- Pilih Kendaraan untuk Tambah Nominal --</option>' +
       vehicles
-        .map((v) => `<option value="${Number(v.price) || 0}">${escapeHtml(v.name)} — ${formatRupiah(v.price)}</option>`)
+        .map((v) => `<option value="${Number(v.price) || 0}">${escapeHtml(v.name)} (${escapeHtml(v.category || 'Umum')}) — ${formatRupiah(v.price)}</option>`)
         .join('');
   }
 
@@ -1410,8 +1499,13 @@
     if (cancelBtn) cancelBtn.classList.add('hidden');
     const f = document.getElementById('top-spender-form');
     if (f) f.reset();
-    const badgeEl = document.getElementById('spender-badge');
-    if (badgeEl) badgeEl.value = 'Royal Donatur';
+    const customInput = document.getElementById('spender-badge-custom');
+    if (customInput) {
+      customInput.value = '';
+      customInput.classList.add('hidden');
+    }
+    const tierSel = document.getElementById('spender-badge-tier');
+    if (tierSel) tierSel.value = '🥉 Bronze Citizen';
     const syncEl = document.getElementById('spender-sync-alltime');
     if (syncEl) syncEl.checked = true;
     updateSpenderTotalPreview();
@@ -1485,7 +1579,7 @@
         document.getElementById('spender-nama-ic').value = item.nama_ic || '';
         document.getElementById('spender-discord').value = item.discord_username || '';
         document.getElementById('spender-total').value = Number(item.total_donasi || 0);
-        document.getElementById('spender-badge').value = item.badge_title || 'Royal Donatur';
+        setSpenderBadgeValue(item.badge_title || '');
         document.getElementById('spender-periode').value = item.periode === 'all_time' ? 'all_time' : 'monthly';
         document.getElementById('spender-anonymous').checked = Boolean(item.is_anonymous);
         document.getElementById('spender-form-title').textContent = `Edit Donatur: ${item.nama_ic}`;
@@ -1641,7 +1735,7 @@
       nama_ic: document.getElementById('spender-nama-ic')?.value.trim(),
       discord_username: document.getElementById('spender-discord')?.value.trim(),
       total_donasi: Number(document.getElementById('spender-total')?.value || 0),
-      badge_title: document.getElementById('spender-badge')?.value.trim() || 'Royal Donatur',
+      badge_title: getSelectedSpenderBadge(),
       periode: document.getElementById('spender-periode')?.value === 'all_time' ? 'all_time' : 'monthly',
       is_anonymous: Boolean(document.getElementById('spender-anonymous')?.checked),
     };
@@ -1811,6 +1905,7 @@
   if (publishBtn) {
     publishBtn.addEventListener('click', () => saveAndPublishCms(true));
   }
+  document.getElementById('bottom-publish-btn')?.addEventListener('click', () => saveAndPublishCms(true));
 
   document.getElementById('popup-ann-republish-btn')?.addEventListener('click', async () => {
     const activeEl = document.getElementById('popup-ann-active');
@@ -1845,6 +1940,34 @@
   const aiApplyBtn = document.getElementById('ai-apply-publish-btn');
   const aiCancelBtn = document.getElementById('ai-cancel-preview-btn');
 
+  const aiChatHistory = [];
+
+  function formatAiMessageHtml(text) {
+    const escaped = escapeHtml(text || '');
+    return escaped
+      .split(/\r?\n/)
+      .map((rawLine) => {
+        let line = rawLine
+          .replace(/\*\*\*([^*\n]+)\*\*\*/g, '<strong class="text-white font-semibold">$1</strong>')
+          .replace(/\*\*([^*\n]+)\*\*/g, '<strong class="text-white font-semibold">$1</strong>')
+          .replace(/(^|[\s(])\*([^*\n]+)\*(?=[\s).,!?:;]|$)/g, '$1<em class="text-indigo-200 italic">$2</em>')
+          .replace(/^\s*#{1,6}\s+(.*)$/, '<div class="font-display font-bold text-white text-sm mt-1">$1</div>');
+        line = line.replace(/\*{2,}/g, '');
+
+        const bulletMatch = line.match(/^\s*(?:\*|-|•)\s+(.*)$/);
+        if (bulletMatch) {
+          return `<div class="flex items-start gap-2 my-0.5"><span class="text-indigo-400 font-bold shrink-0">•</span><span>${bulletMatch[1]}</span></div>`;
+        }
+        const numMatch = line.match(/^\s*(\d+\.)\s+(.*)$/);
+        if (numMatch) {
+          return `<div class="flex items-start gap-2 my-0.5"><span class="text-amber-300 font-bold shrink-0">${numMatch[1]}</span><span>${numMatch[2]}</span></div>`;
+        }
+        return line;
+      })
+      .join('<br>')
+      .replace(/(?:<br>){3,}/g, '<br><br>');
+  }
+
   function appendAiMessage(role, text, meta = {}) {
     if (!aiMessages) return;
     aiMessages.classList.remove('hidden');
@@ -1852,7 +1975,7 @@
     const bubble = document.createElement('div');
     bubble.className = isUser
       ? 'ml-auto max-w-[85%] rounded-xl bg-indigo-600/30 border border-indigo-500/40 px-3.5 py-2.5 text-xs sm:text-sm text-white'
-      : 'mr-auto max-w-[90%] rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5 text-xs sm:text-sm text-gray-200';
+      : 'mr-auto max-w-[90%] rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5 text-xs sm:text-sm text-gray-200 leading-relaxed';
     const badgeHtml =
       !isUser && meta.providerBadge
         ? `<span class="ml-2 px-2 py-0.5 rounded-full text-[9px] font-semibold bg-fuchsia-500/15 text-fuchsia-200 border border-fuchsia-400/30">${escapeHtml(meta.providerBadge)}</span>`
@@ -1865,7 +1988,8 @@
             <button type="button" class="ai-fb-btn px-2 py-0.5 rounded bg-white/5 hover:bg-rose-500/20 border border-white/10 cursor-pointer" data-log-id="${meta.logId}" data-helpful="0">👎</button>
           </div>`
         : '';
-    bubble.innerHTML = `<div class="text-[10px] font-bold uppercase tracking-wider mb-1 flex flex-wrap items-center ${isUser ? 'text-indigo-300' : 'text-purple-300'}"><span>${isUser ? 'Admin' : 'AI Copilot'}</span>${badgeHtml}</div><div>${escapeHtml(text)}</div>${feedbackHtml}`;
+    const renderedContent = isUser ? escapeHtml(text) : formatAiMessageHtml(text);
+    bubble.innerHTML = `<div class="text-[10px] font-bold uppercase tracking-wider mb-1 flex flex-wrap items-center ${isUser ? 'text-indigo-300' : 'text-purple-300'}"><span>${isUser ? 'Admin' : 'LogHorizon AI Copilot'}</span>${badgeHtml}</div><div>${renderedContent}</div>${feedbackHtml}`;
     if (!isUser && meta.logId) {
       bubble.querySelectorAll('.ai-fb-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
@@ -2279,6 +2403,7 @@
             message: command,
             mode: 'admin',
             currentSiteData: cmsData,
+            historyMessages: aiChatHistory.slice(-6),
           }),
         });
 
@@ -2304,6 +2429,12 @@
           Boolean(result && result.taughtKnowledge);
         if (!res.ok || !result || !result.success || (!hasCmsResult && !result.reply)) {
           throw new Error((result && (result.message || result.error)) || `Gagal menjalankan perintah AI (HTTP ${res.status}).`);
+        }
+
+        if (result.reply) {
+          aiChatHistory.push({ role: 'user', content: command });
+          aiChatHistory.push({ role: 'assistant', content: String(result.reply) });
+          if (aiChatHistory.length > 12) aiChatHistory.splice(0, aiChatHistory.length - 12);
         }
 
         if (result.taughtKnowledge) {

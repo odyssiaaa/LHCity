@@ -129,7 +129,7 @@ async function tryOpenAiCompatible({
         model,
         messages,
         temperature: requireJson ? 0.2 : 0.5,
-        max_tokens: requireJson ? 4096 : 700,
+        max_tokens: requireJson ? 4096 : 1500,
         ...(requireJson && providerName === 'Groq' ? { response_format: { type: 'json_object' } } : {}),
       }),
     },
@@ -198,7 +198,7 @@ export async function routeAiRequest({
               contents: geminiContents,
               generationConfig: {
                 temperature: requireJson ? 0.2 : 0.5,
-                maxOutputTokens: requireJson ? 4096 : 700,
+                maxOutputTokens: requireJson ? 4096 : 1500,
                 ...(requireJson ? { responseMimeType: 'application/json' } : {}),
               },
             }),
@@ -373,7 +373,7 @@ export async function routeAiRequest({
           const res = await withTimeout(
             env.AI.run(model, {
               messages: chatMessages,
-              max_tokens: requireJson ? 4096 : 512,
+              max_tokens: requireJson ? 4096 : 1500,
               temperature: requireJson ? 0.2 : 0.5,
             }),
             timeoutMs,
