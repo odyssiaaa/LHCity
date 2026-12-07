@@ -316,6 +316,22 @@ function applyPatchOperations(baseData, operations) {
         break;
       }
 
+      case 'set_popup_announcement': {
+        if (!next.popupAnnouncement) {
+          next.popupAnnouncement = { active: false, badge: 'PENGUMUMAN PENTING', title: '', message: '', ctaText: '', ctaUrl: '', version: 1 };
+        }
+        if (typeof op.active === 'boolean') next.popupAnnouncement.active = op.active;
+        if (op.badge !== undefined) next.popupAnnouncement.badge = String(op.badge || 'PENGUMUMAN PENTING');
+        if (op.title !== undefined) next.popupAnnouncement.title = String(op.title);
+        if (op.message !== undefined) next.popupAnnouncement.message = String(op.message);
+        if (op.ctaText !== undefined) next.popupAnnouncement.ctaText = String(op.ctaText);
+        if (op.ctaUrl !== undefined) next.popupAnnouncement.ctaUrl = String(op.ctaUrl);
+        if (op.republish || op.active === true || op.title !== undefined || op.message !== undefined) {
+          next.popupAnnouncement.version = Date.now();
+        }
+        break;
+      }
+
       case 'add_rule': {
         const grp = ['cityRules', 'criminalRules', 'rpGlossary'].includes(op.group) ? op.group : 'cityRules';
         if (!next.rules) next.rules = { cityRules: [], criminalRules: [], rpGlossary: [] };
@@ -755,7 +771,34 @@ function tryLocalAdminCommand(message, siteData, env) {
     }
   }
 
-  // 6. Ubah pengumuman / banner announcement
+  // 6. Ubah pengumuman / banner announcement / popup announcement
+  if (/(popup|modal)/.test(lower) && /(pengumuman|announcement|info|server|event|maintenance)/.test(lower)) {
+    if (/(nonaktif|matikan|sembunyikan|tutup)/.test(lower)) {
+      return {
+        reply: 'Popup Announcement layar utama dinonaktifkan.',
+        operations: [{ action: 'set_popup_announcement', active: false }],
+      };
+    }
+    const titleMatch = q.match(/judul(?:nya)?\s+["']?(.+?)["']?(?=\s+(?:pesan|isi|teks|badge|kategori|link|tombol)|$)/i);
+    const msgMatch = q.match(/(?:pesan|isi|teks)(?:nya)?\s+["']?(.+?)["']?$/i);
+    const fallbackText = q.match(/(?:jadi|menjadi|tentang)\s+["']?(.+?)["']?$/i);
+    const badge = /event/i.test(lower)
+      ? 'EVENT KOTA'
+      : /maintenance/i.test(lower)
+        ? 'MAINTENANCE'
+        : /update/i.test(lower)
+          ? 'UPDATE SERVER'
+          : 'PENGUMUMAN PENTING';
+    const title = titleMatch ? titleMatch[1].trim() : 'Pengumuman LogHorizon City';
+    const message = msgMatch ? msgMatch[1].trim() : fallbackText ? fallbackText[1].trim() : '';
+    if (title || message) {
+      return {
+        reply: `Popup Announcement diaktifkan & dipublikasikan ulang: "${title}"${message ? ` — ${message}` : ''}.`,
+        operations: [{ action: 'set_popup_announcement', active: true, badge, title, message, republish: true }],
+      };
+    }
+  }
+
   if (/(pengumuman|banner|announcement)/.test(lower)) {
     if (/(nonaktif|matikan|sembunyikan)/.test(lower)) {
       return {
@@ -979,6 +1022,15 @@ function computeDetailedChanges(oldData, newData) {
   if (Boolean(oldData.announcement?.active) !== Boolean(newData.announcement?.active)) {
     changes.push(`Status Banner: ${oldData.announcement?.active ? 'Aktif' : 'Nonaktif'} → ${newData.announcement?.active ? 'Aktif' : 'Nonaktif'}`);
   }
+  if (Boolean(oldData.popupAnnouncement?.active) !== Boolean(newData.popupAnnouncement?.active)) {
+    changes.push(`Status Popup Announcement: ${oldData.popupAnnouncement?.active ? 'Aktif' : 'Nonaktif'} → ${newData.popupAnnouncement?.active ? 'Aktif' : 'Nonaktif'}`);
+  }
+  if ((oldData.popupAnnouncement?.title || '') !== (newData.popupAnnouncement?.title || '')) {
+    changes.push(`Judul Popup Announcement: "${oldData.popupAnnouncement?.title || '-'}" → "${newData.popupAnnouncement?.title || '-'}"`);
+  }
+  if ((oldData.popupAnnouncement?.message || '') !== (newData.popupAnnouncement?.message || '')) {
+    changes.push(`Isi Popup Announcement diperbarui`);
+  }
   if ((oldData.badsideImport?.status || '') !== (newData.badsideImport?.status || '')) {
     changes.push(`Import Family & Badside: ${oldData.badsideImport?.status || '-'} → ${newData.badsideImport?.status || '-'}`);
   }
@@ -1168,6 +1220,7 @@ Balas HANYA dengan JSON valid murni (tanpa markdown) format:
     { "action": "set_faction_status", "name": "Police", "status": "Tutup", "quota": "Penuh" },
     { "action": "set_badside_status", "status": "Tutup" },
     { "action": "set_announcement", "active": true, "text": "Teks baru" },
+    { "action": "set_popup_announcement", "active": true, "badge": "EVENT KOTA", "title": "Judul Popup", "message": "Isi pesan popup", "ctaText": "Gabung Discord", "ctaUrl": "https://discord.gg/GHypKuzwf", "republish": true },
     { "action": "add_rule", "group": "cityRules", "code": "CR-10", "title": "Judul", "description": "Deskripsi" },
     { "action": "delete_rule", "group": "cityRules", "title": "Judul" },
     { "action": "set_discord_role", "id": "1495455576325492826", "role": "admin", "username": "NamaUser" },

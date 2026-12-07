@@ -1917,6 +1917,18 @@
       diffs.push(`Link Pengumuman: ${oldAnn.link || '-'} → ${newAnn.link || '-'}`);
     }
 
+    const oldPop = oldData.popupAnnouncement || {};
+    const newPop = newData.popupAnnouncement || {};
+    if (Boolean(oldPop.active) !== Boolean(newPop.active)) {
+      diffs.push(`Status Popup Announcement: ${oldPop.active ? 'Aktif' : 'Nonaktif'} → ${newPop.active ? 'Aktif' : 'Nonaktif'}`);
+    }
+    if ((oldPop.title || '') !== (newPop.title || '')) {
+      diffs.push(`Judul Popup Announcement: "${oldPop.title || '-'}" → "${newPop.title || '-'}"`);
+    }
+    if ((oldPop.message || '') !== (newPop.message || '')) {
+      diffs.push(`Isi Popup Announcement: "${oldPop.message || '-'}" → "${newPop.message || '-'}"`);
+    }
+
     const oldDl = oldData.downloads || {};
     const newDl = newData.downloads || {};
     if ((oldDl.pcClientUrl || '') !== (newDl.pcClientUrl || '')) diffs.push(`Link SA-MP PC: ${oldDl.pcClientUrl || '-'} → ${newDl.pcClientUrl || '-'}`);
@@ -2134,6 +2146,19 @@
         if (typeof op.active === 'boolean') next.announcement.active = op.active;
         if (op.text !== undefined) next.announcement.text = String(op.text);
         if (op.link !== undefined) next.announcement.link = String(op.link);
+      } else if (op.action === 'set_popup_announcement') {
+        if (!next.popupAnnouncement) {
+          next.popupAnnouncement = { active: false, badge: 'PENGUMUMAN PENTING', title: '', message: '', ctaText: '', ctaUrl: '', version: 1 };
+        }
+        if (typeof op.active === 'boolean') next.popupAnnouncement.active = op.active;
+        if (op.badge !== undefined) next.popupAnnouncement.badge = String(op.badge || 'PENGUMUMAN PENTING');
+        if (op.title !== undefined) next.popupAnnouncement.title = String(op.title);
+        if (op.message !== undefined) next.popupAnnouncement.message = String(op.message);
+        if (op.ctaText !== undefined) next.popupAnnouncement.ctaText = String(op.ctaText);
+        if (op.ctaUrl !== undefined) next.popupAnnouncement.ctaUrl = String(op.ctaUrl);
+        if (op.republish || op.active === true || op.title !== undefined || op.message !== undefined) {
+          next.popupAnnouncement.version = Date.now();
+        }
       } else if (op.action === 'set_discord_role') {
         if (!Array.isArray(next.discordUsers)) next.discordUsers = [];
         const uid = String(op.id || '').trim();
