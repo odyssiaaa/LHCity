@@ -4,7 +4,7 @@
  * sehingga halaman utama tidak pernah kosong meski D1 belum di-bind atau bermasalah.
  */
 
-import { verifyAdminRequestSession } from '../_auth.js';
+import { isFounderDiscordId, removeSensitiveFields, verifyAdminRequestSession } from '../_auth.js';
 import { getDefaultSiteData, getSiteDataFromDb, normalizeVehicleCatalog } from '../_db.js';
 
 function noStoreJson(data, status = 200) {
@@ -17,17 +17,6 @@ function noStoreJson(data, status = 200) {
       Expires: '0',
     },
   });
-}
-
-function removeSensitiveFields(value) {
-  if (Array.isArray(value)) return value.map(removeSensitiveFields);
-  if (!value || typeof value !== 'object') return value;
-
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter(([key]) => !/(?:token|secret|password|credential|authorization|api.?key|private.?key)/i.test(key))
-      .map(([key, child]) => [key, removeSensitiveFields(child)])
-  );
 }
 
 export async function onRequestGet({ request, env }) {
@@ -80,7 +69,12 @@ export async function onRequestGet({ request, env }) {
     ...(warning ? { _warning: warning } : {}),
   };
 
-  if (!isAdmin) {
+  if (isAdmin && Array.isArray(responsePayload.discordUsers)) {
+    responsePayload.discordUsers = responsePayload.discordUsers.map((u) => ({
+      ...u,
+      isFounder: isFounderDiscordId(u.id, env),
+    }));
+  } else if (!isAdmin) {
     delete responsePayload.discordUsers;
     if (Array.isArray(responsePayload.topSpenders)) {
       responsePayload.topSpenders = responsePayload.topSpenders.map((s) =>

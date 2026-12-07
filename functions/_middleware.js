@@ -29,7 +29,6 @@ export async function onRequest({ request, env, next }) {
   if ((path === '/api/auth/discord' || path === '/api/auth/callback') && limited(`oauth:${ip}`, 15, 60000)) {
     return jsonResponse({ success: false, message: 'Terlalu banyak percobaan autentikasi. Coba lagi sebentar.' }, 429, { 'Retry-After': '60' });
   }
-  if (path === '/api/login') return jsonResponse({ success: false, message: 'Login password sudah dinonaktifkan. Gunakan Discord OAuth.' }, 410);
 
   const isAdminPage = path === '/admin' || path === '/admin.html';
   let requiresAdmin = isAdminPage || adminApi(path, method);

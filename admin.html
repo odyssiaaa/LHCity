@@ -231,19 +231,54 @@
             </div>
           </div>
 
-          <button
-            id="publish-btn"
-            type="button"
-            class="min-h-[42px] inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-emerald-700/25 transition-all cursor-pointer flex-1 sm:flex-initial"
-          >
-            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
-            <span>Simpan &amp; Publish ke Website</span>
-          </button>
+          <div class="flex items-center gap-2 flex-1 sm:flex-initial">
+            <a
+              href="/"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-gray-200 text-xs font-semibold transition-colors whitespace-nowrap"
+            >
+              <span>Lihat Website Live</span>
+              <span aria-hidden="true">↗</span>
+            </a>
+            <button
+              id="publish-btn"
+              type="button"
+              class="min-h-[42px] inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-emerald-700/25 transition-all cursor-pointer flex-1 sm:flex-initial"
+            >
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
+              <span>Simpan &amp; Publish ke Website</span>
+            </button>
+          </div>
         </div>
       </div>
 
       <!-- MAIN CONTENT AREA -->
       <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1">
+        <!-- Real-Time Dashboard Metrics -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+          <div class="cms-card rounded-2xl p-4 border-white/10">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Kendaraan Aktif</div>
+            <div id="metric-vehicles" class="font-display text-2xl font-extrabold text-white mt-1">--</div>
+            <div id="metric-slots" class="text-[11px] text-emerald-300 mt-0.5">-- slot terjual</div>
+          </div>
+          <div class="cms-card rounded-2xl p-4 border-white/10">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Top Spender</div>
+            <div id="metric-spenders" class="font-display text-2xl font-extrabold text-amber-300 mt-1">--</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">Bulan Ini &amp; All-Time</div>
+          </div>
+          <div class="cms-card rounded-2xl p-4 border-white/10">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Tim &amp; Streamer</div>
+            <div id="metric-staff" class="font-display text-2xl font-extrabold text-indigo-300 mt-1">--</div>
+            <div id="metric-streamers" class="text-[11px] text-rose-300 mt-0.5">-- Official Streamer</div>
+          </div>
+          <div class="cms-card rounded-2xl p-4 border-white/10">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Koneksi Sistem</div>
+            <div id="metric-system" class="font-display text-lg font-extrabold text-emerald-300 mt-1 truncate">Menghubungkan...</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">D1 + Multi-AI Cascade</div>
+          </div>
+        </div>
+
         <!-- Status Banner -->
         <div id="cms-status-banner" class="hidden mb-6 p-4 rounded-xl text-sm font-medium border"></div>
 
@@ -790,6 +825,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/admin.js?v=20261205-v4"></script>
+  <script src="./js/shared.js?v=20261207-v1"></script>
+  <script src="./js/admin.js?v=20261207-v1"></script>
 </body>
 </html>

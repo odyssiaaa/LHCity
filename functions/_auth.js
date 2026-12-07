@@ -5,12 +5,6 @@
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
-export function getAdminAccounts(env = {}) {
-  return env.ADMIN_USERNAME && env.ADMIN_PASSWORD
-    ? [{ username: String(env.ADMIN_USERNAME).trim(), password: String(env.ADMIN_PASSWORD) }]
-    : [];
-}
-
 export const FOUNDER_IDS = [
   '706661230835925042', // odyssia
   '567958892399689758', // Allegrio
@@ -43,13 +37,17 @@ function fromBase64Url(value) {
   const raw = atob(b64);
   return Uint8Array.from(raw, (ch) => ch.charCodeAt(0));
 }
-export function utf8ToBase64(str) {
-  const bytes = encoder.encode(str); let binary = '';
-  for (let i = 0; i < bytes.length; i += 0x8000) binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-  return btoa(binary);
-}
 export function base64ToUtf8(value) { return decoder.decode(Uint8Array.from(atob(String(value || '').replace(/\s+/g, '')), (ch) => ch.charCodeAt(0))); }
-export function utf8ToBase64Url(str) { return toBase64Url(encoder.encode(str)); }
+
+export function removeSensitiveFields(value) {
+  if (Array.isArray(value)) return value.map(removeSensitiveFields);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !/(?:token|secret|password|credential|authorization|api.?key|private.?key)/i.test(key))
+      .map(([key, child]) => [key, removeSensitiveFields(child)])
+  );
+}
 
 async function getHmacKey(env = {}) {
   const configuredSecret = String(env.ADMIN_SESSION_SECRET || env.JWT_SECRET || '').trim();
@@ -81,12 +79,10 @@ export async function verifyTokenPayload(token, env = {}) {
     if (!valid) return null;
     const payload = JSON.parse(decoder.decode(fromBase64Url(body)));
     if (!payload?.username || !Number.isFinite(payload.exp) || Date.now() >= payload.exp) return null;
-    if (payload.authType === 'discord') return /^\d{17,20}$/.test(String(payload.discordId || '')) ? payload : null;
-    const accounts = getAdminAccounts(env);
-    return accounts.some((account) => account.username === payload.username) ? payload : null;
+    if (payload.authType !== 'discord') return null;
+    return /^\d{17,20}$/.test(String(payload.discordId || '')) ? payload : null;
   } catch { return null; }
 }
-export async function verifyToken(token, env = {}) { return (await verifyTokenPayload(token, env))?.username || null; }
 
 export function jsonResponse(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extraHeaders } });
@@ -171,4 +167,3 @@ export async function verifyAdminRequestSession(request, env = {}, { body = null
   if (!(await isDiscordAdmin(payload.discordId, env))) return { ok: false, status: 403, message: 'Akses ditolak. Discord ID Anda bukan Admin.' };
   return { ok: true, payload, token };
 }
-export function buildAdminCookieHeaderLegacy(token, url) { return buildAdminCookieHeader(token, url); }

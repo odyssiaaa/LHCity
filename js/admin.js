@@ -6,38 +6,10 @@
   'use strict';
 
   const USER_SESSION_KEY = 'lh_user_session';
-  const LEGACY_DISCORD_KEY = 'lhc_discord_session';
-  const DEFAULT_ADMIN_DISCORD_IDS = [
-    '706661230835925042',
-    '567958892399689758',
-    '855444922958479400',
-  ];
   const CATEGORIES = ['Super Car', 'SUV & Offroad', 'Kendaraan Darat', 'Air Vehicle', 'Boats'];
   const STAFF_COLORS = ['purple', 'indigo', 'fuchsia', 'amber', 'emerald', 'sky', 'rose'];
   const STAFF_DIVISIONS = ['Founder', 'Developer', 'Admin', 'Staff & Helper', 'Official Streamer'];
-  const OFFICIAL_STAFF_ROLES = [
-    { key: 'Founder', division: 'Founder', role: 'Founder', color: 'amber' },
-    { key: 'Lead Developer', division: 'Developer', role: 'Lead Developer', color: 'sky' },
-    { key: 'Developer', division: 'Developer', role: 'Developer', color: 'sky' },
-    { key: 'Head Admin', division: 'Admin', role: 'Head Admin', color: 'purple' },
-    { key: 'Admin', division: 'Admin', role: 'Admin', color: 'purple' },
-    { key: 'Head Staff & Helper', division: 'Staff & Helper', role: 'Head Staff & Helper', color: 'emerald' },
-    { key: 'Staff & Helper', division: 'Staff & Helper', role: 'Staff & Helper', color: 'emerald' },
-    { key: 'Official Streamer', division: 'Official Streamer', role: 'Official Streamer', color: 'rose' },
-  ];
-
-  function resolveCanonicalStaffRole(rawRole, rawDivision) {
-    const r = String(rawRole || '').trim().toLowerCase();
-    const d = String(rawDivision || '').trim().toLowerCase();
-    if (/\b(founder|owner)\b/.test(r) || (d === 'founder' && !r)) return { role: 'Founder', division: 'Founder' };
-    if (/\b(lead|head|kepala)\b.*\b(dev|developer)\b/.test(r)) return { role: 'Lead Developer', division: 'Developer' };
-    if (/\b(dev|developer)\b/.test(r) || (d === 'developer' && !r)) return { role: 'Developer', division: 'Developer' };
-    if (/\b(head|lead|kepala)\b.*\badmin\b/.test(r)) return { role: 'Head Admin', division: 'Admin' };
-    if (/\badmin\b/.test(r) || (d === 'admin' && !r)) return { role: 'Admin', division: 'Admin' };
-    if (/\b(head|lead|kepala)\b.*\b(staff|helper)\b/.test(r)) return { role: 'Head Staff & Helper', division: 'Staff & Helper' };
-    if (/\b(streamer|creator|konten)\b/.test(r) || d === 'official streamer' || d === 'streamer') return { role: 'Official Streamer', division: 'Official Streamer' };
-    return { role: 'Staff & Helper', division: 'Staff & Helper' };
-  }
+  const { OFFICIAL_STAFF_ROLES, escapeHtml, safeMediaUrl, formatRupiah, resolveCanonicalStaffRole } = window.LHShared;
 
   function normalizeStaffList(list) {
     return (Array.isArray(list) ? list : []).filter(Boolean).map((item) => {
@@ -82,34 +54,8 @@
   let vehicleSearchQuery = '';
   let vehicleCategoryFilter = 'ALL';
   let pendingAiUpdate = null;
+  let isUnsavedDirty = false;
   const cmsSyncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lhcity_cms_sync') : null;
-
-  const escapeHtml = (str) =>
-    String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  const safeMediaUrl = (value, fallback = './assets/logo-fallback.svg') => {
-    const url = String(value ?? '').trim();
-    const localPath = url.split(/[?#]/, 1)[0];
-    if (
-      /^(?:\/|\.\/)assets\/[A-Za-z0-9._/-]+$/.test(localPath) &&
-      !localPath.split('/').includes('..') &&
-      /^[A-Za-z0-9._~!$&'()*+,;=:@%/?-]+$/.test(url)
-    ) return url;
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol === 'https:' && !parsed.username && !parsed.password) return parsed.href;
-    } catch {}
-    return fallback;
-  };
-
-  const formatRupiah = (num) => {
-    const n = Number(num) || 0;
-    return 'Rp ' + n.toLocaleString('id-ID');
-  };
 
   let toastTimer = null;
   function showToast(msg, type = 'success') {
@@ -150,16 +96,18 @@
   }
 
   function setDirty(isDirty) {
+    isUnsavedDirty = Boolean(isDirty);
     const badge = document.getElementById('save-status-badge');
     const dot = document.getElementById('save-status-dot');
     const text = document.getElementById('save-status-text');
+    if (typeof updateDashboardMetrics === 'function') updateDashboardMetrics();
     if (!badge || !dot || !text) return;
 
     if (isDirty) {
       badge.className =
         'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-xs font-semibold text-amber-300';
       dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
-      text.textContent = 'Belum disimpan';
+      text.textContent = 'Belum disimpan (Unsaved)';
     } else {
       badge.className =
         'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-xs font-semibold text-emerald-300';
@@ -167,6 +115,13 @@
       text.textContent = 'Tersimpan & Live';
     }
   }
+
+  window.addEventListener('beforeunload', (e) => {
+    if (isUnsavedDirty) {
+      e.preventDefault();
+      e.returnValue = '';
+    }
+  });
 
   // =========================================================================
   // AUTHENTICATION & SESSION
@@ -190,7 +145,6 @@
     }
     clearSession();
     localStorage.removeItem(USER_SESSION_KEY);
-    localStorage.removeItem(LEGACY_DISCORD_KEY);
     window.location.reload();
   }
 
@@ -205,7 +159,7 @@
         serverSession = {
           username: session.user.displayName || session.user.username || 'Admin',
           discordId: session.user.id,
-          isFounder: Boolean(session.isFounder) || DEFAULT_ADMIN_DISCORD_IDS.includes(String(session.user.id)),
+          isFounder: Boolean(session.isFounder),
           isStaff: Boolean(session.isStaff),
           authType: 'discord',
           avatar: session.user.avatarUrl || './assets/logo-fallback.svg',
@@ -286,6 +240,13 @@
     const badge = document.getElementById('d1-status-badge');
     const dot = document.getElementById('d1-status-dot');
     const text = document.getElementById('d1-status-text');
+    const sysMetric = document.getElementById('metric-system');
+    if (sysMetric) {
+      sysMetric.textContent = isConnected ? 'D1 Online' : 'Fallback Mode';
+      sysMetric.className = isConnected
+        ? 'font-display text-lg font-extrabold text-emerald-300 mt-1 truncate'
+        : 'font-display text-lg font-extrabold text-amber-300 mt-1 truncate';
+    }
     if (!badge || !dot || !text) return;
 
     if (isConnected) {
@@ -299,6 +260,28 @@
       dot.className = 'w-2 h-2 rounded-full bg-rose-400 animate-pulse';
       text.textContent = 'Database D1: Belum di-bind';
     }
+  }
+
+  function updateDashboardMetrics() {
+    const vehicles = Array.isArray(cmsData.vehicles) ? cmsData.vehicles : [];
+    const totalSold = vehicles.reduce((acc, v) => acc + Math.max(0, Number(v?.sold) || 0), 0);
+    const spenders = Array.isArray(cmsData.topSpenders) ? cmsData.topSpenders : [];
+    const staff = Array.isArray(cmsData.staff) ? cmsData.staff : [];
+    const streamerCount = staff.filter(
+      (s) => s?.role === 'Official Streamer' || s?.division === 'Official Streamer' ||
+        (Array.isArray(s?.extraRoles) && s.extraRoles.some((er) => er?.role === 'Official Streamer'))
+    ).length;
+
+    const mv = document.getElementById('metric-vehicles');
+    const ms = document.getElementById('metric-slots');
+    const msp = document.getElementById('metric-spenders');
+    const mst = document.getElementById('metric-staff');
+    const mstr = document.getElementById('metric-streamers');
+    if (mv) mv.textContent = String(vehicles.length);
+    if (ms) ms.textContent = `${totalSold} slot terjual`;
+    if (msp) msp.textContent = String(spenders.length);
+    if (mst) mst.textContent = String(staff.length);
+    if (mstr) mstr.textContent = `${streamerCount} Official Streamer`;
   }
 
   async function loadCmsData() {
@@ -359,6 +342,7 @@
     renderFactionsEditor();
     renderDiscordUsersEditor();
     renderTopSpendersEditor();
+    updateDashboardMetrics();
   }
 
   // Mark dirty on static server/announcement/downloads/badside inputs
@@ -1158,8 +1142,8 @@
 
     container.innerHTML = users
       .map((u, idx) => {
-        const isTargetFounder = DEFAULT_ADMIN_DISCORD_IDS.includes(String(u.id || ''));
-        const isAdmin = isTargetFounder || u.role === 'admin' || u.role === 'founder';
+        const isTargetFounder = Boolean(u.isFounder) || u.role === 'founder';
+        const isAdmin = isTargetFounder || u.role === 'admin';
         const canEditThisUser = requesterIsFounder && !isTargetFounder;
         const disabledAttr = canEditThisUser ? '' : 'disabled';
         const disabledCls = canEditThisUser ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed';
@@ -1980,9 +1964,10 @@
       } else if (op.action === 'set_discord_role') {
         if (!Array.isArray(next.discordUsers)) next.discordUsers = [];
         const uid = String(op.id || '').trim();
-        const role = DEFAULT_ADMIN_DISCORD_IDS.includes(uid) ? 'admin' : op.role === 'admin' ? 'admin' : 'member';
         const idx = next.discordUsers.findIndex((u) => String(u.id) === uid);
-        if (idx !== -1) next.discordUsers[idx] = { ...next.discordUsers[idx], role };
+        const existingUser = idx !== -1 ? next.discordUsers[idx] : null;
+        const role = existingUser?.isFounder || existingUser?.role === 'founder' ? 'admin' : op.role === 'admin' ? 'admin' : 'member';
+        if (idx !== -1) next.discordUsers[idx] = { ...existingUser, role };
         else if (uid) next.discordUsers.push({ id: uid, username: op.username || `User_${uid.slice(-4)}`, avatar: '', role, lastLogin: new Date().toISOString() });
       } else if (op.action === 'upsert_staff') {
         if (!Array.isArray(next.staff)) next.staff = [];

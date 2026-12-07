@@ -9,6 +9,7 @@ import {
   isFounderDiscordId,
   isTokenFounder,
   jsonResponse,
+  removeSensitiveFields,
   verifyAdminRequestSession,
 } from '../_auth.js';
 import {
@@ -27,12 +28,6 @@ import {
 } from '../_ai-memory.js';
 import { resolveDiscordProfiles } from './discord-user.js';
 
-const GEMINI_FREE_MODELS = [
-  'gemini-3.5-flash-lite',
-  'gemini-3.8-flash',
-];
-
-const PROVIDER_TIMEOUT_MS = 6000;
 const publicAiRateLimits = new Map();
 const PUBLIC_AI_RATE_LIMIT = 15;
 const PUBLIC_AI_WINDOW_SECONDS = 60;
@@ -52,16 +47,6 @@ function checkMemoryRateLimit(key, windowStart) {
   const count = current?.windowStart === windowStart ? current.count + 1 : 1;
   publicAiRateLimits.set(key, { windowStart, count });
   return count;
-}
-
-function removeSensitiveFields(value) {
-  if (Array.isArray(value)) return value.map(removeSensitiveFields);
-  if (!value || typeof value !== 'object') return value;
-  return Object.fromEntries(
-    Object.entries(value)
-      .filter(([key]) => !/(?:token|secret|password|credential|authorization|api.?key|private.?key)/i.test(key))
-      .map(([key, child]) => [key, removeSensitiveFields(child)])
-  );
 }
 
 function formatVehicleSlot(vehicle) {
@@ -206,156 +191,6 @@ function withTimeout(promise, ms, label) {
 
 async function verifyAdminSession(request, body, env) {
   return verifyAdminRequestSession(request, env, { body });
-}
-
-// =========================================================================
-// MULTI-AI FREE FALLBACK CASCADE (WORKERS AI -> GEMINI -> GROQ -> OPENROUTER)
-// =========================================================================
-async function runMultiAiCascade({ systemPrompt, userPrompt, requireJson = false, isPublic = false, env = {} }) {
-  const errors = [];
-
-  // Provider 1: Cloudflare Workers AI (env.AI)
-  if (env.AI && typeof env.AI.run === 'function') {
-    const model = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
-    try {
-      const res = await withTimeout(
-        env.AI.run(model, {
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt },
-          ],
-          max_tokens: requireJson ? 4096 : 512,
-          temperature: requireJson ? 0.2 : 0.5,
-        }),
-        PROVIDER_TIMEOUT_MS,
-        'workers-ai'
-      );
-      const text = [
-        res?.response,
-        res?.result?.response,
-        res?.choices?.[0]?.message?.content,
-        res?.text,
-      ].find((candidate) => typeof candidate === 'string' && candidate.trim());
-      if (text) {
-        return { ok: true, text: text.trim(), provider: `workers-ai:${model}` };
-      }
-      errors.push('workers-ai: empty response');
-    } catch (err) {
-      errors.push(`workers-ai: ${err.message}`);
-    }
-  }
-
-  // Provider 2: Google Gemini Free Series
-  if (env.GEMINI_API_KEY) {
-    for (const model of GEMINI_FREE_MODELS) {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(env.GEMINI_API_KEY)}`;
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
-      try {
-        const generationConfig = {
-          temperature: requireJson ? 0.2 : 0.5,
-          ...(requireJson ? {} : { maxOutputTokens: 600 }),
-          ...(requireJson && !model.includes('2.0') ? { responseMimeType: 'application/json' } : {}),
-        };
-
-        const res = await fetch(endpoint, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          signal: controller.signal,
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: [{ role: 'user', parts: [{ text: userPrompt }] }],
-            generationConfig,
-          }),
-        });
-        const data = await res.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
-        if (res.ok && text.trim()) {
-          return { ok: true, text: text.trim(), provider: `gemini:${model}` };
-        }
-        errors.push(`gemini:${model} (${res.status}): ${data?.error?.message || 'error'}`);
-      } catch (err) {
-        errors.push(`gemini:${model}: ${err.name === 'AbortError' ? 'Timeout 6s' : err.message}`);
-      } finally {
-        clearTimeout(timeoutId);
-      }
-    }
-  }
-
-  // Provider 3: Groq Free API (Opsional)
-  if (env.GROQ_API_KEY) {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
-    try {
-      const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${env.GROQ_API_KEY}`,
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          model: 'llama-3.1-8b-instant',
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt },
-          ],
-          temperature: requireJson ? 0.2 : 0.5,
-          max_tokens: requireJson ? 4096 : 600,
-          ...(requireJson ? { response_format: { type: 'json_object' } } : {}),
-        }),
-      });
-      const data = await res.json();
-      const text = data?.choices?.[0]?.message?.content || '';
-      if (res.ok && text.trim()) {
-        return { ok: true, text: text.trim(), provider: 'groq:llama-3.1-8b-instant' };
-      }
-      errors.push(`groq (${res.status}): ${data?.error?.message || 'error'}`);
-    } catch (err) {
-      errors.push(`groq: ${err.name === 'AbortError' ? 'Timeout 6s' : err.message}`);
-    } finally {
-      clearTimeout(timeoutId);
-    }
-  }
-
-  // Provider 4: OpenRouter Free Models (Opsional)
-  if (env.OPENROUTER_API_KEY) {
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), PROVIDER_TIMEOUT_MS);
-    try {
-      const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
-          'HTTP-Referer': 'https://logcity.web.id',
-          'X-Title': 'LogHorizon City AI',
-        },
-        signal: controller.signal,
-        body: JSON.stringify({
-          model: 'openrouter/free',
-          messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt },
-          ],
-          temperature: requireJson ? 0.2 : 0.5,
-          max_tokens: requireJson ? 4096 : 600,
-        }),
-      });
-      const data = await res.json();
-      const text = data?.choices?.[0]?.message?.content || '';
-      if (res.ok && text.trim()) {
-        return { ok: true, text: text.trim(), provider: 'openrouter/free' };
-      }
-      errors.push(`openrouter (${res.status}): ${data?.error?.message || 'error'}`);
-    } catch (err) {
-      errors.push(`openrouter: ${err.name === 'AbortError' ? 'Timeout 6s' : err.message}`);
-    } finally {
-      clearTimeout(timeoutId);
-    }
-  }
-
-  return { ok: false, errors };
 }
 
 // =========================================================================

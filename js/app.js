@@ -160,31 +160,8 @@
   let lastUpdatedAt = null;
   let loadedFromD1 = false;
 
-  const escapeHtml = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
-  const safeMediaUrl = (value, fallback = FALLBACK_IMG) => {
-    const url = String(value ?? '').trim();
-    const localPath = url.split(/[?#]/, 1)[0];
-    if (
-      /^(?:\/|\.\/)assets\/[A-Za-z0-9._/-]+$/.test(localPath) &&
-      !localPath.split('/').includes('..') &&
-      /^[A-Za-z0-9._~!$&'()*+,;=:@%/?-]+$/.test(url)
-    ) return url;
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol === 'https:' && !parsed.username && !parsed.password) return parsed.href;
-    } catch {}
-    return fallback;
-  };
-  const safeLinkUrl = (value, fallback = '#') => {
-    const url = String(value ?? '').trim();
-    if (/^#[A-Za-z0-9_-]*$/.test(url)) return url;
-    try {
-      const parsed = new URL(url);
-      if (parsed.protocol === 'https:' && !parsed.username && !parsed.password) return parsed.href;
-    } catch {}
-    return fallback;
-  };
-  const formatRp = (n) => new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(Number(n) || 0);
+  const { escapeHtml, safeMediaUrl, safeLinkUrl, resolveCanonicalStaffRole } = window.LHShared;
+  const formatRp = (n) => window.LHShared.formatRupiah(n);
   const formatAiMd = (s) => escapeHtml(s).split(/\r?\n/).map((line) => {
     const b = line.replace(/\*\*([^*\n]+)\*\*/g, '<strong class="text-white font-semibold">$1</strong>');
     const m = b.match(/^\s*(?:\*|-|•)\s+(.*)$/);
@@ -598,19 +575,6 @@
           : `<div class="${sz} mx-auto rounded-full border border-indigo-500/40 bg-indigo-500/10 mb-3.5 flex items-center justify-center font-display text-lg font-bold text-indigo-300">${initText}</div>`;
       };
 
-      const resolveCanonicalRole = (rawRole, rawDivision) => {
-        const r = String(rawRole || '').trim().toLowerCase();
-        const d = String(rawDivision || '').trim().toLowerCase();
-        if (/\b(founder|owner)\b/.test(r) || (d === 'founder' && !r)) return { role: 'Founder', division: 'Founder' };
-        if (/\b(lead|head|kepala)\b.*\b(dev|developer)\b/.test(r)) return { role: 'Lead Developer', division: 'Developer' };
-        if (/\b(dev|developer)\b/.test(r) || (d === 'developer' && !r)) return { role: 'Developer', division: 'Developer' };
-        if (/\b(head|lead|kepala)\b.*\badmin\b/.test(r)) return { role: 'Head Admin', division: 'Admin' };
-        if (/\badmin\b/.test(r) || (d === 'admin' && !r)) return { role: 'Admin', division: 'Admin' };
-        if (/\b(head|lead|kepala)\b.*\b(staff|helper)\b/.test(r)) return { role: 'Head Staff & Helper', division: 'Staff & Helper' };
-        if (/\b(streamer|creator|konten)\b/.test(r) || d === 'official streamer' || d === 'streamer') return { role: 'Official Streamer', division: 'Official Streamer' };
-        return { role: 'Staff & Helper', division: 'Staff & Helper' };
-      };
-
       const rawStaff = Array.isArray(siteData.staff) ? siteData.staff : [];
       const expandedStaff = [];
       const rolesByPerson = new Map();
@@ -627,14 +591,14 @@
 
       rawStaff.forEach((m) => {
         if (!m) return;
-        const canonical = resolveCanonicalRole(m.role, m.division);
+        const canonical = resolveCanonicalStaffRole(m.role, m.division);
         const normalizedPrimary = { ...m, division: canonical.division, role: canonical.role };
         expandedStaff.push(normalizedPrimary);
         addPersonRole(normalizedPrimary, normalizedPrimary.division, normalizedPrimary.role);
         if (Array.isArray(m.extraRoles)) {
           m.extraRoles.forEach((er) => {
             if (!er || (!er.role && !er.key)) return;
-            const c = resolveCanonicalRole(er.role || er.key, er.division);
+            const c = resolveCanonicalStaffRole(er.role || er.key, er.division);
             const cloned = {
               ...normalizedPrimary,
               division: c.division,
@@ -1109,7 +1073,8 @@
       const text = q.trim();
       if (!text) return;
       addMsg(text, true);
-      const wait = addMsg('Sedang mengetik...', false);
+      const wait = addMsg('', false);
+      wait.innerHTML = `<div class="flex items-center gap-1.5 py-0.5"><span class="w-2 h-2 rounded-full bg-indigo-400 animate-bounce" style="animation-delay:0ms"></span><span class="w-2 h-2 rounded-full bg-indigo-400 animate-bounce" style="animation-delay:150ms"></span><span class="w-2 h-2 rounded-full bg-indigo-400 animate-bounce" style="animation-delay:300ms"></span><span class="text-xs text-zinc-400 ml-1">AI sedang mengetik...</span></div>`;
       try {
         const res = await fetch('/api/ai-chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text, mode: 'public', currentSiteData: siteData, userId: userSession?.discordUser?.id || 'visitor' }) });
         const data = await res.json();
