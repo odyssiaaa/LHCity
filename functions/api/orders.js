@@ -15,6 +15,7 @@ import {
   createDonationOrder,
   ensureTables,
   getDefaultSiteData,
+  getDonationHistoryFromDb,
   getDonationOrdersFromDb,
   getJakartaMonthKey,
   getSiteDataFromDb,
@@ -125,10 +126,11 @@ export async function onRequestPut({ request, env }) {
       await approveDonationOrder(env.DB, id);
     }
 
-    const [orders, allSpenders, siteData] = await Promise.all([
+    const [orders, allSpenders, siteData, donationHistory] = await Promise.all([
       getDonationOrdersFromDb(env.DB, { limit: 100 }),
       getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true }),
       getSiteDataFromDb(env.DB),
+      getDonationHistoryFromDb(env.DB, { limit: 300 }),
     ]);
 
     return jsonResponse({
@@ -139,6 +141,7 @@ export async function onRequestPut({ request, env }) {
       monthly: allSpenders.filter((i) => i.periode !== 'all_time'),
       all_time: allSpenders.filter((i) => i.periode === 'all_time'),
       vehicles: siteData?.vehicles || [],
+      donationHistory,
     });
   } catch (err) {
     return jsonResponse({ success: false, message: err?.message || 'Gagal memproses order.' }, 400);

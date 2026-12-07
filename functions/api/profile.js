@@ -11,6 +11,7 @@ import {
 } from '../_auth.js';
 import {
   calculateSpenderTier,
+  getDonationHistoryFromDb,
   getDonationOrdersFromDb,
   getJakartaMonthKey,
   getRegisteredUserById,
@@ -40,9 +41,10 @@ export async function onRequestGet({ request, env }) {
     profile = await getRegisteredUserById(env.DB, payload.discordId);
   }
 
-  const [allSpenders, orders] = await Promise.all([
+  const [allSpenders, orders, history] = await Promise.all([
     getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true }),
     getDonationOrdersFromDb(env.DB, { discordId: payload.discordId, limit: 30 }),
+    getDonationHistoryFromDb(env.DB, { discordId: payload.discordId, limit: 50 }),
   ]);
 
   const currentMonth = getJakartaMonthKey();
@@ -67,6 +69,7 @@ export async function onRequestGet({ request, env }) {
       currentTier: allTimeTotal > 0 ? calculateSpenderTier(allTimeTotal) : 'Warga Reguler',
     },
     orders,
+    history,
   });
 }
 

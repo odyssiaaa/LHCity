@@ -335,18 +335,33 @@
     if ($('prof-summary-alltime')) $('prof-summary-alltime').textContent = formatRp(summary.allTimeTotal || 0);
 
     const ordersEl = $('prof-orders-list');
+    const history = Array.isArray(data?.history) ? data.history : [];
     if (ordersEl) {
-      if (orders.length === 0) {
-        ordersEl.innerHTML = '<div class="p-4 rounded-xl bg-black/30 border border-white/10 text-xs text-zinc-400 text-center">Belum ada riwayat pesanan kendaraan donasi.</div>';
+      if (orders.length === 0 && history.length === 0) {
+        ordersEl.innerHTML = '<div class="p-4 rounded-xl bg-black/30 border border-white/10 text-xs text-zinc-400 text-center">Belum ada riwayat pesanan atau transaksi donasi.</div>';
       } else {
-        ordersEl.innerHTML = orders
+        const historyHtml = history
+          .map(
+            (h) => `
+              <div class="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-white truncate">🏎️ ${escapeHtml(h.item_name)}</div>
+                  <div class="text-[10px] text-zinc-400 truncate">IC: ${escapeHtml(h.ic_name)} • ${h.created_at ? new Date(h.created_at).toLocaleDateString('id-ID') : '-'}</div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="text-xs font-bold text-emerald-300">${formatRp(h.amount)}</span>
+                  <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Tercatat</span>
+                </div>
+              </div>`
+          )
+          .join('');
+        const pendingOrdersHtml = orders
+          .filter((o) => o.status !== 'approved')
           .map((o) => {
             const stBadge =
-              o.status === 'approved'
-                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Approved</span>'
-                : o.status === 'rejected'
-                  ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">Ditolak</span>'
-                  : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">Pending</span>';
+              o.status === 'rejected'
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">Ditolak</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">Pending</span>';
             return `
               <div class="p-3 rounded-xl bg-black/35 border border-white/10 flex items-center justify-between gap-3">
                 <div class="min-w-0">
@@ -360,6 +375,7 @@
               </div>`;
           })
           .join('');
+        ordersEl.innerHTML = historyHtml + pendingOrdersHtml;
       }
     }
   }

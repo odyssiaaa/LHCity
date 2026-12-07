@@ -13,10 +13,12 @@ import {
   calculateSpenderTier,
   ensureTables,
   getDefaultSiteData,
+  getDonationHistoryFromDb,
   getJakartaMonthKey,
   getTopSpendersFromDb,
   incrementVehicleSoldInDb,
   normalizeTopSpender,
+  recordDonationHistory,
 } from '../_db.js';
 
 function addRanksAndMask(list, includePrivate = false, limit = 10) {
@@ -132,6 +134,7 @@ export async function onRequestPost({ request, env }) {
   const saved = await accumulateTopSpenderDonation(env.DB, {
     ...item,
     amount: item.total_donasi,
+    item_name: body?.vehicle_name || body?.item_name || 'Donasi Paket / Custom',
     badge_title: body?.badge_title || item.badge_title,
     auto_tier: body?.auto_tier !== false,
     sync_all_time: body?.sync_all_time !== false,
@@ -147,7 +150,10 @@ export async function onRequestPost({ request, env }) {
     } catch {}
   }
 
-  const allItems = await getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true });
+  const [allItems, donationHistory] = await Promise.all([
+    getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true }),
+    getDonationHistoryFromDb(env.DB, { limit: 300 }),
+  ]);
   return jsonResponse({
     success: true,
     message: saved.accumulated
@@ -157,6 +163,7 @@ export async function onRequestPost({ request, env }) {
     currentMonthKey: getJakartaMonthKey(),
     monthly: addRanksAndMask(allItems.filter((i) => i.periode !== 'all_time'), true, 50),
     all_time: addRanksAndMask(allItems.filter((i) => i.periode === 'all_time'), true, 50),
+    donationHistory,
   });
 }
 
@@ -233,30 +240,35 @@ export async function onRequestPut({ request, env }) {
         discord_id: existing.discord_id || '',
         discord_username: existing.discord_username || '',
         avatar: existing.avatar || '',
+        item_name: body?.item_name || `Tambah Cepat (+Rp ${Math.round(addAmount).toLocaleString('id-ID')})`,
         amount: Math.round(addAmount),
         periode: 'all_time',
         auto_tier: true,
         sync_all_time: false,
         mode: 'add',
       });
+    } else if (existing.periode === 'all_time') {
+      await recordDonationHistory(env.DB, {
+        discord_id: existing.discord_id || '',
+        username: existing.discord_username || '',
+        ic_name: existing.nama_ic,
+        item_name: body?.item_name || `Tambah Cepat (+Rp ${Math.round(addAmount).toLocaleString('id-ID')})`,
+        amount: Math.round(addAmount),
+        month_key: getJakartaMonthKey(),
+      });
     }
 
-    if (body?.increment_vehicle_slot && (body?.vehicle_id || body?.vehicle_name)) {
-    try {
-      await incrementVehicleSoldInDb(env.DB, {
-        vehicle_id: body.vehicle_id,
-        vehicle_name: body.vehicle_name,
-      });
-    } catch {}
-  }
-
-  const allItems = await getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true });
+    const [allItems, donationHistory] = await Promise.all([
+      getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true }),
+      getDonationHistoryFromDb(env.DB, { limit: 300 }),
+    ]);
     return jsonResponse({
       success: true,
       message: `Donasi +Rp ${Math.round(addAmount).toLocaleString('id-ID')} diakumulasikan (Tier: ${nextBadge}).`,
       currentMonthKey: getJakartaMonthKey(),
       monthly: addRanksAndMask(allItems.filter((i) => i.periode !== 'all_time'), true, 50),
       all_time: addRanksAndMask(allItems.filter((i) => i.periode === 'all_time'), true, 50),
+      donationHistory,
     });
   }
 

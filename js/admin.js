@@ -244,7 +244,22 @@
       const target = btn.getAttribute('data-cms-tab');
       if (target) {
         switchTab(target);
-        if (target === 'top-spenders') populateSpenderVehicleCalculator();
+        if (target === 'top-spenders') {
+          populateSpenderVehicleCalculator();
+          fetch(`/api/site-data?admin=1&t=${Date.now()}`, { credentials: 'include', cache: 'no-store' })
+            .then((r) => (r.ok ? r.json() : null))
+            .then((d) => {
+              if (!d) return;
+              if (Array.isArray(d.registeredUsers)) cmsData.registeredUsers = d.registeredUsers;
+              if (Array.isArray(d.donationOrders)) cmsData.donationOrders = d.donationOrders;
+              if (Array.isArray(d.donationHistory)) cmsData.donationHistory = d.donationHistory;
+              if (Array.isArray(d.topSpenders)) cmsData.topSpenders = d.topSpenders;
+              renderDonationOrders();
+              renderTopSpendersEditor();
+              renderRegisteredUsersDirectory();
+            })
+            .catch(() => {});
+        }
       }
     });
   });
@@ -1482,10 +1497,25 @@
     return [...byPeriod('monthly'), ...byPeriod('all_time')];
   }
 
+  function getHistoryForPerson({ discord_id = '', username = '', ic_name = '' }) {
+    const history = Array.isArray(cmsData?.donationHistory) ? cmsData.donationHistory : [];
+    const did = String(discord_id || '').trim();
+    const uname = String(username || '').replace(/^@/, '').trim().toLowerCase();
+    const ic = String(ic_name || '').trim().toLowerCase();
+    return history.filter((h) => {
+      if (!h) return false;
+      if (did && String(h.discord_id || '').trim() === did) return true;
+      if (uname && String(h.username || '').replace(/^@/, '').trim().toLowerCase() === uname) return true;
+      if (ic && String(h.ic_name || '').trim().toLowerCase() === ic) return true;
+      return false;
+    });
+  }
+
   function getRegisteredWargaList() {
     const map = new Map();
     const reg = Array.isArray(cmsData?.registeredUsers) ? cmsData.registeredUsers : [];
     const du = Array.isArray(cmsData?.discordUsers) ? cmsData.discordUsers : [];
+    const st = Array.isArray(cmsData?.staff) ? cmsData.staff : [];
     reg.forEach((u) => {
       if (!u || !u.discord_id) return;
       map.set(String(u.discord_id), {
@@ -1501,9 +1531,15 @@
       });
     });
     du.forEach((u) => {
-      if (!u || !u.id || map.has(String(u.id))) return;
-      map.set(String(u.id), {
-        discord_id: String(u.id),
+      if (!u || !u.id) return;
+      const key = String(u.id);
+      if (map.has(key)) {
+        const cur = map.get(key);
+        if (!cur.avatar_url && u.avatar) cur.avatar_url = String(u.avatar);
+        return;
+      }
+      map.set(key, {
+        discord_id: key,
         username: String(u.username || ''),
         global_name: String(u.username || ''),
         avatar_url: String(u.avatar || ''),
@@ -1514,17 +1550,51 @@
         total_donated: 0,
       });
     });
-    return Array.from(map.values());
+    st.forEach((s) => {
+      const uid = String(s?.discordId || s?.discord_id || '').trim();
+      if (!/^\d{17,20}$/.test(uid)) return;
+      if (map.has(uid)) {
+        const cur = map.get(uid);
+        if (!cur.avatar_url && s.avatar) cur.avatar_url = String(s.avatar);
+        if (!cur.global_name && s.name) cur.global_name = String(s.name);
+        return;
+      }
+      map.set(uid, {
+        discord_id: uid,
+        username: String(s.name || ''),
+        global_name: String(s.name || ''),
+        avatar_url: String(s.avatar || ''),
+        ucp_name: '',
+        ic_name: '',
+        platform: 'PC',
+        is_anonymous_spender: false,
+        total_donated: 0,
+      });
+    });
+
+    const spenders = Array.isArray(cmsData?.topSpenders) ? cmsData.topSpenders : [];
+    return Array.from(map.values()).map((u) => {
+      const items = getHistoryForPerson({ discord_id: u.discord_id, username: u.username, ic_name: u.ic_name });
+      const historySum = items.reduce((acc, it) => acc + (Number(it.amount) || 0), 0);
+      const spenderRow = spenders.find(
+        (sp) =>
+          (sp.discord_id && String(sp.discord_id) === u.discord_id) ||
+          (u.username && String(sp.discord_username || '').replace(/^@/, '').toLowerCase() === u.username.toLowerCase())
+      );
+      const lifetimeTotal = Math.max(u.total_donated || 0, historySum, Number(spenderRow?.total_donasi || 0));
+      return { ...u, lifetimeTotal, purchasedItems: items };
+    });
   }
 
   let selectedSpenderUser = null;
   let editingSpenderPeriod = 'monthly';
 
-  function renderSpenderUserResults(searchQuery = '') {
-    const grid = document.getElementById('spender-user-results');
-    if (!grid) return;
+  function renderSpenderUserSuggestions(searchQuery = '', showDropdown = false) {
+    const box = document.getElementById('spender-user-suggestions');
+    if (!box) return;
+    const allWarga = getRegisteredWargaList();
     const q = String(searchQuery || '').trim().toLowerCase();
-    const list = getRegisteredWargaList().filter((u) => {
+    const list = allWarga.filter((u) => {
       if (!q) return true;
       return (
         u.discord_id.toLowerCase().includes(q) ||
@@ -1535,37 +1605,42 @@
       );
     });
 
+    if (showDropdown) box.classList.remove('hidden');
+
     if (list.length === 0) {
-      grid.innerHTML =
-        '<div class="col-span-full p-4 rounded-xl bg-black/30 border border-white/10 text-center text-xs text-gray-400">Tidak ada akun warga yang cocok. Klik "🔄 Refresh Daftar Warga" atau gunakan "Input Manual Tanpa Akun".</div>';
+      box.innerHTML = `<div class="p-4 text-center text-xs text-amber-200/90">Tidak ada akun warga yang cocok dengan "<strong class="text-white">${escapeHtml(searchQuery)}</strong>" (Total data tersedia: ${allWarga.length} akun). Gunakan tombol <strong class="text-indigo-300">Input Manual Tanpa Akun</strong> jika belum terdaftar.</div>`;
       return;
     }
 
-    grid.innerHTML = list
-      .slice(0, 18)
+    box.innerHTML = list
+      .slice(0, 20)
       .map((u) => {
-        const isSelected = selectedSpenderUser && selectedSpenderUser.discord_id === u.discord_id;
+        const life = u.lifetimeTotal || 0;
+        const cnt = u.purchasedItems?.length || 0;
         return `
-          <button type="button" class="spender-user-card text-left p-2.5 rounded-xl border transition-all cursor-pointer flex items-center gap-2.5 ${
-            isSelected
-              ? 'bg-indigo-600/30 border-indigo-400'
-              : 'bg-black/35 hover:bg-white/[0.06] border-white/10'
-          }" data-uid="${escapeHtml(u.discord_id)}">
-            <img src="${escapeHtml(safeMediaUrl(u.avatar_url))}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="${escapeHtml(u.username)}" class="w-9 h-9 rounded-full object-cover border border-indigo-400/50 shrink-0" />
-            <div class="min-w-0 flex-1">
-              <div class="text-xs font-bold text-white truncate">${escapeHtml(u.global_name || u.username)}</div>
-              <div class="text-[10px] font-mono text-indigo-300 truncate">@${escapeHtml(u.username)}${u.ic_name ? ` • ${escapeHtml(u.ic_name)}` : ''}</div>
-              <div class="text-[10px] text-amber-300 font-semibold truncate">${u.ucp_name ? `UCP: ${escapeHtml(u.ucp_name)} • ` : ''}${formatRupiah(u.total_donated || 0)}</div>
+          <button type="button" class="spender-user-suggestion w-full text-left px-3.5 py-2.5 hover:bg-indigo-600/20 transition-colors cursor-pointer flex items-center justify-between gap-3" data-uid="${escapeHtml(u.discord_id)}">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <img src="${escapeHtml(safeMediaUrl(u.avatar_url))}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="${escapeHtml(u.username)}" class="w-9 h-9 rounded-full object-cover border border-indigo-400/50 shrink-0" />
+              <div class="min-w-0">
+                <div class="text-xs font-bold text-white truncate">${escapeHtml(u.global_name || u.username)} <span class="font-mono font-normal text-indigo-300">@${escapeHtml(u.username)}</span></div>
+                <div class="text-[10px] font-mono text-gray-400 truncate">ID: ${escapeHtml(u.discord_id)}${u.ic_name ? ` • IC: ${escapeHtml(u.ic_name)}` : ''}${u.ucp_name ? ` • UCP: ${escapeHtml(u.ucp_name)}` : ''}</div>
+              </div>
             </div>
+            <span class="px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-[10px] font-bold text-amber-200 whitespace-nowrap shrink-0">
+              Lifetime: ${formatRupiah(life)} • ${cnt} Item
+            </span>
           </button>`;
       })
       .join('');
 
-    grid.querySelectorAll('.spender-user-card').forEach((card) => {
-      card.addEventListener('click', () => {
-        const did = card.getAttribute('data-uid');
+    box.querySelectorAll('.spender-user-suggestion').forEach((rowBtn) => {
+      rowBtn.addEventListener('click', () => {
+        const did = rowBtn.getAttribute('data-uid');
         const user = getRegisteredWargaList().find((u) => u.discord_id === did);
-        if (user) selectSpenderCitizen(user);
+        if (user) {
+          selectSpenderCitizen(user);
+          box.classList.add('hidden');
+        }
       });
     });
   }
@@ -1576,7 +1651,9 @@
     const avEl = document.getElementById('spender-selected-avatar');
     const nameEl = document.getElementById('spender-selected-name');
     const metaEl = document.getElementById('spender-selected-meta');
+    const tierEl = document.getElementById('spender-selected-tier');
     const totalEl = document.getElementById('spender-selected-total');
+    const itemsEl = document.getElementById('spender-selected-items');
     const idInput = document.getElementById('spender-discord-id');
     const avInput = document.getElementById('spender-avatar');
     const discordInput = document.getElementById('spender-discord');
@@ -1585,13 +1662,15 @@
 
     if (!user) {
       if (preview) preview.classList.add('hidden');
+      if (itemsEl) itemsEl.classList.add('hidden');
       if (idInput) idInput.value = '';
       if (avInput) avInput.value = '';
       if (anonEl) anonEl.value = '0';
-      renderSpenderUserResults(document.getElementById('spender-live-search')?.value || '');
       return;
     }
 
+    const life = user.lifetimeTotal || 0;
+    const items = Array.isArray(user.purchasedItems) ? user.purchasedItems : [];
     if (idInput) idInput.value = user.discord_id;
     if (avInput) avInput.value = user.avatar_url || '';
     if (discordInput) discordInput.value = user.username || user.global_name || '';
@@ -1602,13 +1681,39 @@
     if (avEl) avEl.src = safeMediaUrl(user.avatar_url, './assets/logo-fallback.svg');
     if (nameEl) nameEl.textContent = `${user.global_name || user.username || 'Warga'}${user.ic_name ? ` (${user.ic_name})` : ''}`;
     if (metaEl) metaEl.textContent = `@${user.username} • UCP: ${user.ucp_name || '-'} • ID: ${user.discord_id}`;
-    if (totalEl) totalEl.textContent = `Total: ${formatRupiah(user.total_donated || 0)}`;
+    if (tierEl) tierEl.textContent = life > 0 ? calculateSpenderTier(life) : 'Warga Reguler';
+    if (totalEl) totalEl.textContent = `Lifetime: ${formatRupiah(life)}`;
+    if (itemsEl) {
+      if (items.length > 0) {
+        itemsEl.innerHTML = items
+          .slice(0, 12)
+          .map(
+            (it) =>
+              `<span class="px-2.5 py-1 rounded-full bg-black/40 border border-white/15 text-[11px] text-zinc-200 font-semibold">🏎️ ${escapeHtml(it.item_name)} (${formatRupiah(it.amount)})</span>`
+          )
+          .join('');
+        itemsEl.classList.remove('hidden');
+      } else {
+        itemsEl.innerHTML = '<span class="text-[11px] text-indigo-200/75">Belum ada riwayat pembelian tercatat.</span>';
+        itemsEl.classList.remove('hidden');
+      }
+    }
     if (preview) preview.classList.remove('hidden');
-    renderSpenderUserResults(document.getElementById('spender-live-search')?.value || '');
   }
 
-  document.getElementById('spender-live-search')?.addEventListener('input', (e) => {
-    renderSpenderUserResults(e.target.value);
+  const spenderLiveSearchEl = document.getElementById('spender-live-search');
+  spenderLiveSearchEl?.addEventListener('focus', (e) => {
+    renderSpenderUserSuggestions(e.target.value, true);
+  });
+  spenderLiveSearchEl?.addEventListener('input', (e) => {
+    renderSpenderUserSuggestions(e.target.value, true);
+  });
+  document.addEventListener('click', (e) => {
+    const box = document.getElementById('spender-user-suggestions');
+    if (!box || box.classList.contains('hidden')) return;
+    if (e.target !== spenderLiveSearchEl && !box.contains(e.target)) {
+      box.classList.add('hidden');
+    }
   });
 
   document.getElementById('spender-clear-user-btn')?.addEventListener('click', () => {
@@ -1633,7 +1738,7 @@
       const data = await res.json();
       if (!res.ok || !data.success) throw new Error(data.message || 'Gagal memuat daftar warga.');
       cmsData.registeredUsers = Array.isArray(data.users) ? data.users : [];
-      renderSpenderUserResults(document.getElementById('spender-live-search')?.value || '');
+      renderSpenderUserSuggestions(document.getElementById('spender-live-search')?.value || '', false);
       renderRegisteredUsersDirectory();
       showToast(`Daftar warga diperbarui (${cmsData.registeredUsers.length} akun).`);
     } catch (err) {
@@ -1727,7 +1832,6 @@
     if (monthlyBtn) {
       monthlyBtn.textContent = `Bulan Ini (${formatMonthLabelId(cmsData._currentMonthKey || getJakartaMonthKey())})`;
     }
-    renderSpenderUserResults(document.getElementById('spender-live-search')?.value || '');
     if (!listEl) return;
 
     const items = getSortedSpendersWithRank(adminSpenderFilter);
@@ -1753,41 +1857,74 @@
         ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-500/20 text-zinc-300 border border-zinc-400/30">Anonymous</span>'
         : '';
 
+      const historyItems = getHistoryForPerson({
+        discord_id: sp.discord_id || '',
+        username: sp.discord_username || '',
+        ic_name: sp.nama_ic || '',
+      });
+      const historyAccordionHtml = historyItems.length
+        ? historyItems
+            .map(
+              (h) => `
+                <div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/5 last:border-b-0 text-xs">
+                  <div class="min-w-0">
+                    <span class="font-semibold text-white">${escapeHtml(h.item_name)}</span>
+                    <span class="text-[10px] text-gray-400 ml-2">${h.created_at ? new Date(h.created_at).toLocaleString('id-ID') : '-'}</span>
+                  </div>
+                  <span class="font-bold text-amber-300 shrink-0">${formatRupiah(h.amount)}</span>
+                </div>`
+            )
+            .join('')
+        : '<div class="text-xs text-gray-400 py-1">Belum ada catatan transaksi rinci tersimpan.</div>';
+
       return `
-        <div class="p-4 rounded-xl bg-black/35 border border-white/10 flex flex-col md:flex-row md:items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <span class="w-9 h-9 rounded-xl border ${rClass} font-display font-extrabold text-xs flex items-center justify-center shrink-0">#${sp.rank}</span>
-            ${
-              sp.avatar
-                ? `<img src="${escapeHtml(safeMediaUrl(sp.avatar))}" onerror="this.style.display='none'" alt="${escapeHtml(sp.nama_ic || '')}" class="w-9 h-9 rounded-full object-cover border border-amber-400/40 shrink-0" />`
-                : ''
-            }
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="font-bold text-sm text-white truncate">${escapeHtml(sp.nama_ic || '-')}</span>
-                ${periodBadge}
-                ${anonBadge}
-              </div>
-              <div class="text-xs text-gray-400 mt-0.5 flex flex-wrap items-center gap-2">
-                <span>${escapeHtml(sp.discord_username ? '@' + String(sp.discord_username).replace(/^@/, '') : 'Tanpa Discord')}</span>
-                <span>•</span>
-                <span class="text-purple-300 font-semibold">${escapeHtml(sp.badge_title || 'Royal Donatur')}</span>
+        <div class="p-4 rounded-xl bg-black/35 border border-white/10 space-y-3">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-9 h-9 rounded-xl border ${rClass} font-display font-extrabold text-xs flex items-center justify-center shrink-0">#${sp.rank}</span>
+              ${
+                sp.avatar
+                  ? `<img src="${escapeHtml(safeMediaUrl(sp.avatar))}" onerror="this.style.display='none'" alt="${escapeHtml(sp.nama_ic || '')}" class="w-9 h-9 rounded-full object-cover border border-amber-400/40 shrink-0" />`
+                  : ''
+              }
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-bold text-sm text-white truncate">${escapeHtml(sp.nama_ic || '-')}</span>
+                  ${periodBadge}
+                  ${anonBadge}
+                </div>
+                <div class="text-xs text-gray-400 mt-0.5 flex flex-wrap items-center gap-2">
+                  <span>${escapeHtml(sp.discord_username ? '@' + String(sp.discord_username).replace(/^@/, '') : 'Tanpa Discord')}</span>
+                  <span>•</span>
+                  <span class="text-purple-300 font-semibold">${escapeHtml(sp.badge_title || 'Royal Donatur')}</span>
+                </div>
               </div>
             </div>
-          </div>
 
-          <div class="flex flex-wrap items-center gap-1.5 md:ml-auto">
-            <span class="font-display font-extrabold text-sm sm:text-base text-amber-300 mr-1.5">Rp ${Number(sp.total_donasi || 0).toLocaleString('id-ID')}</span>
-            <button type="button" class="spender-quick-add px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 cursor-pointer" data-id="${sp.id ?? ''}" data-add="50000" title="Tambah Rp 50.000">+50k</button>
-            <button type="button" class="spender-quick-add px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 cursor-pointer" data-id="${sp.id ?? ''}" data-add="100000" title="Tambah Rp 100.000">+100k</button>
-            <button type="button" class="spender-quick-add px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 cursor-pointer" data-id="${sp.id ?? ''}" data-add="125000" title="Tambah Rp 125.000">+125k</button>
-            <button type="button" class="spender-move-up px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-gray-200 cursor-pointer" data-id="${sp.id ?? ''}" title="Naikkan prioritas">↑</button>
-            <button type="button" class="spender-move-down px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-gray-200 cursor-pointer" data-id="${sp.id ?? ''}" title="Turunkan prioritas">↓</button>
-            <button type="button" class="spender-edit-btn px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/30 text-xs font-bold text-indigo-200 cursor-pointer" data-id="${sp.id ?? ''}">Edit</button>
-            <button type="button" class="spender-delete-btn px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/30 text-xs font-bold text-rose-200 cursor-pointer" data-id="${sp.id ?? ''}">Hapus</button>
+            <div class="flex flex-wrap items-center gap-1.5 md:ml-auto">
+              <span class="font-display font-extrabold text-sm sm:text-base text-amber-300 mr-1.5">Rp ${Number(sp.total_donasi || 0).toLocaleString('id-ID')}</span>
+              <button type="button" class="spender-history-toggle px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-400/30 text-[11px] font-bold text-indigo-200 cursor-pointer" data-history-target="spender-hist-${sp.id ?? sp.rank}">📜 Lihat Riwayat Pembelian (${historyItems.length})</button>
+              <button type="button" class="spender-quick-add px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 cursor-pointer" data-id="${sp.id ?? ''}" data-add="50000" title="Tambah Rp 50.000">+50k</button>
+              <button type="button" class="spender-quick-add px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 cursor-pointer" data-id="${sp.id ?? ''}" data-add="100000" title="Tambah Rp 100.000">+100k</button>
+              <button type="button" class="spender-quick-add px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 cursor-pointer" data-id="${sp.id ?? ''}" data-add="125000" title="Tambah Rp 125.000">+125k</button>
+              <button type="button" class="spender-move-up px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-gray-200 cursor-pointer" data-id="${sp.id ?? ''}" title="Naikkan prioritas">↑</button>
+              <button type="button" class="spender-move-down px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-gray-200 cursor-pointer" data-id="${sp.id ?? ''}" title="Turunkan prioritas">↓</button>
+              <button type="button" class="spender-edit-btn px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/30 text-xs font-bold text-indigo-200 cursor-pointer" data-id="${sp.id ?? ''}">Edit</button>
+              <button type="button" class="spender-delete-btn px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/30 text-xs font-bold text-rose-200 cursor-pointer" data-id="${sp.id ?? ''}">Hapus</button>
+            </div>
+          </div>
+          <div id="spender-hist-${sp.id ?? sp.rank}" class="hidden pt-2.5 border-t border-white/10 bg-black/30 rounded-xl px-3.5 py-2.5">
+            ${historyAccordionHtml}
           </div>
         </div>`;
     }).join('');
+
+    listEl.querySelectorAll('.spender-history-toggle').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const targetEl = document.getElementById(btn.getAttribute('data-history-target') || '');
+        if (targetEl) targetEl.classList.toggle('hidden');
+      });
+    });
 
     listEl.querySelectorAll('.spender-edit-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -1828,6 +1965,7 @@
           const data = await res.json();
           if (!res.ok || !data.success) throw new Error(data.message || 'Gagal menambah donasi.');
           cmsData.topSpenders = [...(data.monthly || []), ...(data.all_time || [])];
+          if (Array.isArray(data.donationHistory)) cmsData.donationHistory = data.donationHistory;
           renderTopSpendersEditor();
           updateDashboardMetrics();
           if (cmsSyncChannel) cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
@@ -1970,6 +2108,7 @@
       if (!res.ok || !data.success) throw new Error(data.message || 'Gagal menyimpan Top Spender.');
 
       cmsData.topSpenders = [...(data.monthly || []), ...(data.all_time || [])];
+      if (Array.isArray(data.donationHistory)) cmsData.donationHistory = data.donationHistory;
       if (payload.increment_vehicle_slot) {
         await loadCmsData();
       } else {
@@ -2046,6 +2185,7 @@
         if (!res.ok || !data.success) throw new Error(data.message || 'Gagal memproses order.');
         cmsData.donationOrders = data.orders || [];
         cmsData.topSpenders = [...(data.monthly || []), ...(data.all_time || [])];
+        if (Array.isArray(data.donationHistory)) cmsData.donationHistory = data.donationHistory;
         if (Array.isArray(data.vehicles) && data.vehicles.length > 0) {
           cmsData.vehicles = data.vehicles;
           renderVehiclesEditor();

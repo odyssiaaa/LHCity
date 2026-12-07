@@ -1325,6 +1325,7 @@ export async function onRequestPost({ request, env }) {
       staff: (siteData.staff || []).map((s) => `${s.name} (${s.division} - ${s.role}, ID:${s.discordId || '-'})`),
       discordUsers: (siteData.discordUsers || []).map((u) => `${u.username} (ID:${u.id}, role:${u.role})`),
       topSpenders: (siteData.topSpenders || []).map((s) => `${s.nama_ic} (${s.periode}, Rp${s.total_donasi}, badge:${s.badge_title})`),
+      donationHistory: (siteData.donationHistory || []).slice(0, 40).map((h) => `${h.ic_name} (@${h.username || '-'}): ${h.item_name} Rp${h.amount} [${h.month_key}]`),
       learnedMemory: knowledgeRows.map((k) => `[${k.category}] ${k.topic}: ${k.content}`),
     };
 
@@ -1598,6 +1599,7 @@ Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSu
   delete publicSafeSiteData.discordUsers;
   delete publicSafeSiteData.registeredUsers;
   delete publicSafeSiteData.donationOrders;
+  delete publicSafeSiteData.donationHistory;
   if (Array.isArray(publicSafeSiteData.topSpenders)) {
     publicSafeSiteData.topSpenders = publicSafeSiteData.topSpenders.map((spender) =>
       spender?.is_anonymous

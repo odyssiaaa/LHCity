@@ -271,6 +271,7 @@ async function syncOfficialVehicleCatalog(db, siteData, updatedAt) {
   delete configPayload.discordUsers;
   delete configPayload.registeredUsers;
   delete configPayload.donationOrders;
+  delete configPayload.donationHistory;
   delete configPayload.topSpenders;
   delete configPayload._currentMonthKey;
   delete configPayload._updatedAt;
@@ -381,6 +382,12 @@ export async function ensureTables(db) {
   await db
     .prepare(
       "CREATE TABLE IF NOT EXISTS donation_orders (id INTEGER PRIMARY KEY AUTOINCREMENT, discord_id TEXT NOT NULL, discord_username TEXT DEFAULT '', ucp_name TEXT NOT NULL, ic_name TEXT NOT NULL, vehicle_id TEXT DEFAULT '', vehicle_name TEXT NOT NULL, model_id INTEGER DEFAULT 0, price INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"
+    )
+    .run();
+
+  await db
+    .prepare(
+      "CREATE TABLE IF NOT EXISTS donation_history (id INTEGER PRIMARY KEY AUTOINCREMENT, discord_id TEXT DEFAULT '', username TEXT DEFAULT '', ic_name TEXT NOT NULL, item_name TEXT NOT NULL DEFAULT 'Donasi Paket / Custom', amount INTEGER NOT NULL DEFAULT 0, month_key TEXT NOT NULL DEFAULT '', created_at TEXT DEFAULT (datetime('now')))"
     )
     .run();
 
@@ -594,7 +601,64 @@ export async function accumulateTopSpenderDonation(db, input = {}) {
         .run();
     } catch {}
   }
+  if (amount > 0 && mode === 'add') {
+    const itemName = String(input.item_name || input.vehicle_name || 'Donasi Paket / Custom').trim() || 'Donasi Paket / Custom';
+    try {
+      await recordDonationHistory(db, {
+        discord_id: discordId,
+        username: discordUsername,
+        ic_name: namaIc,
+        item_name: itemName,
+        amount,
+        month_key: currentMonth,
+      });
+    } catch {}
+  }
   return primaryResult;
+}
+
+export async function recordDonationHistory(db, entry = {}) {
+  if (!db) return null;
+  await ensureTables(db);
+  const amount = Math.max(0, Math.round(Number(entry.amount || 0) || 0));
+  if (amount <= 0) return null;
+  const res = await db
+    .prepare(
+      `INSERT INTO donation_history (discord_id, username, ic_name, item_name, amount, month_key, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      String(entry.discord_id || '').trim(),
+      String(entry.username || '').trim().replace(/^@/, ''),
+      String(entry.ic_name || 'Warga_Kota').trim(),
+      String(entry.item_name || 'Donasi Paket / Custom').trim(),
+      amount,
+      String(entry.month_key || getJakartaMonthKey()).trim(),
+      new Date().toISOString()
+    )
+    .run();
+  return res?.meta?.last_row_id || null;
+}
+
+export async function getDonationHistoryFromDb(db, { discordId = null, limit = 300 } = {}) {
+  if (!db) return [];
+  await ensureTables(db);
+  const safeLimit = Math.min(500, Math.max(1, Number(limit) || 300));
+  const query = discordId
+    ? db
+        .prepare(
+          `SELECT id, discord_id, username, ic_name, item_name, amount, month_key, created_at
+           FROM donation_history WHERE discord_id = ? ORDER BY id DESC LIMIT ?`
+        )
+        .bind(String(discordId), safeLimit)
+    : db
+        .prepare(
+          `SELECT id, discord_id, username, ic_name, item_name, amount, month_key, created_at
+           FROM donation_history ORDER BY id DESC LIMIT ?`
+        )
+        .bind(safeLimit);
+  const { results } = await query.all();
+  return Array.isArray(results) ? results : [];
 }
 
 export async function upsertRegisteredUser(db, { discordId, username, globalName, avatarUrl }) {
@@ -888,6 +952,7 @@ export async function approveDonationOrder(db, orderId) {
     discord_username: order.discord_username || regUser?.username || '',
     nama_ic: order.ic_name || regUser?.ic_name || order.discord_username || 'Warga_Kota',
     avatar: regUser?.avatar_url || '',
+    item_name: order.vehicle_name || 'Donasi Paket / Custom',
     amount: Number(order.price) || 0,
     periode: 'monthly',
     auto_tier: true,
@@ -1034,6 +1099,7 @@ export async function getSiteDataFromDb(db) {
     await backfillRegisteredUsers(db, parsed.staff);
     parsed.registeredUsers = await getRegisteredUsersFromDb(db);
     parsed.donationOrders = await getDonationOrdersFromDb(db, { limit: 100 });
+    parsed.donationHistory = await getDonationHistoryFromDb(db, { limit: 300 });
     parsed.topSpenders = await getTopSpendersFromDb(db, null, { currentMonthOnly: true });
     parsed._currentMonthKey = getJakartaMonthKey();
     parsed._updatedAt = row.updatedAt;
@@ -1058,6 +1124,7 @@ export async function saveSiteDataToDb(db, siteData) {
   delete configPayload.discordUsers;
   delete configPayload.registeredUsers;
   delete configPayload.donationOrders;
+  delete configPayload.donationHistory;
   delete configPayload.topSpenders;
   delete configPayload._currentMonthKey;
   delete configPayload._updatedAt;

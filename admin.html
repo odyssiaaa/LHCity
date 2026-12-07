@@ -833,30 +833,35 @@
                 </div>
               </div>
 
-              <input
-                id="spender-live-search"
-                type="search"
-                autocomplete="off"
-                placeholder="Cari Nama Discord / Username / Nama IC / UCP / Discord ID..."
-                class="cms-input w-full px-4 py-3 rounded-xl text-sm text-white"
-              />
-
-              <!-- Live Search Results (Clickable Cards) -->
-              <div id="spender-user-results" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-56 overflow-y-auto pr-1"></div>
+              <div class="relative">
+                <input
+                  id="spender-live-search"
+                  type="search"
+                  autocomplete="off"
+                  placeholder="Cari Nama Discord / Username / Nama IC / UCP / Discord ID..."
+                  class="cms-input w-full px-4 py-3 rounded-xl text-sm text-white"
+                />
+                <!-- Live Search Suggestions Dropdown (z-50) -->
+                <div id="spender-user-suggestions" class="hidden absolute left-0 right-0 top-full mt-1.5 z-50 max-h-72 overflow-y-auto rounded-xl bg-[#11111a] border border-indigo-500/45 shadow-2xl divide-y divide-white/5"></div>
+              </div>
 
               <!-- Kartu Preview Warga Terpilih -->
-              <div id="spender-selected-user-preview" class="hidden p-4 rounded-xl bg-indigo-500/15 border border-indigo-400/40 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div class="flex items-center gap-3 min-w-0">
-                  <img id="spender-selected-avatar" src="./assets/logo-fallback.svg" alt="Avatar" class="w-11 h-11 rounded-full object-cover border-2 border-indigo-400/70 shrink-0" />
-                  <div class="min-w-0">
-                    <div id="spender-selected-name" class="text-sm font-extrabold text-white truncate">-</div>
-                    <div id="spender-selected-meta" class="text-xs font-mono text-indigo-200 truncate">-</div>
+              <div id="spender-selected-user-preview" class="hidden p-4 rounded-xl bg-indigo-500/15 border border-indigo-400/40 space-y-2.5">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div class="flex items-center gap-3 min-w-0">
+                    <img id="spender-selected-avatar" src="./assets/logo-fallback.svg" alt="Avatar" class="w-11 h-11 rounded-full object-cover border-2 border-indigo-400/70 shrink-0" />
+                    <div class="min-w-0">
+                      <div id="spender-selected-name" class="text-sm font-extrabold text-white truncate">-</div>
+                      <div id="spender-selected-meta" class="text-xs font-mono text-indigo-200 truncate">-</div>
+                    </div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2 shrink-0">
+                    <span id="spender-selected-tier" class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-xs font-bold text-emerald-200">🥉 Bronze Citizen</span>
+                    <span id="spender-selected-total" class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-xs font-bold text-amber-200">Lifetime: Rp 0</span>
+                    <button id="spender-clear-user-btn" type="button" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer" title="Ganti Warga">✕</button>
                   </div>
                 </div>
-                <div class="flex items-center gap-2 shrink-0">
-                  <span id="spender-selected-total" class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-xs font-bold text-amber-200">Total: Rp 0</span>
-                  <button id="spender-clear-user-btn" type="button" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer" title="Ganti Warga">✕</button>
-                </div>
+                <div id="spender-selected-items" class="hidden pt-2 border-t border-indigo-400/25 flex flex-wrap gap-1.5"></div>
               </div>
 
               <!-- Cadangan Input Manual Tanpa Akun -->
