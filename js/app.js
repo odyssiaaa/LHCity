@@ -652,97 +652,177 @@
         });
       };
 
+      const avCircle = (m, sz, ringClass = 'border-indigo-500/50') => {
+        const directAv = m?.avatar ? safeMediaUrl(m.avatar, '') : '';
+        const fetchedAv = m?.discordId ? safeMediaUrl(discordAvatars[String(m.discordId).trim()], '') : '';
+        const av = directAv || fetchedAv;
+        const initText = escapeHtml(m?.initials || (m?.name ? String(m.name).slice(0, 2).toUpperCase() : 'LH'));
+        return av
+          ? `<div class="${sz} mx-auto rounded-full border-2 ${ringClass} overflow-hidden bg-[#18181b] relative flex items-center justify-center shrink-0"><img src="${escapeHtml(av)}" alt="${escapeHtml(m?.name || 'Staff')}" onerror="this.remove();" class="w-full h-full object-cover" /><span class="sr-only">${initText}</span></div>`
+          : `<div class="${sz} mx-auto rounded-full border-2 ${ringClass} bg-white/5 flex items-center justify-center font-display text-base font-bold text-zinc-200 shrink-0">${initText}</div>`;
+      };
+
       const founders = dedupeByPerson(
         expandedStaff.filter((m) => m.division === 'Founder' || /\bfounder\b|\bowner\b/i.test(m.role || ''))
       );
-      const heads = [
-        { division: 'Developer', role: 'Lead Developer' },
-        { division: 'Admin', role: 'Head Admin' },
-        { division: 'Staff & Helper', role: 'Head Staff & Helper' },
+      const headsConfig = [
+        {
+          division: 'Developer',
+          title: 'DIVISI DEVELOPER',
+          headRole: 'LEAD DEVELOPER',
+          containerAccent: 'border-sky-500/30 bg-gradient-to-br from-sky-950/25 via-[#0d1118] to-[#0a0b10]',
+          headerColor: 'text-sky-400',
+          ringClass: 'border-sky-400/70',
+          badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-400/40',
+        },
+        {
+          division: 'Admin',
+          title: 'DIVISI ADMIN',
+          headRole: 'HEAD ADMIN',
+          containerAccent: 'border-purple-500/30 bg-gradient-to-br from-purple-950/25 via-[#100d18] to-[#0a0b10]',
+          headerColor: 'text-purple-400',
+          ringClass: 'border-purple-400/70',
+          badgeClass: 'bg-purple-500/15 text-purple-300 border-purple-400/40',
+        },
+        {
+          division: 'Staff & Helper',
+          title: 'DIVISI STAFF & HELPER',
+          headRole: 'HEAD STAFF & HELPER',
+          containerAccent: 'border-emerald-500/30 bg-gradient-to-br from-emerald-950/25 via-[#0c1513] to-[#0a0b10]',
+          headerColor: 'text-emerald-400',
+          ringClass: 'border-emerald-400/70',
+          badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/40',
+        },
       ];
+
       const assignedHeads = new Set();
-      const headCardsHtml = heads.map((slot) => {
+      const divisionHeadsResolved = headsConfig.map((cfg) => {
         const staffHead = expandedStaff.find(
           (m) =>
             m.division !== 'Founder' &&
-            m.division === slot.division &&
+            m.division === cfg.division &&
             /\b(head|lead|kepala)\b/i.test(m.role || '')
         );
         const legacyHead = (siteData.divisionHeads || []).find(
-          (h) => h?.name && (h.division === slot.division || h.role === slot.role)
+          (h) => h?.name && (h.division === cfg.division || h.role?.toLowerCase() === cfg.headRole.toLowerCase())
         );
-        const assigned = staffHead || legacyHead;
+        const assigned = staffHead || legacyHead || null;
         if (staffHead) assignedHeads.add(staffHead);
+        return { ...cfg, assigned };
+      });
 
-        if (assigned) {
-          return `<div class="pro-card h-full rounded-2xl p-6 text-center flex flex-col items-center justify-between"><div class="w-full"><div class="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-3">Divisi ${escapeHtml(slot.division)}</div>${avHtml(assigned, 'w-14 h-14')}${renderRoleBadges(assigned)}</div><h3 class="font-bold text-base text-white">${escapeHtml(assigned.name)}</h3></div>`;
-        }
-        return `<div class="rounded-2xl h-full p-6 border-2 border-dashed border-white/15 bg-[#111114]/60 text-center flex flex-col justify-between gap-4"><div><div class="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-2">Divisi ${escapeHtml(slot.division)}</div><span class="inline-block px-3 py-1 rounded-full text-[10px] font-bold tracking-widest text-emerald-300 bg-emerald-500/15 border border-emerald-500/35 uppercase mb-2">OPEN RECRUITMENT</span><h3 class="font-bold text-base text-white">${escapeHtml(slot.role)}</h3></div><a href="${escapeHtml(dUrl)}" target="_blank" rel="noopener noreferrer" class="min-h-[42px] inline-flex items-center justify-center px-4 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-xs font-bold text-indigo-200">Daftar via Discord</a></div>`;
-      }).join('');
+      const headCardsHtml = divisionHeadsResolved
+        .map((cfg) => {
+          if (cfg.assigned) {
+            return `
+              <div class="pro-card h-full rounded-2xl p-6 border border-purple-500/25 bg-[#12121a]/90 text-center flex flex-col items-center justify-between gap-3">
+                <div class="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">${escapeHtml(cfg.title)}</div>
+                ${avCircle(cfg.assigned, 'w-16 h-16', 'border-purple-400/60')}
+                <span class="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider border bg-purple-500/15 text-purple-200 border-purple-400/40">${escapeHtml(cfg.headRole)}</span>
+                <h3 class="font-bold text-base text-white">${escapeHtml(cfg.assigned.name)}</h3>
+              </div>`;
+          }
+          return `
+            <div class="rounded-2xl h-full p-6 border-2 border-dashed border-white/15 bg-[#111114]/60 text-center flex flex-col justify-between gap-4">
+              <div>
+                <div class="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400 mb-2">${escapeHtml(cfg.title)}</div>
+                <span class="inline-block px-3 py-1 rounded-full text-[10px] font-bold tracking-widest text-emerald-300 bg-emerald-500/15 border border-emerald-500/35 uppercase mb-2">OPEN RECRUITMENT</span>
+                <h3 class="font-bold text-base text-white">${escapeHtml(cfg.headRole)}</h3>
+              </div>
+              <a href="${escapeHtml(dUrl)}" target="_blank" rel="noopener noreferrer" class="min-h-[42px] inline-flex items-center justify-center px-4 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-xs font-bold text-indigo-200">Daftar via Discord</a>
+            </div>`;
+        })
+        .join('');
 
       const nonFounderNonHead = expandedStaff.filter(
         (m) => m.division !== 'Founder' && !/\bfounder\b|\bowner\b/i.test(m.role || '') && !assignedHeads.has(m)
       );
 
-      const devMembers = dedupeByPerson(
-        nonFounderNonHead.filter((m) => m.division === 'Developer' || /\bdeveloper\b|\bdev\b/i.test(m.role || ''))
-      );
-      const adminMembers = dedupeByPerson(
-        nonFounderNonHead.filter((m) => m.division === 'Admin' || /\badmin\b/i.test(m.role || ''))
-      );
-      const staffHelperMembers = dedupeByPerson(
-        nonFounderNonHead.filter(
-          (m) =>
-            m.division !== 'Developer' &&
-            m.division !== 'Admin' &&
-            !/\bdeveloper\b|\bdev\b|\badmin\b/i.test(m.role || '')
-        )
-      );
-
-      const renderDivisionSection = (title, titleColorClass, borderAccentClass, members, defaultBadgeColor) => {
-        if (!members.length) return '';
-        return `
-          <div class="space-y-4">
-            <h3 class="text-center font-display text-sm font-bold tracking-[0.22em] ${titleColorClass} uppercase">${title}</h3>
-            <div class="flex flex-wrap justify-center gap-5">
-              ${members
-                .map((m) => {
-                  const roleItem = { ...m, color: m.color || defaultBadgeColor };
-                  return `
-                  <div class="pro-card rounded-2xl p-6 text-center flex flex-col items-center justify-center w-full sm:w-[calc(50%-0.625rem)] md:w-[calc(33.333%-0.875rem)] ${borderAccentClass}">
-                    ${avHtml(roleItem, 'w-14 h-14')}
-                    ${renderRoleBadges(roleItem)}
-                    <h4 class="font-bold text-base text-white truncate max-w-full">${escapeHtml(m.name)}</h4>
-                  </div>`;
-                })
-                .join('')}
-            </div>
-          </div>`;
+      const membersByDivision = {
+        Developer: dedupeByPerson(
+          nonFounderNonHead.filter((m) => m.division === 'Developer' || /\bdeveloper\b|\bdev\b/i.test(m.role || ''))
+        ),
+        Admin: dedupeByPerson(
+          nonFounderNonHead.filter((m) => m.division === 'Admin' || /\badmin\b/i.test(m.role || ''))
+        ),
+        'Staff & Helper': dedupeByPerson(
+          nonFounderNonHead.filter(
+            (m) =>
+              m.division !== 'Developer' &&
+              m.division !== 'Admin' &&
+              !/\bdeveloper\b|\bdev\b|\badmin\b/i.test(m.role || '')
+          )
+        ),
       };
+
+      const divisionContainersHtml = divisionHeadsResolved
+        .map((cfg) => {
+          const members = membersByDivision[cfg.division] || [];
+          const spotlightHtml = cfg.assigned
+            ? `
+              <div class="lg:col-span-4 flex flex-col items-center text-center p-5 rounded-2xl bg-black/35 border border-white/10">
+                ${avCircle(cfg.assigned, 'w-20 h-20', cfg.ringClass)}
+                <span class="mt-3 inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${cfg.badgeClass}">${escapeHtml(cfg.headRole)}</span>
+                <h4 class="font-display font-extrabold text-lg text-white mt-2">${escapeHtml(cfg.assigned.name)}</h4>
+              </div>`
+            : `
+              <div class="lg:col-span-4 flex flex-col items-center justify-center text-center p-5 rounded-2xl border border-dashed border-white/15 bg-black/25">
+                <span class="px-3 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mb-2">OPEN RECRUITMENT</span>
+                <div class="text-sm font-bold text-white">${escapeHtml(cfg.headRole)}</div>
+              </div>`;
+
+          const membersGridHtml = members.length
+            ? `<div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-4">
+                ${members
+                  .map(
+                    (m) => `
+                  <div class="flex flex-col items-center text-center p-2.5 rounded-xl hover:bg-white/[0.03] transition-colors">
+                    ${avCircle(m, 'w-14 h-14', cfg.ringClass)}
+                    <div class="font-bold text-xs sm:text-sm text-white mt-2.5 truncate max-w-full">${escapeHtml(m.name)}</div>
+                    <span class="mt-1 inline-block px-2 py-0.5 rounded-full text-[9px] font-bold uppercase border ${cfg.badgeClass}">${escapeHtml(m.role || cfg.division)}</span>
+                  </div>`
+                  )
+                  .join('')}
+              </div>`
+            : `<div class="flex items-center justify-center h-full min-h-[110px] rounded-2xl bg-black/25 border border-white/5 px-4 text-xs text-zinc-400 text-center">Belum ada anggota tambahan di ${escapeHtml(cfg.title)}.</div>`;
+
+          return `
+            <div class="rounded-3xl border p-6 sm:p-7 ${cfg.containerAccent}">
+              <div class="flex items-center justify-between gap-3 mb-5 pb-3 border-b border-white/10">
+                <h3 class="font-display text-sm sm:text-base font-extrabold tracking-[0.18em] ${cfg.headerColor} uppercase">${escapeHtml(cfg.title)}</h3>
+                <span class="text-[11px] font-semibold text-zinc-400">${members.length + (cfg.assigned ? 1 : 0)} Personel</span>
+              </div>
+              <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                ${spotlightHtml}
+                <div class="lg:col-span-8">${membersGridHtml}</div>
+              </div>
+            </div>`;
+        })
+        .join('');
 
       $('staff-grid').innerHTML = `
         <div class="space-y-4">
-          <h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-indigo-400 uppercase">FOUNDER &amp; OWNER</h3>
-          <div class="flex flex-wrap justify-center gap-5">
+          <h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-amber-300 uppercase">FOUNDER</h3>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
             ${founders
               .map(
                 (m) => `
-              <div class="pro-card rounded-2xl p-6 text-center flex flex-col items-center justify-center w-full sm:w-[calc(50%-0.625rem)] md:w-[calc(33.333%-0.875rem)] border-indigo-500/25">
-                ${avHtml(m, 'w-16 h-16')}
-                ${renderRoleBadges(m)}
-                <h3 class="font-bold text-base text-white">${escapeHtml(m.name)}</h3>
+              <div class="pro-card rounded-2xl p-6 text-center flex flex-col items-center justify-center border border-amber-400/35 bg-gradient-to-b from-amber-500/10 via-[#121218] to-[#0d0d12] shadow-[0_0_28px_rgba(245,158,11,0.08)]">
+                ${avCircle(m, 'w-16 h-16', 'border-amber-400/75')}
+                <span class="mt-3.5 inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-400/40">FOUNDER LOGHORIZON CITY</span>
+                <h3 class="font-bold text-base text-white mt-2.5">${escapeHtml(m.name)}</h3>
               </div>`
               )
               .join('')}
           </div>
         </div>
+
         <div class="space-y-4">
-          <h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-zinc-400 uppercase">KEPALA DIVISI (HEAD OF DIVISION)</h3>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">${headCardsHtml}</div>
+          <h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-zinc-400 uppercase">KEPALA DIVISI / HEAD</h3>
+          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">${headCardsHtml}</div>
         </div>
-        ${renderDivisionSection('DIVISI DEVELOPER', 'text-sky-400', 'border-sky-500/25', devMembers, 'sky')}
-        ${renderDivisionSection('DIVISI ADMIN', 'text-purple-400', 'border-purple-500/25', adminMembers, 'purple')}
-        ${renderDivisionSection('DIVISI STAFF &amp; HELPER', 'text-emerald-400', 'border-emerald-500/25', staffHelperMembers, 'emerald')}`;
+
+        <div class="space-y-6">${divisionContainersHtml}</div>`;
     }
 
     safeRun(renderTopSpenders);
