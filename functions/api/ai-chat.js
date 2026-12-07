@@ -1296,14 +1296,14 @@ Balas HANYA dengan JSON valid murni (tanpa markdown) format:
 }
 Catatan khusus:
 - Daftar 8 Role Resmi (baku) untuk "upsert_staff" adalah:
-  1. "Founder" (division: "Founder")
-  2. "Lead Developer" (division: "Developer")
-  3. "Developer" (division: "Developer")
-  4. "Head Admin" (division: "Admin")
-  5. "Admin" (division: "Admin")
-  6. "Head Staff & Helper" (division: "Staff & Helper")
-  7. "Staff & Helper" (division: "Staff & Helper" — mencakup seluruh Staff & Helper)
-  8. "Official Streamer" (division: "Official Streamer" — sertakan "streamUrl" jika admin memberikan link YouTube/TikTok/Kick)
+  1. "Founder" (division: "Founder") — Akses Admin Panel: AKTIF
+  2. "Lead Developer" (division: "Developer") — Akses Admin Panel: AKTIF
+  3. "Developer" (division: "Developer") — Akses Admin Panel: AKTIF
+  4. "Head Admin" (division: "Admin") — Akses Admin Panel: AKTIF
+  5. "Admin" (division: "Admin") — Akses Admin Panel: AKTIF
+  6. "Head Staff & Helper" (division: "Staff & Helper") — Akses Admin Panel: AKTIF
+  7. "Staff & Helper" (division: "Staff & Helper" — mencakup seluruh Staff & Helper biasa; HANYA PUBLIK WEB, tidak memiliki akses Admin Panel)
+  8. "Official Streamer" (division: "Official Streamer" — sertakan "streamUrl" jika admin memberikan link YouTube/TikTok/Kick; HANYA PUBLIK WEB, tidak memiliki akses Admin Panel)
 - Satu orang (discordId yang sama) dapat memegang lebih dari 1 role/divisi (mis. Founder sekaligus Lead Developer atau Head Staff & Helper). Action "upsert_staff" menambah/memperbarui per pasangan (discordId + division), sehingga TIDAK menghapus role di divisi lain.
 - Jika perintah meminta menjadikan Discord ID sebagai admin dan staff bukan head, gabungkan action "set_discord_role" (role: "admin") dan "upsert_staff" (division: "Staff & Helper", role: "Staff & Helper").
 Gunakan HANYA action yang relevan dengan perintah admin.`;

@@ -2,8 +2,33 @@
  * LogHorizon City — Cloudflare Pages auth and security helpers.
  * Secrets and authorization policy are resolved only from the Worker environment / D1.
  */
+import { resolveCanonicalStaffRole } from './_db.js';
+
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
+
+export const ADMIN_PANEL_ALLOWED_ROLES = new Set([
+  'Founder',
+  'Lead Developer',
+  'Developer',
+  'Head Admin',
+  'Admin',
+  'Head Staff & Helper',
+]);
+
+export function hasAdminPanelStaffRole(staffEntry) {
+  if (!staffEntry || typeof staffEntry !== 'object') return false;
+  const primary = resolveCanonicalStaffRole(staffEntry.role, staffEntry.division).role;
+  if (ADMIN_PANEL_ALLOWED_ROLES.has(primary)) return true;
+  if (Array.isArray(staffEntry.extraRoles)) {
+    return staffEntry.extraRoles.some((er) => {
+      if (!er || typeof er !== 'object') return false;
+      const r = resolveCanonicalStaffRole(er.role || er.key, er.division).role;
+      return ADMIN_PANEL_ALLOWED_ROLES.has(r);
+    });
+  }
+  return false;
+}
 
 export const FOUNDER_IDS = [
   '706661230835925042', // odyssia
@@ -137,7 +162,8 @@ export async function isDiscordStaff(id, env = {}) {
     if (!row?.value) return false;
     const siteData = JSON.parse(row.value);
     return Array.isArray(siteData.staff) && siteData.staff.some((staff) =>
-      String(staff?.discordId || staff?.discord_id || staff?.id || '').trim() === uid
+      String(staff?.discordId || staff?.discord_id || staff?.id || '').trim() === uid &&
+      hasAdminPanelStaffRole(staff)
     );
   } catch (error) {
     console.warn('[Auth] Unable to check D1 staff access:', error?.message || error);
@@ -164,6 +190,6 @@ export async function verifyAdminRequestSession(request, env = {}, { body = null
   const payload = await verifyTokenPayload(token, env);
   if (!payload) return { ok: false, status: 401, message: 'Unauthorized: Sesi Discord tidak valid atau sudah berakhir.' };
   if (payload.authType !== 'discord') return { ok: false, status: 403, message: 'Akses admin hanya tersedia melalui Discord OAuth.' };
-  if (!(await isDiscordAdmin(payload.discordId, env))) return { ok: false, status: 403, message: 'Akses ditolak. Discord ID Anda bukan Admin.' };
+  if (!(await isDiscordAdmin(payload.discordId, env))) return { ok: false, status: 403, message: 'Akses ditolak. Role Anda tidak memiliki izin masuk ke Admin Panel.' };
   return { ok: true, payload, token };
 }

@@ -253,6 +253,15 @@
 
   function initAuthUI() {
     syncAuthUI();
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('unauthorized') === '1') {
+        showToast('Akses Admin Panel ditolak. Role Anda hanya untuk halaman publik.');
+        params.delete('unauthorized');
+        const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch {}
     $('discord-profile-btn')?.addEventListener('click', (e) => { e.stopPropagation(); $('discord-nav-dropdown')?.classList.toggle('hidden'); });
     document.addEventListener('click', () => $('discord-nav-dropdown')?.classList.add('hidden'));
     const doLogout = async () => {

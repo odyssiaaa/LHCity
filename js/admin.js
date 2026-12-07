@@ -936,9 +936,20 @@
         const hasStreamerRole =
           s.role === 'Official Streamer' ||
           extraRoles.some((er) => er && (er.role === 'Official Streamer' || er.key === 'Official Streamer'));
+        const ADMIN_PANEL_ROLES = ['Founder', 'Lead Developer', 'Developer', 'Head Admin', 'Admin', 'Head Staff & Helper'];
+        const hasAdminPanelAccess =
+          ADMIN_PANEL_ROLES.includes(s.role) ||
+          extraRoles.some((er) => er && ADMIN_PANEL_ROLES.includes(er.role || er.key));
+        const accessBadgeHtml = hasAdminPanelAccess
+          ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">🔓 Akses Admin Panel: Aktif</span>'
+          : '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-zinc-500/20 text-zinc-300 border border-zinc-400/30">🔒 Hanya Publik Web</span>';
 
         return `
       <div class="p-4 sm:p-5 rounded-2xl bg-black/35 border border-white/10 space-y-3.5">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Personel #${idx + 1}</span>
+          ${accessBadgeHtml}
+        </div>
         <!-- Baris 1: Avatar Preview + Inisial + Nama + Discord ID + Divisi + Role + Warna + Hapus -->
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
           <div>
@@ -1056,9 +1067,7 @@
           target.extraRoles = target.extraRoles.filter((er) => er.key !== preset.key && er.role !== preset.role);
         }
         setDirty(true);
-        if (preset.key === 'Official Streamer') {
-          renderStaffEditor();
-        }
+        renderStaffEditor();
       });
     });
 
