@@ -291,27 +291,30 @@
               <div>
                 <span class="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-widest text-indigo-400">
                   <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 animate-pulse"></span>
-                  Gemini AI Assistant
+                  LogHorizon AI Assistant
                 </span>
-                <h1 class="font-display text-2xl sm:text-3xl font-bold text-white mt-0.5">AI CMS Copilot</h1>
+                <h1 class="font-display text-2xl sm:text-3xl font-bold text-white mt-0.5">LogHorizon AI Copilot</h1>
                 <p class="text-xs sm:text-sm text-gray-400 mt-1">
-                  Ketik perintah dengan bahasa sehari-hari untuk mengubah katalog, slot, faction, pengumuman, atau peraturan. Anda dapat melihat ringkasan perubahan sebelum diterapkan.
+                  Ketik perintah natural untuk mengelola katalog, slot, faction, donatur, staff, atau popup info.
                 </p>
               </div>
             </div>
 
             <!-- Quick Command Chips -->
             <div>
-              <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-2">Contoh Perintah Cepat</div>
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-2">Perintah Cepat</div>
               <div class="flex flex-wrap gap-2">
-                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-indigo-600/15 hover:bg-indigo-600/30 border border-indigo-500/30 text-xs text-indigo-200 transition-colors cursor-pointer" data-cmd="Ubah slot terjual Infernus jadi 1/3">
-                  "Ubah slot terjual Infernus jadi 1/3"
+                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/30 text-xs font-semibold text-amber-200 transition-colors cursor-pointer" data-cmd="Tambahkan top spender Budi_Santoso donasi 500rb bulan ini">
+                  + Tambah Donatur
                 </button>
-                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-indigo-600/15 hover:bg-indigo-600/30 border border-indigo-500/30 text-xs text-indigo-200 transition-colors cursor-pointer" data-cmd="Tutup rekrutmen Police">
-                  "Tutup rekrutmen Police"
+                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-xs font-semibold text-emerald-200 transition-colors cursor-pointer" data-cmd="Tambahkan discord ID 123456789012345678 nama Staff_Baru sebagai Staff & Helper">
+                  + Tambah Staff
                 </button>
-                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-indigo-600/15 hover:bg-indigo-600/30 border border-indigo-500/30 text-xs text-indigo-200 transition-colors cursor-pointer" data-cmd="Ubah harga Bullet jadi Rp 200.000 dan aktifkan banner pengumuman Selamat Datang di LogHorizon City">
-                  "Ubah harga Bullet &amp; banner pengumuman"
+                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-indigo-600/15 hover:bg-indigo-600/30 border border-indigo-500/30 text-xs font-semibold text-indigo-200 transition-colors cursor-pointer" data-cmd="Aktifkan banner pengumuman Selamat Datang di LogHorizon City!">
+                  Update Popup Info
+                </button>
+                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-fuchsia-600/15 hover:bg-fuchsia-600/30 border border-fuchsia-500/30 text-xs font-semibold text-fuchsia-200 transition-colors cursor-pointer" data-cmd="Pelajari bahwa jam restart server rutin adalah pukul 05:00 WIB setiap hari.">
+                  Ajari AI
                 </button>
               </div>
             </div>
@@ -428,6 +431,53 @@
                   <input id="ann-link" type="text" placeholder="#cara-main atau https://..." class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white font-mono" />
                 </div>
               </div>
+            </div>
+          </div>
+
+          <!-- Card: Popup Pemberitahuan / Announcement Layar Utama -->
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4 border-amber-500/25">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 class="font-display text-xl font-bold text-white">Popup Pemberitahuan / Announcement Layar Utama</h2>
+                <p class="text-xs text-gray-400 mt-0.5">Tampil sebagai modal popup di tengah layar pengunjung saat membuka website utama.</p>
+              </div>
+              <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 cursor-pointer shrink-0 self-start sm:self-auto">
+                <input id="popup-ann-active" type="checkbox" class="w-4 h-4 rounded accent-amber-500" />
+                <span class="text-xs font-semibold text-white">Aktifkan Popup Announcement</span>
+              </label>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label for="popup-ann-badge" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Kategori / Label Badge</label>
+                <select id="popup-ann-badge" class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white bg-[#0d0d14]">
+                  <option value="PENGUMUMAN PENTING">PENGUMUMAN PENTING</option>
+                  <option value="EVENT KOTA">EVENT KOTA</option>
+                  <option value="UPDATE SERVER">UPDATE SERVER</option>
+                  <option value="MAINTENANCE">MAINTENANCE</option>
+                </select>
+              </div>
+              <div>
+                <label for="popup-ann-title" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Judul Pengumuman</label>
+                <input id="popup-ann-title" type="text" placeholder="Contoh: Grand Opening Season Baru LogHorizon City!" class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white" />
+              </div>
+              <div class="md:col-span-2">
+                <label for="popup-ann-message" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Isi Pesan Pemberitahuan</label>
+                <textarea id="popup-ann-message" rows="3" placeholder="Tulis informasi penting, jadwal event, atau pengumuman maintenance untuk seluruh warga..." class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white"></textarea>
+              </div>
+              <div>
+                <label for="popup-ann-cta-text" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Teks Tombol Aksi (Opsional)</label>
+                <input id="popup-ann-cta-text" type="text" placeholder="Contoh: Gabung Discord" class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white" />
+              </div>
+              <div>
+                <label for="popup-ann-cta-url" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Link Tombol Aksi (Opsional)</label>
+                <input id="popup-ann-cta-url" type="text" placeholder="https://discord.gg/GHypKuzwf atau #donasi" class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white font-mono" />
+              </div>
+            </div>
+            <div class="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-white/10">
+              <span class="text-[11px] text-gray-400">Klik tombol di samping untuk menaikkan versi popup sehingga muncul ulang ke semua pengunjung.</span>
+              <button id="popup-ann-republish-btn" type="button" class="min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-xs font-bold text-white shadow-lg shadow-amber-600/20 cursor-pointer">
+                📢 Publikasikan &amp; Munculkan Ulang ke Semua Pengunjung
+              </button>
             </div>
           </div>
 
@@ -723,8 +773,15 @@
                 <input id="spender-discord" type="text" placeholder="Contoh: budisantoso" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white" />
               </div>
               <div>
+                <label for="spender-vehicle-calc" class="block text-xs font-semibold text-gray-300 mb-1.5">Kalkulator Cepat (Paket/Kendaraan Donasi)</label>
+                <select id="spender-vehicle-calc" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white bg-[#0d0d14]">
+                  <option value="">-- Pilih Kendaraan untuk Tambah Nominal --</option>
+                </select>
+              </div>
+              <div>
                 <label for="spender-total" class="block text-xs font-semibold text-gray-300 mb-1.5">Total Donasi (Rp) *</label>
                 <input id="spender-total" type="number" min="0" step="1000" required placeholder="500000" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white" />
+                <div id="spender-total-preview" class="text-[11px] font-semibold text-amber-300 mt-1">Preview: Rp 0</div>
               </div>
               <div>
                 <label for="spender-badge" class="block text-xs font-semibold text-gray-300 mb-1.5">Gelar / Badge Khusus</label>
@@ -737,7 +794,11 @@
                   <option value="all_time">All-Time</option>
                 </select>
               </div>
-              <div class="flex items-end pb-1">
+              <div class="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center gap-x-6 gap-y-2 pt-1">
+                <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                  <input id="spender-sync-alltime" type="checkbox" checked class="w-4 h-4 rounded border-white/20 bg-black/40 text-emerald-500 focus:ring-emerald-500" />
+                  <span class="text-xs sm:text-sm font-semibold text-emerald-300">Otomatis akumulasi ke All-Time</span>
+                </label>
                 <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
                   <input id="spender-anonymous" type="checkbox" class="w-4 h-4 rounded border-white/20 bg-black/40 text-amber-500 focus:ring-amber-500" />
                   <span class="text-xs sm:text-sm font-semibold text-gray-200">Samarkan Nama (Anonymous Sultan)</span>

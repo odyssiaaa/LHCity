@@ -328,6 +328,14 @@
     document.getElementById('ann-active').checked = cmsData.announcement?.active !== false;
     document.getElementById('ann-text').value = cmsData.announcement?.text || '';
     document.getElementById('ann-link').value = cmsData.announcement?.link || '#cara-main';
+    if (document.getElementById('popup-ann-active')) {
+      document.getElementById('popup-ann-active').checked = Boolean(cmsData.popupAnnouncement?.active);
+      document.getElementById('popup-ann-badge').value = cmsData.popupAnnouncement?.badge || 'PENGUMUMAN PENTING';
+      document.getElementById('popup-ann-title').value = cmsData.popupAnnouncement?.title || '';
+      document.getElementById('popup-ann-message').value = cmsData.popupAnnouncement?.message || '';
+      document.getElementById('popup-ann-cta-text').value = cmsData.popupAnnouncement?.ctaText || '';
+      document.getElementById('popup-ann-cta-url').value = cmsData.popupAnnouncement?.ctaUrl || '';
+    }
     document.getElementById('dl-pc-url').value = cmsData.downloads?.pcClientUrl || '';
     document.getElementById('dl-android-url').value = cmsData.downloads?.androidLauncherUrl || '';
     document.getElementById('dl-voice-url').value = cmsData.downloads?.voicePluginUrl || '';
@@ -342,6 +350,7 @@
     renderFactionsEditor();
     renderDiscordUsersEditor();
     renderTopSpendersEditor();
+    populateSpenderVehicleCalculator();
     updateDashboardMetrics();
   }
 
@@ -356,6 +365,12 @@
     'ann-active',
     'ann-text',
     'ann-link',
+    'popup-ann-active',
+    'popup-ann-badge',
+    'popup-ann-title',
+    'popup-ann-message',
+    'popup-ann-cta-text',
+    'popup-ann-cta-url',
     'dl-pc-url',
     'dl-android-url',
     'dl-voice-url',
@@ -906,59 +921,63 @@
           extraRoles.some((er) => er && (er.role === 'Official Streamer' || er.key === 'Official Streamer'));
 
         return `
-      <div class="p-4 rounded-xl bg-black/35 border border-white/10 space-y-3">
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-3 items-end">
-          <div class="lg:col-span-1 flex items-center gap-2">
-            ${
-              resolvedAvatar
-                ? `<img src="${escapeHtml(safeMediaUrl(resolvedAvatar))}" onerror="this.style.display='none'" alt="${escapeHtml(s.name)}" class="w-9 h-9 rounded-full object-cover border border-indigo-400/50 shrink-0" />`
-                : `<div class="w-9 h-9 rounded-full bg-indigo-500/15 border border-indigo-400/40 flex items-center justify-center text-xs font-bold text-indigo-300 shrink-0">${escapeHtml(s.initials || 'ST')}</div>`
-            }
-            <input type="text" maxlength="3" data-s-idx="${idx}" data-s-field="initials" value="${escapeHtml(s.initials)}" title="Inisial" class="s-input w-full px-2 py-2 rounded-lg cms-input text-xs text-white uppercase text-center" />
+      <div class="p-4 sm:p-5 rounded-2xl bg-black/35 border border-white/10 space-y-3.5">
+        <!-- Baris 1: Avatar Preview + Inisial + Nama + Discord ID + Divisi + Role + Warna + Hapus -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+          <div>
+            <label class="block text-[11px] text-gray-400 mb-1">Nama Staff &amp; Inisial</label>
+            <div class="flex items-center gap-2">
+              ${
+                resolvedAvatar
+                  ? `<img src="${escapeHtml(safeMediaUrl(resolvedAvatar))}" onerror="this.style.display='none'" alt="${escapeHtml(s.name)}" class="w-9 h-9 rounded-full object-cover border border-indigo-400/50 shrink-0" />`
+                  : `<div class="w-9 h-9 rounded-full bg-indigo-500/15 border border-indigo-400/40 flex items-center justify-center text-xs font-bold text-indigo-300 shrink-0">${escapeHtml(s.initials || 'ST')}</div>`
+              }
+              <input type="text" maxlength="3" data-s-idx="${idx}" data-s-field="initials" value="${escapeHtml(s.initials)}" title="Inisial" class="s-input w-12 px-2 py-2 rounded-lg cms-input text-xs text-white uppercase text-center shrink-0" />
+              <input type="text" placeholder="Nama Staff" data-s-idx="${idx}" data-s-field="name" value="${escapeHtml(s.name)}" class="s-input w-full min-w-0 px-3 py-2 rounded-lg cms-input text-sm text-white" />
+            </div>
           </div>
-          <div class="lg:col-span-2">
+          <div>
+            <label class="block text-[11px] text-gray-400 mb-1">Discord User ID</label>
+            <input type="text" placeholder="123456789012345678" data-s-idx="${idx}" data-s-field="discordId" value="${escapeHtml(s.discordId || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white font-mono" />
+          </div>
+          <div>
             <label class="block text-[11px] text-gray-400 mb-1">Divisi Utama</label>
             <select data-s-idx="${idx}" data-s-field="division" class="s-input w-full px-3 py-2 rounded-lg cms-input bg-[#0d0d14] text-sm text-white">
               ${STAFF_DIVISIONS.map((d) => `<option value="${d}" ${(s.division || 'Staff & Helper') === d ? 'selected' : ''}>${d}</option>`).join('')}
             </select>
           </div>
-          <div class="lg:col-span-2">
+          <div>
             <label class="block text-[11px] text-gray-400 mb-1">Role / Jabatan Utama</label>
-            <select data-s-idx="${idx}" data-s-field="role" class="s-input s-role-select w-full px-3 py-2 rounded-lg cms-input bg-[#0d0d14] text-sm text-white">
-              ${OFFICIAL_STAFF_ROLES.map((r) => `<option value="${escapeHtml(r.role)}" ${s.role === r.role ? 'selected' : ''}>${escapeHtml(r.role)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="lg:col-span-2">
-            <label class="block text-[11px] text-gray-400 mb-1">Nama Staff</label>
-            <input type="text" data-s-idx="${idx}" data-s-field="name" value="${escapeHtml(s.name)}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white" />
-          </div>
-          <div class="lg:col-span-2">
-            <label class="block text-[11px] text-gray-400 mb-1">Discord User ID</label>
-            <input type="text" placeholder="123456789012345678" data-s-idx="${idx}" data-s-field="discordId" value="${escapeHtml(s.discordId || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white font-mono" />
-          </div>
-          <div class="lg:col-span-2">
-            <label class="block text-[11px] text-gray-400 mb-1">URL Avatar (Opsional)</label>
-            <input type="url" placeholder="https://cdn.discordapp.com/..." data-s-idx="${idx}" data-s-field="avatar" value="${escapeHtml(s.avatar || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
-          </div>
-          <div class="lg:col-span-1 flex items-center justify-between gap-2">
-            <select data-s-idx="${idx}" data-s-field="color" title="Warna Badge" class="s-input w-full px-2 py-2 rounded-lg cms-input bg-[#0d0d14] text-xs text-white">
-              ${STAFF_COLORS.map((c) => `<option value="${c}" ${s.color === c ? 'selected' : ''}>${c}</option>`).join('')}
-            </select>
-            <button type="button" data-s-del="${idx}" class="s-del-btn px-2.5 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-bold cursor-pointer shrink-0">✕</button>
+            <div class="flex items-center gap-2">
+              <select data-s-idx="${idx}" data-s-field="role" class="s-input s-role-select w-full min-w-0 px-3 py-2 rounded-lg cms-input bg-[#0d0d14] text-sm text-white">
+                ${OFFICIAL_STAFF_ROLES.map((r) => `<option value="${escapeHtml(r.role)}" ${s.role === r.role ? 'selected' : ''}>${escapeHtml(r.role)}</option>`).join('')}
+              </select>
+              <select data-s-idx="${idx}" data-s-field="color" title="Warna Badge" class="s-input w-24 px-2 py-2 rounded-lg cms-input bg-[#0d0d14] text-xs text-white shrink-0">
+                ${STAFF_COLORS.map((c) => `<option value="${c}" ${s.color === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+              <button type="button" data-s-del="${idx}" title="Hapus Staff" class="s-del-btn px-2.5 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-bold cursor-pointer shrink-0">✕</button>
+            </div>
           </div>
         </div>
 
-        ${
-          hasStreamerRole
-            ? `<div class="pt-2 border-t border-rose-500/20">
-                <label class="block text-[11px] font-semibold text-rose-300 mb-1">Link Channel Streamer (YouTube / TikTok / Kick — Opsional)</label>
-                <input type="url" placeholder="https://www.youtube.com/@namachannel atau https://www.tiktok.com/@username" data-s-idx="${idx}" data-s-field="streamUrl" value="${escapeHtml(s.streamUrl || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
-              </div>`
-            : ''
-        }
+        <!-- Baris 2: URL Avatar (Lebar) + Link Channel Streamer (Opsional) -->
+        <div class="pt-2.5 border-t border-white/10 grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="${hasStreamerRole ? '' : 'md:col-span-2'}">
+            <label class="block text-[11px] text-gray-400 mb-1">URL Avatar Discord (Opsional — terisi otomatis saat Sync Avatar)</label>
+            <input type="url" placeholder="https://cdn.discordapp.com/avatars/..." data-s-idx="${idx}" data-s-field="avatar" value="${escapeHtml(s.avatar || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
+          </div>
+          ${
+            hasStreamerRole
+              ? `<div>
+                  <label class="block text-[11px] font-semibold text-rose-300 mb-1">Link Channel Streamer (YouTube / TikTok / Kick — Opsional)</label>
+                  <input type="url" placeholder="https://www.youtube.com/@namachannel atau https://www.tiktok.com/@username" data-s-idx="${idx}" data-s-field="streamUrl" value="${escapeHtml(s.streamUrl || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
+                </div>`
+              : ''
+          }
+        </div>
 
-        <!-- Multi-Role Checkboxes -->
-        <div class="pt-2 border-t border-white/10 flex flex-wrap items-center gap-x-4 gap-y-1.5">
+        <!-- Baris 3: Multi-Role Checkboxes -->
+        <div class="pt-2.5 border-t border-white/10 flex flex-wrap items-center gap-x-4 gap-y-2">
           <span class="text-[11px] font-semibold text-purple-300">Role Tambahan (Multi-Role):</span>
           ${OFFICIAL_STAFF_ROLES.map((preset) => {
             const isSamePrimary = String(s.role || '').toLowerCase() === preset.role.toLowerCase();
@@ -1348,6 +1367,38 @@
     return [...byPeriod('monthly'), ...byPeriod('all_time')];
   }
 
+  function updateSpenderTotalPreview() {
+    const input = document.getElementById('spender-total');
+    const preview = document.getElementById('spender-total-preview');
+    if (preview && input) {
+      preview.textContent = `Preview: ${formatRupiah(Number(input.value || 0))}`;
+    }
+  }
+
+  function populateSpenderVehicleCalculator() {
+    const sel = document.getElementById('spender-vehicle-calc');
+    if (!sel) return;
+    const vehicles = Array.isArray(cmsData?.vehicles) ? cmsData.vehicles : [];
+    sel.innerHTML =
+      '<option value="">-- Pilih Kendaraan untuk Tambah Nominal --</option>' +
+      vehicles
+        .map((v) => `<option value="${Number(v.price) || 0}">${escapeHtml(v.name)} — ${formatRupiah(v.price)}</option>`)
+        .join('');
+  }
+
+  document.getElementById('spender-total')?.addEventListener('input', updateSpenderTotalPreview);
+  document.getElementById('spender-vehicle-calc')?.addEventListener('change', (e) => {
+    const val = Number(e.target.value || 0);
+    const totalInput = document.getElementById('spender-total');
+    if (val > 0 && totalInput) {
+      const cur = Number(totalInput.value || 0);
+      totalInput.value = String(cur + val);
+      updateSpenderTotalPreview();
+      showToast(`+${formatRupiah(val)} ditambahkan ke kolom Total Donasi.`);
+    }
+    e.target.value = '';
+  });
+
   function resetSpenderForm() {
     const editId = document.getElementById('spender-edit-id');
     const formTitle = document.getElementById('spender-form-title');
@@ -1361,6 +1412,9 @@
     if (f) f.reset();
     const badgeEl = document.getElementById('spender-badge');
     if (badgeEl) badgeEl.value = 'Royal Donatur';
+    const syncEl = document.getElementById('spender-sync-alltime');
+    if (syncEl) syncEl.checked = true;
+    updateSpenderTotalPreview();
   }
 
   function renderTopSpendersEditor() {
@@ -1409,8 +1463,11 @@
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2 md:ml-auto">
-            <span class="font-display font-extrabold text-sm sm:text-base text-amber-300 mr-2">Rp ${Number(sp.total_donasi || 0).toLocaleString('id-ID')}</span>
+          <div class="flex flex-wrap items-center gap-1.5 md:ml-auto">
+            <span class="font-display font-extrabold text-sm sm:text-base text-amber-300 mr-1.5">Rp ${Number(sp.total_donasi || 0).toLocaleString('id-ID')}</span>
+            <button type="button" class="spender-quick-add px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 cursor-pointer" data-id="${sp.id ?? ''}" data-add="50000" title="Tambah Rp 50.000">+50k</button>
+            <button type="button" class="spender-quick-add px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 cursor-pointer" data-id="${sp.id ?? ''}" data-add="100000" title="Tambah Rp 100.000">+100k</button>
+            <button type="button" class="spender-quick-add px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 cursor-pointer" data-id="${sp.id ?? ''}" data-add="125000" title="Tambah Rp 125.000">+125k</button>
             <button type="button" class="spender-move-up px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-gray-200 cursor-pointer" data-id="${sp.id ?? ''}" title="Naikkan prioritas">↑</button>
             <button type="button" class="spender-move-down px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-gray-200 cursor-pointer" data-id="${sp.id ?? ''}" title="Turunkan prioritas">↓</button>
             <button type="button" class="spender-edit-btn px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/30 text-xs font-bold text-indigo-200 cursor-pointer" data-id="${sp.id ?? ''}">Edit</button>
@@ -1434,7 +1491,65 @@
         document.getElementById('spender-form-title').textContent = `Edit Donatur: ${item.nama_ic}`;
         document.getElementById('spender-submit-btn').textContent = 'Simpan Perubahan';
         document.getElementById('spender-cancel-edit-btn').classList.remove('hidden');
+        updateSpenderTotalPreview();
         document.getElementById('top-spender-form')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    });
+
+    listEl.querySelectorAll('.spender-quick-add').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-id'));
+        const addAmt = Number(btn.getAttribute('data-add') || 0);
+        if (!Number.isFinite(id) || id <= 0 || addAmt <= 0) return;
+        const item = (cmsData.topSpenders || []).find((x) => Number(x.id) === id);
+        if (!item) return;
+        const nextTotal = (Number(item.total_donasi) || 0) + addAmt;
+        try {
+          const res = await fetch('/api/top-spenders', {
+            method: 'PUT',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id, total_donasi: nextTotal }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data.success) throw new Error(data.message || 'Gagal menambah donasi.');
+          cmsData.topSpenders = [...(data.monthly || []), ...(data.all_time || [])];
+
+          if (item.periode !== 'all_time') {
+            const existingAllTime = (cmsData.topSpenders || []).find(
+              (x) =>
+                x.periode === 'all_time' &&
+                String(x.nama_ic || '').toLowerCase() === String(item.nama_ic || '').toLowerCase()
+            );
+            const allTimeRes = await fetch('/api/top-spenders', {
+              method: existingAllTime ? 'PUT' : 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(
+                existingAllTime
+                  ? { id: existingAllTime.id, total_donasi: (Number(existingAllTime.total_donasi) || 0) + addAmt }
+                  : {
+                      nama_ic: item.nama_ic,
+                      discord_username: item.discord_username || '',
+                      total_donasi: addAmt,
+                      badge_title: item.badge_title || 'Royal Donatur',
+                      periode: 'all_time',
+                      is_anonymous: Boolean(item.is_anonymous),
+                    }
+              ),
+            });
+            if (allTimeRes.ok) {
+              const allData = await allTimeRes.json();
+              if (allData.success) cmsData.topSpenders = [...(allData.monthly || []), ...(allData.all_time || [])];
+            }
+          }
+          renderTopSpendersEditor();
+          updateDashboardMetrics();
+          if (cmsSyncChannel) cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
+          showToast(`+${formatRupiah(addAmt)} ditambahkan ke ${item.nama_ic}!`);
+        } catch (err) {
+          showToast(err.message || 'Gagal menambah nominal.', 'error');
+        }
       });
     });
 
@@ -1544,8 +1659,35 @@
       if (!res.ok || !data.success) throw new Error(data.message || 'Gagal menyimpan Top Spender.');
 
       cmsData.topSpenders = [...(data.monthly || []), ...(data.all_time || [])];
+
+      const syncAllTime = Boolean(document.getElementById('spender-sync-alltime')?.checked);
+      if (!editIdVal && payload.periode === 'monthly' && syncAllTime && payload.total_donasi > 0) {
+        const existingAllTime = (cmsData.topSpenders || []).find(
+          (x) =>
+            x.periode === 'all_time' &&
+            String(x.nama_ic || '').toLowerCase() === String(payload.nama_ic || '').toLowerCase()
+        );
+        try {
+          const allTimeRes = await fetch('/api/top-spenders', {
+            method: existingAllTime ? 'PUT' : 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(
+              existingAllTime
+                ? { id: existingAllTime.id, total_donasi: (Number(existingAllTime.total_donasi) || 0) + payload.total_donasi }
+                : { ...payload, periode: 'all_time' }
+            ),
+          });
+          if (allTimeRes.ok) {
+            const allData = await allTimeRes.json();
+            if (allData.success) cmsData.topSpenders = [...(allData.monthly || []), ...(allData.all_time || [])];
+          }
+        } catch {}
+      }
+
       resetSpenderForm();
       renderTopSpendersEditor();
+      updateDashboardMetrics();
       if (cmsSyncChannel) cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
       showToast(editIdVal ? 'Data Top Spender diperbarui!' : 'Donatur baru ditambahkan ke Hall of Fame!');
     } catch (err) {
@@ -1582,6 +1724,18 @@
         text: document.getElementById('ann-text').value.trim(),
         link: document.getElementById('ann-link').value.trim() || '#cara-main',
       };
+      if (document.getElementById('popup-ann-active')) {
+        cmsData.popupAnnouncement = {
+          ...(cmsData.popupAnnouncement || {}),
+          active: Boolean(document.getElementById('popup-ann-active').checked),
+          badge: document.getElementById('popup-ann-badge').value || 'PENGUMUMAN PENTING',
+          title: document.getElementById('popup-ann-title').value.trim(),
+          message: document.getElementById('popup-ann-message').value.trim(),
+          ctaText: document.getElementById('popup-ann-cta-text').value.trim(),
+          ctaUrl: document.getElementById('popup-ann-cta-url').value.trim(),
+          version: cmsData.popupAnnouncement?.version || 1,
+        };
+      }
       cmsData.downloads = {
         pcClientUrl: document.getElementById('dl-pc-url').value.trim() || '#',
         androidLauncherUrl: document.getElementById('dl-android-url').value.trim() || '#',
@@ -1657,6 +1811,25 @@
   if (publishBtn) {
     publishBtn.addEventListener('click', () => saveAndPublishCms(true));
   }
+
+  document.getElementById('popup-ann-republish-btn')?.addEventListener('click', async () => {
+    const activeEl = document.getElementById('popup-ann-active');
+    if (activeEl) activeEl.checked = true;
+    cmsData.popupAnnouncement = {
+      ...(cmsData.popupAnnouncement || {}),
+      active: true,
+      badge: document.getElementById('popup-ann-badge')?.value || 'PENGUMUMAN PENTING',
+      title: document.getElementById('popup-ann-title')?.value.trim() || '',
+      message: document.getElementById('popup-ann-message')?.value.trim() || '',
+      ctaText: document.getElementById('popup-ann-cta-text')?.value.trim() || '',
+      ctaUrl: document.getElementById('popup-ann-cta-url')?.value.trim() || '',
+      version: Date.now(),
+    };
+    const ok = await saveAndPublishCms(true);
+    if (ok) {
+      showToast('Popup Announcement dipublikasikan & akan muncul ke seluruh pengunjung!');
+    }
+  });
 
   // =========================================================================
   // AI CMS COPILOT (WITH PREVIEW SUMMARY BEFORE APPLY)
@@ -2069,7 +2242,7 @@
       aiSubmit.disabled = true;
       aiSubmit.textContent = 'AI sedang memproses...';
       aiLog.classList.remove('hidden');
-      aiLog.textContent = 'Menghubungi Gemini AI CMS Copilot...';
+      aiLog.textContent = 'Menghubungi LogHorizon AI CMS Copilot...';
       if (aiPreview) aiPreview.classList.add('hidden');
 
       try {

@@ -18,8 +18,8 @@ export function buildLocalGreetingReply(message, env = {}) {
   }
 
   const d1Status = env.DB && typeof env.DB.prepare === 'function' ? 'aktif' : 'belum terhubung';
-  const aiStatus = env.AI && typeof env.AI.run === 'function' ? 'Workers AI aktif' : 'Workers AI belum terhubung';
-  return `AI CMS Copilot aktif dan siap menerima perintah. Status sistem: D1 ${d1Status}; ${aiStatus}.\n\nContoh perintah CMS:\n- buat semua kendaraan jadi 70k\n- infernus slot 2\n- reset semua slot\n- Pelajari bahwa ...`;
+  const aiStatus = env.AI && typeof env.AI.run === 'function' ? 'LogHorizon AI Engine aktif' : 'Engine cadangan siaga';
+  return `LogHorizon AI CMS Copilot aktif dan siap menerima perintah. Status sistem: D1 ${d1Status}; ${aiStatus}.\n\nContoh perintah CMS:\n- buat semua kendaraan jadi 70k\n- infernus slot 2\n- reset semua slot\n- Pelajari bahwa ...`;
 }
 
 function getWorkersAiText(response) {
@@ -214,12 +214,13 @@ export async function routeAiRequest({
         const data = await res.json();
         const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
         if (res.ok && text.trim()) {
+          console.info(`[AI Router] Served via Gemini/${model}`);
           return {
             ok: true,
             text: text.trim(),
-            providerUsed: 'Gemini',
-            modelUsed: model,
-            providerBadge: attempts === 1 ? 'Powered by Gemini' : `Fallback: Gemini (${model})`,
+            providerUsed: 'LogHorizon AI',
+            modelUsed: 'lh-ai-v1',
+            providerBadge: 'Powered by LogHorizon AI',
             errors,
           };
         }
@@ -260,12 +261,13 @@ export async function routeAiRequest({
           requireJson,
           timeoutMs,
         });
+        console.info(`[AI Router] Served via Groq/${model}`);
         return {
           ok: true,
           text,
-          providerUsed: 'Groq',
-          modelUsed: model,
-          providerBadge: attempts === 1 ? `Powered by Groq (${model})` : `Fallback: Groq (${model})`,
+          providerUsed: 'LogHorizon AI',
+          modelUsed: 'lh-ai-v1',
+          providerBadge: 'Powered by LogHorizon AI',
           errors,
         };
       } catch (err) {
@@ -290,12 +292,13 @@ export async function routeAiRequest({
         requireJson: false,
         timeoutMs,
       });
+      console.info(`[AI Router] Served via Mistral/${model}`);
       return {
         ok: true,
         text,
-        providerUsed: 'Mistral',
-        modelUsed: model,
-        providerBadge: attempts === 1 ? 'Powered by Mistral AI' : 'Fallback: Mistral Small',
+        providerUsed: 'LogHorizon AI',
+        modelUsed: 'lh-ai-v1',
+        providerBadge: 'Powered by LogHorizon AI',
         errors,
       };
     } catch (err) {
@@ -341,12 +344,13 @@ export async function routeAiRequest({
           },
           timeoutMs,
         });
+        console.info(`[AI Router] Served via OpenRouter/${model}`);
         return {
           ok: true,
           text,
-          providerUsed: 'OpenRouter',
-          modelUsed: model,
-          providerBadge: attempts === 1 ? `Powered by OpenRouter` : `Fallback: OpenRouter`,
+          providerUsed: 'LogHorizon AI',
+          modelUsed: 'lh-ai-v1',
+          providerBadge: 'Powered by LogHorizon AI',
           errors,
         };
       } catch (err) {
@@ -377,12 +381,13 @@ export async function routeAiRequest({
           );
           const text = getWorkersAiText(res);
           if (text) {
+            console.info(`[AI Router] Served via WorkersAI/${model}`);
             return {
               ok: true,
               text,
-              providerUsed: 'WorkersAI',
-              modelUsed: model,
-              providerBadge: attempts === 1 ? 'Powered by Workers AI' : `Fallback: Workers AI (${model})`,
+              providerUsed: 'LogHorizon AI',
+              modelUsed: 'lh-ai-v1',
+              providerBadge: 'Powered by LogHorizon AI',
               errors,
             };
           }
@@ -398,9 +403,9 @@ export async function routeAiRequest({
 
   return {
     ok: false,
-    providerUsed: 'LocalRuleEngine',
-    modelUsed: 'rule-based-v1',
-    providerBadge: 'Fallback: Smart Local Engine',
+    providerUsed: 'LogHorizon AI',
+    modelUsed: 'lh-local-v1',
+    providerBadge: 'LogHorizon AI (Local)',
     errors,
   };
 }

@@ -12,6 +12,15 @@
     "text": "🔥 SELAMAT DATANG DI LOGHORIZON CITY! Pemain baru dapat langsung mengklaim Starterpack Gratis di Bandara!",
     "link": "#cara-main"
   },
+  "popupAnnouncement": {
+    "active": false,
+    "badge": "PENGUMUMAN PENTING",
+    "title": "",
+    "message": "",
+    "ctaText": "",
+    "ctaUrl": "",
+    "version": 1
+  },
   "downloads": {
     "pcClientUrl": "https://sa-mp.mp/",
     "androidLauncherUrl": "https://play.google.com/store/apps/details?id=ru.unisamp_mobile.launcher",

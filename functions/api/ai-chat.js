@@ -1136,7 +1136,7 @@ export async function onRequestPost({ request, env }) {
         logId,
         providerUsed: 'D1MemoryEngine',
         modelUsed: 'teach-ai-v1',
-        providerBadge: 'Tersimpan ke Memori AI (D1)',
+        providerBadge: 'LogHorizon AI (Memori D1)',
       });
     }
 
@@ -1221,7 +1221,7 @@ Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSu
           logId,
           providerUsed: 'LocalRuleEngine',
           modelUsed: 'local-greeting-v1',
-          providerBadge: 'Status Sistem',
+          providerBadge: 'LogHorizon AI (Status)',
         });
       }
 
@@ -1252,7 +1252,7 @@ Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSu
         logId,
         providerUsed: 'LocalRuleEngine',
         modelUsed: 'deterministic-parser-v1',
-        providerBadge: 'Instant Local Engine',
+        providerBadge: 'LogHorizon AI (Instant)',
       });
     }
 
@@ -1369,7 +1369,7 @@ Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSu
         logId,
         providerUsed: 'LocalRuleEngine',
         modelUsed: 'provider-error-fallback-v1',
-        providerBadge: 'Fallback: Provider Diagnostics',
+        providerBadge: 'LogHorizon AI (Diagnostics)',
         providerErrors,
       });
     }
@@ -1478,6 +1478,6 @@ Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSu
     logId,
     providerUsed: 'LocalRuleEngine',
     modelUsed: 'rule-based-v1',
-    providerBadge: 'Fallback: Smart Local Engine',
+    providerBadge: 'LogHorizon AI (Local)',
   });
 }

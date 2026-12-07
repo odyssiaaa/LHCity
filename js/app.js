@@ -69,6 +69,7 @@
   const EMBEDDED_DATA = {
     server: { name: 'LogHorizon City', ip: '95.135.92.147', port: 5032, discordUrl: 'https://discord.gg/GHypKuzwf', heroVideoActive: true, heroVideoUrl: './assets/bg-hero.mp4' },
     announcement: { active: true, text: '🔥 SELAMAT DATANG DI LOGHORIZON CITY! Pemain baru dapat langsung mengklaim Starterpack Gratis di Bandara!', link: '#cara-main' },
+    popupAnnouncement: { active: false, badge: 'PENGUMUMAN PENTING', title: '', message: '', ctaText: '', ctaUrl: '', version: 1 },
     downloads: { pcClientUrl: 'https://sa-mp.mp/', androidLauncherUrl: 'https://play.google.com/store/apps/details?id=ru.unisamp_mobile.launcher', voicePluginUrl: 'https://github.com/CyberMor/sampvoice/releases' },
     joinSteps: [
       { step: '01', title: 'Wajib Gabung Discord Resmi', description: 'Bergabung ke server Discord resmi LogHorizon City.', ctaLabel: 'Gabung Discord', ctaUrl: 'https://discord.gg/GHypKuzwf' },
@@ -1132,6 +1133,7 @@
       ...src,
       server: { ...EMBEDDED_DATA.server, ...(src.server || {}) },
       announcement: { ...EMBEDDED_DATA.announcement, ...(src.announcement || {}) },
+      popupAnnouncement: { ...EMBEDDED_DATA.popupAnnouncement, ...(src.popupAnnouncement || {}) },
       downloads: { ...EMBEDDED_DATA.downloads, ...(src.downloads || {}) },
       badsideImport: {
         ...EMBEDDED_DATA.badsideImport,
@@ -1192,6 +1194,64 @@
     }
     safeRun(initHeroVideo);
     safeRun(renderAllSections);
+    safeRun(maybeShowPopupAnnouncement);
+  }
+
+  function maybeShowPopupAnnouncement() {
+    const modal = $('server-announcement-modal');
+    const popup = siteData.popupAnnouncement;
+    if (!modal || !popup || !popup.active) return;
+    if (!String(popup.title || '').trim() && !String(popup.message || '').trim()) return;
+
+    const ver = String(popup.version || '1');
+    try {
+      if (localStorage.getItem('lh_dismissed_popup_v') === ver) return;
+    } catch {}
+
+    const badgeEl = $('popup-ann-modal-badge');
+    const titleEl = $('popup-ann-modal-title');
+    const msgEl = $('popup-ann-modal-message');
+    const ctaEl = $('popup-ann-modal-cta');
+    if (badgeEl) badgeEl.textContent = popup.badge || 'PENGUMUMAN PENTING';
+    if (titleEl) titleEl.textContent = popup.title || 'Pengumuman LogHorizon City';
+    if (msgEl) msgEl.textContent = popup.message || '';
+    if (ctaEl) {
+      const ctaText = String(popup.ctaText || '').trim();
+      const ctaUrl = safeLinkUrl(popup.ctaUrl, '');
+      if (ctaText && ctaUrl && ctaUrl !== '#') {
+        ctaEl.textContent = ctaText;
+        ctaEl.href = ctaUrl;
+        if (/^https?:/i.test(ctaUrl)) {
+          ctaEl.target = '_blank';
+          ctaEl.rel = 'noopener noreferrer';
+        } else {
+          ctaEl.removeAttribute('target');
+          ctaEl.removeAttribute('rel');
+        }
+        ctaEl.classList.remove('hidden');
+      } else {
+        ctaEl.classList.add('hidden');
+      }
+    }
+
+    const closePopup = () => {
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden', 'true');
+      try { localStorage.setItem('lh_dismissed_popup_v', ver); } catch {}
+    };
+    if (!modal.dataset.bound) {
+      modal.dataset.bound = '1';
+      $('close-popup-ann-btn')?.addEventListener('click', closePopup);
+      $('dismiss-popup-ann-btn')?.addEventListener('click', closePopup);
+      modal.addEventListener('click', (e) => {
+        if (e.target === modal) closePopup();
+      });
+    }
+
+    if (!$('discord-login-prompt-modal')?.classList.contains('open')) {
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden', 'false');
+    }
   }
 
   function init() {
