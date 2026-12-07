@@ -13,7 +13,9 @@ import {
   verifyAdminRequestSession,
 } from '../_auth.js';
 import {
+  calculateSpenderTier,
   getDefaultSiteData,
+  getJakartaMonthKey,
   getOfficialVehiclePrice,
   getSiteDataFromDb,
   isUnlimitedVehicleSlot,
@@ -440,47 +442,79 @@ function applyPatchOperations(baseData, operations) {
       case 'add_top_spender_donation':
       case 'set_top_spender_rank': {
         if (!Array.isArray(next.topSpenders)) next.topSpenders = [];
-        const namaIc = String(op.nama_ic || op.name || 'Warga_Kota').trim();
+        const rawHandle = String(op.discord_username || '').trim().replace(/^@/, '');
+        const regList = Array.isArray(next.registeredUsers) ? next.registeredUsers : [];
+        const duList = Array.isArray(next.discordUsers) ? next.discordUsers : [];
+        const matchedReg =
+          (op.discord_id && regList.find((u) => String(u.discord_id) === String(op.discord_id))) ||
+          (rawHandle && regList.find((u) => String(u.username || '').toLowerCase() === rawHandle.toLowerCase() || String(u.global_name || '').toLowerCase() === rawHandle.toLowerCase()));
+        const matchedDu =
+          !matchedReg &&
+          ((op.discord_id && duList.find((u) => String(u.id) === String(op.discord_id))) ||
+            (rawHandle && duList.find((u) => String(u.username || '').toLowerCase() === rawHandle.toLowerCase())));
+
+        const resolvedDiscordId = String(op.discord_id || matchedReg?.discord_id || matchedDu?.id || '').trim();
+        const resolvedDiscordUsername = rawHandle || matchedReg?.username || matchedDu?.username || '';
+        const resolvedAvatar = String(op.avatar || matchedReg?.avatar_url || matchedDu?.avatar || '').trim();
+        const namaIc = String(op.nama_ic || op.name || matchedReg?.global_name || resolvedDiscordUsername || 'Warga_Kota').trim();
         const periode = op.periode === 'all_time' ? 'all_time' : 'monthly';
+        const currentMonth = getJakartaMonthKey();
         const amount = Number(op.amount ?? op.total_donasi ?? 0) || 0;
-        const periodItems = next.topSpenders.filter((s) => (s.periode === 'all_time' ? 'all_time' : 'monthly') === periode);
-        const topAmount = periodItems.reduce((m, s) => Math.max(m, Number(s.total_donasi) || 0), 0);
-        const existingIdx = next.topSpenders.findIndex(
-          (s) =>
-            String(s.nama_ic || '').toLowerCase() === namaIc.toLowerCase() &&
-            (s.periode === 'all_time' ? 'all_time' : 'monthly') === periode
-        );
 
-        if (existingIdx !== -1) {
-          const cur = next.topSpenders[existingIdx];
-          let nextTotal = Number(cur.total_donasi) || 0;
-          if (op.action === 'add_top_spender_donation') {
-            nextTotal += amount;
-          } else if (op.action === 'set_top_spender_rank') {
-            nextTotal = amount > 0 ? amount : Math.max(nextTotal, topAmount + 10000);
-          } else if (op.total_donasi !== undefined || op.amount !== undefined) {
-            nextTotal = Math.max(0, amount);
-          }
-
-          next.topSpenders[existingIdx] = {
-            ...cur,
-            total_donasi: nextTotal,
-            ...(op.badge_title ? { badge_title: String(op.badge_title) } : {}),
-            ...(op.discord_username !== undefined ? { discord_username: String(op.discord_username) } : {}),
-            ...(typeof op.is_anonymous === 'boolean' ? { is_anonymous: op.is_anonymous } : {}),
-          };
-        } else {
-          const initialTotal =
-            op.action === 'set_top_spender_rank' && amount <= 0 ? topAmount + 10000 : Math.max(0, amount);
-          next.topSpenders.push({
-            nama_ic: namaIc,
-            discord_username: String(op.discord_username || ''),
-            total_donasi: initialTotal,
-            badge_title: String(op.badge_title || 'Royal Donatur'),
-            periode,
-            is_anonymous: Boolean(op.is_anonymous),
-            sort_order: 0,
+        const applyForPeriod = (targetPeriod) => {
+          const monthKey = targetPeriod === 'monthly' ? currentMonth : '';
+          const periodItems = next.topSpenders.filter((s) => (s.periode === 'all_time' ? 'all_time' : 'monthly') === targetPeriod);
+          const topAmount = periodItems.reduce((m, s) => Math.max(m, Number(s.total_donasi) || 0), 0);
+          const existingIdx = next.topSpenders.findIndex((s) => {
+            if ((s.periode === 'all_time' ? 'all_time' : 'monthly') !== targetPeriod) return false;
+            if (targetPeriod === 'monthly' && s.month_key && s.month_key !== monthKey) return false;
+            if (resolvedDiscordId && String(s.discord_id || '') === resolvedDiscordId) return true;
+            if (resolvedDiscordUsername && String(s.discord_username || '').replace(/^@/, '').toLowerCase() === resolvedDiscordUsername.toLowerCase()) return true;
+            return String(s.nama_ic || '').toLowerCase() === namaIc.toLowerCase();
           });
+
+          if (existingIdx !== -1) {
+            const cur = next.topSpenders[existingIdx];
+            let nextTotal = Number(cur.total_donasi) || 0;
+            if (op.action === 'add_top_spender_donation') {
+              nextTotal += amount;
+            } else if (op.action === 'set_top_spender_rank' && targetPeriod === periode) {
+              nextTotal = amount > 0 ? amount : Math.max(nextTotal, topAmount + 10000);
+            } else if ((op.total_donasi !== undefined || op.amount !== undefined) && targetPeriod === periode) {
+              nextTotal = Math.max(0, amount);
+            }
+            const nextBadge = op.badge_title ? String(op.badge_title) : calculateSpenderTier(nextTotal);
+            next.topSpenders[existingIdx] = {
+              ...cur,
+              total_donasi: nextTotal,
+              badge_title: nextBadge,
+              month_key: monthKey,
+              ...(resolvedDiscordId ? { discord_id: resolvedDiscordId } : {}),
+              ...(resolvedDiscordUsername ? { discord_username: resolvedDiscordUsername } : {}),
+              ...(resolvedAvatar ? { avatar: resolvedAvatar } : {}),
+              ...(typeof op.is_anonymous === 'boolean' ? { is_anonymous: op.is_anonymous } : {}),
+            };
+          } else {
+            const initialTotal =
+              op.action === 'set_top_spender_rank' && amount <= 0 ? topAmount + 10000 : Math.max(0, amount);
+            next.topSpenders.push({
+              nama_ic: namaIc,
+              discord_id: resolvedDiscordId,
+              discord_username: resolvedDiscordUsername,
+              avatar: resolvedAvatar,
+              total_donasi: initialTotal,
+              badge_title: op.badge_title ? String(op.badge_title) : calculateSpenderTier(initialTotal),
+              periode: targetPeriod,
+              month_key: monthKey,
+              is_anonymous: Boolean(op.is_anonymous),
+              sort_order: 0,
+            });
+          }
+        };
+
+        applyForPeriod(periode);
+        if (op.action === 'add_top_spender_donation' && periode === 'monthly' && amount > 0) {
+          applyForPeriod('all_time');
         }
         break;
       }
@@ -590,10 +624,28 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
 
   // -1. Manajemen Top Spender / Hall of Fame Donatur
   if (/(top\s*spender|hall\s*of\s*fame|donatur|donasi)/.test(lower)) {
+    const atMatch = q.match(/@([A-Za-z0-9_.-]+)/);
+    const discordHandle = atMatch ? atMatch[1].trim() : '';
+    const regUsers = Array.isArray(siteData.registeredUsers) ? siteData.registeredUsers : [];
+    const disUsers = Array.isArray(siteData.discordUsers) ? siteData.discordUsers : [];
+    const matchedReg = discordHandle
+      ? regUsers.find((u) => String(u.username || '').toLowerCase() === discordHandle.toLowerCase() || String(u.global_name || '').toLowerCase() === discordHandle.toLowerCase())
+      : null;
+    const matchedDis = !matchedReg && discordHandle
+      ? disUsers.find((u) => String(u.username || '').toLowerCase() === discordHandle.toLowerCase())
+      : null;
+
     const icMatch =
       q.match(/(?:karakter|nama(?:\s+ic)?|untuk|set|hapus)\s+([A-Za-z0-9]+_[A-Za-z0-9_]+)/i) ||
       q.match(/\b([A-Z][A-Za-z0-9]+_[A-Z][A-Za-z0-9_]+)\b/);
-    const namaIc = icMatch ? icMatch[1].trim() : null;
+    const existingSpender = discordHandle
+      ? (siteData.topSpenders || []).find((s) => String(s.discord_username || '').replace(/^@/, '').toLowerCase() === discordHandle.toLowerCase())
+      : null;
+    const namaIc = icMatch
+      ? icMatch[1].trim()
+      : existingSpender?.nama_ic || matchedReg?.global_name || matchedReg?.username || matchedDis?.username || (discordHandle || null);
+    const discordId = matchedReg?.discord_id || matchedDis?.id || existingSpender?.discord_id || '';
+    const avatar = matchedReg?.avatar_url || matchedDis?.avatar || existingSpender?.avatar || '';
     const periode = /(all[\s_-]?time|sepanjang\s*masa|selamanya)/i.test(lower) ? 'all_time' : 'monthly';
     const badgeMatch = q.match(/(?:badge|gelar|title)(?:\s+nya)?\s+["']?([^"'\n,]+?)["']?(?:\s+(?:di|pada|untuk|periode|$)|$)/i);
     const badgeTitle = badgeMatch ? badgeMatch[1].trim() : undefined;
@@ -613,6 +665,9 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
           {
             action: 'set_top_spender_rank',
             nama_ic: namaIc,
+            ...(discordHandle ? { discord_username: discordHandle } : {}),
+            ...(discordId ? { discord_id: discordId } : {}),
+            ...(avatar ? { avatar } : {}),
             periode,
             ...(badgeTitle ? { badge_title: badgeTitle } : {}),
             ...(isAnon !== undefined ? { is_anonymous: isAnon } : {}),
@@ -627,12 +682,15 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
       const isAdd = /(tambah|tambahkan|add|\+)/i.test(lower);
       return {
         reply: isAdd
-          ? `Donasi sebesar Rp ${parsedAmount.toLocaleString('id-ID')} ditambahkan untuk ${namaIc} di Top Spender (${periode === 'all_time' ? 'All-Time' : 'Bulan Ini'}).`
+          ? `Donasi sebesar Rp ${parsedAmount.toLocaleString('id-ID')} ditambahkan & diakumulasikan untuk ${namaIc}${discordHandle ? ` (@${discordHandle})` : ''} di Top Spender (${periode === 'all_time' ? 'All-Time' : 'Bulan Ini & All-Time'}).`
           : `Total donasi ${namaIc} di Top Spender (${periode === 'all_time' ? 'All-Time' : 'Bulan Ini'}) diatur menjadi Rp ${parsedAmount.toLocaleString('id-ID')}.`,
         operations: [
           {
             action: isAdd ? 'add_top_spender_donation' : 'upsert_top_spender',
             nama_ic: namaIc,
+            ...(discordHandle ? { discord_username: discordHandle } : {}),
+            ...(discordId ? { discord_id: discordId } : {}),
+            ...(avatar ? { avatar } : {}),
             amount: parsedAmount,
             total_donasi: parsedAmount,
             periode,
@@ -1538,6 +1596,7 @@ Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSu
 
   const publicSafeSiteData = { ...removeSensitiveFields(rawSiteData), _learnedKnowledge: knowledgeRows };
   delete publicSafeSiteData.discordUsers;
+  delete publicSafeSiteData.registeredUsers;
   if (Array.isArray(publicSafeSiteData.topSpenders)) {
     publicSafeSiteData.topSpenders = publicSafeSiteData.topSpenders.map((spender) =>
       spender?.is_anonymous

@@ -8,7 +8,7 @@ import {
   isFounderDiscordId,
   signToken,
 } from '../../_auth.js';
-import { upsertDiscordUser } from '../../_db.js';
+import { upsertDiscordUser, upsertRegisteredUser } from '../../_db.js';
 
 function cookie(request, name) {
   for (const part of (request.headers.get('Cookie') || '').split(';')) {
@@ -123,6 +123,12 @@ export async function onRequestGet({ request, env }) {
           avatar,
           role: envAdmin ? 'admin' : 'member',
           forceAdmin: envAdmin,
+        });
+        await upsertRegisteredUser(env.DB, {
+          discordId: id,
+          username: user.username || displayName,
+          globalName: displayName,
+          avatarUrl: avatar,
         });
       } catch (error) {
         console.error('[Discord OAuth] D1 user upsert failed; continuing with signed session:', error?.message || error);

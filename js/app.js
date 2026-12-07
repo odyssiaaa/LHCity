@@ -161,7 +161,15 @@
   let lastUpdatedAt = null;
   let loadedFromD1 = false;
 
-  const { escapeHtml, safeMediaUrl, safeLinkUrl, resolveCanonicalStaffRole } = window.LHShared;
+  const {
+    escapeHtml,
+    safeMediaUrl,
+    safeLinkUrl,
+    getJakartaMonthKey,
+    formatMonthLabelId,
+    calculateSpenderTier,
+    resolveCanonicalStaffRole,
+  } = window.LHShared;
   const formatRp = (n) => window.LHShared.formatRupiah(n);
   const formatAiMd = (s) => escapeHtml(s).split(/\r?\n/).map((line) => {
     const b = line.replace(/\*\*([^*\n]+)\*\*/g, '<strong class="text-white font-semibold">$1</strong>');
@@ -442,6 +450,11 @@
       </div>`;
     }).join('');
     grid.querySelectorAll('.order-veh-btn').forEach((b) => b.addEventListener('click', () => {
+      if (!userSession?.discordUser?.id) {
+        showToast('Silakan Login Discord terlebih dahulu untuk membeli kendaraan donasi.');
+        setTimeout(() => { window.location.href = '/api/auth/discord'; }, 700);
+        return;
+      }
       const v = (siteData.vehicles || []).find((x) => x.id === b.getAttribute('data-vid'));
       if (!v || !$('order-modal')) return;
       selectedVehicle = v;
@@ -881,14 +894,27 @@
     const periodLabelEl = $('top-spenders-period-label');
     if (!podiumEl || !listEl) return;
 
+    const currentMonthKey = siteData._currentMonthKey || getJakartaMonthKey();
+    const monthLabel = formatMonthLabelId(currentMonthKey);
+    const monthlyBtn = document.querySelector('.spender-period-btn[data-spender-period="monthly"]');
+    if (monthlyBtn) {
+      monthlyBtn.textContent = `Bulan Ini (${monthLabel})`;
+    }
+
     const targetPeriod = activeSpenderPeriod === 'all_time' ? 'all_time' : 'monthly';
     if (periodLabelEl) {
-      periodLabelEl.textContent = targetPeriod === 'all_time' ? 'Periode: All-Time' : 'Periode: Bulan Ini';
+      periodLabelEl.textContent = targetPeriod === 'all_time' ? 'Periode: All-Time' : `Periode: Bulan Ini (${monthLabel})`;
     }
 
     const rawList = Array.isArray(siteData.topSpenders) ? siteData.topSpenders : [];
     const filtered = rawList
-      .filter((s) => s && (s.periode === 'all_time' ? 'all_time' : 'monthly') === targetPeriod)
+      .filter((s) => {
+        if (!s) return false;
+        const p = s.periode === 'all_time' ? 'all_time' : 'monthly';
+        if (p !== targetPeriod) return false;
+        if (p === 'monthly' && s.month_key && s.month_key !== currentMonthKey) return false;
+        return true;
+      })
       .sort((a, b) => {
         const diff = (Number(b.total_donasi) || 0) - (Number(a.total_donasi) || 0);
         if (diff !== 0) return diff;
@@ -955,8 +981,12 @@
       const isAnon = Boolean(sp.is_anonymous);
       const displayName = isAnon ? 'Anonymous Sultan' : (sp.nama_ic || 'Warga_Kota');
       const discordTxt = isAnon ? 'Identitas Disamarkan' : (sp.discord_username ? `@${String(sp.discord_username).replace(/^@/, '')}` : 'Donatur Resmi');
-      const badgeTitle = sp.badge_title || 'Royal Donatur';
+      const badgeTitle = sp.badge_title || calculateSpenderTier(sp.total_donasi);
       const initials = getInitials(displayName, isAnon);
+      const safeAvatar = !isAnon && sp.avatar ? safeMediaUrl(sp.avatar, '') : '';
+      const avatarHtml = safeAvatar
+        ? `<div class="${st.avatarRing} mx-auto rounded-full border-2 overflow-hidden bg-[#18181b] mb-3.5 shadow-inner flex items-center justify-center"><img src="${escapeHtml(safeAvatar)}" alt="${escapeHtml(displayName)}" onerror="this.remove();" class="w-full h-full object-cover" /></div>`
+        : `<div class="${st.avatarRing} mx-auto rounded-full border-2 flex items-center justify-center font-display font-extrabold mb-3.5 shadow-inner">${escapeHtml(initials)}</div>`;
 
       return `
         <div class="${st.orderClass} rounded-2xl border p-6 text-center flex flex-col items-center justify-between transition-transform duration-300 hover:-translate-y-1 ${st.cardClass}">
@@ -964,9 +994,7 @@
             <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[10px] font-extrabold tracking-wider border ${st.rankBadge} mb-4">
               <span>${st.crown}</span><span>${st.rankLabel}</span>
             </div>
-            <div class="${st.avatarRing} mx-auto rounded-full border-2 flex items-center justify-center font-display font-extrabold mb-3.5 shadow-inner">
-              ${escapeHtml(initials)}
-            </div>
+            ${avatarHtml}
             <h3 class="font-display font-extrabold text-lg sm:text-xl text-white truncate px-2">${escapeHtml(displayName)}</h3>
             <p class="text-xs text-zinc-400 mt-0.5 truncate">${escapeHtml(discordTxt)}</p>
             <div class="mt-3 inline-block px-3 py-1 rounded-full text-[11px] font-bold bg-purple-500/15 text-purple-200 border border-purple-400/30">
@@ -987,14 +1015,18 @@
       const isAnon = Boolean(sp.is_anonymous);
       const displayName = isAnon ? 'Anonymous Sultan' : (sp.nama_ic || 'Warga_Kota');
       const discordTxt = isAnon ? 'Identitas Disamarkan' : (sp.discord_username ? `@${String(sp.discord_username).replace(/^@/, '')}` : 'Donatur');
-      const badgeTitle = sp.badge_title || 'Royal Donatur';
+      const badgeTitle = sp.badge_title || calculateSpenderTier(sp.total_donasi);
       const initials = getInitials(displayName, isAnon);
+      const safeAvatar = !isAnon && sp.avatar ? safeMediaUrl(sp.avatar, '') : '';
+      const listAvatarHtml = safeAvatar
+        ? `<div class="w-9 h-9 rounded-full overflow-hidden border border-white/15 bg-[#18181b] shrink-0 flex items-center justify-center"><img src="${escapeHtml(safeAvatar)}" alt="${escapeHtml(displayName)}" onerror="this.remove();" class="w-full h-full object-cover" /></div>`
+        : `<div class="w-9 h-9 rounded-full bg-white/5 border border-white/15 text-zinc-200 font-bold text-xs flex items-center justify-center shrink-0">${escapeHtml(initials)}</div>`;
 
       return `
         <div class="px-5 py-3.5 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 hover:bg-white/[0.02] transition-colors">
           <div class="flex items-center gap-3.5 min-w-0">
             <span class="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-500/30 text-purple-200 font-display font-bold text-xs flex items-center justify-center shrink-0">#${rank}</span>
-            <div class="w-9 h-9 rounded-full bg-white/5 border border-white/15 text-zinc-200 font-bold text-xs flex items-center justify-center shrink-0">${escapeHtml(initials)}</div>
+            ${listAvatarHtml}
             <div class="min-w-0">
               <div class="font-bold text-sm text-white truncate">${escapeHtml(displayName)}</div>
               <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(discordTxt)}</div>

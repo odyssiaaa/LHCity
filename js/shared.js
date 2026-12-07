@@ -60,6 +60,37 @@
     return 'Rp ' + (Number(num) || 0).toLocaleString('id-ID');
   }
 
+  function getJakartaMonthKey(date = new Date()) {
+    try {
+      return new Intl.DateTimeFormat('en-CA', {
+        timeZone: 'Asia/Jakarta',
+        year: 'numeric',
+        month: '2-digit',
+      }).format(date);
+    } catch {
+      return date.toISOString().slice(0, 7);
+    }
+  }
+
+  function formatMonthLabelId(monthKey) {
+    const months = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember',
+    ];
+    const [y, m] = String(monthKey || getJakartaMonthKey()).split('-');
+    const idx = Number(m) - 1;
+    return months[idx] ? `${months[idx]} ${y}` : monthKey;
+  }
+
+  function calculateSpenderTier(totalAmount) {
+    const val = Math.max(0, Number(totalAmount) || 0);
+    if (val >= 500000) return '👑 Sultan LogHorizon';
+    if (val >= 250000) return '💎 Diamond Donatur';
+    if (val >= 125000) return '🥇 Royal Gold Donatur';
+    if (val >= 60000) return '🥈 Silver Supporter';
+    return '🥉 Bronze Citizen';
+  }
+
   function resolveCanonicalStaffRole(rawRole, rawDivision) {
     const r = String(rawRole || '').trim().toLowerCase();
     const d = String(rawDivision || '').trim().toLowerCase();
@@ -79,6 +110,9 @@
     safeMediaUrl,
     safeLinkUrl,
     formatRupiah,
+    getJakartaMonthKey,
+    formatMonthLabelId,
+    calculateSpenderTier,
     resolveCanonicalStaffRole,
   };
 })();

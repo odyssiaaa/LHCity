@@ -9,8 +9,11 @@ import {
   verifyAdminRequestSession,
 } from '../_auth.js';
 import {
+  accumulateTopSpenderDonation,
+  calculateSpenderTier,
   ensureTables,
   getDefaultSiteData,
+  getJakartaMonthKey,
   getTopSpendersFromDb,
   normalizeTopSpender,
 } from '../_db.js';
@@ -31,6 +34,7 @@ function addRanksAndMask(list, includePrivate = false, limit = 10) {
       ...item,
       rank: idx + 1,
       nama_ic: masked ? 'Anonymous Sultan' : item.nama_ic,
+      discord_id: masked ? '' : item.discord_id || '',
       discord_username: masked ? 'Disamarkan' : item.discord_username,
       avatar: masked ? '' : item.avatar || '',
     };
@@ -54,7 +58,7 @@ export async function onRequestGet({ request, env }) {
 
   if (env.DB) {
     try {
-      allItems = await getTopSpendersFromDb(env.DB);
+      allItems = await getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true });
     } catch {
       source = 'fallback';
     }
@@ -91,6 +95,7 @@ export async function onRequestGet({ request, env }) {
     success: true,
     source,
     periode: periodeParam,
+    currentMonthKey: getJakartaMonthKey(),
     items,
     monthly,
     all_time: allTime,
@@ -123,33 +128,23 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ success: false, message: 'nama_ic wajib diisi.' }, 400);
   }
 
-  await ensureTables(env.DB);
-  const nowIso = new Date().toISOString();
-  const result = await env.DB
-    .prepare(
-      `INSERT INTO top_spenders (nama_ic, discord_username, total_donasi, badge_title, periode, is_anonymous, avatar, sort_order, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-    .bind(
-      item.nama_ic,
-      item.discord_username,
-      item.total_donasi,
-      item.badge_title,
-      item.periode,
-      item.is_anonymous ? 1 : 0,
-      item.avatar,
-      item.sort_order,
-      nowIso,
-      nowIso
-    )
-    .run();
+  const saved = await accumulateTopSpenderDonation(env.DB, {
+    ...item,
+    amount: item.total_donasi,
+    badge_title: body?.badge_title || item.badge_title,
+    auto_tier: body?.auto_tier !== false,
+    sync_all_time: body?.sync_all_time !== false,
+    mode: body?.mode === 'set' ? 'set' : 'add',
+  });
 
-  const createdId = result?.meta?.last_row_id || null;
-  const allItems = await getTopSpendersFromDb(env.DB);
+  const allItems = await getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true });
   return jsonResponse({
     success: true,
-    message: 'Data Top Spender berhasil ditambahkan.',
-    id: createdId,
+    message: saved.accumulated
+      ? `Donasi berhasil diakumulasikan (Total: Rp ${Number(saved.total_donasi || 0).toLocaleString('id-ID')}, Tier: ${saved.badge_title}).`
+      : 'Data Top Spender berhasil ditambahkan.',
+    id: saved.id,
+    currentMonthKey: getJakartaMonthKey(),
     monthly: addRanksAndMask(allItems.filter((i) => i.periode !== 'all_time'), true, 50),
     all_time: addRanksAndMask(allItems.filter((i) => i.periode === 'all_time'), true, 50),
   });
@@ -213,24 +208,62 @@ export async function onRequestPut({ request, env }) {
     return jsonResponse({ success: false, message: 'Data Top Spender tidak ditemukan.' }, 404);
   }
 
+  const addAmount = Number(body?.add_amount || 0);
+  if (Number.isFinite(addAmount) && addAmount > 0) {
+    const nextTotal = (Number(existing.total_donasi) || 0) + Math.round(addAmount);
+    const nextBadge = calculateSpenderTier(nextTotal);
+    await env.DB
+      .prepare('UPDATE top_spenders SET total_donasi = ?, badge_title = ?, updated_at = ? WHERE id = ?')
+      .bind(nextTotal, nextBadge, nowIso, id)
+      .run();
+
+    if (existing.periode === 'monthly' && body?.sync_all_time !== false) {
+      await accumulateTopSpenderDonation(env.DB, {
+        nama_ic: existing.nama_ic,
+        discord_id: existing.discord_id || '',
+        discord_username: existing.discord_username || '',
+        avatar: existing.avatar || '',
+        amount: Math.round(addAmount),
+        periode: 'all_time',
+        auto_tier: true,
+        sync_all_time: false,
+        mode: 'add',
+      });
+    }
+
+    const allItems = await getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true });
+    return jsonResponse({
+      success: true,
+      message: `Donasi +Rp ${Math.round(addAmount).toLocaleString('id-ID')} diakumulasikan (Tier: ${nextBadge}).`,
+      currentMonthKey: getJakartaMonthKey(),
+      monthly: addRanksAndMask(allItems.filter((i) => i.periode !== 'all_time'), true, 50),
+      all_time: addRanksAndMask(allItems.filter((i) => i.periode === 'all_time'), true, 50),
+    });
+  }
+
   const merged = normalizeTopSpender({
     ...existing,
     ...body,
     id,
   });
+  if (body?.auto_tier === true || body?.badge_title === '__auto__') {
+    merged.badge_title = calculateSpenderTier(merged.total_donasi);
+  }
 
   await env.DB
     .prepare(
       `UPDATE top_spenders
-       SET nama_ic = ?, discord_username = ?, total_donasi = ?, badge_title = ?, periode = ?, is_anonymous = ?, avatar = ?, sort_order = ?, updated_at = ?
+       SET nama_ic = ?, discord_id = ?, discord_username = ?, total_donasi = ?, badge_title = ?, periode = ?, month_key = ?, is_anonymous = ?, avatar = ?, sort_order = ?, updated_at = ?
        WHERE id = ?`
     )
     .bind(
       merged.nama_ic,
+      merged.discord_id,
       merged.discord_username,
       merged.total_donasi,
       merged.badge_title,
       merged.periode,
+      merged.month_key,
       merged.is_anonymous ? 1 : 0,
       merged.avatar,
       merged.sort_order,
@@ -239,10 +272,11 @@ export async function onRequestPut({ request, env }) {
     )
     .run();
 
-  const allItems = await getTopSpendersFromDb(env.DB);
+  const allItems = await getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true });
   return jsonResponse({
     success: true,
     message: 'Data Top Spender berhasil diperbarui.',
+    currentMonthKey: getJakartaMonthKey(),
     monthly: addRanksAndMask(allItems.filter((i) => i.periode !== 'all_time'), true, 50),
     all_time: addRanksAndMask(allItems.filter((i) => i.periode === 'all_time'), true, 50),
   });

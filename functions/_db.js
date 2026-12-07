@@ -29,6 +29,27 @@ export function getOfficialVehiclePrice(category, maxSlot, isUnlimited = false) 
 
 const VEHICLE_CATEGORY_ORDER = ['Super Car', 'Air Vehicle', 'Boats', 'SUV & Offroad', 'Kendaraan Darat'];
 
+export function getJakartaMonthKey(date = new Date()) {
+  try {
+    return new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Jakarta',
+      year: 'numeric',
+      month: '2-digit',
+    }).format(date);
+  } catch {
+    return date.toISOString().slice(0, 7);
+  }
+}
+
+export function calculateSpenderTier(totalAmount) {
+  const val = Math.max(0, Number(totalAmount) || 0);
+  if (val >= 500000) return '👑 Sultan LogHorizon';
+  if (val >= 250000) return '💎 Diamond Donatur';
+  if (val >= 125000) return '🥇 Royal Gold Donatur';
+  if (val >= 60000) return '🥈 Silver Supporter';
+  return '🥉 Bronze Citizen';
+}
+
 export const OFFICIAL_STAFF_ROLES = [
   { role: 'Founder', division: 'Founder', color: 'amber' },
   { role: 'Lead Developer', division: 'Developer', color: 'sky' },
@@ -248,7 +269,9 @@ async function syncOfficialVehicleCatalog(db, siteData, updatedAt) {
   siteData.vehicles = vehicles;
   const configPayload = { ...siteData };
   delete configPayload.discordUsers;
+  delete configPayload.registeredUsers;
   delete configPayload.topSpenders;
+  delete configPayload._currentMonthKey;
   delete configPayload._updatedAt;
   const serialized = JSON.stringify(configPayload);
   const storedPayload = await db
@@ -305,7 +328,30 @@ export async function ensureTables(db) {
 
   await db
     .prepare(
-      "CREATE TABLE IF NOT EXISTS top_spenders (id INTEGER PRIMARY KEY AUTOINCREMENT, nama_ic TEXT NOT NULL, discord_username TEXT DEFAULT '', total_donasi INTEGER NOT NULL DEFAULT 0, badge_title TEXT DEFAULT 'Royal Donatur', periode TEXT NOT NULL DEFAULT 'monthly', is_anonymous INTEGER NOT NULL DEFAULT 0, avatar TEXT DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"
+      "CREATE TABLE IF NOT EXISTS top_spenders (id INTEGER PRIMARY KEY AUTOINCREMENT, nama_ic TEXT NOT NULL, discord_id TEXT DEFAULT '', discord_username TEXT DEFAULT '', total_donasi INTEGER NOT NULL DEFAULT 0, badge_title TEXT DEFAULT '🥉 Bronze Citizen', periode TEXT NOT NULL DEFAULT 'monthly', month_key TEXT DEFAULT '', is_anonymous INTEGER NOT NULL DEFAULT 0, avatar TEXT DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"
+    )
+    .run();
+
+  try {
+    const { results: tsCols } = await db.prepare('PRAGMA table_info(top_spenders)').all();
+    const colNames = new Set((Array.isArray(tsCols) ? tsCols : []).map((c) => c.name));
+    if (!colNames.has('discord_id')) {
+      await db.prepare("ALTER TABLE top_spenders ADD COLUMN discord_id TEXT DEFAULT ''").run();
+    }
+    if (!colNames.has('month_key')) {
+      await db.prepare("ALTER TABLE top_spenders ADD COLUMN month_key TEXT DEFAULT ''").run();
+      await db
+        .prepare("UPDATE top_spenders SET month_key = ? WHERE periode = 'monthly' AND (month_key IS NULL OR month_key = '')")
+        .bind(getJakartaMonthKey())
+        .run();
+    }
+  } catch (err) {
+    console.warn('[D1 top_spenders migration warning]:', err?.message || err);
+  }
+
+  await db
+    .prepare(
+      "CREATE TABLE IF NOT EXISTS registered_users (discord_id TEXT PRIMARY KEY, username TEXT NOT NULL, global_name TEXT DEFAULT '', avatar_url TEXT DEFAULT '', last_login_at TEXT DEFAULT (datetime('now')))"
     )
     .run();
 
@@ -325,13 +371,21 @@ export async function ensureTables(db) {
 export function normalizeTopSpender(item = {}) {
   const periode = item.periode === 'all_time' ? 'all_time' : 'monthly';
   const total = Math.max(0, Math.round(Number(item.total_donasi ?? item.totalDonasi ?? 0) || 0));
+  const rawBadge = String(item.badge_title ?? item.badgeTitle ?? '').trim();
+  const badge_title = !rawBadge || rawBadge === '__auto__' ? calculateSpenderTier(total) : rawBadge;
+  const month_key =
+    periode === 'monthly'
+      ? String(item.month_key ?? item.monthKey ?? '').trim() || getJakartaMonthKey()
+      : '';
   return {
     ...(item.id !== undefined && item.id !== null && Number.isFinite(Number(item.id)) ? { id: Number(item.id) } : {}),
     nama_ic: String(item.nama_ic ?? item.namaIc ?? 'Warga_Kota').trim() || 'Warga_Kota',
+    discord_id: String(item.discord_id ?? item.discordId ?? '').trim(),
     discord_username: String(item.discord_username ?? item.discordUsername ?? '').trim(),
     total_donasi: total,
-    badge_title: String(item.badge_title ?? item.badgeTitle ?? 'Royal Donatur').trim() || 'Royal Donatur',
+    badge_title,
     periode,
+    month_key,
     is_anonymous: Boolean(item.is_anonymous ?? item.isAnonymous),
     avatar: String(item.avatar || '').trim(),
     sort_order: Number.isFinite(Number(item.sort_order ?? item.sortOrder)) ? Number(item.sort_order ?? item.sortOrder) : 0,
@@ -356,15 +410,17 @@ export async function ensureTopSpendersSeeded(db) {
       const s = normalizeTopSpender(raw);
       await db
         .prepare(
-          `INSERT INTO top_spenders (nama_ic, discord_username, total_donasi, badge_title, periode, is_anonymous, avatar, sort_order, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          `INSERT INTO top_spenders (nama_ic, discord_id, discord_username, total_donasi, badge_title, periode, month_key, is_anonymous, avatar, sort_order, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
         )
         .bind(
           s.nama_ic,
+          s.discord_id,
           s.discord_username,
           s.total_donasi,
           s.badge_title,
           s.periode,
+          s.month_key,
           s.is_anonymous ? 1 : 0,
           s.avatar,
           s.sort_order,
@@ -381,30 +437,163 @@ export async function ensureTopSpendersSeeded(db) {
     .run();
 }
 
-export async function getTopSpendersFromDb(db, periode = null) {
+export async function getTopSpendersFromDb(db, periode = null, { currentMonthOnly = false } = {}) {
   await ensureTopSpendersSeeded(db);
+  const currentMonth = getJakartaMonthKey();
   const query =
     periode === 'monthly' || periode === 'all_time'
       ? db
           .prepare(
-            `SELECT id, nama_ic, discord_username, total_donasi, badge_title, periode, is_anonymous, avatar, sort_order, created_at, updated_at
+            `SELECT id, nama_ic, discord_id, discord_username, total_donasi, badge_title, periode, month_key, is_anonymous, avatar, sort_order, created_at, updated_at
              FROM top_spenders
              WHERE periode = ?
              ORDER BY total_donasi DESC, sort_order ASC, id ASC`
           )
           .bind(periode)
       : db.prepare(
-          `SELECT id, nama_ic, discord_username, total_donasi, badge_title, periode, is_anonymous, avatar, sort_order, created_at, updated_at
+          `SELECT id, nama_ic, discord_id, discord_username, total_donasi, badge_title, periode, month_key, is_anonymous, avatar, sort_order, created_at, updated_at
            FROM top_spenders
            ORDER BY total_donasi DESC, sort_order ASC, id ASC`
         );
 
   const { results } = await query.all();
-  return (Array.isArray(results) ? results : []).map((row) => ({
-    ...normalizeTopSpender(row),
-    created_at: row.created_at || '',
-    updated_at: row.updated_at || '',
-  }));
+  return (Array.isArray(results) ? results : [])
+    .map((row) => ({
+      ...normalizeTopSpender(row),
+      created_at: row.created_at || '',
+      updated_at: row.updated_at || '',
+    }))
+    .filter((item) => {
+      if (!currentMonthOnly || item.periode !== 'monthly') return true;
+      return item.month_key === currentMonth;
+    });
+}
+
+export async function accumulateTopSpenderDonation(db, input = {}) {
+  await ensureTables(db);
+  const nowIso = new Date().toISOString();
+  const currentMonth = getJakartaMonthKey();
+  const periode = input.periode === 'all_time' ? 'all_time' : 'monthly';
+  const amount = Math.max(0, Math.round(Number(input.amount ?? input.total_donasi ?? 0) || 0));
+  const discordId = String(input.discord_id ?? input.discordId ?? '').trim();
+  const discordUsername = String(input.discord_username ?? input.discordUsername ?? '').trim().replace(/^@/, '');
+  const namaIc = String(input.nama_ic ?? input.name ?? '').trim() || discordUsername || 'Warga_Kota';
+  const avatar = String(input.avatar || '').trim();
+  const autoTier = input.auto_tier !== false;
+  const mode = input.mode === 'set' ? 'set' : 'add';
+  const syncAllTime = input.sync_all_time !== false && periode === 'monthly';
+
+  const upsertForPeriod = async (targetPeriod) => {
+    const targetMonthKey = targetPeriod === 'monthly' ? currentMonth : '';
+    const { results } = await db
+      .prepare(
+        targetPeriod === 'monthly'
+          ? 'SELECT * FROM top_spenders WHERE periode = ? AND month_key = ?'
+          : 'SELECT * FROM top_spenders WHERE periode = ?'
+      )
+      .bind(...(targetPeriod === 'monthly' ? [targetPeriod, targetMonthKey] : [targetPeriod]))
+      .all();
+
+    const rows = Array.isArray(results) ? results : [];
+    const existing = rows.find((r) => {
+      if (discordId && String(r.discord_id || '').trim() === discordId) return true;
+      if (discordUsername && String(r.discord_username || '').trim().replace(/^@/, '').toLowerCase() === discordUsername.toLowerCase()) return true;
+      return namaIc && String(r.nama_ic || '').trim().toLowerCase() === namaIc.toLowerCase();
+    });
+
+    if (existing) {
+      const nextTotal = mode === 'set' && targetPeriod === periode
+        ? amount
+        : (Number(existing.total_donasi) || 0) + amount;
+      const nextBadge =
+        autoTier || !input.badge_title || input.badge_title === '__auto__'
+          ? calculateSpenderTier(nextTotal)
+          : String(input.badge_title).trim();
+      const nextAvatar = avatar || String(existing.avatar || '').trim();
+      const nextDiscordId = discordId || String(existing.discord_id || '').trim();
+      const nextDiscordUsername = discordUsername || String(existing.discord_username || '').trim();
+      const nextNamaIc = namaIc && namaIc !== 'Warga_Kota' ? namaIc : existing.nama_ic;
+      const nextAnon = typeof input.is_anonymous === 'boolean' ? (input.is_anonymous ? 1 : 0) : Number(existing.is_anonymous || 0);
+
+      await db
+        .prepare(
+          `UPDATE top_spenders
+           SET nama_ic = ?, discord_id = ?, discord_username = ?, total_donasi = ?, badge_title = ?, is_anonymous = ?, avatar = ?, updated_at = ?
+           WHERE id = ?`
+        )
+        .bind(nextNamaIc, nextDiscordId, nextDiscordUsername, nextTotal, nextBadge, nextAnon, nextAvatar, nowIso, existing.id)
+        .run();
+      return { id: existing.id, total_donasi: nextTotal, badge_title: nextBadge, accumulated: true };
+    }
+
+    const nextBadge =
+      autoTier || !input.badge_title || input.badge_title === '__auto__'
+        ? calculateSpenderTier(amount)
+        : String(input.badge_title).trim();
+    const res = await db
+      .prepare(
+        `INSERT INTO top_spenders (nama_ic, discord_id, discord_username, total_donasi, badge_title, periode, month_key, is_anonymous, avatar, sort_order, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        namaIc,
+        discordId,
+        discordUsername,
+        amount,
+        nextBadge,
+        targetPeriod,
+        targetMonthKey,
+        input.is_anonymous ? 1 : 0,
+        avatar,
+        Number(input.sort_order || 0),
+        nowIso,
+        nowIso
+      )
+      .run();
+    return { id: res?.meta?.last_row_id || null, total_donasi: amount, badge_title: nextBadge, accumulated: false };
+  };
+
+  const primaryResult = await upsertForPeriod(periode);
+  if (syncAllTime && amount > 0) {
+    await upsertForPeriod('all_time');
+  }
+  return primaryResult;
+}
+
+export async function upsertRegisteredUser(db, { discordId, username, globalName, avatarUrl }) {
+  if (!db || !/^\d{17,20}$/.test(String(discordId || ''))) return;
+  await ensureTables(db);
+  const nowIso = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT INTO registered_users (discord_id, username, global_name, avatar_url, last_login_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(discord_id) DO UPDATE SET
+         username = excluded.username,
+         global_name = excluded.global_name,
+         avatar_url = excluded.avatar_url,
+         last_login_at = excluded.last_login_at`
+    )
+    .bind(
+      String(discordId),
+      String(username || 'User'),
+      String(globalName || username || 'User'),
+      String(avatarUrl || ''),
+      nowIso
+    )
+    .run();
+}
+
+export async function getRegisteredUsersFromDb(db) {
+  await ensureTables(db);
+  const { results } = await db
+    .prepare(
+      `SELECT discord_id, username, global_name, avatar_url, last_login_at
+       FROM registered_users
+       ORDER BY last_login_at DESC`
+    )
+    .all();
+  return Array.isArray(results) ? results : [];
 }
 
 export async function saveTopSpendersToDb(db, spenders = []) {
@@ -417,15 +606,17 @@ export async function saveTopSpendersToDb(db, spenders = []) {
     const s = normalizeTopSpender(raw);
     await db
       .prepare(
-        `INSERT INTO top_spenders (nama_ic, discord_username, total_donasi, badge_title, periode, is_anonymous, avatar, sort_order, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO top_spenders (nama_ic, discord_id, discord_username, total_donasi, badge_title, periode, month_key, is_anonymous, avatar, sort_order, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         s.nama_ic,
+        s.discord_id,
         s.discord_username,
         s.total_donasi,
         s.badge_title,
         s.periode,
+        s.month_key,
         s.is_anonymous ? 1 : 0,
         s.avatar,
         s.sort_order,
@@ -531,7 +722,9 @@ export async function getSiteDataFromDb(db) {
       .all();
 
     parsed.discordUsers = Array.isArray(results) ? results : [];
-    parsed.topSpenders = await getTopSpendersFromDb(db);
+    parsed.registeredUsers = await getRegisteredUsersFromDb(db);
+    parsed.topSpenders = await getTopSpendersFromDb(db, null, { currentMonthOnly: true });
+    parsed._currentMonthKey = getJakartaMonthKey();
     parsed._updatedAt = row.updatedAt;
     return parsed;
   } catch (err) {
@@ -552,7 +745,9 @@ export async function saveSiteDataToDb(db, siteData) {
     staff: normalizeStaffCatalog(siteData.staff),
   };
   delete configPayload.discordUsers;
+  delete configPayload.registeredUsers;
   delete configPayload.topSpenders;
+  delete configPayload._currentMonthKey;
   delete configPayload._updatedAt;
 
   await db
