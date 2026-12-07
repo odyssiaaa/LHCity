@@ -679,7 +679,28 @@
                 <button id="add-staff-btn" type="button" class="min-h-[40px] px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs font-bold text-white cursor-pointer">+ Tambah Staff</button>
               </div>
             </div>
+            <!-- Quick Add Staff dari Akun Warga Login -->
+            <div class="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25 flex flex-col sm:flex-row sm:items-center gap-2.5">
+              <select id="staff-user-select" class="cms-input flex-1 px-3 py-2 rounded-lg text-xs text-white bg-[#0d0d14]">
+                <option value="">-- Pilih Warga Discord yang Sudah Login --</option>
+              </select>
+              <button id="add-staff-from-user-btn" type="button" class="min-h-[38px] px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white cursor-pointer shrink-0">
+                + Tambah dari Akun Discord
+              </button>
+            </div>
             <div id="admin-staff-list" class="space-y-3"></div>
+          </div>
+
+          <!-- Direktori Warga Terdaftar (Admin-Only UCP Visibility) -->
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <h2 class="font-display text-xl font-bold text-white">Direktori Akun Warga Terdaftar</h2>
+                <p class="text-xs text-gray-400 mt-0.5">Daftar warga yang sudah login Discord lengkap dengan Username UCP (Admin-Only), Nama IC, Perangkat, dan Total Donasi.</p>
+              </div>
+              <span id="admin-registered-users-count" class="text-xs font-semibold text-indigo-300 shrink-0">0 Warga</span>
+            </div>
+            <div id="admin-registered-users-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
           </div>
 
           <!-- Daftar User Discord -->
@@ -854,6 +875,10 @@
                   <input id="spender-anonymous" type="checkbox" class="w-4 h-4 rounded border-white/20 bg-black/40 text-amber-500 focus:ring-amber-500" />
                   <span class="text-xs sm:text-sm font-semibold text-gray-200">Samarkan Nama (Anonymous Sultan)</span>
                 </label>
+                <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                  <input id="spender-inc-vehicle-slot" type="checkbox" class="w-4 h-4 rounded border-white/20 bg-black/40 text-indigo-500 focus:ring-indigo-500" />
+                  <span class="text-xs sm:text-sm font-semibold text-indigo-300">Tambah +1 Slot Terjual pada Kendaraan Terpilih</span>
+                </label>
               </div>
             </div>
             <div class="flex flex-wrap items-center gap-3 pt-1">
@@ -862,6 +887,18 @@
               </button>
             </div>
           </form>
+
+          <!-- Antrian Order Masuk dari Warga -->
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4 border-emerald-500/25">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <h2 class="font-display text-lg font-bold text-white">Antrian Order Kendaraan Donasi</h2>
+                <p class="text-xs text-gray-400">Klik <strong class="text-emerald-300">Konfirmasi Donasi</strong> untuk otomatis menambah akumulasi Top Spender, upgrade Tier, dan menambah +1 slot terjual.</p>
+              </div>
+              <span id="admin-orders-count" class="text-xs font-semibold text-emerald-300 shrink-0">0 Order</span>
+            </div>
+            <div id="admin-orders-list" class="space-y-2.5"></div>
+          </div>
 
           <!-- Daftar Top Spender -->
           <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">

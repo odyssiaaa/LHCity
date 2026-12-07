@@ -154,6 +154,7 @@
   let siteData = JSON.parse(JSON.stringify(EMBEDDED_DATA));
   let discordAvatars = {};
   let userSession = null;
+  let userProfile = null;
   let activeCategory = 'Semua';
   let activeSpenderPeriod = 'monthly';
   let searchQuery = '';
@@ -247,7 +248,9 @@
       if ($('mobile-drawer-name')) $('mobile-drawer-name').textContent = u.displayName || u.username || 'Warga';
       $('discord-admin-link')?.classList.toggle('hidden', !isAdmin);
       $('mobile-discord-admin')?.classList.toggle('hidden', !isAdmin);
+      loadUserProfile();
     } else {
+      userProfile = null;
       loginEls.forEach((el) => {
         el.style.removeProperty('display');
         el.classList.remove('hidden');
@@ -289,6 +292,147 @@
     };
     $('discord-logout-btn')?.addEventListener('click', doLogout);
     $('mobile-drawer-logout')?.addEventListener('click', doLogout);
+    $('discord-profile-settings-btn')?.addEventListener('click', () => openProfileModal());
+    $('mobile-profile-settings-btn')?.addEventListener('click', () => openProfileModal());
+    initProfileModal();
+  }
+
+  async function loadUserProfile() {
+    if (!userSession?.discordUser?.id) return null;
+    try {
+      const res = await fetch('/api/profile', { credentials: 'include', cache: 'no-store' });
+      if (!res.ok) return null;
+      const data = await res.json();
+      if (data?.success && data.profile) {
+        userProfile = data.profile;
+        populateProfileModal(data);
+        return data;
+      }
+    } catch {}
+    return null;
+  }
+
+  function populateProfileModal(data) {
+    const p = data?.profile || userProfile;
+    if (!p) return;
+    const summary = data?.summary || {};
+    const orders = Array.isArray(data?.orders) ? data.orders : [];
+
+    if ($('prof-modal-avatar')) $('prof-modal-avatar').src = safeMediaUrl(p.avatar_url, './assets/logo-fallback.svg');
+    if ($('prof-modal-display-name')) $('prof-modal-display-name').textContent = p.global_name || p.username || 'Warga LogHorizon';
+    if ($('prof-modal-discord-meta')) $('prof-modal-discord-meta').textContent = `@${p.username || '-'} • ID: ${p.discord_id || '-'}`;
+
+    if ($('prof-ucp-name')) $('prof-ucp-name').value = p.ucp_name || '';
+    if ($('prof-ic-name')) $('prof-ic-name').value = p.ic_name || '';
+    if ($('prof-platform')) $('prof-platform').value = p.platform === 'Android' ? 'Android' : 'PC';
+    if ($('prof-bio')) $('prof-bio').value = p.bio || '';
+    if ($('prof-anonymous')) $('prof-anonymous').checked = Boolean(p.is_anonymous_spender);
+    if ($('prof-notify-popup')) $('prof-notify-popup').checked = p.notify_popup !== false;
+    if ($('prof-notify-sound')) $('prof-notify-sound').checked = p.notify_sound !== false;
+
+    if ($('prof-summary-tier')) $('prof-summary-tier').textContent = summary.currentTier || 'Warga Reguler';
+    if ($('prof-summary-monthly')) $('prof-summary-monthly').textContent = formatRp(summary.monthlyTotal || 0);
+    if ($('prof-summary-alltime')) $('prof-summary-alltime').textContent = formatRp(summary.allTimeTotal || 0);
+
+    const ordersEl = $('prof-orders-list');
+    if (ordersEl) {
+      if (orders.length === 0) {
+        ordersEl.innerHTML = '<div class="p-4 rounded-xl bg-black/30 border border-white/10 text-xs text-zinc-400 text-center">Belum ada riwayat pesanan kendaraan donasi.</div>';
+      } else {
+        ordersEl.innerHTML = orders
+          .map((o) => {
+            const stBadge =
+              o.status === 'approved'
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Approved</span>'
+                : o.status === 'rejected'
+                  ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">Ditolak</span>'
+                  : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">Pending</span>';
+            return `
+              <div class="p-3 rounded-xl bg-black/35 border border-white/10 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                  <div class="text-xs font-bold text-white truncate">${escapeHtml(o.vehicle_name)}</div>
+                  <div class="text-[10px] text-zinc-400 truncate">IC: ${escapeHtml(o.ic_name)} • ${o.created_at ? new Date(o.created_at).toLocaleDateString('id-ID') : '-'}</div>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                  <span class="text-xs font-bold text-indigo-300">${formatRp(o.price)}</span>
+                  ${stBadge}
+                </div>
+              </div>`;
+          })
+          .join('');
+      }
+    }
+  }
+
+  async function openProfileModal() {
+    const modal = $('user-profile-modal');
+    if (!modal || !userSession?.discordUser?.id) return;
+    $('discord-nav-dropdown')?.classList.add('hidden');
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+    await loadUserProfile();
+  }
+
+  function initProfileModal() {
+    const modal = $('user-profile-modal');
+    if (!modal) return;
+    const closeProf = () => { modal.classList.remove('open'); modal.setAttribute('aria-hidden', 'true'); };
+    $('close-profile-modal-btn')?.addEventListener('click', closeProf);
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeProf(); });
+
+    modal.querySelectorAll('.prof-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const target = btn.getAttribute('data-prof-tab');
+        modal.querySelectorAll('.prof-tab-btn').forEach((b) => {
+          const active = b === btn;
+          b.classList.toggle('bg-indigo-600/25', active);
+          b.classList.toggle('text-indigo-200', active);
+          b.classList.toggle('border-indigo-500/40', active);
+          b.classList.toggle('font-bold', active);
+          b.classList.toggle('bg-white/5', !active);
+          b.classList.toggle('text-zinc-300', !active);
+          b.classList.toggle('border-white/10', !active);
+          b.classList.toggle('font-semibold', !active);
+        });
+        modal.querySelectorAll('.prof-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `prof-panel-${target}`));
+        $('prof-save-bar')?.classList.toggle('hidden', target === 'history');
+      });
+    });
+
+    $('user-profile-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = $('prof-error');
+      const saveBtn = $('prof-save-btn');
+      if (errEl) errEl.classList.add('hidden');
+      const payload = {
+        ucp_name: $('prof-ucp-name')?.value.trim() || '',
+        ic_name: $('prof-ic-name')?.value.trim() || '',
+        platform: $('prof-platform')?.value === 'Android' ? 'Android' : 'PC',
+        bio: $('prof-bio')?.value.trim() || '',
+        is_anonymous_spender: Boolean($('prof-anonymous')?.checked),
+        notify_popup: Boolean($('prof-notify-popup')?.checked),
+        notify_sound: Boolean($('prof-notify-sound')?.checked),
+      };
+      if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = 'Menyimpan...'; }
+      try {
+        const res = await fetch('/api/profile', {
+          method: 'PUT',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Gagal menyimpan profil.');
+        userProfile = data.profile;
+        showToast('Pengaturan profil berhasil disimpan!');
+        await loadAndRenderAllData(true, true);
+        closeProf();
+      } catch (err) {
+        if (errEl) { errEl.textContent = err.message; errEl.classList.remove('hidden'); }
+      } finally {
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Simpan Pengaturan Profil'; }
+      }
+    });
   }
 
   // =========================================================================
@@ -472,6 +616,8 @@
       const u = userSession?.discordUser;
       const af = $('modal-discord-autofill');
       if (af) { af.classList.toggle('hidden', !u); if (u) af.textContent = `Terhubung sebagai Discord: @${u.username}`; }
+      if ($('ucp-name') && userProfile?.ucp_name && !$('ucp-name').value) $('ucp-name').value = userProfile.ucp_name;
+      if ($('character-name') && userProfile?.ic_name && !$('character-name').value) $('character-name').value = userProfile.ic_name;
       $('order-modal').classList.add('open');
       $('order-modal').setAttribute('aria-hidden', 'false');
     }));
@@ -1090,6 +1236,19 @@
         if (err) { err.textContent = 'Isi Nama UCP (min 3 karakter) & Karakter IC (Firstname_Lastname).'; err.classList.remove('hidden'); }
         return;
       }
+      try {
+        await fetch('/api/orders', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            ucp_name: ucp,
+            ic_name: ic,
+            vehicle_id: selectedVehicle.id,
+            model_id: selectedVehicle.modelId,
+          }),
+        });
+      } catch {}
       const dUrl = siteData.server?.discordUrl || 'https://discord.gg/GHypKuzwf';
       await copyText(`=== ORDER DONASI LOGHORIZON CITY ===\nKendaraan: ${selectedVehicle.name} (${formatRp(selectedVehicle.price)})\nUCP: ${ucp} | IC: ${ic}`, 'Format order disalin! Membuka Discord...');
       window.open(dUrl, '_blank', 'noopener,noreferrer');
@@ -1310,6 +1469,7 @@
     if (!modal || !versionKey) return;
 
     if (!manual) {
+      if (userProfile && userProfile.notify_popup === false) return;
       try {
         if (localStorage.getItem('lh_dismissed_popup_v') === versionKey) return;
         if (sessionStorage.getItem('lh_session_closed_popup_v') === versionKey) return;

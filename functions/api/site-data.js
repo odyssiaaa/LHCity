@@ -77,6 +77,7 @@ export async function onRequestGet({ request, env }) {
   } else if (!isAdmin) {
     delete responsePayload.discordUsers;
     delete responsePayload.registeredUsers;
+    delete responsePayload.donationOrders;
     if (Array.isArray(responsePayload.topSpenders)) {
       responsePayload.topSpenders = responsePayload.topSpenders.map((s) =>
         s && s.is_anonymous

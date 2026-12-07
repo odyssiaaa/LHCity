@@ -1597,6 +1597,7 @@ Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSu
   const publicSafeSiteData = { ...removeSensitiveFields(rawSiteData), _learnedKnowledge: knowledgeRows };
   delete publicSafeSiteData.discordUsers;
   delete publicSafeSiteData.registeredUsers;
+  delete publicSafeSiteData.donationOrders;
   if (Array.isArray(publicSafeSiteData.topSpenders)) {
     publicSafeSiteData.topSpenders = publicSafeSiteData.topSpenders.map((spender) =>
       spender?.is_anonymous

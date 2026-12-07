@@ -15,7 +15,8 @@ const adminApi = (path, method) =>
   (path === '/api/upload-video' && method === 'POST') ||
   (path === '/api/ai-memory' && ['GET', 'DELETE'].includes(method)) ||
   (path === '/api/ai-memory' && method === 'POST') ||
-  (path === '/api/top-spenders' && ['POST', 'PUT', 'DELETE'].includes(method));
+  (path === '/api/top-spenders' && ['POST', 'PUT', 'DELETE'].includes(method)) ||
+  (path === '/api/orders' && ['GET', 'PUT', 'DELETE'].includes(method));
 function withCookieAuth(request, token) {
   const headers = new Headers(request.headers);
   headers.set('Authorization', `Bearer ${token}`);

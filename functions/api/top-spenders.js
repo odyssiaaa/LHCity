@@ -15,6 +15,7 @@ import {
   getDefaultSiteData,
   getJakartaMonthKey,
   getTopSpendersFromDb,
+  incrementVehicleSoldInDb,
   normalizeTopSpender,
 } from '../_db.js';
 
@@ -137,6 +138,15 @@ export async function onRequestPost({ request, env }) {
     mode: body?.mode === 'set' ? 'set' : 'add',
   });
 
+  if (body?.increment_vehicle_slot && (body?.vehicle_id || body?.vehicle_name)) {
+    try {
+      await incrementVehicleSoldInDb(env.DB, {
+        vehicle_id: body.vehicle_id,
+        vehicle_name: body.vehicle_name,
+      });
+    } catch {}
+  }
+
   const allItems = await getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true });
   return jsonResponse({
     success: true,
@@ -231,7 +241,16 @@ export async function onRequestPut({ request, env }) {
       });
     }
 
-    const allItems = await getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true });
+    if (body?.increment_vehicle_slot && (body?.vehicle_id || body?.vehicle_name)) {
+    try {
+      await incrementVehicleSoldInDb(env.DB, {
+        vehicle_id: body.vehicle_id,
+        vehicle_name: body.vehicle_name,
+      });
+    } catch {}
+  }
+
+  const allItems = await getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true });
     return jsonResponse({
       success: true,
       message: `Donasi +Rp ${Math.round(addAmount).toLocaleString('id-ID')} diakumulasikan (Tier: ${nextBadge}).`,
@@ -271,6 +290,15 @@ export async function onRequestPut({ request, env }) {
       id
     )
     .run();
+
+  if (body?.increment_vehicle_slot && (body?.vehicle_id || body?.vehicle_name)) {
+    try {
+      await incrementVehicleSoldInDb(env.DB, {
+        vehicle_id: body.vehicle_id,
+        vehicle_name: body.vehicle_name,
+      });
+    } catch {}
+  }
 
   const allItems = await getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true });
   return jsonResponse({

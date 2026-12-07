@@ -1,0 +1,146 @@
+/**
+ * LogHorizon City — Cloudflare Pages Function: /api/orders
+ * Pencatatan order donasi kendaraan dari warga (POST) & 1-Click Konfirmasi Admin (GET/PUT).
+ */
+
+import {
+  extractTokenFromRequest,
+  isAllowedOriginRequest,
+  jsonResponse,
+  verifyAdminRequestSession,
+  verifyTokenPayload,
+} from '../_auth.js';
+import {
+  approveDonationOrder,
+  createDonationOrder,
+  ensureTables,
+  getDefaultSiteData,
+  getDonationOrdersFromDb,
+  getJakartaMonthKey,
+  getSiteDataFromDb,
+  getTopSpendersFromDb,
+} from '../_db.js';
+
+export async function onRequestGet({ request, env }) {
+  const auth = await verifyAdminRequestSession(request, env);
+  if (!auth.ok) {
+    return jsonResponse({ success: false, message: auth.message }, auth.status);
+  }
+  if (!env.DB) {
+    return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
+  }
+  const orders = await getDonationOrdersFromDb(env.DB, { limit: 100 });
+  return jsonResponse({ success: true, orders });
+}
+
+export async function onRequestPost({ request, env }) {
+  if (!isAllowedOriginRequest(request)) {
+    return jsonResponse({ success: false, message: 'Origin request tidak diizinkan.' }, 403);
+  }
+  const token = extractTokenFromRequest(request);
+  const payload = await verifyTokenPayload(token, env);
+  if (!payload || payload.authType !== 'discord') {
+    return jsonResponse({ success: false, message: 'Silakan Login Discord terlebih dahulu untuk membuat order.' }, 401);
+  }
+  if (!env.DB) {
+    return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ success: false, message: 'Payload JSON tidak valid.' }, 400);
+  }
+
+  const ucpName = String(body?.ucp_name || '').trim();
+  const icName = String(body?.ic_name || '').trim();
+  const vehicleId = String(body?.vehicle_id || '').trim();
+  if (!/^[a-zA-Z0-9_.-]{3,32}$/.test(ucpName) || !/^[A-Za-z]+_[A-Za-z]+$/.test(icName)) {
+    return jsonResponse({ success: false, message: 'Nama UCP dan Nama Karakter (Firstname_Lastname) wajib valid.' }, 400);
+  }
+
+  const siteData = (await getSiteDataFromDb(env.DB)) || getDefaultSiteData();
+  const vehicles = Array.isArray(siteData?.vehicles) ? siteData.vehicles : [];
+  const vehicle =
+    vehicles.find((v) => String(v.id || '') === vehicleId) ||
+    vehicles.find((v) => Number(v.modelId) === Number(body?.model_id));
+
+  if (!vehicle) {
+    return jsonResponse({ success: false, message: 'Kendaraan tidak ditemukan di katalog.' }, 404);
+  }
+
+  const orderId = await createDonationOrder(env.DB, {
+    discord_id: payload.discordId,
+    discord_username: payload.username,
+    ucp_name: ucpName,
+    ic_name: icName,
+    vehicle_id: vehicle.id,
+    vehicle_name: vehicle.name,
+    model_id: vehicle.modelId,
+    price: Number(vehicle.price) || 0,
+  });
+
+  return jsonResponse({
+    success: true,
+    message: 'Order dicatat ke antrian konfirmasi admin.',
+    orderId,
+  });
+}
+
+export async function onRequestPut({ request, env }) {
+  if (!isAllowedOriginRequest(request)) {
+    return jsonResponse({ success: false, message: 'Origin request tidak diizinkan.' }, 403);
+  }
+
+  let body;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ success: false, message: 'Payload JSON tidak valid.' }, 400);
+  }
+
+  const auth = await verifyAdminRequestSession(request, env, { body });
+  if (!auth.ok) {
+    return jsonResponse({ success: false, message: auth.message }, auth.status);
+  }
+  if (!env.DB) {
+    return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
+  }
+
+  const id = Number(body?.id);
+  const action = body?.action === 'reject' ? 'reject' : 'approve';
+  if (!Number.isFinite(id) || id <= 0) {
+    return jsonResponse({ success: false, message: 'ID Order tidak valid.' }, 400);
+  }
+
+  try {
+    await ensureTables(env.DB);
+    if (action === 'reject') {
+      await env.DB
+        .prepare("UPDATE donation_orders SET status = 'rejected', updated_at = ? WHERE id = ?")
+        .bind(new Date().toISOString(), id)
+        .run();
+    } else {
+      await approveDonationOrder(env.DB, id);
+    }
+
+    const [orders, allSpenders, siteData] = await Promise.all([
+      getDonationOrdersFromDb(env.DB, { limit: 100 }),
+      getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true }),
+      getSiteDataFromDb(env.DB),
+    ]);
+
+    return jsonResponse({
+      success: true,
+      message: action === 'reject' ? 'Order ditolak.' : 'Donasi dikonfirmasi! Top Spender, Tier, dan Slot Kendaraan otomatis diperbarui.',
+      orders,
+      currentMonthKey: getJakartaMonthKey(),
+      monthly: allSpenders.filter((i) => i.periode !== 'all_time'),
+      all_time: allSpenders.filter((i) => i.periode === 'all_time'),
+      vehicles: siteData?.vehicles || [],
+    });
+  } catch (err) {
+    return jsonResponse({ success: false, message: err?.message || 'Gagal memproses order.' }, 400);
+  }
+}

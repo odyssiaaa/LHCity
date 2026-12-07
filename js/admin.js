@@ -375,7 +375,9 @@
     renderGalleryEditor();
     renderFactionsEditor();
     renderDiscordUsersEditor();
+    renderRegisteredUsersDirectory();
     renderTopSpendersEditor();
+    renderDonationOrders();
     populateSpenderVehicleCalculator();
     updateDashboardMetrics();
   }
@@ -1174,6 +1176,84 @@
     renderStaffEditor();
   });
 
+  document.getElementById('add-staff-from-user-btn')?.addEventListener('click', () => {
+    const sel = document.getElementById('staff-user-select');
+    const did = String(sel?.value || '').trim();
+    const user = did ? getRegisteredWargaList().find((u) => u.discord_id === did) : null;
+    if (!user) {
+      showToast('Pilih akun warga Discord terlebih dahulu.', 'error');
+      return;
+    }
+    const displayName = user.ic_name || user.global_name || user.username || 'Staff_Baru';
+    cmsData.staff.push({
+      initials: displayName.replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || 'ST',
+      division: 'Staff & Helper',
+      role: 'Staff & Helper',
+      name: displayName,
+      discordId: user.discord_id,
+      avatar: user.avatar_url || '',
+      color: 'emerald',
+    });
+    if (sel) sel.value = '';
+    setDirty(true);
+    renderStaffEditor();
+    showToast(`${displayName} ditambahkan ke daftar Staff (klik Simpan & Publish untuk menyimpan).`);
+  });
+
+  function renderRegisteredUsersDirectory() {
+    const staffSel = document.getElementById('staff-user-select');
+    const list = getRegisteredWargaList();
+    if (staffSel) {
+      const cur = staffSel.value;
+      staffSel.innerHTML =
+        '<option value="">-- Pilih Warga Discord yang Sudah Login --</option>' +
+        list
+          .map(
+            (u) =>
+              `<option value="${escapeHtml(u.discord_id)}">${escapeHtml(u.global_name || u.username)} (@${escapeHtml(u.username)})${u.ic_name ? ` • IC: ${escapeHtml(u.ic_name)}` : ''} • ${escapeHtml(u.discord_id)}</option>`
+          )
+          .join('');
+      if (cur) staffSel.value = cur;
+    }
+
+    const dirEl = document.getElementById('admin-registered-users-list');
+    const countEl = document.getElementById('admin-registered-users-count');
+    if (countEl) countEl.textContent = `${list.length} Warga`;
+    if (!dirEl) return;
+
+    if (list.length === 0) {
+      dirEl.innerHTML =
+        '<div class="col-span-full p-5 rounded-xl bg-black/35 border border-white/10 text-center text-xs text-gray-400">Belum ada warga yang login menggunakan Discord.</div>';
+      return;
+    }
+
+    dirEl.innerHTML = list
+      .map((u) => {
+        const ucpBadge = u.ucp_name
+          ? `<span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 font-mono">UCP: ${escapeHtml(u.ucp_name)}</span>`
+          : '<span class="px-2 py-0.5 rounded bg-white/5 text-gray-500 border border-white/10">UCP: -</span>';
+        const icBadge = u.ic_name
+          ? `<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">IC: ${escapeHtml(u.ic_name)}</span>`
+          : '<span class="px-2 py-0.5 rounded bg-white/5 text-gray-500 border border-white/10">IC: -</span>';
+        return `
+          <div class="p-3.5 rounded-xl bg-black/35 border border-white/10 flex items-start gap-3">
+            <img src="${escapeHtml(safeMediaUrl(u.avatar_url))}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="${escapeHtml(u.username)}" class="w-10 h-10 rounded-full object-cover border border-indigo-400/40 shrink-0" />
+            <div class="min-w-0 flex-1 space-y-1">
+              <div class="flex items-center justify-between gap-2">
+                <div class="font-bold text-xs sm:text-sm text-white truncate">${escapeHtml(u.global_name || u.username)}</div>
+                <span class="text-[11px] font-bold text-amber-300 shrink-0">${formatRupiah(u.total_donated || 0)}</span>
+              </div>
+              <div class="text-[11px] font-mono text-gray-400 truncate">@${escapeHtml(u.username)} • ID: ${escapeHtml(u.discord_id)} • ${escapeHtml(u.platform || 'PC')}</div>
+              <div class="flex flex-wrap gap-1.5 text-[10px]">
+                ${ucpBadge}
+                ${icBadge}
+              </div>
+            </div>
+          </div>`;
+      })
+      .join('');
+  }
+
   function renderDiscordUsersEditor() {
     const container = document.getElementById('admin-discord-users-list');
     const lockBanner = document.getElementById('discord-role-lock-banner');
@@ -1413,6 +1493,11 @@
         username: String(u.username || ''),
         global_name: String(u.global_name || u.username || ''),
         avatar_url: String(u.avatar_url || ''),
+        ucp_name: String(u.ucp_name || ''),
+        ic_name: String(u.ic_name || ''),
+        platform: String(u.platform || 'PC'),
+        is_anonymous_spender: Boolean(u.is_anonymous_spender),
+        total_donated: Number(u.total_donated || 0),
       });
     });
     du.forEach((u) => {
@@ -1422,6 +1507,11 @@
         username: String(u.username || ''),
         global_name: String(u.username || ''),
         avatar_url: String(u.avatar || ''),
+        ucp_name: '',
+        ic_name: '',
+        platform: 'PC',
+        is_anonymous_spender: false,
+        total_donated: 0,
       });
     });
     return Array.from(map.values());
@@ -1478,9 +1568,15 @@
     if (idInput) idInput.value = user.discord_id;
     if (avInput) avInput.value = user.avatar_url || '';
     if (discordInput) discordInput.value = user.username || user.global_name || '';
+    const icInput = document.getElementById('spender-nama-ic');
+    if (icInput && !document.getElementById('spender-edit-id')?.value) {
+      icInput.value = user.ic_name || user.global_name || user.username || '';
+    }
+    const anonEl = document.getElementById('spender-anonymous');
+    if (anonEl) anonEl.checked = Boolean(user.is_anonymous_spender);
     if (avEl) avEl.src = safeMediaUrl(user.avatar_url, './assets/logo-fallback.svg');
-    if (nameEl) nameEl.textContent = user.global_name || user.username || 'Warga';
-    if (metaEl) metaEl.textContent = `@${user.username} • ID: ${user.discord_id}`;
+    if (nameEl) nameEl.textContent = `${user.global_name || user.username || 'Warga'}${user.ic_name ? ` (${user.ic_name})` : ''}`;
+    if (metaEl) metaEl.textContent = `@${user.username} • UCP: ${user.ucp_name || '-'} • Akumulasi: ${formatRupiah(user.total_donated || 0)}`;
     if (preview) preview.classList.remove('hidden');
   });
 
@@ -1558,6 +1654,8 @@
     syncSpenderTierFromAmount(val);
   }
 
+  let selectedCalcVehicle = null;
+
   async function populateSpenderVehicleCalculator() {
     const sel = document.getElementById('spender-vehicle-calc');
     if (!sel) return;
@@ -1574,19 +1672,25 @@
     sel.innerHTML =
       '<option value="">-- Pilih Kendaraan untuk Tambah Nominal --</option>' +
       vehicles
-        .map((v) => `<option value="${Number(v.price) || 0}">${escapeHtml(v.name)} (${escapeHtml(v.category || 'Umum')}) — ${formatRupiah(v.price)}</option>`)
+        .map((v) => `<option value="${escapeHtml(v.id || v.name)}" data-price="${Number(v.price) || 0}" data-name="${escapeHtml(v.name)}">${escapeHtml(v.name)} (${escapeHtml(v.category || 'Umum')}) — ${formatRupiah(v.price)}</option>`)
         .join('');
   }
 
   document.getElementById('spender-total')?.addEventListener('input', updateSpenderTotalPreview);
   document.getElementById('spender-vehicle-calc')?.addEventListener('change', (e) => {
-    const val = Number(e.target.value || 0);
+    const opt = e.target.selectedOptions?.[0];
+    const val = Number(opt?.getAttribute('data-price') || 0);
+    const vName = opt?.getAttribute('data-name') || '';
+    const vId = String(e.target.value || '').trim();
     const totalInput = document.getElementById('spender-total');
     if (val > 0 && totalInput) {
+      selectedCalcVehicle = { id: vId, name: vName, price: val };
       const cur = Number(totalInput.value || 0);
       totalInput.value = String(cur + val);
       updateSpenderTotalPreview();
-      showToast(`+${formatRupiah(val)} ditambahkan ke kolom Total Donasi.`);
+      const incSlotCb = document.getElementById('spender-inc-vehicle-slot');
+      if (incSlotCb) incSlotCb.checked = true;
+      showToast(`+${formatRupiah(val)} (${vName}) ditambahkan ke kolom Total Donasi.`);
     }
     e.target.value = '';
   });
@@ -1604,6 +1708,7 @@
     if (totalLabel) totalLabel.textContent = 'Nominal Donasi (Rp — Otomatis Akumulasi) *';
     const f = document.getElementById('top-spender-form');
     if (f) f.reset();
+    selectedCalcVehicle = null;
     if (document.getElementById('spender-discord-id')) document.getElementById('spender-discord-id').value = '';
     if (document.getElementById('spender-avatar')) document.getElementById('spender-avatar').value = '';
     document.getElementById('spender-selected-user-preview')?.classList.add('hidden');
@@ -1838,6 +1943,13 @@
       mode: editIdVal ? 'set' : 'add',
       periode: document.getElementById('spender-periode')?.value === 'all_time' ? 'all_time' : 'monthly',
       is_anonymous: Boolean(document.getElementById('spender-anonymous')?.checked),
+      ...(selectedCalcVehicle && document.getElementById('spender-inc-vehicle-slot')?.checked
+        ? {
+            vehicle_id: selectedCalcVehicle.id,
+            vehicle_name: selectedCalcVehicle.name,
+            increment_vehicle_slot: true,
+          }
+        : {}),
     };
 
     try {
@@ -1862,6 +1974,90 @@
       showToast(err.message || 'Gagal menyimpan Top Spender.', 'error');
     }
   });
+
+  function renderDonationOrders() {
+    const listEl = document.getElementById('admin-orders-list');
+    const countEl = document.getElementById('admin-orders-count');
+    const orders = Array.isArray(cmsData?.donationOrders) ? cmsData.donationOrders : [];
+    const pendingCount = orders.filter((o) => o && o.status === 'pending').length;
+    if (countEl) countEl.textContent = `${pendingCount} Pending / ${orders.length} Total`;
+    if (!listEl) return;
+
+    if (orders.length === 0) {
+      listEl.innerHTML =
+        '<div class="p-5 rounded-xl bg-black/30 border border-white/10 text-center text-xs text-gray-400">Belum ada order kendaraan masuk dari warga.</div>';
+      return;
+    }
+
+    listEl.innerHTML = orders
+      .map((o) => {
+        const isPending = o.status === 'pending';
+        const statusBadge =
+          o.status === 'approved'
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Approved</span>'
+            : o.status === 'rejected'
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">Ditolak</span>'
+              : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">Pending</span>';
+
+        return `
+          <div class="p-3.5 rounded-xl bg-black/35 border ${isPending ? 'border-amber-500/30' : 'border-white/10'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div class="min-w-0 space-y-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="font-bold text-sm text-white">${escapeHtml(o.vehicle_name)}</span>
+                <span class="text-xs font-bold text-indigo-300">${formatRupiah(o.price)}</span>
+                ${statusBadge}
+              </div>
+              <div class="text-xs text-gray-300 flex flex-wrap gap-x-3 gap-y-0.5">
+                <span>IC: <strong class="text-white">${escapeHtml(o.ic_name)}</strong></span>
+                <span class="font-mono text-indigo-300">UCP: ${escapeHtml(o.ucp_name)}</span>
+                <span class="text-gray-400">@${escapeHtml(o.discord_username || '-')}</span>
+              </div>
+            </div>
+            ${
+              isPending
+                ? `<div class="flex items-center gap-2 shrink-0">
+                    <button type="button" class="order-approve-btn px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white cursor-pointer" data-order-id="${o.id}">✅ Konfirmasi Donasi</button>
+                    <button type="button" class="order-reject-btn px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-500/30 text-xs font-bold text-rose-200 cursor-pointer" data-order-id="${o.id}">Tolak</button>
+                  </div>`
+                : ''
+            }
+          </div>`;
+      })
+      .join('');
+
+    const handleOrderAction = async (orderId, action) => {
+      try {
+        const res = await fetch('/api/orders', {
+          method: 'PUT',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ id: orderId, action }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Gagal memproses order.');
+        cmsData.donationOrders = data.orders || [];
+        cmsData.topSpenders = [...(data.monthly || []), ...(data.all_time || [])];
+        if (Array.isArray(data.vehicles) && data.vehicles.length > 0) {
+          cmsData.vehicles = data.vehicles;
+          renderVehiclesEditor();
+        }
+        renderDonationOrders();
+        renderTopSpendersEditor();
+        updateDashboardMetrics();
+        if (cmsSyncChannel) cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
+        showToast(data.message || 'Order berhasil diproses!');
+      } catch (err) {
+        showToast(err.message || 'Gagal memproses order.', 'error');
+      }
+    };
+
+    listEl.querySelectorAll('.order-approve-btn').forEach((btn) =>
+      btn.addEventListener('click', () => handleOrderAction(Number(btn.getAttribute('data-order-id')), 'approve'))
+    );
+    listEl.querySelectorAll('.order-reject-btn').forEach((btn) =>
+      btn.addEventListener('click', () => handleOrderAction(Number(btn.getAttribute('data-order-id')), 'reject'))
+    );
+  }
 
   // =========================================================================
   // SAVE & PUBLISH TO GITHUB / CLOUDFLARE PAGES

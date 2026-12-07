@@ -270,6 +270,7 @@ async function syncOfficialVehicleCatalog(db, siteData, updatedAt) {
   const configPayload = { ...siteData };
   delete configPayload.discordUsers;
   delete configPayload.registeredUsers;
+  delete configPayload.donationOrders;
   delete configPayload.topSpenders;
   delete configPayload._currentMonthKey;
   delete configPayload._updatedAt;
@@ -351,7 +352,35 @@ export async function ensureTables(db) {
 
   await db
     .prepare(
-      "CREATE TABLE IF NOT EXISTS registered_users (discord_id TEXT PRIMARY KEY, username TEXT NOT NULL, global_name TEXT DEFAULT '', avatar_url TEXT DEFAULT '', last_login_at TEXT DEFAULT (datetime('now')))"
+      "CREATE TABLE IF NOT EXISTS registered_users (discord_id TEXT PRIMARY KEY, username TEXT NOT NULL, global_name TEXT DEFAULT '', avatar_url TEXT DEFAULT '', ucp_name TEXT DEFAULT '', ic_name TEXT DEFAULT '', platform TEXT DEFAULT 'PC', bio TEXT DEFAULT '', is_anonymous_spender INTEGER NOT NULL DEFAULT 0, notify_popup INTEGER NOT NULL DEFAULT 1, notify_sound INTEGER NOT NULL DEFAULT 1, total_donated INTEGER NOT NULL DEFAULT 0, last_login_at TEXT DEFAULT (datetime('now')))"
+    )
+    .run();
+
+  try {
+    const { results: ruCols } = await db.prepare('PRAGMA table_info(registered_users)').all();
+    const ruColNames = new Set((Array.isArray(ruCols) ? ruCols : []).map((c) => c.name));
+    const ruAdditions = [
+      ['ucp_name', "TEXT DEFAULT ''"],
+      ['ic_name', "TEXT DEFAULT ''"],
+      ['platform', "TEXT DEFAULT 'PC'"],
+      ['bio', "TEXT DEFAULT ''"],
+      ['is_anonymous_spender', 'INTEGER NOT NULL DEFAULT 0'],
+      ['notify_popup', 'INTEGER NOT NULL DEFAULT 1'],
+      ['notify_sound', 'INTEGER NOT NULL DEFAULT 1'],
+      ['total_donated', 'INTEGER NOT NULL DEFAULT 0'],
+    ];
+    for (const [col, def] of ruAdditions) {
+      if (!ruColNames.has(col)) {
+        await db.prepare(`ALTER TABLE registered_users ADD COLUMN ${col} ${def}`).run();
+      }
+    }
+  } catch (err) {
+    console.warn('[D1 registered_users migration warning]:', err?.message || err);
+  }
+
+  await db
+    .prepare(
+      "CREATE TABLE IF NOT EXISTS donation_orders (id INTEGER PRIMARY KEY AUTOINCREMENT, discord_id TEXT NOT NULL, discord_username TEXT DEFAULT '', ucp_name TEXT NOT NULL, ic_name TEXT NOT NULL, vehicle_id TEXT DEFAULT '', vehicle_name TEXT NOT NULL, model_id INTEGER DEFAULT 0, price INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"
     )
     .run();
 
@@ -557,6 +586,14 @@ export async function accumulateTopSpenderDonation(db, input = {}) {
   if (syncAllTime && amount > 0) {
     await upsertForPeriod('all_time');
   }
+  if (discordId && amount > 0) {
+    try {
+      await db
+        .prepare('UPDATE registered_users SET total_donated = COALESCE(total_donated, 0) + ? WHERE discord_id = ?')
+        .bind(amount, discordId)
+        .run();
+    } catch {}
+  }
   return primaryResult;
 }
 
@@ -588,12 +625,220 @@ export async function getRegisteredUsersFromDb(db) {
   await ensureTables(db);
   const { results } = await db
     .prepare(
-      `SELECT discord_id, username, global_name, avatar_url, last_login_at
+      `SELECT discord_id, username, global_name, avatar_url, ucp_name, ic_name, platform, bio, is_anonymous_spender, notify_popup, notify_sound, total_donated, last_login_at
        FROM registered_users
        ORDER BY last_login_at DESC`
     )
     .all();
+  return (Array.isArray(results) ? results : []).map((row) => ({
+    ...row,
+    is_anonymous_spender: Boolean(row.is_anonymous_spender),
+    notify_popup: row.notify_popup === undefined || row.notify_popup === null ? true : Boolean(row.notify_popup),
+    notify_sound: row.notify_sound === undefined || row.notify_sound === null ? true : Boolean(row.notify_sound),
+    total_donated: Number(row.total_donated || 0),
+  }));
+}
+
+export async function getRegisteredUserById(db, discordId) {
+  const uid = String(discordId || '').trim();
+  if (!/^\d{17,20}$/.test(uid)) return null;
+  await ensureTables(db);
+  const row = await db
+    .prepare(
+      `SELECT discord_id, username, global_name, avatar_url, ucp_name, ic_name, platform, bio, is_anonymous_spender, notify_popup, notify_sound, total_donated, last_login_at
+       FROM registered_users WHERE discord_id = ? LIMIT 1`
+    )
+    .bind(uid)
+    .first();
+  if (!row) return null;
+  return {
+    ...row,
+    is_anonymous_spender: Boolean(row.is_anonymous_spender),
+    notify_popup: row.notify_popup === undefined || row.notify_popup === null ? true : Boolean(row.notify_popup),
+    notify_sound: row.notify_sound === undefined || row.notify_sound === null ? true : Boolean(row.notify_sound),
+    total_donated: Number(row.total_donated || 0),
+  };
+}
+
+export async function updateRegisteredUserProfile(db, discordId, fields = {}) {
+  const uid = String(discordId || '').trim();
+  if (!/^\d{17,20}$/.test(uid)) throw new Error('Discord ID tidak valid.');
+  await ensureTables(db);
+
+  const existing = await getRegisteredUserById(db, uid);
+  if (!existing) {
+    throw new Error('Akun warga belum tercatat di database.');
+  }
+
+  const ucpName = fields.ucp_name !== undefined ? String(fields.ucp_name).trim().slice(0, 32) : existing.ucp_name || '';
+  const icName = fields.ic_name !== undefined ? String(fields.ic_name).trim().slice(0, 40) : existing.ic_name || '';
+  const platform = fields.platform === 'Android' ? 'Android' : fields.platform === 'PC' ? 'PC' : existing.platform || 'PC';
+  const bio = fields.bio !== undefined ? String(fields.bio).trim().slice(0, 120) : existing.bio || '';
+  const isAnon =
+    typeof fields.is_anonymous_spender === 'boolean'
+      ? fields.is_anonymous_spender
+      : Boolean(existing.is_anonymous_spender);
+  const notifyPopup =
+    typeof fields.notify_popup === 'boolean' ? fields.notify_popup : Boolean(existing.notify_popup);
+  const notifySound =
+    typeof fields.notify_sound === 'boolean' ? fields.notify_sound : Boolean(existing.notify_sound);
+
+  await db
+    .prepare(
+      `UPDATE registered_users
+       SET ucp_name = ?, ic_name = ?, platform = ?, bio = ?, is_anonymous_spender = ?, notify_popup = ?, notify_sound = ?
+       WHERE discord_id = ?`
+    )
+    .bind(ucpName, icName, platform, bio, isAnon ? 1 : 0, notifyPopup ? 1 : 0, notifySound ? 1 : 0, uid)
+    .run();
+
+  // Sinkronkan status privasi Anonymous Sultan ke tabel top_spenders milik warga ini
+  await db
+    .prepare('UPDATE top_spenders SET is_anonymous = ?, updated_at = ? WHERE discord_id = ?')
+    .bind(isAnon ? 1 : 0, new Date().toISOString(), uid)
+    .run();
+
+  return getRegisteredUserById(db, uid);
+}
+
+export async function createDonationOrder(db, order = {}) {
+  await ensureTables(db);
+  const nowIso = new Date().toISOString();
+  const discordId = String(order.discord_id || '').trim();
+  const discordUsername = String(order.discord_username || '').trim();
+  const ucpName = String(order.ucp_name || '').trim().slice(0, 32);
+  const icName = String(order.ic_name || '').trim().slice(0, 40);
+  const vehicleId = String(order.vehicle_id || '').trim();
+  const vehicleName = String(order.vehicle_name || '').trim();
+  const modelId = Number(order.model_id || 0) || 0;
+  const price = Math.max(0, Math.round(Number(order.price || 0) || 0));
+
+  const res = await db
+    .prepare(
+      `INSERT INTO donation_orders (discord_id, discord_username, ucp_name, ic_name, vehicle_id, vehicle_name, model_id, price, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`
+    )
+    .bind(discordId, discordUsername, ucpName, icName, vehicleId, vehicleName, modelId, price, nowIso, nowIso)
+    .run();
+
+  // Auto-isi ucp_name / ic_name pada registered_users jika masih kosong
+  if (/^\d{17,20}$/.test(discordId)) {
+    try {
+      await db
+        .prepare(
+          `UPDATE registered_users
+           SET ucp_name = CASE WHEN COALESCE(ucp_name, '') = '' THEN ? ELSE ucp_name END,
+               ic_name = CASE WHEN COALESCE(ic_name, '') = '' THEN ? ELSE ic_name END
+           WHERE discord_id = ?`
+        )
+        .bind(ucpName, icName, discordId)
+        .run();
+    } catch {}
+  }
+
+  return res?.meta?.last_row_id || null;
+}
+
+export async function getDonationOrdersFromDb(db, { discordId = null, limit = 100 } = {}) {
+  await ensureTables(db);
+  const safeLimit = Math.min(200, Math.max(1, Number(limit) || 100));
+  const query = discordId
+    ? db
+        .prepare(
+          `SELECT id, discord_id, discord_username, ucp_name, ic_name, vehicle_id, vehicle_name, model_id, price, status, created_at, updated_at
+           FROM donation_orders WHERE discord_id = ? ORDER BY id DESC LIMIT ?`
+        )
+        .bind(String(discordId), safeLimit)
+    : db
+        .prepare(
+          `SELECT id, discord_id, discord_username, ucp_name, ic_name, vehicle_id, vehicle_name, model_id, price, status, created_at, updated_at
+           FROM donation_orders ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, id DESC LIMIT ?`
+        )
+        .bind(safeLimit);
+  const { results } = await query.all();
   return Array.isArray(results) ? results : [];
+}
+
+export async function incrementVehicleSoldInDb(db, vehicleMatch = {}) {
+  const row = await ensureSchemaAndSeed(db);
+  if (!row || !row.value) return null;
+  const parsed = JSON.parse(row.value);
+  const targetId = String(vehicleMatch.vehicle_id || '').trim().toLowerCase();
+  const targetModelId = Number(vehicleMatch.model_id || 0) || 0;
+  const targetName = String(vehicleMatch.vehicle_name || '').trim().toLowerCase();
+
+  let updatedVehicle = null;
+  if (Array.isArray(parsed.vehicles)) {
+    parsed.vehicles = parsed.vehicles.map((v) => {
+      const match =
+        (targetId && String(v.id || '').toLowerCase() === targetId) ||
+        (targetModelId > 0 && Number(v.modelId) === targetModelId) ||
+        (targetName && String(v.name || '').toLowerCase() === targetName);
+      if (!match) return v;
+      if (isUnlimitedVehicleSlot(v)) {
+        updatedVehicle = v;
+        return v;
+      }
+      const maxSlot = Number(v.maxSlot) || 1;
+      const nextSold = Math.min(maxSlot, (Number(v.sold) || 0) + 1);
+      updatedVehicle = { ...v, sold: nextSold };
+      return updatedVehicle;
+    });
+  }
+
+  if (updatedVehicle) {
+    const nowIso = new Date().toISOString();
+    const configPayload = { ...parsed };
+    delete configPayload.discordUsers;
+    delete configPayload.registeredUsers;
+    delete configPayload.donationOrders;
+    delete configPayload.topSpenders;
+    delete configPayload._currentMonthKey;
+    delete configPayload._updatedAt;
+    await db
+      .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+      .bind('site_data', JSON.stringify(configPayload), nowIso)
+      .run();
+    await syncVehicleTable(db, parsed.vehicles);
+  }
+  return updatedVehicle;
+}
+
+export async function approveDonationOrder(db, orderId) {
+  await ensureTables(db);
+  const id = Number(orderId);
+  if (!Number.isFinite(id) || id <= 0) throw new Error('ID Order tidak valid.');
+  const order = await db.prepare('SELECT * FROM donation_orders WHERE id = ? LIMIT 1').bind(id).first();
+  if (!order) throw new Error('Order donasi tidak ditemukan.');
+  if (order.status === 'approved') throw new Error('Order ini sudah dikonfirmasi sebelumnya.');
+
+  const nowIso = new Date().toISOString();
+  await db
+    .prepare("UPDATE donation_orders SET status = 'approved', updated_at = ? WHERE id = ?")
+    .bind(nowIso, id)
+    .run();
+
+  const regUser = order.discord_id ? await getRegisteredUserById(db, order.discord_id) : null;
+  await accumulateTopSpenderDonation(db, {
+    discord_id: order.discord_id || '',
+    discord_username: order.discord_username || regUser?.username || '',
+    nama_ic: order.ic_name || regUser?.ic_name || order.discord_username || 'Warga_Kota',
+    avatar: regUser?.avatar_url || '',
+    amount: Number(order.price) || 0,
+    periode: 'monthly',
+    auto_tier: true,
+    sync_all_time: true,
+    is_anonymous: Boolean(regUser?.is_anonymous_spender),
+    mode: 'add',
+  });
+
+  await incrementVehicleSoldInDb(db, {
+    vehicle_id: order.vehicle_id,
+    model_id: order.model_id,
+    vehicle_name: order.vehicle_name,
+  });
+
+  return { order: { ...order, status: 'approved', updated_at: nowIso } };
 }
 
 export async function saveTopSpendersToDb(db, spenders = []) {
@@ -723,6 +968,7 @@ export async function getSiteDataFromDb(db) {
 
     parsed.discordUsers = Array.isArray(results) ? results : [];
     parsed.registeredUsers = await getRegisteredUsersFromDb(db);
+    parsed.donationOrders = await getDonationOrdersFromDb(db, { limit: 100 });
     parsed.topSpenders = await getTopSpendersFromDb(db, null, { currentMonthOnly: true });
     parsed._currentMonthKey = getJakartaMonthKey();
     parsed._updatedAt = row.updatedAt;
@@ -746,6 +992,7 @@ export async function saveSiteDataToDb(db, siteData) {
   };
   delete configPayload.discordUsers;
   delete configPayload.registeredUsers;
+  delete configPayload.donationOrders;
   delete configPayload.topSpenders;
   delete configPayload._currentMonthKey;
   delete configPayload._updatedAt;
