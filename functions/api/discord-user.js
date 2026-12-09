@@ -3,7 +3,7 @@
  * Mengambil profil & URL avatar Discord asli dari D1 discord_users atau Discord Bot API (DISCORD_BOT_TOKEN).
  */
 
-import { jsonResponse, verifyAdminRequestSession } from '../_auth.js';
+import { isAllowedOriginRequest, jsonResponse, verifyAdminRequestSession } from '../_auth.js';
 import { ensureTables } from '../_db.js';
 
 function buildDiscordAvatarUrl(user) {
@@ -97,6 +97,10 @@ export async function onRequestGet({ request, env }) {
 }
 
 export async function onRequestPost({ request, env }) {
+  if (!isAllowedOriginRequest(request)) {
+    return jsonResponse({ success: false, message: 'Origin request tidak diizinkan.' }, 403);
+  }
+
   let body;
   try {
     body = await request.json();
