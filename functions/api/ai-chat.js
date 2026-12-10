@@ -26,6 +26,7 @@ import {
   isUnlimitedVehicleSlot,
   resolveCanonicalStaffRole,
   saveCmsSectionToDb,
+  saveSiteDataToDb,
   upsertDiscordUser,
   upsertRegisteredUser,
 } from '../_db.js';
@@ -763,6 +764,432 @@ function findUniqueNamedItem(items, requestedName, label) {
     throw new Error(matches.length ? `Nama ${label.toLowerCase()} "${requestedName}" cocok dengan beberapa data.` : `${label} "${requestedName}" tidak ditemukan.`);
   }
   return matches[0];
+}
+
+function resolveCanonicalActionType(operations = []) {
+  const first = operations[0]?.action || '';
+  switch (first) {
+    case 'upsert_staff':
+    case 'set_discord_role':
+      return 'ADD_OR_UPDATE_STAFF';
+    case 'update_vehicle':
+      return 'UPDATE_VEHICLE_SLOT';
+    case 'add_top_spender_donation':
+    case 'upsert_top_spender':
+      return 'ADD_TOP_SPENDER';
+    case 'set_faction_status':
+      return 'TOGGLE_FACTION_RECRUITMENT';
+    case 'set_popup_announcement':
+    case 'set_announcement':
+      return 'UPDATE_ANNOUNCEMENT';
+    case 'add_ai_knowledge':
+      return 'ADD_AI_KNOWLEDGE';
+    case 'record_finance_transaction':
+      return 'RECORD_FINANCE_TRANSACTION';
+    default:
+      return 'CMS_PATCH';
+  }
+}
+
+export function tryApplyRevisionToActiveDraft(message, activeDraft, siteData = {}) {
+  const ops = activeDraft?.pendingPayload?.operations;
+  if (!Array.isArray(ops) || ops.length === 0) return null;
+
+  const raw = String(message || '').trim();
+  if (!raw) return null;
+  const normalized = normalizeAdminCommandText(raw).trim();
+  if (
+    /^(?:halo|hai|hi|cek|status|siapa|apa\s+kabar|berapa|bagaimana|gimana|tolong\s+jelaskan)\b/i.test(normalized) ||
+    normalized.endsWith('?')
+  ) {
+    return null;
+  }
+
+  // If message explicitly references another known vehicle or faction while activeDraft targets a single item, avoid hijacking.
+  const cloned = JSON.parse(JSON.stringify(ops));
+  const op = cloned[0];
+  let changed = false;
+  const updatedNotes = [];
+
+  if (op.action === 'upsert_staff' || op.action === 'set_discord_role') {
+    const idMatch = normalized.match(/\b(\d{17,20})\b/);
+    if (idMatch && idMatch[1] !== op.discordId) {
+      op.discordId = idMatch[1];
+      changed = true;
+      updatedNotes.push(`Discord ID → ${op.discordId}`);
+    }
+
+    const nameMatch = raw.match(
+      /(?:nama(?:nya)?|display\s*name|panggil(?:an)?)\s*(?:ganti|ubah|kasih|beri|set|buat|edit)?\s*(?:jadi|ke|=)?\s*["']?([A-Za-z0-9_.\s-]{2,36}?)["']?(?=\s+(?:aja|saja|ya|yah|dong|deh|nih|lah)\b|\s*(?:,|dan\b|\brole\b|\bjabatan\b|\bdivisi\b|$))/i
+    );
+    if (nameMatch && nameMatch[1]) {
+      const candidateName = nameMatch[1].replace(/\s+(?:aja|saja|ya|yah|dong|deh|nih|lah)$/i, '').trim();
+      if (candidateName && !/^(?:role|jabatan|helper|staff|admin|founder|developer|moderator|streamer)$/i.test(candidateName)) {
+        op.name = candidateName;
+        changed = true;
+        updatedNotes.push(`Nama → ${candidateName}`);
+      }
+    }
+
+    let roleMapped = null;
+    if (/\b(?:founder|owner)\b/i.test(normalized)) {
+      roleMapped = { role: 'Founder', division: 'Founder' };
+    } else if (/\b(?:lead|head|kepala)\b.*\bdev(?:eloper)?\b/i.test(normalized)) {
+      roleMapped = { role: 'Lead Developer', division: 'Developer' };
+    } else if (/\bdev(?:eloper)?\b/i.test(normalized)) {
+      roleMapped = { role: 'Developer', division: 'Developer' };
+    } else if (/\b(?:head|lead|kepala)\b.*\badmin\b/i.test(normalized)) {
+      roleMapped = { role: 'Head Admin', division: 'Admin' };
+    } else if (/\badmin\b/i.test(normalized)) {
+      roleMapped = { role: 'Admin', division: 'Admin' };
+    } else if (/\b(?:moderator|mod|(?:head|lead|kepala)\s*(?:staff|helper))\b/i.test(normalized)) {
+      roleMapped = { role: 'Head Staff & Helper', division: 'Staff & Helper' };
+    } else if (/\b(?:helper|staff)\b/i.test(normalized)) {
+      roleMapped = { role: 'Staff & Helper', division: 'Staff & Helper' };
+    } else if (/\b(?:streamer|creator|kreator)\b/i.test(normalized)) {
+      roleMapped = { role: 'Official Streamer', division: 'Official Streamer' };
+    }
+    if (roleMapped && (roleMapped.role !== op.role || roleMapped.division !== op.division)) {
+      if (op.action === 'set_discord_role') op.action = 'upsert_staff';
+      op.role = roleMapped.role;
+      op.division = roleMapped.division;
+      changed = true;
+      updatedNotes.push(`Role → ${roleMapped.role}`);
+    }
+
+    const urlMatch = raw.match(/https?:\/\/\S+/i);
+    if (urlMatch && urlMatch[0] !== op.streamUrl) {
+      op.streamUrl = urlMatch[0];
+      changed = true;
+      updatedNotes.push(`Link → ${op.streamUrl}`);
+    }
+  } else if (op.action === 'update_vehicle') {
+    const mentionedDifferentVehicle = (siteData.vehicles || []).find((v) => {
+      const n = String(v?.name || '').toLowerCase();
+      return n && n !== String(op.name || '').toLowerCase() && normalized.toLowerCase().includes(n);
+    });
+    if (mentionedDifferentVehicle) return null;
+
+    const priceMatch = normalized.match(
+      /(?:harga(?:nya)?|price)\s*(?:turun(?:in|kan)?|naik(?:in|kan)?|ubah|ganti|jadi|ke|=|\s)*\s*(?:turun(?:in|kan)?|naik(?:in|kan)?|jadi|ke|=)?\s*(rp\.?\s*[\d.,]+(?:\s*(?:rb|ribu|k|jt|juta))?|[\d.,]+\s*(?:rb|ribu|k|jt|juta)|\d{4,})/i
+    ) || normalized.match(/(?:turun(?:in|kan)?|naik(?:in|kan)?)\s*(?:harga(?:nya)?|price)?\s*(?:jadi|ke|=)?\s*(rp\.?\s*[\d.,]+(?:\s*(?:rb|ribu|k|jt|juta))?|[\d.,]+\s*(?:rb|ribu|k|jt|juta)|\d{4,})/i);
+    if (priceMatch && priceMatch[1]) {
+      const nextPrice = parseRupiahAmount(priceMatch[1]);
+      if (nextPrice !== null) {
+        op.price = nextPrice;
+        changed = true;
+        updatedNotes.push(`Harga → Rp ${nextPrice.toLocaleString('id-ID')}`);
+      }
+    }
+
+    const maxMatch = normalized.match(/(?:max|maks(?:imal)?|kuota)\s*slot(?:nya)?\s*(?:ubah|ganti|jadi|ke|=)?\s*(\d+)/i);
+    if (maxMatch) {
+      op.maxSlot = Number(maxMatch[1]);
+      changed = true;
+      updatedNotes.push(`Maks. Slot → ${op.maxSlot}`);
+    } else {
+      const soldMatch = normalized.match(/(?:slot\s*terjual|sold|terjual|slot)\s*(?:ubah|ganti|jadi|ke|=)?\s*(\d+)/i);
+      if (soldMatch) {
+        op.sold = Number(soldMatch[1]);
+        changed = true;
+        updatedNotes.push(`Slot Terjual → ${op.sold}`);
+      }
+    }
+
+    if (/\bunlimited\b/i.test(normalized) && !op.isUnlimited) {
+      op.isUnlimited = true;
+      changed = true;
+      updatedNotes.push('Slot → Unlimited');
+    }
+  } else if (op.action === 'add_top_spender_donation' || op.action === 'upsert_top_spender') {
+    const amtMatch = normalized.match(
+      /(?:nominal|donasi|jumlah|total|turun(?:in|kan)?|naik(?:in|kan)?|ubah|ganti|jadi|ke)\s*(?:jadi|ke|=)?\s*(rp\.?\s*[\d.,]+(?:\s*(?:rb|ribu|k|jt|juta))?|[\d.,]+\s*(?:rb|ribu|k|jt|juta)|\d{4,})/i
+    );
+    if (amtMatch && amtMatch[1]) {
+      const nextAmt = parseRupiahAmount(amtMatch[1]);
+      if (nextAmt !== null) {
+        op.amount = nextAmt;
+        if (op.action === 'upsert_top_spender') op.total_donasi = nextAmt;
+        changed = true;
+        updatedNotes.push(`Nominal → Rp ${nextAmt.toLocaleString('id-ID')}`);
+      }
+    }
+    const nameMatch = raw.match(/(?:nama(?:nya)?)\s*(?:ganti|ubah|kasih|jadi|ke|=)?\s*["']?([A-Za-z0-9_.\s-]{2,36}?)["']?(?=\s+(?:aja|saja|ya|yah|dong|deh|nih|lah)\b|$)/i);
+    if (nameMatch && nameMatch[1]) {
+      const cleaned = nameMatch[1].replace(/\s+(?:aja|saja|ya|yah|dong|deh|nih|lah)$/i, '').trim();
+      if (cleaned) {
+        op.nama_ic = cleaned;
+        changed = true;
+        updatedNotes.push(`Nama → ${cleaned}`);
+      }
+    }
+    if (/\b(?:all[\s-]*time|sepanjang\s*masa)\b/i.test(normalized)) {
+      op.periode = 'all_time';
+      changed = true;
+      updatedNotes.push('Periode → All-Time');
+    } else if (/\b(?:bulan\s*ini|monthly|bulanan)\b/i.test(normalized)) {
+      op.periode = 'monthly';
+      changed = true;
+      updatedNotes.push('Periode → Bulan Ini');
+    }
+  } else if (op.action === 'set_faction_status') {
+    if (/\b(?:tutup|close|closed)\b/i.test(normalized)) {
+      op.status = 'Tutup';
+      changed = true;
+      updatedNotes.push('Status → Tutup');
+    } else if (/\b(?:buka|open)\b/i.test(normalized)) {
+      op.status = 'Open Recruitment';
+      changed = true;
+      updatedNotes.push('Status → Open Recruitment');
+    }
+  } else if (op.action === 'set_popup_announcement' || op.action === 'set_announcement') {
+    const titleMatch = raw.match(/(?:judul(?:nya)?|title)\s*(?:ubah|ganti|jadi|ke|=)?\s*["']?([^,\n"']{2,120})["']?/i);
+    if (titleMatch && titleMatch[1]) {
+      op.title = titleMatch[1].trim();
+      changed = true;
+      updatedNotes.push(`Judul → ${op.title}`);
+    }
+    const msgMatch = raw.match(/(?:pesan(?:nya)?|isi(?:nya)?|teks(?:nya)?)\s*(?:ubah|ganti|jadi|ke|=)?\s*["']?([^\n"']{3,400})["']?/i);
+    if (msgMatch && msgMatch[1]) {
+      if (op.action === 'set_announcement') op.text = msgMatch[1].trim();
+      else op.message = msgMatch[1].trim();
+      changed = true;
+      updatedNotes.push('Pesan diperbarui');
+    }
+    if (/\b(?:nonaktif\w*|matikan|off)\b/i.test(normalized)) {
+      op.active = false;
+      changed = true;
+      updatedNotes.push('Status → Nonaktif');
+    } else if (/\b(?:aktif\w*|nyalakan|on)\b/i.test(normalized)) {
+      op.active = true;
+      changed = true;
+      updatedNotes.push('Status → Aktif');
+    }
+  } else if (op.action === 'add_ai_knowledge') {
+    const topicMatch = raw.match(/(?:topik(?:nya)?)\s*(?:ubah|ganti|jadi|ke|=)?\s*["']?([^\n"']{2,90})["']?/i);
+    if (topicMatch && topicMatch[1]) {
+      op.topic = topicMatch[1].trim();
+      changed = true;
+      updatedNotes.push(`Topik → ${op.topic}`);
+    }
+    const contentMatch = raw.match(/(?:isi(?:nya)?|konten(?:nya)?|kalimat(?:nya)?)\s*(?:ubah|ganti|jadi|ke|=)?\s*["']?([^\n"']{4,500})["']?/i);
+    if (contentMatch && contentMatch[1]) {
+      op.content = contentMatch[1].trim();
+      changed = true;
+      updatedNotes.push('Isi pengetahuan diperbarui');
+    }
+  } else if (op.action === 'record_finance_transaction') {
+    const amtMatch = normalized.match(/(?:nominal|jumlah|jadi|ke|=)\s*(rp\.?\s*[\d.,]+(?:\s*(?:rb|ribu|k|jt|juta))?|[\d.,]+\s*(?:rb|ribu|k|jt|juta)|\d{3,})/i);
+    if (amtMatch && amtMatch[1]) {
+      const nextAmt = parseRupiahAmount(amtMatch[1]);
+      if (nextAmt !== null) {
+        op.amount = nextAmt;
+        changed = true;
+        updatedNotes.push(`Nominal → Rp ${nextAmt.toLocaleString('id-ID')}`);
+      }
+    }
+    if (/\b(?:pemasukan|income|masuk)\b/i.test(normalized)) {
+      op.type = 'income';
+      changed = true;
+      updatedNotes.push('Tipe → Pemasukan');
+    } else if (/\b(?:pengeluaran|expense|keluar)\b/i.test(normalized)) {
+      op.type = 'expense';
+      changed = true;
+      updatedNotes.push('Tipe → Pengeluaran');
+    }
+  }
+
+  if (!changed) return null;
+  return {
+    operations: cloned,
+    isRevision: true,
+    reply: `Rencana perubahan diperbarui (${updatedNotes.join(', ')}). Silakan periksa detail preview sebelum menekan ACC & Jalankan.`,
+  };
+}
+
+export async function buildDraftActionPreview({ db, siteData, operations, env, activeDraft = null, isRevision = false, reply = '' }) {
+  const safeOps = Array.isArray(operations) ? operations.map((op) => ({ ...op })) : [];
+  const actionType = resolveCanonicalActionType(safeOps);
+  const diffRows = [];
+  const beforeData = {};
+  const afterData = {};
+  const summaryParts = [];
+  let targetId = '';
+
+  for (const op of safeOps) {
+    if (op.action === 'upsert_staff') {
+      const discordId = String(op.discordId || '').trim();
+      const canonical = resolveCanonicalStaffRole(op.role, op.division);
+      const existingInStaff = (siteData.staff || []).find(
+        (s) =>
+          (discordId && String(s.discordId || '').trim() === discordId) ||
+          (op.name && String(s.name || '').trim().toLowerCase() === String(op.name).trim().toLowerCase())
+      );
+
+      let existingUser = null;
+      let existingDiscord = null;
+      if (db && discordId && /^\d{17,20}$/.test(discordId)) {
+        try {
+          [existingUser, existingDiscord] = await Promise.all([
+            db.prepare('SELECT username, global_name FROM registered_users WHERE discord_id = ? LIMIT 1').bind(discordId).first().catch(() => null),
+            db.prepare('SELECT username FROM discord_users WHERE id = ? LIMIT 1').bind(discordId).first().catch(() => null),
+          ]);
+        } catch {}
+      }
+
+      const explicitName = /^Staff_\d{4}$/i.test(String(op.name || '').trim()) ? '' : String(op.name || '').trim();
+      const resolvedName =
+        explicitName ||
+        existingInStaff?.name ||
+        existingUser?.global_name ||
+        existingUser?.username ||
+        existingDiscord?.username ||
+        (discordId ? `Staff_${discordId.slice(-4)}` : 'Staff Baru');
+
+      op.role = canonical.role;
+      op.division = canonical.division;
+      op.name = resolvedName;
+
+      targetId = discordId || resolvedName;
+      beforeData.staff = existingInStaff
+        ? { discordId: existingInStaff.discordId || '-', name: existingInStaff.name, role: existingInStaff.role, division: existingInStaff.division }
+        : null;
+      afterData.staff = { discordId: discordId || '-', name: resolvedName, role: canonical.role, division: canonical.division };
+
+      diffRows.push(
+        { label: 'Discord ID', before: existingInStaff?.discordId || 'Belum terdaftar', after: discordId || '—' },
+        { label: 'Nama Tampilan', before: existingInStaff?.name || '—', after: resolvedName },
+        { label: 'Role', before: existingInStaff?.role || '—', after: canonical.role },
+        { label: 'Divisi', before: existingInStaff?.division || '—', after: canonical.division }
+      );
+      if (op.streamUrl) {
+        diffRows.push({ label: 'Link Stream', before: existingInStaff?.streamUrl || '—', after: op.streamUrl });
+      }
+      summaryParts.push(`${existingInStaff ? 'Perbarui' : 'Angkat'} ${resolvedName} (${discordId || 'tanpa ID'}) sebagai ${canonical.role}`);
+    } else if (op.action === 'set_discord_role') {
+      const id = String(op.id || '').trim();
+      targetId = id;
+      const targetRole = op.role === 'admin' ? 'Admin' : 'Member';
+      beforeData.discordRole = { id, role: 'Saat ini di D1' };
+      afterData.discordRole = { id, role: targetRole };
+      diffRows.push(
+        { label: 'Discord ID', before: id, after: id },
+        { label: 'Hak Akses Web', before: 'Sesuai D1 saat ini', after: targetRole }
+      );
+      summaryParts.push(`Tetapkan role Discord ID ${id} menjadi ${targetRole}`);
+    } else if (op.action === 'update_vehicle') {
+      const vehicle = findUniqueNamedItem(siteData.vehicles || [], op.name, 'Kendaraan');
+      op.name = vehicle.name;
+      targetId = vehicle.id || vehicle.name;
+      const oldSlotTxt = isUnlimitedVehicleSlot(vehicle) ? 'Unlimited' : `${vehicle.sold}/${vehicle.maxSlot} Slot`;
+      const nextSold = op.sold !== undefined ? Math.max(0, Math.round(Number(op.sold) || 0)) : vehicle.sold;
+      const nextUnlimited = op.isUnlimited === true || (op.maxSlot !== undefined && Number(op.maxSlot) <= 0) || (op.maxSlot === undefined && isUnlimitedVehicleSlot(vehicle));
+      const nextMax = nextUnlimited ? -1 : op.maxSlot !== undefined ? Number(op.maxSlot) : Number(vehicle.maxSlot);
+      const nextPrice = op.price !== undefined ? Math.round(Number(op.price)) : Number(vehicle.price);
+      const newSlotTxt = nextUnlimited ? 'Unlimited' : `${nextSold}/${nextMax} Slot`;
+
+      beforeData.vehicle = { name: vehicle.name, slot: oldSlotTxt, price: vehicle.price };
+      afterData.vehicle = { name: vehicle.name, slot: newSlotTxt, price: nextPrice };
+      diffRows.push(
+        { label: 'Kendaraan', before: vehicle.name, after: vehicle.name },
+        { label: 'Slot', before: oldSlotTxt, after: newSlotTxt },
+        { label: 'Harga', before: `Rp ${Number(vehicle.price || 0).toLocaleString('id-ID')}`, after: `Rp ${Number(nextPrice || 0).toLocaleString('id-ID')}` }
+      );
+      summaryParts.push(`Update ${vehicle.name}: ${newSlotTxt}, Rp ${Number(nextPrice || 0).toLocaleString('id-ID')}`);
+    } else if (op.action === 'add_top_spender_donation' || op.action === 'upsert_top_spender') {
+      const namaIc = String(op.nama_ic || op.name || '').trim();
+      const periode = op.periode === 'all_time' ? 'all_time' : 'monthly';
+      const existing = (siteData.topSpenders || []).find(
+        (s) => String(s.nama_ic || '').toLowerCase() === namaIc.toLowerCase() && (s.periode || 'monthly') === periode
+      );
+      const amt = Math.max(0, Math.round(Number(op.amount ?? op.total_donasi ?? 0) || 0));
+      const nextTotal = op.action === 'upsert_top_spender' ? amt : (Number(existing?.total_donasi || 0) + amt);
+      targetId = `${namaIc || op.discord_id}:${periode}`;
+
+      beforeData.topSpender = existing ? { nama_ic: existing.nama_ic, total_donasi: existing.total_donasi, periode } : null;
+      afterData.topSpender = { nama_ic: namaIc || `ID ${op.discord_id}`, total_donasi: nextTotal, periode };
+      diffRows.push(
+        { label: 'Donatur / IC', before: existing?.nama_ic || 'Donatur Baru', after: namaIc || `ID ${op.discord_id}` },
+        { label: 'Periode', before: periode === 'all_time' ? 'All-Time' : 'Bulan Ini', after: periode === 'all_time' ? 'All-Time' : 'Bulan Ini' },
+        { label: 'Total Donasi', before: `Rp ${Number(existing?.total_donasi || 0).toLocaleString('id-ID')}`, after: `Rp ${Number(nextTotal).toLocaleString('id-ID')}` }
+      );
+      summaryParts.push(`${op.action === 'upsert_top_spender' ? 'Atur' : 'Tambah'} donasi ${namaIc || op.discord_id} → Rp ${Number(nextTotal).toLocaleString('id-ID')}`);
+    } else if (op.action === 'set_faction_status') {
+      const targetRaw = String(op.name || '').trim();
+      const isAll = /^(all|semua)$/i.test(targetRaw);
+      const nextStatus = op.status === 'Tutup' ? 'Tutup' : 'Open Recruitment';
+      if (isAll) {
+        targetId = 'all_factions';
+        diffRows.push({ label: '11 Fraksi & Bisnis', before: 'Bervariasi', after: nextStatus });
+        summaryParts.push(`Ubah seluruh 11 Faction & Bisnis menjadi ${nextStatus}`);
+      } else {
+        const matched = matchFactionsFromText(targetRaw, siteData.factions || []);
+        const faction = matched.length === 1 ? matched[0] : findUniqueNamedItem(siteData.factions || [], targetRaw, 'Faction / bisnis');
+        op.name = faction.name;
+        targetId = faction.id || faction.name;
+        diffRows.push(
+          { label: 'Instansi / Faction', before: faction.name, after: faction.name },
+          { label: 'Status Rekrutmen', before: faction.status || 'Open Recruitment', after: nextStatus }
+        );
+        summaryParts.push(`${faction.name}: ${faction.status || 'Open'} → ${nextStatus}`);
+      }
+    } else if (op.action === 'set_popup_announcement' || op.action === 'set_announcement') {
+      const isPopup = op.action === 'set_popup_announcement';
+      const cur = isPopup ? (siteData.popupAnnouncement || {}) : (siteData.announcement || {});
+      targetId = isPopup ? 'popupAnnouncement' : 'announcement';
+      diffRows.push(
+        { label: 'Status', before: cur.active ? 'Aktif' : 'Nonaktif', after: op.active !== false ? 'Aktif' : 'Nonaktif' },
+        { label: isPopup ? 'Judul Popup' : 'Teks Banner', before: (isPopup ? cur.title : cur.text) || '—', after: (isPopup ? (op.title ?? cur.title) : (op.text ?? cur.text)) || '—' }
+      );
+      if (isPopup && (op.message !== undefined || cur.message)) {
+        diffRows.push({ label: 'Pesan Popup', before: cur.message || '—', after: op.message ?? cur.message ?? '—' });
+      }
+      summaryParts.push(`${isPopup ? 'Popup Pengumuman' : 'Banner Pengumuman'}: ${op.active !== false ? 'Aktif' : 'Nonaktif'}`);
+    } else if (op.action === 'add_ai_knowledge') {
+      targetId = `kb:${String(op.topic || '').slice(0, 32)}`;
+      diffRows.push(
+        { label: 'Topik', before: 'Belum ada di Memori AI', after: op.topic || 'Catatan Admin' },
+        { label: 'Pengetahuan', before: '—', after: op.content || '' }
+      );
+      summaryParts.push(`Tambah Memori AI: "${op.topic || 'Catatan Admin'}"`);
+    } else if (op.action === 'record_finance_transaction') {
+      targetId = `fin:${String(op.title || '').slice(0, 32)}`;
+      const isIncome = op.type === 'income';
+      diffRows.push(
+        { label: 'Tipe Transaksi', before: '—', after: isIncome ? 'Pemasukan (+)' : 'Pengeluaran (-)' },
+        { label: 'Kategori', before: '—', after: op.category || 'Operasional Lainnya' },
+        { label: 'Keterangan', before: '—', after: op.title || '-' },
+        { label: 'Nominal', before: '—', after: `Rp ${Number(op.amount || 0).toLocaleString('id-ID')}` }
+      );
+      summaryParts.push(`Catat Buku Kas: ${op.title || '-'} (Rp ${Number(op.amount || 0).toLocaleString('id-ID')})`);
+    } else {
+      targetId = op.action || 'cms_patch';
+      diffRows.push({ label: 'Operasi CMS', before: 'Data saat ini', after: `${op.action}${op.name ? ` (${op.name})` : ''}` });
+      summaryParts.push(`Perubahan CMS: ${op.action}`);
+    }
+  }
+
+  const sameTargetContinuation = Boolean(
+    activeDraft &&
+    activeDraft.actionType === actionType &&
+    String(activeDraft.targetId || '') === String(targetId || '')
+  );
+  const revisionCount = isRevision || sameTargetContinuation
+    ? (Number(activeDraft?.revisionCount) || 0) + 1
+    : 0;
+
+  return {
+    draftId: `draft_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    actionType,
+    summary: summaryParts.join(' • ') || cleanDraftText(reply) || 'Rencana perubahan CMS',
+    targetId,
+    beforeData,
+    afterData,
+    diffRows,
+    pendingPayload: { operations: safeOps },
+    revisionCount,
+    replacesDraftId: activeDraft?.draftId || null,
+  };
 }
 
 async function executeDirectAdminOperations({ db, siteData, operations, env, adminUserId, requesterIsFounder }) {
@@ -1727,13 +2154,14 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
   const rawMessage = String((body && body.message) || '');
   const message = rawMessage.replace(/[\u0000-\u001F\u007F]/g, ' ').trim();
   const mode = forcedMode || (body && body.mode === 'admin' ? 'admin' : 'public');
+  const copilotStage = String(body?.copilotMode || body?.stage || '').toLowerCase() === 'execute' ? 'execute' : 'preview';
 
-  if (!message) {
+  if (!message && !(mode === 'admin' && copilotStage === 'execute')) {
     return jsonResponse({ success: false, message: 'Pesan tidak boleh kosong.' }, 400);
   }
 
   // =========================================================================
-  // MODE ADMIN: AI CMS COPILOT (VERIFIKASI SESI ADMIN WAJIB)
+  // MODE ADMIN: AI CMS COPILOT (VERIFIKASI SESI ADMIN + 2-STAGE PREVIEW/EXECUTE)
   // =========================================================================
   if (mode === 'admin') {
     if (!isAllowedOriginRequest(request)) {
@@ -1752,6 +2180,132 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
     const siteData = trustedSiteData || getDefaultSiteData();
     const adminUserId = String(authCheck.payload?.discordId || authCheck.payload?.username || 'admin');
     const requesterIsFounder = isTokenFounder(authCheck.payload, env);
+    const financePerm = await getUserFinancePermission(authCheck.payload?.discordId, env);
+
+    // -----------------------------------------------------------------------
+    // TAHAP 2 (EXECUTE): Hanya berjalan saat Admin menekan "ACC & Jalankan"
+    // -----------------------------------------------------------------------
+    if (copilotStage === 'execute') {
+      const pendingOps = Array.isArray(body?.pendingPayload?.operations) ? body.pendingPayload.operations : [];
+      if (pendingOps.length === 0) {
+        return jsonResponse({ success: false, message: 'Payload draft perubahan tidak ditemukan atau kosong.' }, 400);
+      }
+
+      if (!requesterIsFounder && pendingOps.some((op) => op?.action === 'set_discord_role')) {
+        return jsonResponse({
+          success: false,
+          message: 'Hanya Owner / Founder (odyssia, Allegrio, Abbasta) yang dapat mengubah hak akses Admin Discord.',
+        }, 403);
+      }
+
+      const financeOps = pendingOps.filter((op) => op?.action === 'record_finance_transaction');
+      const cmsOps = pendingOps.filter((op) => op?.action !== 'record_finance_transaction');
+      if (financeOps.length > 0 && !financePerm.canAccess) {
+        return jsonResponse({
+          success: false,
+          message: 'Akses ditolak. Hanya Founder, Developer, atau Admin yang dapat mencatat transaksi Buku Kas.',
+        }, 403);
+      }
+
+      const executedActions = [];
+      const financeChanges = [];
+      let updatedData = JSON.parse(JSON.stringify(siteData));
+      let taughtKnowledge = null;
+
+      try {
+        for (const fop of financeOps) {
+          if (fop.category === 'Saldo Awal Kas' && !financePerm.isFinanceApprover) {
+            return jsonResponse({
+              success: false,
+              message: 'Hanya Founder atau Developer yang dapat mencatat Saldo Awal Kas.',
+            }, 403);
+          }
+          const actorName = `${authCheck.payload?.username || 'Admin'} (${financePerm.roleLabel || 'Staff'})`;
+          const status = financePerm.isFinanceApprover ? 'approved' : 'pending';
+          const created = await createFinanceTransaction(env.DB, {
+            type: fop.type === 'income' ? 'income' : 'expense',
+            category: fop.category || 'Operasional Lainnya',
+            title: fop.title || 'Transaksi Kas via AI Copilot',
+            amount: Number(fop.amount) || 0,
+            description: fop.description || 'Dicatat melalui LogHorizon AI Copilot',
+            status,
+            submitted_by_id: authCheck.payload?.discordId || adminUserId,
+            submitted_by_name: actorName,
+            approved_by_id: status === 'approved' ? (authCheck.payload?.discordId || adminUserId) : '',
+            approved_by_name: status === 'approved' ? actorName : '',
+            month_key: getJakartaMonthKey(),
+          });
+          financeChanges.push(
+            `Buku Kas (${created.status === 'approved' ? 'Auto-ACC' : 'Pending ACC'}): ${created.type === 'income' ? '+' : '-'}Rp ${created.amount.toLocaleString('id-ID')} [${created.category}] ${created.title}`
+          );
+          executedActions.push({
+            action: 'RECORD_FINANCE_TRANSACTION',
+            message: `${created.title} (Rp ${created.amount.toLocaleString('id-ID')})`,
+          });
+        }
+
+        if (cmsOps.length > 0) {
+          if (cmsOps.every(isDirectCmsOperation)) {
+            const execution = await executeDirectAdminOperations({
+              db: env.DB,
+              siteData: updatedData,
+              operations: cmsOps,
+              env,
+              adminUserId,
+              requesterIsFounder,
+            });
+            updatedData = execution.updatedData || updatedData;
+            executedActions.push(...(execution.executedActions || []));
+            const kbOp = cmsOps.find((op) => op.action === 'add_ai_knowledge');
+            if (kbOp) {
+              taughtKnowledge = { topic: kbOp.topic, content: kbOp.content };
+            }
+          } else {
+            updatedData = await enrichUpdatedStaffProfiles(applyPatchOperations(updatedData, cmsOps), env);
+            await saveSiteDataToDb(env.DB, updatedData);
+            updatedData = (await getSiteDataFromDb(env.DB)) || updatedData;
+            executedActions.push({
+              action: resolveCanonicalActionType(cmsOps),
+              message: String(body?.summary || 'Perubahan CMS diterapkan ke Database D1.'),
+            });
+          }
+        }
+      } catch (error) {
+        console.error('[ai-chat] Execute draft failed:', error);
+        return jsonResponse({ success: false, message: error?.message || 'Gagal mengeksekusi perubahan ke Database D1.' }, 400);
+      }
+
+      const changes = [...financeChanges, ...computeDetailedChanges(siteData, updatedData)];
+      const replyText = String(body?.summary || executedActions.map((a) => a.message).join('; ') || 'Perubahan berhasil dieksekusi ke Database D1.');
+      const logId = await logAiChat(env.DB, {
+        roleType: 'admin',
+        userId: adminUserId,
+        prompt: `[ACC EXECUTE] ${replyText}`,
+        response: replyText,
+        providerUsed: 'D1ActionExecutor:Approved',
+      });
+
+      return jsonResponse({
+        success: true,
+        mode: 'execute',
+        actionExecuted: true,
+        draftId: String(body?.draftId || ''),
+        reply: replyText,
+        executedActions,
+        changes,
+        updatedData,
+        ...(taughtKnowledge ? { taughtKnowledge } : {}),
+        ...(financeChanges.length > 0 ? { financeRecorded: true } : {}),
+        logId,
+        providerUsed: 'D1ActionExecutor',
+        providerBadge: 'LogHorizon AI · D1 Executed',
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // TAHAP 1 (PREVIEW): Analisis Intent + Merge ActiveDraft (Tanpa Mutasi D1)
+    // -----------------------------------------------------------------------
+    const activeDraft = body?.activeDraft && typeof body.activeDraft === 'object' ? body.activeDraft : null;
 
     // Perintah "Teach AI": "Pelajari bahwa...", "Ingat aturan baru: ...", "Ajari AI kalau..."
     const teachMatch = message.match(
@@ -1760,39 +2314,33 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
     if (teachMatch && teachMatch[1]) {
       const learnedText = teachMatch[1].trim();
       const topic = learnedText.split(/[.!?\n]/)[0].slice(0, 90) || 'Catatan Admin';
-      const savedId = await saveKnowledgeEntry(env.DB, {
-        category: 'admin_taught',
-        topic,
-        content: learnedText,
-        source: `teach_ai:${adminUserId}`,
-      });
-      const replyText = `Siap! Pengetahuan baru sudah disimpan ke Memori AI D1 (ID #${savedId || 'local'}): "${learnedText}". LogHorizon AI Guide di halaman utama kini otomatis mengingat informasi ini.`;
-      const logId = await logAiChat(env.DB, {
-        roleType: 'admin',
-        userId: adminUserId,
-        prompt: message,
-        response: replyText,
-        providerUsed: 'D1MemoryEngine',
+      const ops = [{ action: 'add_ai_knowledge', topic, content: learnedText, category: 'admin_taught' }];
+      const replyText = `Siap! Saya menyiapkan draft pengetahuan baru untuk Memori AI D1: "${topic}". Silakan tinjau, revisi lewat chat, atau klik ACC & Jalankan untuk menyimpan.`;
+      const draftAction = await buildDraftActionPreview({
+        db: env.DB,
+        siteData,
+        operations: ops,
+        env,
+        activeDraft,
+        isRevision: Boolean(activeDraft?.actionType === 'ADD_AI_KNOWLEDGE'),
+        reply: replyText,
       });
       return jsonResponse({
         success: true,
+        mode: 'preview',
+        requiresApproval: true,
+        actionExecuted: false,
         reply: replyText,
-        operations: [],
-        actionExecuted: true,
-        executedActions: [{ action: 'ADD_AI_KNOWLEDGE', message: `Pengetahuan "${topic}" disimpan ke Memori AI D1` }],
-        taughtKnowledge: { id: savedId, topic, content: learnedText },
-        changes: [`+ Memori AI Baru: "${learnedText}"`],
-        logId,
-        providerUsed: 'D1MemoryEngine',
-        modelUsed: 'teach-ai-v1',
-        providerBadge: 'LogHorizon AI (Memori D1)',
+        draftAction,
+        operations: ops,
+        providerUsed: 'D1MemoryPreview',
+        providerBadge: 'Preview Draf • Menunggu ACC',
       });
     }
 
-    const [knowledgeRows, recentLogs, financePerm] = await Promise.all([
+    const [knowledgeRows, recentLogs] = await Promise.all([
       getRelevantKnowledge(env.DB, message, 6),
-      getRecentChatLogs(env.DB, { roleType: 'admin', userId: adminUserId, limit: 5 }),
-      getUserFinancePermission(authCheck.payload?.discordId, env),
+      getRecentChatLogs(env.DB, { roleType: 'admin', userId: adminUserId, limit: 8 }),
     ]);
 
     let financeContext = null;
@@ -1869,33 +2417,45 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
       learnedMemory: knowledgeRows.map((k) => `[${k.category}] ${k.topic}: ${k.content}`),
     };
 
-    const adminSystemPrompt = `Kamu adalah "LogHorizon AI CMS Copilot", asisten aksi CMS LogHorizon City.
-Untuk setiap perintah yang meminta perubahan CMS, keluarkan JSON valid murni tanpa Markdown:
+    const activeDraftContext = activeDraft?.pendingPayload?.operations?.length
+      ? `\nActive Pending Draft (WAITING ADMIN ACC — MERGE REVISIONS INTO THIS DRAFT UNLESS ADMIN STARTS AN UNRELATED COMMAND): ${JSON.stringify({
+          actionType: activeDraft.actionType,
+          targetId: activeDraft.targetId,
+          summary: activeDraft.summary,
+          revisionCount: activeDraft.revisionCount || 0,
+          pendingOperations: activeDraft.pendingPayload.operations,
+        })}`
+      : '';
+
+    const adminSystemPrompt = `Kamu adalah "LogHorizon AI CMS Copilot", asisten aksi CMS LogHorizon City dengan alur 2-tahap (Preview lalu ACC).
+Untuk setiap perintah atau revisi draft yang meminta perubahan CMS, keluarkan JSON valid murni tanpa Markdown:
 {"reply":"Ringkasan singkat bahasa Indonesia","actions":[{"type":"ADD_OR_UPDATE_STAFF","discordId":"1578763567396687894","displayName":"Nama Warga","role":"Staff & Helper"},{"type":"UPDATE_VEHICLE_SLOT","vehicleName":"Bullet","sold":2},{"type":"ADD_TOP_SPENDER","name":"Budi","amount":500000},{"type":"TOGGLE_FACTION_RECRUITMENT","factionName":"Kepolisian Daerah LOGHORIZON CITY","open":true},{"type":"UPDATE_ANNOUNCEMENT","title":"Judul","message":"Isi pengumuman","active":true},{"type":"ADD_AI_KNOWLEDGE","topic":"Jam Restart","content":"Server restart setiap pukul 05:00 WIB"}]}
+Aturan Multi-Turn Revision:
+- Jika Active Pending Draft tersedia dan admin mengirim revisi lanjutan tanpa mengulang subjek/ID (misal: "eh namanya kasih Timen aja", "ubah role-nya jadi Moderator", "harganya turunin jadi 250000"), WAJIB gabungkan perubahan tersebut ke operasi Active Pending Draft (pertahankan discordId / vehicleName / nama_ic / field sebelumnya) dan keluarkan action lengkap yang sudah direvisi!
+- Backend selalu menyiapkan preview Before → After untuk ACC Admin; jangan pernah bilang perubahan sudah tersimpan sebelum admin menekan tombol ACC, dan jangan bilang "saya tidak dapat mengubah data CMS".
 Supported action types:
-- ADD_OR_UPDATE_STAFF: fields discordId, displayName, role, division, streamUrl. Discord ID is preferred; if a display name is not provided, use the known registered username if available, otherwise create a temporary Staff_XXXX name and request its display-name correction in the reply.
-- UPDATE_VEHICLE_SLOT: fields vehicleName, sold (jumlah slot terjual), maxSlot (optional), price (optional; set it when the admin explicitly requests a price, otherwise slot changes use the configured category price).
-- ADD_TOP_SPENDER: fields name/nama_ic, discordId (optional), amount (nominal rupiah), period (monthly/all_time). Treat "tambah" as adding donation to the current total.
+- ADD_OR_UPDATE_STAFF: fields discordId, displayName, role, division, streamUrl.
+- UPDATE_VEHICLE_SLOT: fields vehicleName, sold, maxSlot (optional), price (optional).
+- ADD_TOP_SPENDER: fields name/nama_ic, discordId (optional), amount, period (monthly/all_time).
 - TOGGLE_FACTION_RECRUITMENT: fields factionName, open (boolean).
-- UPDATE_ANNOUNCEMENT: fields title, message, badge, active, ctaText, ctaUrl; republish the popup when changing its content.
-- ADD_AI_KNOWLEDGE: fields topic and content; store the fact in the D1 AI knowledge base.
-If the admin is only asking a question or requesting a draft, answer naturally as JSON {"reply":"...","actions":[]} and do not claim changes were made.
+- UPDATE_ANNOUNCEMENT: fields title, message, badge, active, ctaText, ctaUrl.
+- ADD_AI_KNOWLEDGE: fields topic and content.
+If the admin is only asking a question, answer naturally as JSON {"reply":"...","actions":[]}.
 If the user requests a finance transaction and they have access, also use RECORD_FINANCE_TRANSACTION with type, category, title, amount, description.
-Interpret informal Indonesian commands, common abbreviations, and light typos: "jadiin hlper 1578763567396687894" means add the Discord ID as Staff & Helper; "angkat discord id 123 jadi helper" means the same. Never reject a command only because of a minor typo. Choose faction/vehicle only from the current data below; if target is ambiguous, ask a clarifying question with no action. Never invent missing donation amounts.
-Role rules: canonical roles are Founder, Lead Developer, Developer, Head Admin, Admin, Head Staff & Helper, Staff & Helper, and Official Streamer. Only the Founder may add a role that grants Admin Panel access. Ordinary Staff & Helper and Official Streamer do not grant admin access. A staff action must not remove other divisions held by the same Discord ID. Use only actions supported above.${financePerm.canAccess ? ' Finance action may be included only for authorized finance roles.' : ' Do not emit finance actions.'}
+Interpret informal Indonesian commands and light typos ("hlper" -> "Staff & Helper", "moderator" -> "Head Staff & Helper"). Choose faction/vehicle only from current data below.${financePerm.canAccess ? ' Finance action allowed.' : ' Do not emit finance actions.'}${activeDraftContext}
 Data context:
 ${JSON.stringify(compactSummary)}`;
 
-    const adminConversationPrompt = `Kamu adalah "LogHorizon AI CMS Copilot", asisten percakapan dan eksekusi data untuk admin LogHorizon City.
-Balas SELALU dengan JSON valid: {"reply":"jawaban bahasa Indonesia","actions":[]}. Untuk percakapan atau draf saja, actions harus kosong dan jangan mengklaim data tersimpan. Untuk perintah yang meminta perubahan, gunakan action terstruktur dari daftar yang tersedia dan biarkan backend mengeksekusinya; jangan pernah berkata "saya tidak dapat melakukan perubahan data CMS secara langsung".
-Toleransi bahasa santai dan typo ringan, misalnya "hlper" berarti "helper". Jika target atau nilai wajib tidak jelas, minta klarifikasi dan jangan mengeluarkan aksi.
-Ringkasan CMS tepercaya: ${JSON.stringify(compactSummary)}`;
+    const adminConversationPrompt = `Kamu adalah "LogHorizon AI CMS Copilot", asisten percakapan dan perencana aksi CMS LogHorizon City.
+Balas SELALU dengan JSON valid: {"reply":"jawaban bahasa Indonesia","actions":[]}.
+Jika ada Active Pending Draft dan pesan admin berupa revisi atribut draft tersebut, gabungkan ke dalam actions yang diperbarui.${activeDraftContext}
+Toleransi bahasa santai dan typo ringan. Ringkasan CMS tepercaya: ${JSON.stringify(compactSummary)}`;
     const adminUserPrompt = `PERINTAH ADMIN:\n${message}`;
     const clientHistory = Array.isArray(body?.historyMessages)
       ? body.historyMessages
           .filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant'))
-          .slice(-6)
-          .map((m) => ({ role: m.role, content: m.content.slice(0, 1200) }))
+          .slice(-15)
+          .map((m) => ({ role: m.role, content: m.content.slice(0, 1500) }))
       : [];
     const historyMessages = clientHistory.length > 0
       ? clientHistory
@@ -1904,8 +2464,51 @@ Ringkasan CMS tepercaya: ${JSON.stringify(compactSummary)}`;
           { role: 'assistant', content: l.response },
         ]);
 
-    // Jalankan Local Parser terlebih dahulu untuk perintah natural instan (0.1s), atau teruskan ke Multi-AI Router
     const actionMessage = normalizeAdminCommandText(message);
+
+    // 1) Cek apakah pesan adalah revisi iteratif atas activeDraft yang menunggu ACC
+    if (activeDraft) {
+      const revisionMatch = tryApplyRevisionToActiveDraft(message, activeDraft, siteData);
+      if (revisionMatch && Array.isArray(revisionMatch.operations) && revisionMatch.operations.length > 0) {
+        if (!requesterIsFounder && revisionMatch.operations.some((op) => op.action === 'set_discord_role')) {
+          return jsonResponse({ success: false, message: 'Hanya Owner / Founder yang dapat mengubah hak akses Admin Discord.' }, 403);
+        }
+        try {
+          const draftAction = await buildDraftActionPreview({
+            db: env.DB,
+            siteData,
+            operations: revisionMatch.operations,
+            env,
+            activeDraft,
+            isRevision: true,
+            reply: revisionMatch.reply,
+          });
+          const logId = await logAiChat(env.DB, {
+            roleType: 'admin',
+            userId: adminUserId,
+            prompt: message,
+            response: revisionMatch.reply,
+            providerUsed: 'RevisionMergeEngine',
+          });
+          return jsonResponse({
+            success: true,
+            mode: 'preview',
+            requiresApproval: true,
+            actionExecuted: false,
+            reply: revisionMatch.reply,
+            draftAction,
+            operations: revisionMatch.operations,
+            logId,
+            providerUsed: 'RevisionMergeEngine',
+            providerBadge: 'Revisi Draf • Menunggu ACC',
+          });
+        } catch (error) {
+          return jsonResponse({ success: false, message: error?.message || 'Revisi tidak dapat diterapkan ke draf.' }, 400);
+        }
+      }
+    }
+
+    // 2) Local deterministic parser (PREVIEW MODE ONLY — zero D1 writes!)
     const localMatch = tryLocalAdminCommand(actionMessage, siteData, env, historyMessages);
     if (localMatch) {
       if (localMatch.conversationOnly) {
@@ -1918,6 +2521,7 @@ Ringkasan CMS tepercaya: ${JSON.stringify(compactSummary)}`;
         });
         return jsonResponse({
           success: true,
+          mode: 'preview',
           reply: localMatch.reply,
           conversationOnly: true,
           operations: [],
@@ -1934,66 +2538,45 @@ Ringkasan CMS tepercaya: ${JSON.stringify(compactSummary)}`;
           403
         );
       }
-      if (localMatch.operations.length > 0 && localMatch.operations.every(isDirectCmsOperation)) {
-        try {
-          const execution = await executeDirectAdminOperations({
-            db: env.DB,
-            siteData,
-            operations: localMatch.operations,
-            env,
-            adminUserId,
-            requesterIsFounder,
-          });
-          const replyText = localMatch.reply || 'Perubahan berhasil diterapkan langsung ke Database D1.';
-          const logId = await logAiChat(env.DB, {
-            roleType: 'admin',
-            userId: adminUserId,
-            prompt: message,
-            response: replyText,
-            providerUsed: 'LocalRuleEngine:D1ActionExecutor',
-          });
-          return jsonResponse({
-            success: true,
-            reply: replyText,
-            operations: localMatch.operations,
-            ...execution,
-            actionExecuted: true,
-            logId,
-            providerUsed: 'LocalRuleEngine',
-            modelUsed: 'deterministic-d1-action-v1',
-            providerBadge: 'LogHorizon AI · D1 Action',
-          });
-        } catch (error) {
-          console.error('[ai-chat] Direct local action failed:', error);
-          return jsonResponse({ success: false, message: error?.message || 'Aksi tidak dapat diterapkan ke D1.' }, 400);
-        }
+
+      try {
+        const draftAction = await buildDraftActionPreview({
+          db: env.DB,
+          siteData,
+          operations: localMatch.operations,
+          env,
+          activeDraft,
+          isRevision: false,
+          reply: localMatch.reply,
+        });
+        const previewReply = `${localMatch.reply || 'Rencana perubahan siap ditinjau.'} Klik ACC & Jalankan untuk menerapkan ke Database D1, atau ketik revisi jika ada yang ingin diubah.`;
+        const logId = await logAiChat(env.DB, {
+          roleType: 'admin',
+          userId: adminUserId,
+          prompt: message,
+          response: previewReply,
+          providerUsed: 'LocalRuleEngine:Preview',
+        });
+        return jsonResponse({
+          success: true,
+          mode: 'preview',
+          requiresApproval: true,
+          actionExecuted: false,
+          reply: previewReply,
+          draftAction,
+          operations: localMatch.operations,
+          logId,
+          providerUsed: 'LocalRuleEngine',
+          modelUsed: 'deterministic-preview-v1',
+          providerBadge: 'Preview Draf • Menunggu ACC',
+        });
+      } catch (error) {
+        console.error('[ai-chat] Preview local action failed:', error);
+        return jsonResponse({ success: false, message: error?.message || 'Perintah tidak dapat disiapkan menjadi draf.' }, 400);
       }
-      const updatedData = await enrichUpdatedStaffProfiles(
-        applyPatchOperations(siteData, localMatch.operations),
-        env
-      );
-      const changes = computeDetailedChanges(siteData, updatedData);
-      const logId = await logAiChat(env.DB, {
-        roleType: 'admin',
-        userId: adminUserId,
-        prompt: message,
-        response: localMatch.reply,
-        providerUsed: 'LocalRuleEngine',
-      });
-      return jsonResponse({
-        success: true,
-        reply: localMatch.reply,
-        operations: localMatch.operations,
-        updatedData,
-        changes,
-        logId,
-        providerUsed: 'LocalRuleEngine',
-        modelUsed: 'deterministic-parser-v1',
-        providerBadge: 'LogHorizon AI (Instant)',
-      });
     }
 
-    const conversationMode = !isCmsChangeRequest(message);
+    const conversationMode = !activeDraft && !isCmsChangeRequest(message);
     const aiRes = await routeAiRequest({
       systemPrompt: conversationMode ? adminConversationPrompt : adminSystemPrompt,
       userPrompt: conversationMode ? message : adminUserPrompt,
@@ -2006,9 +2589,7 @@ Ringkasan CMS tepercaya: ${JSON.stringify(compactSummary)}`;
     if (aiRes.ok) {
       try {
         parsed = extractJsonFromText(aiRes.text);
-      } catch {
-        // Plain-text responses are valid chat replies; no CMS changes are applied.
-      }
+      } catch {}
       const structuredActions = normalizeStructuredActions(parsed);
       if (structuredActions) {
         parsed = { ...parsed, operations: structuredActions };
@@ -2022,103 +2603,53 @@ Ringkasan CMS tepercaya: ${JSON.stringify(compactSummary)}`;
           }, 403);
         }
         const financeOps = parsed.operations.filter((op) => op?.action === 'record_finance_transaction');
-        const cmsOps = parsed.operations.filter((op) => op?.action !== 'record_finance_transaction');
         if (financeOps.length > 0 && !financePerm.canAccess) {
           return jsonResponse({
             success: false,
             message: 'Akses ditolak. Hanya Founder, Developer, atau Admin yang dapat mencatat transaksi Buku Kas.',
           }, 403);
         }
-        const financeChanges = [];
-        for (const fop of financeOps) {
-          if (fop.category === 'Saldo Awal Kas' && !financePerm.isFinanceApprover) {
-            return jsonResponse({
-              success: false,
-              message: 'Hanya Founder atau Developer yang dapat mencatat Saldo Awal Kas.',
-            }, 403);
-          }
-          const actorName = `${authCheck.payload?.username || 'Admin'} (${financePerm.roleLabel || 'Staff'})`;
-          const status = financePerm.isFinanceApprover ? 'approved' : 'pending';
-          const created = await createFinanceTransaction(env.DB, {
-            type: fop.type === 'income' ? 'income' : 'expense',
-            category: fop.category || 'Operasional Lainnya',
-            title: fop.title || 'Transaksi Kas via AI Copilot',
-            amount: Number(fop.amount) || 0,
-            description: fop.description || 'Dicatat melalui LogHorizon AI Copilot',
-            status,
-            submitted_by_id: authCheck.payload?.discordId || adminUserId,
-            submitted_by_name: actorName,
-            approved_by_id: status === 'approved' ? (authCheck.payload?.discordId || adminUserId) : '',
-            approved_by_name: status === 'approved' ? actorName : '',
-            month_key: getJakartaMonthKey(),
+        try {
+          const isRev = Boolean(activeDraft?.pendingPayload?.operations?.length);
+          const replyText = String(parsed.reply || 'Rencana perubahan siap ditinjau sebelum diterapkan ke D1.');
+          const draftAction = await buildDraftActionPreview({
+            db: env.DB,
+            siteData,
+            operations: parsed.operations,
+            env,
+            activeDraft,
+            isRevision: isRev,
+            reply: replyText,
           });
-          financeChanges.push(
-            `Buku Kas (${created.status === 'approved' ? 'Auto-ACC' : 'Pending ACC'}): ${created.type === 'income' ? '+' : '-'}Rp ${created.amount.toLocaleString('id-ID')} [${created.category}] ${created.title}`
-          );
+          const logId = await logAiChat(env.DB, {
+            roleType: 'admin',
+            userId: adminUserId,
+            prompt: message,
+            response: replyText,
+            providerUsed: `${aiRes.providerUsed}:${aiRes.modelUsed}:Preview`,
+          });
+          return jsonResponse({
+            success: true,
+            mode: 'preview',
+            requiresApproval: true,
+            actionExecuted: false,
+            reply: replyText,
+            draftAction,
+            operations: parsed.operations,
+            logId,
+            providerUsed: aiRes.providerUsed,
+            modelUsed: aiRes.modelUsed,
+            providerBadge: `${aiRes.providerBadge || 'LogHorizon AI'} · Menunggu ACC`,
+          });
+        } catch (error) {
+          console.error('[ai-chat] Build AI preview failed:', error);
+          return jsonResponse({ success: false, message: error?.message || 'Draf aksi AI tidak valid.' }, 400);
         }
-        if (cmsOps.length > 0 && cmsOps.every(isDirectCmsOperation)) {
-          try {
-            const execution = await executeDirectAdminOperations({
-              db: env.DB,
-              siteData,
-              operations: cmsOps,
-              env,
-              adminUserId,
-              requesterIsFounder,
-            });
-            const replyText = parsed.reply || 'Perubahan berhasil diterapkan langsung ke Database D1.';
-            const logId = await logAiChat(env.DB, {
-              roleType: 'admin',
-              userId: adminUserId,
-              prompt: message,
-              response: replyText,
-              providerUsed: `${aiRes.providerUsed}:${aiRes.modelUsed}:D1ActionExecutor`,
-            });
-            return jsonResponse({
-              success: true,
-              reply: replyText,
-              operations: parsed.operations,
-              ...execution,
-              actionExecuted: true,
-              ...(financeChanges.length > 0 ? { financeRecorded: true } : {}),
-              logId,
-              providerUsed: aiRes.providerUsed,
-              modelUsed: aiRes.modelUsed,
-              providerBadge: 'LogHorizon AI · D1 Action',
-            });
-          } catch (error) {
-            console.error('[ai-chat] Direct AI action failed:', error);
-            return jsonResponse({ success: false, message: error?.message || 'Aksi tidak dapat diterapkan ke D1.' }, 400);
-          }
-        }
-        const updatedData = cmsOps.length > 0 ? applyPatchOperations(siteData, cmsOps) : null;
-        const changes = [...financeChanges, ...(cmsOps.length > 0 ? computeDetailedChanges(siteData, updatedData) : [])];
-        const replyText = parsed.reply || 'Perubahan berhasil disiapkan oleh AI Copilot.';
-        const logId = await logAiChat(env.DB, {
-          roleType: 'admin',
-          userId: adminUserId,
-          prompt: message,
-          response: replyText,
-          providerUsed: `${aiRes.providerUsed}:${aiRes.modelUsed}`,
-        });
-        return jsonResponse({
-          success: true,
-          reply: replyText,
-          operations: parsed.operations,
-          ...(updatedData ? { updatedData } : {}),
-          ...(financeChanges.length > 0 ? { financeRecorded: true } : {}),
-          ...(financeChanges.length > 0 && cmsOps.length === 0 ? { conversationOnly: true } : {}),
-          changes,
-          logId,
-          providerUsed: aiRes.providerUsed,
-          modelUsed: aiRes.modelUsed,
-          providerBadge: aiRes.providerBadge,
-        });
       }
 
       if (parsed && parsed.updatedData && typeof parsed.updatedData === 'object' && Array.isArray(parsed.updatedData.vehicles)) {
         const changes = computeDetailedChanges(siteData, parsed.updatedData);
-        const replyText = parsed.reply || 'Perubahan berhasil diterapkan oleh AI Copilot.';
+        const replyText = parsed.reply || 'Rencana perubahan disiapkan oleh AI Copilot.';
         const logId = await logAiChat(env.DB, {
           roleType: 'admin',
           userId: adminUserId,
@@ -2128,6 +2659,7 @@ Ringkasan CMS tepercaya: ${JSON.stringify(compactSummary)}`;
         });
         return jsonResponse({
           success: true,
+          mode: 'preview',
           reply: replyText,
           operations: [],
           updatedData: parsed.updatedData,
@@ -2150,6 +2682,7 @@ Ringkasan CMS tepercaya: ${JSON.stringify(compactSummary)}`;
         });
         return jsonResponse({
           success: true,
+          mode: 'preview',
           reply: replyText,
           conversationOnly: true,
           operations: [],

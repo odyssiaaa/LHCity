@@ -2712,7 +2712,7 @@
   });
 
   // =========================================================================
-  // AI CMS COPILOT (WITH PREVIEW SUMMARY BEFORE APPLY)
+  // AI CMS COPILOT (MULTI-TURN MEMORY + ITERATIVE REVISION + 2-STAGE ACC)
   // =========================================================================
   const aiForm = document.getElementById('ai-copilot-form');
   const aiInput = document.getElementById('ai-copilot-input');
@@ -2724,8 +2724,14 @@
   const aiPreviewCount = document.getElementById('ai-copilot-diff-count');
   const aiApplyBtn = document.getElementById('ai-apply-publish-btn');
   const aiCancelBtn = document.getElementById('ai-cancel-preview-btn');
+  const aiResetBtn = document.getElementById('ai-copilot-reset-btn');
+  const aiContextBadge = document.getElementById('ai-copilot-context-badge');
 
-  const aiChatHistory = [];
+  const COPILOT_STORAGE_KEY = 'lh_copilot_state_v1';
+  const DEFAULT_COPILOT_PLACEHOLDER = 'Contoh: Jadiin hlper 1578763567396687894, ubah slot Bullet jadi 2, buka rekrutmen Kepolisian, atau tambah donatur Budi 500000...';
+  let aiChatHistory = [];
+  let copilotUiEntries = [];
+  let activeDraft = null;
 
   function formatAiMessageHtml(text) {
     const escaped = escapeHtml(text || '');
@@ -2753,14 +2759,233 @@
       .replace(/(?:<br>){3,}/g, '<br><br>');
   }
 
-  function appendAiMessage(role, text, meta = {}) {
+  function syncCopilotContextUi() {
+    if (aiContextBadge) {
+      const hasDraft = Boolean(activeDraft && activeDraft.pendingPayload?.operations?.length);
+      aiContextBadge.classList.toggle('hidden', !hasDraft);
+      if (hasDraft) {
+        const revTag = activeDraft.revisionCount > 0 ? ` • Revisi #${activeDraft.revisionCount}` : '';
+        aiContextBadge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span><span>Draft Menunggu ACC (${escapeHtml(activeDraft.actionType || 'CMS')}${revTag})</span>`;
+      }
+    }
+    if (aiInput && !activeDraft) {
+      aiInput.placeholder = DEFAULT_COPILOT_PLACEHOLDER;
+    }
+  }
+
+  function saveCopilotState() {
+    try {
+      sessionStorage.setItem(COPILOT_STORAGE_KEY, JSON.stringify({
+        history: aiChatHistory.slice(-15),
+        entries: copilotUiEntries.slice(-30),
+        activeDraft,
+      }));
+    } catch {}
+    syncCopilotContextUi();
+  }
+
+  function buildDraftCardElement(entry) {
+    const draft = entry.draft;
+    const status = entry.draftStatus || 'pending';
+    const card = document.createElement('div');
+    card.dataset.draftCardId = draft.draftId;
+
+    const statusCfg = {
+      pending: {
+        wrap: 'border border-amber-500/35 bg-[#15120d]/95',
+        badgeCls: 'bg-amber-500/15 text-amber-200 border-amber-500/35',
+        badgeText: 'MENUNGGU VERIFIKASI ADMIN',
+      },
+      executed: {
+        wrap: 'border border-emerald-500/40 bg-emerald-950/25',
+        badgeCls: 'bg-emerald-500/15 text-emerald-200 border-emerald-500/35',
+        badgeText: 'BERHASIL MEMPERBARUI D1',
+      },
+      superseded: {
+        wrap: 'border border-white/10 bg-black/35 opacity-65',
+        badgeCls: 'bg-zinc-700/40 text-zinc-300 border-white/15',
+        badgeText: 'DIGANTIKAN REVISI BARU',
+      },
+      cancelled: {
+        wrap: 'border border-rose-500/25 bg-rose-950/15 opacity-70',
+        badgeCls: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+        badgeText: 'DIBATALKAN',
+      },
+    }[status] || {
+      wrap: 'border border-amber-500/35 bg-[#15120d]/95',
+      badgeCls: 'bg-amber-500/15 text-amber-200 border-amber-500/35',
+      badgeText: 'MENUNGGU VERIFIKASI ADMIN',
+    };
+
+    card.className = `mt-3 rounded-xl p-3.5 space-y-3 ${statusCfg.wrap}`;
+
+    const revBadge = draft.revisionCount > 0
+      ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-500/20 text-indigo-200 border border-indigo-400/35">REVISI #${Number(draft.revisionCount)}</span>`
+      : '';
+
+    const diffRowsHtml = (Array.isArray(draft.diffRows) ? draft.diffRows : [])
+      .map((row) => `
+        <div class="grid grid-cols-1 sm:grid-cols-[120px_1fr] gap-1 sm:gap-2 py-1.5 border-b border-white/[0.06] last:border-b-0 text-[11px]">
+          <span class="font-semibold text-gray-400">${escapeHtml(row.label)}</span>
+          <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+            <span class="text-gray-400 line-through decoration-gray-500/60 break-words">${escapeHtml(row.before || '—')}</span>
+            <span class="text-amber-300 font-bold" aria-hidden="true">&rarr;</span>
+            <span class="text-white font-semibold break-words">${escapeHtml(row.after || '—')}</span>
+          </div>
+        </div>`)
+      .join('');
+
+    const executedSummaryHtml = status === 'executed' && Array.isArray(entry.executedActions) && entry.executedActions.length
+      ? `<div class="space-y-1 pt-1">${entry.executedActions.map((a) => `<div class="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-200">✅ Berhasil memperbarui D1: ${escapeHtml(a.message || 'Tersimpan')}</div>`).join('')}</div>`
+      : '';
+
+    const actionsHtml = status === 'pending'
+      ? `<div class="pt-1 flex flex-wrap items-center gap-2">
+          <button type="button" class="copilot-acc-btn min-h-[38px] px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors cursor-pointer">
+            ACC &amp; Jalankan
+          </button>
+          <button type="button" class="copilot-revise-btn min-h-[38px] px-3.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-400/40 text-indigo-200 text-xs font-semibold transition-colors cursor-pointer">
+            Revisi via Chat
+          </button>
+          <button type="button" class="copilot-cancel-btn min-h-[38px] px-3.5 py-1.5 rounded-lg bg-white/5 hover:bg-rose-500/20 border border-white/15 hover:border-rose-500/40 text-gray-300 hover:text-rose-200 text-xs font-semibold transition-colors cursor-pointer">
+            Batal
+          </button>
+        </div>`
+      : status === 'superseded'
+        ? `<div class="text-[11px] text-gray-400 italic">Draft ini sudah digantikan oleh hasil revisi terbaru di bawah.</div>`
+        : '';
+
+    card.innerHTML = `
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
+        <div class="flex flex-wrap items-center gap-1.5">
+          <span class="px-2 py-0.5 rounded-md border text-[10px] font-bold tracking-wider uppercase ${statusCfg.badgeCls}">${statusCfg.badgeText}</span>
+          ${revBadge}
+        </div>
+        <span class="px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-[10px] font-mono font-bold text-indigo-200 uppercase">${escapeHtml(draft.actionType || 'CMS_ACTION')}</span>
+      </div>
+      <div>
+        <div class="text-xs font-semibold text-white">${escapeHtml(draft.summary || '')}</div>
+        ${draft.targetId ? `<div class="text-[10px] font-mono text-gray-400 mt-0.5">Target: ${escapeHtml(draft.targetId)}</div>` : ''}
+      </div>
+      ${diffRowsHtml ? `<div class="rounded-lg bg-black/45 border border-white/[0.08] px-3 py-1">${diffRowsHtml}</div>` : ''}
+      ${executedSummaryHtml}
+      ${actionsHtml}
+    `;
+
+    if (status === 'pending') {
+      const accBtn = card.querySelector('.copilot-acc-btn');
+      const reviseBtn = card.querySelector('.copilot-revise-btn');
+      const cancelBtn = card.querySelector('.copilot-cancel-btn');
+
+      accBtn?.addEventListener('click', async () => {
+        if (entry.draftStatus !== 'pending') return;
+        accBtn.disabled = true;
+        accBtn.textContent = 'Mengeksekusi D1...';
+        if (reviseBtn) reviseBtn.disabled = true;
+        if (cancelBtn) cancelBtn.disabled = true;
+
+        try {
+          const res = await fetch('/api/ai-copilot', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              mode: 'admin',
+              copilotMode: 'execute',
+              draftId: draft.draftId,
+              actionType: draft.actionType,
+              summary: draft.summary,
+              pendingPayload: draft.pendingPayload,
+            }),
+          });
+          if (res.status === 401) {
+            clearSession();
+            localStorage.removeItem(USER_SESSION_KEY);
+            window.location.replace('/?unauthorized=1');
+            return;
+          }
+          const result = await res.json();
+          if (!res.ok || !result?.success || !result?.actionExecuted) {
+            throw new Error(result?.message || `Gagal mengeksekusi draft ke D1 (HTTP ${res.status}).`);
+          }
+          entry.draftStatus = 'executed';
+          entry.executedActions = Array.isArray(result.executedActions) ? result.executedActions : [];
+          if (activeDraft?.draftId === draft.draftId) activeDraft = null;
+          if (aiInput) aiInput.placeholder = DEFAULT_COPILOT_PLACEHOLDER;
+
+          const updatedEl = buildDraftCardElement(entry);
+          card.replaceWith(updatedEl);
+          saveCopilotState();
+
+          if (result.updatedData && typeof result.updatedData === 'object') {
+            cmsData = result.updatedData;
+            renderAllTabs();
+            setDirty(false);
+          }
+          await loadCmsData();
+          if (result.taughtKnowledge) loadAiMemory();
+          if (result.financeRecorded && serverSession?.canAccessFinance) loadFinanceData().catch(() => {});
+          try { localStorage.setItem('lh_cms_last_published', String(Date.now())); } catch {}
+          if (cmsSyncChannel) {
+            cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
+          }
+          showToast('ACC berhasil! Perubahan diterapkan ke Database D1.');
+        } catch (err) {
+          accBtn.disabled = false;
+          accBtn.textContent = 'ACC & Jalankan';
+          if (reviseBtn) reviseBtn.disabled = false;
+          if (cancelBtn) cancelBtn.disabled = false;
+          showToast(err?.message || 'Gagal mengeksekusi ke D1.', true);
+        }
+      });
+
+      reviseBtn?.addEventListener('click', () => {
+        if (aiInput) {
+          aiInput.placeholder = 'Ketik revisi untuk rencana di atas (misal: ganti nama jadi Timen, ubah role jadi Moderator, ubah harga jadi 250000)...';
+          aiInput.focus();
+          aiInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      });
+
+      cancelBtn?.addEventListener('click', () => {
+        if (entry.draftStatus !== 'pending') return;
+        entry.draftStatus = 'cancelled';
+        if (activeDraft?.draftId === draft.draftId) activeDraft = null;
+        if (aiInput) aiInput.placeholder = DEFAULT_COPILOT_PLACEHOLDER;
+        const updatedEl = buildDraftCardElement(entry);
+        card.replaceWith(updatedEl);
+        saveCopilotState();
+        showToast('Draft perubahan dibatalkan tanpa mengubah D1.');
+      });
+    }
+
+    return card;
+  }
+
+  function supersedePendingDrafts(newDraftId) {
+    let changed = false;
+    copilotUiEntries.forEach((entry) => {
+      if (entry.draft && entry.draftStatus === 'pending' && entry.draft.draftId !== newDraftId) {
+        entry.draftStatus = 'superseded';
+        changed = true;
+        const existingCard = aiMessages?.querySelector(`[data-draft-card-id="${entry.draft.draftId}"]`);
+        if (existingCard) {
+          existingCard.replaceWith(buildDraftCardElement(entry));
+        }
+      }
+    });
+    if (changed) syncCopilotContextUi();
+  }
+
+  function renderCopilotEntry(entry, { persist = true } = {}) {
     if (!aiMessages) return;
     aiMessages.classList.remove('hidden');
-    const isUser = role === 'user';
+    const isUser = entry.role === 'user';
+    const meta = entry.meta || {};
     const bubble = document.createElement('div');
     bubble.className = isUser
       ? 'ml-auto max-w-[85%] rounded-xl bg-indigo-600/30 border border-indigo-500/40 px-3.5 py-2.5 text-xs sm:text-sm text-white'
-      : 'mr-auto max-w-[90%] rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5 text-xs sm:text-sm text-gray-200 leading-relaxed';
+      : 'mr-auto max-w-[95%] rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5 text-xs sm:text-sm text-gray-200 leading-relaxed';
     const badgeHtml =
       !isUser && meta.providerBadge
         ? `<span class="ml-2 px-2 py-0.5 rounded-full text-[9px] font-semibold bg-fuchsia-500/15 text-fuchsia-200 border border-fuchsia-400/30">${escapeHtml(meta.providerBadge)}</span>`
@@ -2774,7 +2999,7 @@
           </div>`
         : '';
     const executedActionsHtml =
-      !isUser && Array.isArray(meta.executedActions) && meta.executedActions.length
+      !isUser && !entry.draft && Array.isArray(meta.executedActions) && meta.executedActions.length
         ? `<div class="mt-2.5 space-y-1.5">${meta.executedActions
             .map((action) => {
               const typeBadge = action.action
@@ -2784,8 +3009,16 @@
             })
             .join('')}</div>`
         : '';
-    const renderedContent = isUser ? escapeHtml(text) : formatAiMessageHtml(text);
+    const renderedContent = isUser ? escapeHtml(entry.text) : formatAiMessageHtml(entry.text);
     bubble.innerHTML = `<div class="text-[10px] font-bold uppercase tracking-wider mb-1 flex flex-wrap items-center ${isUser ? 'text-indigo-300' : 'text-purple-300'}"><span>${isUser ? 'Admin' : 'LogHorizon AI Copilot'}</span>${badgeHtml}</div><div>${renderedContent}</div>${executedActionsHtml}${feedbackHtml}`;
+
+    if (!isUser && entry.draft) {
+      const cardEl = buildDraftCardElement(entry);
+      const fbNode = bubble.querySelector('.ai-fb-btn')?.closest('div');
+      if (fbNode) bubble.insertBefore(cardEl, fbNode);
+      else bubble.appendChild(cardEl);
+    }
+
     if (!isUser && meta.logId) {
       bubble.querySelectorAll('.ai-fb-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
@@ -2806,6 +3039,61 @@
     }
     aiMessages.appendChild(bubble);
     aiMessages.scrollTop = aiMessages.scrollHeight;
+    if (persist) {
+      copilotUiEntries.push(entry);
+      if (copilotUiEntries.length > 30) copilotUiEntries.splice(0, copilotUiEntries.length - 30);
+      saveCopilotState();
+    }
+  }
+
+  function appendAiMessage(role, text, meta = {}, draft = null) {
+    const entry = {
+      id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      role,
+      text: String(text || ''),
+      meta,
+      draft: draft || null,
+      draftStatus: draft ? 'pending' : null,
+      executedActions: null,
+    };
+    renderCopilotEntry(entry, { persist: true });
+    return entry;
+  }
+
+  function restoreCopilotState() {
+    try {
+      const raw = sessionStorage.getItem(COPILOT_STORAGE_KEY);
+      if (!raw) return;
+      const saved = JSON.parse(raw);
+      if (Array.isArray(saved?.history)) aiChatHistory = saved.history.slice(-15);
+      if (Array.isArray(saved?.entries)) copilotUiEntries = saved.entries.slice(-30);
+      activeDraft = saved?.activeDraft && saved.activeDraft.pendingPayload?.operations?.length ? saved.activeDraft : null;
+      if (aiMessages && copilotUiEntries.length > 0) {
+        aiMessages.innerHTML = '';
+        copilotUiEntries.forEach((entry) => renderCopilotEntry(entry, { persist: false }));
+      }
+      syncCopilotContextUi();
+    } catch {}
+  }
+
+  function resetCopilotContext() {
+    aiChatHistory = [];
+    copilotUiEntries = [];
+    activeDraft = null;
+    pendingAiUpdate = null;
+    try { sessionStorage.removeItem(COPILOT_STORAGE_KEY); } catch {}
+    if (aiMessages) {
+      aiMessages.innerHTML = '';
+      aiMessages.classList.add('hidden');
+    }
+    if (aiPreview) aiPreview.classList.add('hidden');
+    if (aiLog) aiLog.classList.add('hidden');
+    if (aiInput) {
+      aiInput.value = '';
+      aiInput.placeholder = DEFAULT_COPILOT_PLACEHOLDER;
+    }
+    syncCopilotContextUi();
+    showToast('Riwayat chat & konteks draft Copilot dibersihkan.');
   }
 
   function generateDetailedChangeSummary(oldData, newData) {
@@ -3170,6 +3458,9 @@
     return next;
   }
 
+  restoreCopilotState();
+  aiResetBtn?.addEventListener('click', resetCopilotContext);
+
   document.querySelectorAll('.ai-copilot-example').forEach((btn) => {
     btn.addEventListener('click', () => {
       if (aiInput) {
@@ -3188,9 +3479,9 @@
 
       appendAiMessage('user', command);
       aiSubmit.disabled = true;
-      aiSubmit.textContent = 'AI sedang memproses...';
+      aiSubmit.textContent = 'AI sedang menyusun rencana...';
       aiLog.classList.remove('hidden');
-      aiLog.textContent = 'Menghubungi LogHorizon AI CMS Copilot...';
+      aiLog.textContent = 'Menganalisis konteks chat & menyusun preview perubahan...';
       if (aiPreview) aiPreview.classList.add('hidden');
 
       try {
@@ -3201,7 +3492,9 @@
           body: JSON.stringify({
             message: command,
             mode: 'admin',
-            historyMessages: aiChatHistory.slice(-6),
+            copilotMode: 'preview',
+            historyMessages: aiChatHistory.slice(-15),
+            activeDraft,
           }),
         });
 
@@ -3222,65 +3515,37 @@
         }
 
         const hasCmsResult =
+          Boolean(result && result.draftAction) ||
           Boolean(result && result.updatedData) ||
           Boolean(result && Array.isArray(result.operations) && result.operations.length > 0) ||
           Boolean(result && result.taughtKnowledge);
         if (!res.ok || !result || !result.success || (!hasCmsResult && !result.reply)) {
-          throw new Error((result && (result.message || result.error)) || `Gagal menjalankan perintah AI (HTTP ${res.status}).`);
+          throw new Error((result && (result.message || result.error)) || `Gagal memproses perintah AI (HTTP ${res.status}).`);
         }
 
         if (result.reply) {
           aiChatHistory.push({ role: 'user', content: command });
           aiChatHistory.push({ role: 'assistant', content: String(result.reply) });
-          if (aiChatHistory.length > 12) aiChatHistory.splice(0, aiChatHistory.length - 12);
+          if (aiChatHistory.length > 15) aiChatHistory.splice(0, aiChatHistory.length - 15);
         }
 
-        if (result.taughtKnowledge) {
-          appendAiMessage('assistant', result.reply, {
-            providerBadge: result.providerBadge || 'Tersimpan ke Memori AI (D1)',
-            logId: result.logId,
-            executedActions: result.executedActions,
-          });
+        if (result.draftAction && result.draftAction.pendingPayload?.operations?.length) {
+          supersedePendingDrafts(result.draftAction.draftId);
+          activeDraft = result.draftAction;
+          appendAiMessage(
+            'assistant',
+            result.reply || 'Rencana perubahan siap diverifikasi.',
+            {
+              providerBadge: result.providerBadge || 'Preview Draf • Menunggu ACC',
+              logId: result.logId,
+            },
+            result.draftAction
+          );
           aiLog.classList.add('hidden');
           aiInput.value = '';
-          loadAiMemory();
-          showToast('Pengetahuan baru disimpan ke Memori AI D1!');
+          aiInput.placeholder = 'Ketik revisi lanjutan atau klik ACC & Jalankan pada kartu di atas...';
+          saveCopilotState();
           return;
-        }
-
-        if (result.actionExecuted) {
-          appendAiMessage('assistant', result.reply, {
-            providerBadge: result.providerBadge || 'LogHorizon AI · D1 Action',
-            logId: result.logId,
-            executedActions: result.executedActions,
-          });
-          aiLog.classList.add('hidden');
-          aiInput.value = '';
-          if (result.updatedData && typeof result.updatedData === 'object') {
-            cmsData = result.updatedData;
-            renderAllTabs();
-            setDirty(false);
-          }
-          await loadCmsData();
-          try { localStorage.setItem('lh_cms_last_published', String(Date.now())); } catch {}
-          if (cmsSyncChannel) {
-            cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
-          }
-          if (result.financeRecorded && serverSession?.canAccessFinance) loadFinanceData().catch(() => {});
-          showToast('Aksi AI berhasil diterapkan ke D1 dan dashboard diperbarui!');
-          return;
-        }
-
-        if (result.financeRecorded) {
-          appendAiMessage('assistant', result.reply, {
-            providerBadge: result.providerBadge || 'LogHorizon AI (Buku Kas)',
-            logId: result.logId,
-          });
-          aiLog.classList.add('hidden');
-          aiInput.value = '';
-          if (serverSession?.canAccessFinance) loadFinanceData().catch(() => {});
-          showToast('Transaksi Buku Kas dicatat melalui AI Copilot!');
-          if (result.conversationOnly || !result.updatedData) return;
         }
 
         if (result.conversationOnly || !hasCmsResult) {
@@ -3290,6 +3555,7 @@
           });
           aiLog.classList.add('hidden');
           aiInput.value = '';
+          saveCopilotState();
           return;
         }
 
@@ -3308,6 +3574,8 @@
           logId: result.logId,
         });
         aiLog.classList.add('hidden');
+        aiInput.value = '';
+        saveCopilotState();
 
         if (aiPreview && aiPreviewDiff) {
           let diffs = generateDetailedChangeSummary(cmsData, nextData);
@@ -3333,7 +3601,7 @@
         aiLog.textContent = `❌ ${err.message}`;
       } finally {
         aiSubmit.disabled = false;
-        aiSubmit.textContent = '✨ Proses & Eksekusi Aksi AI';
+        aiSubmit.textContent = '✨ Kirim Perintah / Revisi AI';
       }
     });
   }
