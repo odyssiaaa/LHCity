@@ -67,7 +67,7 @@
   ];
 
   const EMBEDDED_DATA = {
-    server: { name: 'LogHorizon City', ip: '95.135.92.147', port: 5032, discordUrl: 'https://discord.gg/GHypKuzwf', heroVideoActive: true, heroVideoUrl: './assets/bg-hero.mp4' },
+    server: { name: 'LogHorizon City', ip: '38.46.204.69', port: 7035, discordUrl: 'https://discord.gg/GHypKuzwf', heroVideoActive: true, heroVideoUrl: './assets/bg-hero.mp4' },
     announcement: { active: true, text: '🔥 SELAMAT DATANG DI LOGHORIZON CITY! Pemain baru dapat langsung mengklaim Starterpack Gratis di Bandara!', link: '#cara-main' },
     popupAnnouncement: { active: false, badge: 'PENGUMUMAN PENTING', title: '', message: '', ctaText: '', ctaUrl: '', version: 1 },
     downloads: { pcClientUrl: 'https://sa-mp.mp/', androidLauncherUrl: 'https://play.google.com/store/apps/details?id=ru.unisamp_mobile.launcher', voicePluginUrl: 'https://github.com/CyberMor/sampvoice/releases' },
@@ -75,7 +75,7 @@
       { step: '01', title: 'Wajib Gabung Discord Resmi', description: 'Bergabung ke server Discord resmi LogHorizon City.', ctaLabel: 'Gabung Discord', ctaUrl: 'https://discord.gg/GHypKuzwf' },
       { step: '02', title: 'Verifikasi Akun Discord', description: 'Lakukan verifikasi akun di channel verifikasi Discord.' },
       { step: '03', title: 'Daftar Akun UCP', description: 'Buat akun UCP lewat bot Discord untuk mendapat PIN.' },
-      { step: '04', title: 'Buka SA-MP & Connect', description: 'Masukkan IP 95.135.92.147:5032 di PC atau Android.' },
+      { step: '04', title: 'Buka SA-MP & Connect', description: 'Masukkan IP 38.46.204.69:7035 di PC atau Android.' },
       { step: '05', title: 'Klaim Starterpack Bandara', description: 'Buat karakter IC dan klaim Starterpack Gratis di Bandara.' },
     ],
     vehicles: RAW_VEHICLES.map(([id, name, category, description, price, maxSlot, modelId]) => ({
@@ -100,13 +100,17 @@
       ],
     },
     factions: [
-      { id: 'police', skinImage: 'https://assets.open.mp/assets/images/skins/280.png', name: 'Police (Kepolisian)', description: 'Menjaga keamanan, ketertiban, dan penegakan hukum kota.', status: 'Open Recruitment', quota: 'Terbuka' },
-      { id: 'government', skinImage: 'https://assets.open.mp/assets/images/skins/147.png', name: 'Government (Pemerintahan)', description: 'Mengatur kebijakan publik, perizinan, dan tata kelola kota.', status: 'Open Recruitment', quota: 'Terbuka' },
-      { id: 'ems', skinImage: 'https://assets.open.mp/assets/images/skins/274.png', name: 'EMS (Medis & Rumah Sakit)', description: 'Layanan darurat medis, penyelamatan, dan kesehatan warga.', status: 'Open Recruitment', quota: 'Terbuka' },
-      { id: 'transportation', skinImage: 'https://assets.open.mp/assets/images/skins/255.png', name: 'Transportation (Transportasi)', description: 'Mengoperasikan layanan angkutan umum dan logistik kota.', status: 'Open Recruitment', quota: 'Terbuka' },
-      { id: 'bengkel', skinImage: 'https://assets.open.mp/assets/images/skins/50.png', name: 'Bengkel (Mekanik)', description: 'Layanan perbaikan, perawatan, dan modifikasi kendaraan warga.', status: 'Open Recruitment', quota: 'Terbuka' },
-      { id: 'restaurant', skinImage: 'https://assets.open.mp/assets/images/skins/167.png', name: 'Restaurant (Restoran)', description: 'Menyediakan kebutuhan pangan, minuman, dan pusat kuliner kota.', status: 'Open Recruitment', quota: 'Terbuka' },
-      { id: 'military', skinImage: 'https://assets.open.mp/assets/images/skins/287.png', name: 'Military (Tentara / Militer)', description: 'Pertahanan wilayah, keamanan nasional, dan operasi taktis tingkat tinggi.', status: 'Open Recruitment', quota: 'Terbuka' },
+      { id: 'kepolisian-daerah', icon: '🚔', category: 'Keamanan & Hukum', skinImage: 'https://assets.open.mp/assets/images/skins/280.png', name: 'Kepolisian Daerah LOGHORIZON CITY', description: 'Instansi penegak hukum, patroli keamanan, & penjaga ketertiban kota.', status: 'Open Recruitment' },
+      { id: 'paramedis-kota', icon: '🚑', category: 'Medis & Darurat', skinImage: 'https://assets.open.mp/assets/images/skins/274.png', name: 'Paramedis Kota LOGHORIZON CITY', description: 'Layanan medis darurat, rumah sakit, & penyelamatan nyawa warga.', status: 'Open Recruitment' },
+      { id: 'pring-sewu-beach-club', icon: '🏖️', category: 'Kuliner & Hiburan', skinImage: 'https://assets.open.mp/assets/images/skins/167.png', name: 'Pring Sewu Beach Club', description: 'Restoran tepi pantai dengan sajian kuliner lengkap sekaligus pusat hiburan & rekreasi warga.', status: 'Open Recruitment' },
+      { id: 'pemerintah-daerah', icon: '🏛️', category: 'Pemerintahan', skinImage: 'https://assets.open.mp/assets/images/skins/147.png', name: 'Pemerintah Daerah LOGHORIZON CITY', description: 'Pusat administrasi kota, perizinan bisnis, & pelayanan publik warga.', status: 'Open Recruitment' },
+      { id: 'bennys-automotive', icon: '🔧', category: 'Bengkel & Otomotif', skinImage: 'https://assets.open.mp/assets/images/skins/50.png', name: 'Bennys Automotive', description: 'Bengkel modifikasi kendaraan, perbaikan mesin, & layanan derek kota.', status: 'Open Recruitment' },
+      { id: 'uber', icon: '🚕', category: 'Transportasi Publik', skinImage: 'https://assets.open.mp/assets/images/skins/255.png', name: 'Uber', description: 'Layanan transportasi publik, taksi resmi, & antar-jemput warga ke seluruh penjuru kota.', status: 'Open Recruitment' },
+      { id: 'pinky-tiger-club', icon: '🪩', category: 'Hiburan Malam & VIP', skinImage: 'https://assets.open.mp/assets/images/skins/172.png', name: 'Pinky Tiger Club', description: 'Klub malam eksklusif, lounge VIP, & penyelenggara acara hiburan malam.', status: 'Open Recruitment' },
+      { id: 'pewarta-berita-kota', icon: '🎙️', category: 'Media & Jurnalisme', skinImage: 'https://assets.open.mp/assets/images/skins/187.png', name: 'Pewarta Berita Kota LOGHORIZON CITY', description: 'Media jurnalisme, siaran berita terkini, & liputan langsung event kota.', status: 'Open Recruitment' },
+      { id: 'driftking-workshop', icon: '🏎️', category: 'Tuning & Modifikasi', skinImage: 'https://assets.open.mp/assets/images/skins/268.png', name: 'DriftKing Workshop', description: 'Bengkel spesialis tuning performa balap, modif, & perawatan kendaraan.', status: 'Open Recruitment' },
+      { id: 'jaya-abadi', icon: '🛠️', category: 'Bengkel & Servis', skinImage: 'https://assets.open.mp/assets/images/skins/309.png', name: 'Jaya Abadi', description: 'Bengkel perbaikan kendaraan, servis mesin, & kebutuhan otomotif warga kota.', status: 'Open Recruitment' },
+      { id: 'sri-mersing-resto', icon: '🍛', category: 'Kuliner Nusantara', skinImage: 'https://assets.open.mp/assets/images/skins/168.png', name: 'Sri Mersing Resto', description: 'Restoran kuliner nusantara, layanan pesan-antar makanan, & katering kota.', status: 'Open Recruitment' },
     ],
     badsideImport: { status: 'Open Import', title: 'Open Import Family & Badside', description: 'LogHorizon City membuka pendaftaran dan import resmi untuk 4 jalur organisasi Badside.', tracks: ['Gangster', 'Motorcycle Club (MC)', 'Cartel', 'Mafia'] },
     gallery: [
@@ -158,6 +162,7 @@
   let activeCategory = 'Semua';
   let activeSpenderPeriod = 'monthly';
   let searchQuery = '';
+  let rulesSearchQuery = '';
   let selectedVehicle = null;
   let lastUpdatedAt = null;
   let loadedFromD1 = false;
@@ -441,6 +446,7 @@
         if (!res.ok || !data.success) throw new Error(data.message || 'Gagal menyimpan profil.');
         userProfile = data.profile;
         showToast('Pengaturan profil berhasil disimpan!');
+        await loadUserProfile();
         await loadAndRenderAllData(true, true);
         closeProf();
       } catch (err) {
@@ -502,7 +508,8 @@
     $('mobile-menu-close')?.addEventListener('click', closeDrawer);
     drawer?.querySelectorAll('a').forEach((a) => a.addEventListener('click', closeDrawer));
 
-    $('copy-ip-btn')?.addEventListener('click', () => copyText($('copy-ip-btn')?.getAttribute('data-ip') || '95.135.92.147:5032', 'IP Server berhasil disalin!'));
+    $('copy-ip-btn')?.addEventListener('click', () => copyText($('copy-ip-btn')?.getAttribute('data-ip') || '38.46.204.69:7035', 'IP Server berhasil disalin!'));
+    $('navbar-ip-pill')?.addEventListener('click', () => copyText($('navbar-ip-pill')?.getAttribute('data-ip') || '38.46.204.69:7035', 'IP Server berhasil disalin!'));
   }
 
   function initHeroVideo() {
@@ -524,24 +531,27 @@
   }
 
   async function checkServerStatus() {
-    const lbl = $('status-label'), ply = $('status-players'), png = $('status-ping'), dot = $('status-dot'), ring = $('status-ping-ring');
-    const ipPort = `${siteData.server?.ip || '95.135.92.147'}:${siteData.server?.port || 5032}`;
+    const lbl = $('status-label'), ply = $('status-players'), png = $('status-ping'), gm = $('status-gamemode'), dot = $('status-dot'), ring = $('status-ping-ring');
+    const ipPort = `${siteData.server?.ip || '38.46.204.69'}:${siteData.server?.port || 7035}`;
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 8000);
+    const timer = setTimeout(() => ctrl.abort(), 9000);
     try {
-      const res = await fetch(`/api/status?t=${Date.now()}`, { cache: 'no-store', signal: ctrl.signal });
+      const res = await fetch(`/api/server-status?t=${Date.now()}`, { cache: 'no-store', signal: ctrl.signal });
       clearTimeout(timer);
       const data = await res.json();
       if (data?.online) {
+        const hostTitle = data.hostname || 'LOGHORIZON CITY Roleplay';
+        const modeTxt = `${data.gamemode || 'N:RP V0.1.5'} • ${data.language || 'Indonesia'}`;
+        if (gm) gm.textContent = modeTxt;
         if (data.standby) {
-          if (lbl) { lbl.textContent = `SERVER ONLINE • SIAP BERMAIN`; lbl.className = 'font-semibold text-emerald-400 uppercase tracking-wider'; }
-          if (ply) ply.textContent = ipPort;
-          if (png) png.textContent = 'Online';
+          if (lbl) { lbl.textContent = `${hostTitle} • ${ipPort}`; lbl.className = 'font-semibold text-emerald-400 tracking-wider'; }
+          if (ply) ply.textContent = `${data.players ?? 0} / ${data.maxPlayers ?? 100} Pemain`;
+          if (png) png.textContent = data.ping != null ? `${data.ping} ms` : 'Online';
         } else {
-          if (lbl) { lbl.textContent = `SERVER ONLINE • ${ipPort}`; lbl.className = 'font-semibold text-emerald-400 uppercase tracking-wider'; }
-          if (ply) ply.textContent = `${data.players ?? 0} / ${data.maxPlayers ?? 40} Pemain`;
+          if (lbl) { lbl.textContent = `${hostTitle} • ${ipPort}`; lbl.className = 'font-semibold text-emerald-400 tracking-wider'; }
+          if (ply) ply.textContent = `${data.players ?? 0} / ${data.maxPlayers ?? 100} Pemain`;
           if (png) png.textContent = `${data.ping ?? 24} ms`;
-          try { localStorage.setItem('lh_last_server_status', JSON.stringify({ ...data, savedAt: Date.now() })); } catch {}
+          try { localStorage.setItem('lh_last_server_status', JSON.stringify({ ...data, ip: ipPort, savedAt: Date.now() })); } catch {}
         }
         if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
         if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
@@ -553,10 +563,11 @@
       const cachedRaw = localStorage.getItem('lh_last_server_status');
       if (cachedRaw) {
         const c = JSON.parse(cachedRaw);
-        if (Date.now() - (c.savedAt || 0) < 10 * 60 * 1000) {
-          if (lbl) { lbl.textContent = `SERVER ONLINE • ${ipPort}`; lbl.className = 'font-semibold text-emerald-400 uppercase tracking-wider'; }
-          if (ply) ply.textContent = `${c.players ?? 0} / ${c.maxPlayers ?? 40} Pemain`;
+        if (String(c.ip || '') === ipPort && Date.now() - (c.savedAt || 0) < 2 * 60 * 1000) {
+          if (lbl) { lbl.textContent = `${c.hostname || 'LOGHORIZON CITY Roleplay'} • ${ipPort}`; lbl.className = 'font-semibold text-emerald-400 tracking-wider'; }
+          if (ply) ply.textContent = `${c.players ?? 0} / ${c.maxPlayers ?? 100} Pemain`;
           if (png) png.textContent = `${c.ping ?? 24} ms`;
+          if (gm) gm.textContent = `${c.gamemode || 'N:RP V0.1.5'} • ${c.language || 'Indonesia'}`;
           if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
           if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
           return;
@@ -564,9 +575,10 @@
       }
     } catch {}
 
-    if (lbl) { lbl.textContent = `SERVER ONLINE • SIAP BERMAIN`; lbl.className = 'font-semibold text-emerald-400 uppercase tracking-wider'; }
-    if (ply) ply.textContent = ipPort;
+    if (lbl) { lbl.textContent = `LOGHORIZON CITY Roleplay • ${ipPort}`; lbl.className = 'font-semibold text-emerald-400 tracking-wider'; }
+    if (ply) ply.textContent = `0 / 100 Pemain`;
     if (png) png.textContent = 'Ready';
+    if (gm) gm.textContent = 'N:RP V0.1.5 • Indonesia';
     if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
     if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
   }
@@ -609,7 +621,7 @@
         </div>
       </div>`;
     }).join('');
-    grid.querySelectorAll('.order-veh-btn').forEach((b) => b.addEventListener('click', () => {
+    grid.querySelectorAll('.order-veh-btn').forEach((b) => b.addEventListener('click', async () => {
       if (!userSession?.discordUser?.id) {
         showToast('Silakan Login Discord terlebih dahulu untuk membeli kendaraan donasi.');
         setTimeout(() => { window.location.href = '/api/auth/discord'; }, 700);
@@ -617,7 +629,11 @@
       }
       const v = (siteData.vehicles || []).find((x) => x.id === b.getAttribute('data-vid'));
       if (!v || !$('order-modal')) return;
+      if (!userProfile) {
+        await loadUserProfile();
+      }
       selectedVehicle = v;
+      if ($('order-error')) $('order-error').classList.add('hidden');
       if ($('modal-vehicle-name')) $('modal-vehicle-name').textContent = v.name;
       if ($('modal-vehicle-model')) $('modal-vehicle-model').textContent = `ID: ${v.modelId}`;
       if ($('modal-vehicle-image')) $('modal-vehicle-image').src = safeMediaUrl(v.image);
@@ -632,19 +648,21 @@
       const u = userSession?.discordUser;
       const af = $('modal-discord-autofill');
       if (af) { af.classList.toggle('hidden', !u); if (u) af.textContent = `Terhubung sebagai Discord: @${u.username}`; }
-      if ($('ucp-name') && userProfile?.ucp_name && !$('ucp-name').value) $('ucp-name').value = userProfile.ucp_name;
-      if ($('character-name') && userProfile?.ic_name && !$('character-name').value) $('character-name').value = userProfile.ic_name;
+      if ($('ucp-name')) $('ucp-name').value = userProfile?.ucp_name || '';
+      if ($('character-name')) $('character-name').value = userProfile?.ic_name || '';
       $('order-modal').classList.add('open');
       $('order-modal').setAttribute('aria-hidden', 'false');
     }));
   }
 
   function renderAllSections() {
-    const srv = siteData.server || {}, ipPort = `${srv.ip || '95.135.92.147'}:${srv.port || 5032}`, dUrl = safeLinkUrl(srv.discordUrl, '#');
+    const srv = siteData.server || {}, ipPort = `${srv.ip || '38.46.204.69'}:${srv.port || 7035}`, dUrl = safeLinkUrl(srv.discordUrl, '#');
     if ($('nav-server-name')) $('nav-server-name').textContent = (srv.name || 'LogHorizon City').toUpperCase();
+    if ($('navbar-ip-pill')) $('navbar-ip-pill').setAttribute('data-ip', ipPort);
+    if ($('navbar-ip-text')) $('navbar-ip-text').textContent = ipPort;
     if ($('copy-ip-btn')) $('copy-ip-btn').setAttribute('data-ip', ipPort);
     if ($('hero-ip-text')) $('hero-ip-text').textContent = ipPort;
-    const safeIpPort = /^[a-z0-9.-]+:\d{1,5}$/i.test(ipPort) ? ipPort : '95.135.92.147:5032';
+    const safeIpPort = /^[a-z0-9.-]+:\d{1,5}$/i.test(ipPort) ? ipPort : '38.46.204.69:7035';
     if ($('direct-connect-btn')) $('direct-connect-btn').setAttribute('href', `samp://${safeIpPort}`);
     document.querySelectorAll('.discord-link').forEach((el) => el.setAttribute('href', dUrl));
 
@@ -675,11 +693,7 @@
         </div>`).join('');
     }
 
-    const rules = siteData.rules || {};
-    if ($('tab-city-rules')) $('tab-city-rules').innerHTML = (rules.cityRules || []).map((r, i) => `<div class="p-4 rounded-xl bg-black/30 border border-white/10 flex items-start gap-3.5"><span class="px-2.5 py-1 rounded-lg bg-indigo-600/20 text-indigo-300 font-mono text-xs font-bold shrink-0">${escapeHtml(r.code || String(i + 1).padStart(2, '0'))}</span><div><h4 class="font-bold text-white text-sm sm:text-base">${escapeHtml(r.title)}</h4><p class="text-xs sm:text-sm text-zinc-400 mt-1">${escapeHtml(r.description)}</p></div></div>`).join('');
-    if ($('tab-kriminal')) $('tab-kriminal').innerHTML = (rules.criminalRules || []).map((r, i) => `<div class="p-4 rounded-xl bg-black/30 border border-white/10 flex items-start gap-3.5"><span class="px-2.5 py-1 rounded-lg bg-rose-600/20 text-rose-300 font-mono text-xs font-bold shrink-0">${escapeHtml(r.code || `KR-0${i + 1}`)}</span><div><h4 class="font-bold text-white text-sm sm:text-base">${escapeHtml(r.title)}</h4><p class="text-xs sm:text-sm text-zinc-400 mt-1">${escapeHtml(r.description)}</p></div></div>`).join('');
-    if ($('tab-kamus-rp')) $('tab-kamus-rp').innerHTML = (rules.rpGlossary || []).map((r) => `<div class="p-4 rounded-xl bg-black/30 border border-white/10"><h4 class="font-bold text-indigo-300 text-sm sm:text-base">${escapeHtml(r.title)}</h4><p class="text-xs sm:text-sm text-zinc-400 mt-1">${escapeHtml(r.description)}</p></div>`).join('');
-
+    renderRules();
     renderVehicles();
 
     if ($('factions-grid')) {
@@ -687,12 +701,13 @@
       $('factions-grid').innerHTML = (siteData.factions || []).map((f) => {
         const open = String(f.status || 'Open Recruitment').toLowerCase().includes('open');
         const skin = f.skinImage ? safeMediaUrl(f.skinImage, '') : '';
+        const catBadge = f.category ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/10 text-indigo-300 border border-indigo-500/25 truncate max-w-[140px]">${f.icon && /[^\x00-\x7F]/.test(String(f.icon)) ? `${escapeHtml(f.icon)} ` : ''}${escapeHtml(f.category)}</span>` : '';
         return `
-        <div class="pro-card rounded-2xl p-5 flex flex-col justify-between gap-4 w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(25%-0.9375rem)]">
+        <div class="pro-card pro-card-interactive rounded-2xl p-5 flex flex-col justify-between gap-4 w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(25%-0.9375rem)]">
           <div>
             <div class="flex items-center justify-between gap-2 mb-3">
               <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${open ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/15 text-rose-300 border-rose-500/30'}">${escapeHtml(f.status || 'Open Recruitment')}</span>
-              ${f.quota ? `<span class="text-[11px] font-mono text-zinc-400">${escapeHtml(f.quota)}</span>` : ''}
+              ${catBadge}
             </div>
             <div class="flex items-center gap-3 mb-2">
               ${skin ? `<div class="w-12 h-14 rounded-xl bg-[#0d0d12] border border-white/10 overflow-hidden shrink-0"><img src="${escapeHtml(skin)}" alt="${escapeHtml(f.name)}" loading="lazy" onerror="this.style.display='none'" class="w-full h-full object-contain p-0.5" /></div>` : ''}
@@ -721,11 +736,24 @@
     }
 
     if ($('gallery-grid')) {
-      $('gallery-grid').innerHTML = (siteData.gallery || []).map((g) => `
-        <div class="pro-card rounded-2xl overflow-hidden group">
+      const galleryList = Array.isArray(siteData.gallery) ? siteData.gallery : [];
+      $('gallery-grid').innerHTML = galleryList.map((g, idx) => `
+        <button type="button" data-gallery-idx="${idx}" class="gallery-card-btn pro-card pro-card-interactive rounded-2xl overflow-hidden group text-left cursor-pointer w-full">
           <div class="aspect-video w-full overflow-hidden bg-[#0d0d10]"><img src="${escapeHtml(safeMediaUrl(g.image))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(g.title)}" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" /></div>
-          <div class="p-4"><h3 class="font-bold text-white text-sm sm:text-base">${escapeHtml(g.title)}</h3><p class="text-xs text-zinc-400 mt-1">${escapeHtml(g.caption)}</p></div>
-        </div>`).join('');
+          <div class="p-4 flex items-center justify-between gap-2"><div><h3 class="font-bold text-white text-sm sm:text-base">${escapeHtml(g.title)}</h3><p class="text-xs text-zinc-400 mt-1">${escapeHtml(g.caption)}</p></div><span class="text-xs text-indigo-400 opacity-75 group-hover:opacity-100 shrink-0">🔍</span></div>
+        </button>`).join('');
+      $('gallery-grid').querySelectorAll('.gallery-card-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const item = galleryList[Number(btn.getAttribute('data-gallery-idx'))];
+          const modal = $('gallery-lightbox-modal');
+          if (!item || !modal) return;
+          if ($('gallery-lightbox-img')) $('gallery-lightbox-img').src = safeMediaUrl(item.image, FALLBACK_IMG);
+          if ($('gallery-lightbox-title')) $('gallery-lightbox-title').textContent = item.title || 'Galeri Kota';
+          if ($('gallery-lightbox-caption')) $('gallery-lightbox-caption').textContent = item.caption || '';
+          modal.classList.add('open');
+          modal.setAttribute('aria-hidden', 'false');
+        });
+      });
     }
 
     if ($('faq-accordion')) {
@@ -1048,6 +1076,38 @@
     safeRun(renderTopSpenders);
   }
 
+  function renderRules() {
+    const rules = siteData.rules || {};
+    const q = rulesSearchQuery.trim().toLowerCase();
+    const filterList = (arr) =>
+      (Array.isArray(arr) ? arr : []).filter(
+        (r) =>
+          !q ||
+          String(r.code || '').toLowerCase().includes(q) ||
+          String(r.title || '').toLowerCase().includes(q) ||
+          String(r.description || '').toLowerCase().includes(q)
+      );
+    const emptyHtml = '<div class="p-6 rounded-xl bg-black/30 border border-white/10 text-center text-xs sm:text-sm text-zinc-400 col-span-full">Tidak ada peraturan atau istilah yang cocok dengan pencarian Anda.</div>';
+    const cityList = filterList(rules.cityRules);
+    const crimList = filterList(rules.criminalRules);
+    const glossList = filterList(rules.rpGlossary);
+    if ($('tab-city-rules')) {
+      $('tab-city-rules').innerHTML = cityList.length
+        ? cityList.map((r, i) => `<div class="p-4 rounded-xl bg-black/30 border border-white/10 flex items-start gap-3.5"><span class="px-2.5 py-1 rounded-lg bg-indigo-600/20 text-indigo-300 font-mono text-xs font-bold shrink-0">${escapeHtml(r.code || String(i + 1).padStart(2, '0'))}</span><div><h4 class="font-bold text-white text-sm sm:text-base">${escapeHtml(r.title)}</h4><p class="text-xs sm:text-sm text-zinc-400 mt-1">${escapeHtml(r.description)}</p></div></div>`).join('')
+        : emptyHtml;
+    }
+    if ($('tab-kriminal')) {
+      $('tab-kriminal').innerHTML = crimList.length
+        ? crimList.map((r, i) => `<div class="p-4 rounded-xl bg-black/30 border border-white/10 flex items-start gap-3.5"><span class="px-2.5 py-1 rounded-lg bg-rose-600/20 text-rose-300 font-mono text-xs font-bold shrink-0">${escapeHtml(r.code || `KR-0${i + 1}`)}</span><div><h4 class="font-bold text-white text-sm sm:text-base">${escapeHtml(r.title)}</h4><p class="text-xs sm:text-sm text-zinc-400 mt-1">${escapeHtml(r.description)}</p></div></div>`).join('')
+        : emptyHtml;
+    }
+    if ($('tab-kamus-rp')) {
+      $('tab-kamus-rp').innerHTML = glossList.length
+        ? glossList.map((r) => `<div class="p-4 rounded-xl bg-black/30 border border-white/10"><h4 class="font-bold text-indigo-300 text-sm sm:text-base">${escapeHtml(r.title)}</h4><p class="text-xs sm:text-sm text-zinc-400 mt-1">${escapeHtml(r.description)}</p></div>`).join('')
+        : emptyHtml;
+    }
+  }
+
   function renderTopSpenders() {
     const podiumEl = $('top-spenders-podium');
     const listWrapEl = $('top-spenders-list-wrap');
@@ -1239,6 +1299,14 @@
     }));
 
     $('catalog-search')?.addEventListener('input', (e) => { searchQuery = e.target.value || ''; renderVehicles(); });
+    $('rules-search')?.addEventListener('input', (e) => { rulesSearchQuery = e.target.value || ''; renderRules(); });
+
+    const closeGalleryLightbox = () => {
+      $('gallery-lightbox-modal')?.classList.remove('open');
+      $('gallery-lightbox-modal')?.setAttribute('aria-hidden', 'true');
+    };
+    $('close-gallery-lightbox-btn')?.addEventListener('click', closeGalleryLightbox);
+    $('gallery-lightbox-modal')?.addEventListener('click', (e) => { if (e.target === $('gallery-lightbox-modal')) closeGalleryLightbox(); });
 
     const closeOrd = () => { $('order-modal')?.classList.remove('open'); $('order-modal')?.setAttribute('aria-hidden', 'true'); };
     $('close-modal-btn')?.addEventListener('click', closeOrd);
@@ -1253,7 +1321,7 @@
         return;
       }
       try {
-        await fetch('/api/orders', {
+        const orderRes = await fetch('/api/orders', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
@@ -1264,9 +1332,27 @@
             model_id: selectedVehicle.modelId,
           }),
         });
-      } catch {}
-      const dUrl = siteData.server?.discordUrl || 'https://discord.gg/GHypKuzwf';
-      await copyText(`=== ORDER DONASI LOGHORIZON CITY ===\nKendaraan: ${selectedVehicle.name} (${formatRp(selectedVehicle.price)})\nUCP: ${ucp} | IC: ${ic}`, 'Format order disalin! Membuka Discord...');
+        const orderJson = await orderRes.json().catch(() => null);
+        if (!orderRes.ok || !orderJson?.success) {
+          if (err) {
+            err.textContent = orderJson?.message || 'Gagal mencatat order donasi. Coba lagi.';
+            err.classList.remove('hidden');
+          }
+          return;
+        }
+      } catch {
+        if (err) {
+          err.textContent = 'Gagal terhubung ke server untuk mencatat order.';
+          err.classList.remove('hidden');
+        }
+        return;
+      }
+      await loadUserProfile();
+      const dUrl = safeLinkUrl(siteData.server?.discordUrl, 'https://discord.gg/GHypKuzwf');
+      await copyText(
+        `=== ORDER DONASI LOGHORIZON CITY ===\nKendaraan: ${selectedVehicle.name} (ID: ${selectedVehicle.modelId} • ${selectedVehicle.category})\nHarga: ${formatRp(selectedVehicle.price)}\nUCP: ${ucp} | IC: ${ic}`,
+        'Format order disalin! Membuka Discord...'
+      );
       window.open(dUrl, '_blank', 'noopener,noreferrer');
       closeOrd();
     });
@@ -1293,7 +1379,7 @@
       const wait = addMsg('', false);
       wait.innerHTML = `<div class="flex items-center gap-1.5 py-0.5"><span class="w-2 h-2 rounded-full bg-indigo-400 animate-bounce" style="animation-delay:0ms"></span><span class="w-2 h-2 rounded-full bg-indigo-400 animate-bounce" style="animation-delay:150ms"></span><span class="w-2 h-2 rounded-full bg-indigo-400 animate-bounce" style="animation-delay:300ms"></span><span class="text-xs text-zinc-400 ml-1">AI sedang mengetik...</span></div>`;
       try {
-        const res = await fetch('/api/ai-chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text, mode: 'public', currentSiteData: siteData, userId: userSession?.discordUser?.id || 'visitor' }) });
+        const res = await fetch('/api/ai-chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ message: text, mode: 'public', currentSiteData: siteData, userId: userSession?.discordUser?.id || 'visitor', platform: userProfile?.platform || '' }) });
         const data = await res.json();
         const badge = data?.providerBadge ? `<div class="mt-2 flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-[10px] text-zinc-400"><span class="px-2 py-0.5 rounded-full bg-indigo-500/15 text-indigo-300 border border-indigo-400/25">${escapeHtml(data.providerBadge)}</span>${data?.logId ? `<span class="inline-flex items-center gap-1.5"><button type="button" class="pub-ai-fb px-1.5 py-0.5 rounded bg-white/5 hover:bg-emerald-500/20 cursor-pointer" data-log-id="${data.logId}" data-helpful="1">👍</button><button type="button" class="pub-ai-fb px-1.5 py-0.5 rounded bg-white/5 hover:bg-rose-500/20 cursor-pointer" data-log-id="${data.logId}" data-helpful="0">👎</button></span>` : ''}</div>` : '';
         wait.innerHTML = formatAiMd(data?.reply || data?.error || 'Maaf, coba beberapa detik lagi.') + badge;
@@ -1361,22 +1447,30 @@
       rules: {
         ...EMBEDDED_DATA.rules,
         ...incomingRules,
-        cityRules: recordsOrDefault(incomingRules.cityRules, EMBEDDED_DATA.rules.cityRules, fromD1),
-        criminalRules: recordsOrDefault(incomingRules.criminalRules, EMBEDDED_DATA.rules.criminalRules, fromD1),
-        rpGlossary: recordsOrDefault(incomingRules.rpGlossary, EMBEDDED_DATA.rules.rpGlossary, fromD1),
+        cityRules: recordsOrDefault(incomingRules.cityRules, EMBEDDED_DATA.rules.cityRules, false),
+        criminalRules: recordsOrDefault(incomingRules.criminalRules, EMBEDDED_DATA.rules.criminalRules, false),
+        rpGlossary: recordsOrDefault(incomingRules.rpGlossary, EMBEDDED_DATA.rules.rpGlossary, false),
       },
       vehicles: normalizeVehicles(src.vehicles),
-      factions: recordsOrDefault(src.factions, EMBEDDED_DATA.factions, fromD1),
-      gallery: recordsOrDefault(src.gallery, EMBEDDED_DATA.gallery, fromD1),
-      faq: recordsOrDefault(src.faq, EMBEDDED_DATA.faq, fromD1),
-      staff: recordsOrDefault(src.staff, EMBEDDED_DATA.staff, fromD1),
-      joinSteps: recordsOrDefault(src.joinSteps, EMBEDDED_DATA.joinSteps, fromD1),
+      factions: (() => {
+        const legacyIds = new Set(['police', 'government', 'ems', 'transportation', 'bengkel', 'restaurant', 'military']);
+        const list = recordsOrDefault(src.factions, EMBEDDED_DATA.factions, false);
+        if (list.length === 7 && list.every((f) => legacyIds.has(String(f?.id || '')))) {
+          return EMBEDDED_DATA.factions;
+        }
+        return list;
+      })(),
+      gallery: recordsOrDefault(src.gallery, EMBEDDED_DATA.gallery, false),
+      faq: recordsOrDefault(src.faq, EMBEDDED_DATA.faq, false),
+      staff: recordsOrDefault(src.staff, EMBEDDED_DATA.staff, false),
+      joinSteps: recordsOrDefault(src.joinSteps, EMBEDDED_DATA.joinSteps, false),
       divisionHeads: recordsOrDefault(src.divisionHeads, EMBEDDED_DATA.divisionHeads, true),
       topSpenders: recordsOrDefault(src.topSpenders, EMBEDDED_DATA.topSpenders, true),
     };
   }
 
   async function loadAndRenderAllData(isLive = false, force = false) {
+    const prevIpPort = `${siteData.server?.ip || ''}:${siteData.server?.port || ''}`;
     let valid = false;
     try {
       const res = await fetch(`/api/site-data?t=${Date.now()}`, { cache: 'no-store' });
@@ -1407,6 +1501,10 @@
     if (!valid && !isLive) siteData = JSON.parse(JSON.stringify(EMBEDDED_DATA));
     if (!isLive || force) {
       try { const av = await fetch(`/api/discord-avatars?t=${Date.now()}`, { cache: 'no-store' }); if (av.ok) discordAvatars = (await av.json())?.avatars || {}; } catch {}
+    }
+    const nextIpPort = `${siteData.server?.ip || ''}:${siteData.server?.port || ''}`;
+    if (nextIpPort !== prevIpPort) {
+      safeRun(() => checkServerStatus());
     }
     safeRun(initHeroVideo);
     safeRun(renderAllSections);
@@ -1509,7 +1607,10 @@
     safeRun(initControls);
     safeRun(initAiChat);
     safeRun(() => checkServerStatus());
-    setInterval(() => safeRun(() => checkServerStatus()), 30000);
+    setInterval(() => { if (!document.hidden) safeRun(() => checkServerStatus()); }, 20000);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) safeRun(() => checkServerStatus());
+    });
     safeRun(() => loadAndRenderAllData(false, true));
     if (typeof BroadcastChannel !== 'undefined') {
       new BroadcastChannel('lhcity_cms_sync').addEventListener('message', (e) => {
@@ -1520,6 +1621,20 @@
       if (e.key === 'lh_cms_last_published') safeRun(() => loadAndRenderAllData(true, true));
     });
     setInterval(() => { if (!document.hidden) safeRun(() => loadAndRenderAllData(true, false)); }, 10000);
+    document.addEventListener('keydown', (e) => {
+      if (e.key !== 'Escape') return;
+      ['order-modal', 'server-announcement-modal', 'user-profile-modal', 'gallery-lightbox-modal'].forEach((id) => {
+        const m = $(id);
+        if (m?.classList.contains('open')) {
+          m.classList.remove('open');
+          m.setAttribute('aria-hidden', 'true');
+        }
+      });
+      const aiWin = $('ai-chat-window');
+      if (aiWin && !aiWin.classList.contains('hidden')) aiWin.classList.add('hidden');
+      const mobMenu = $('mobile-menu');
+      if (mobMenu && !mobMenu.classList.contains('hidden')) $('mobile-menu-close')?.click();
+    });
   }
 
   const initializePage = () => safeRun(init);

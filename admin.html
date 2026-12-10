@@ -22,7 +22,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/style.css?v=20261210-v4" />
   <style>
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -62,8 +62,11 @@
        ===================================================================== -->
   <div id="dashboard-view" class="hidden min-h-screen">
 
-    <!-- DESKTOP FIXED LEFT SIDEBAR (260px) -->
-    <aside class="hidden lg:flex lg:flex-col lg:fixed lg:inset-y-0 lg:left-0 lg:w-[260px] bg-[#0c0c10]/95 border-r border-white/10 z-40">
+    <!-- MOBILE SIDEBAR BACKDROP -->
+    <div id="admin-sidebar-backdrop" class="hidden fixed inset-0 z-30 bg-black/70 backdrop-blur-sm lg:hidden"></div>
+
+    <!-- DESKTOP & COLLAPSIBLE MOBILE SIDEBAR (260px) -->
+    <aside id="admin-sidebar" class="flex flex-col fixed inset-y-0 left-0 w-[260px] bg-[#0c0c10]/95 border-r border-white/10 z-40 transform -translate-x-full lg:translate-x-0 transition-transform duration-200">
       <!-- Brand -->
       <div class="px-5 py-5 border-b border-white/10 flex items-center gap-3">
         <img
@@ -113,6 +116,11 @@
         <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent text-left text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/[0.04] transition-all cursor-pointer" data-cms-tab="server">
           <svg class="w-4 h-4 text-purple-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"/></svg>
           <span class="truncate">Server &amp; Video Hero</span>
+        </button>
+
+        <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent text-left text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/[0.04] transition-all cursor-pointer" data-cms-tab="verification">
+          <span class="text-emerald-400 shrink-0" aria-hidden="true">✅</span>
+          <span class="truncate">Verification Panel</span>
         </button>
 
         <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-transparent text-left text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/[0.04] transition-all cursor-pointer" data-cms-tab="catalog">
@@ -184,6 +192,14 @@
       <!-- MOBILE TOP HEADER BAR (< lg) -->
       <header class="lg:hidden bg-[#0c0c10]/95 border-b border-white/10 px-4 py-3 flex items-center justify-between gap-3">
         <div class="flex items-center gap-2.5 min-w-0">
+          <button
+            id="admin-mobile-sidebar-btn"
+            type="button"
+            aria-label="Buka menu navigasi admin"
+            class="w-9 h-9 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-gray-200 shrink-0 cursor-pointer"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+          </button>
           <img
             src="./assets/logo.png"
             onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
@@ -218,6 +234,9 @@
           <button type="button" class="cms-tab-btn cms-nav-btn px-3.5 py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-gray-300 whitespace-nowrap cursor-pointer" data-cms-tab="server">
             ⚙️ Server &amp; Video
           </button>
+          <button type="button" class="cms-tab-btn cms-nav-btn px-3.5 py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-gray-300 whitespace-nowrap cursor-pointer" data-cms-tab="verification">
+            ✅ Verification
+          </button>
           <button type="button" class="cms-tab-btn cms-nav-btn px-3.5 py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-gray-300 whitespace-nowrap cursor-pointer" data-cms-tab="catalog">
             🚗 Katalog &amp; Slot
           </button>
@@ -246,6 +265,11 @@
             <div id="d1-status-badge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 border border-white/15 text-xs font-semibold text-gray-300">
               <span id="d1-status-dot" class="w-2 h-2 rounded-full bg-gray-400"></span>
               <span id="d1-status-text">Database D1: Memeriksa...</span>
+            </div>
+
+            <div id="admin-server-status-badge" class="hidden sm:inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-xs font-semibold text-cyan-200">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="admin-server-status-text" class="font-mono">38.46.204.69:7035 • Memuat...</span>
             </div>
 
             <div id="save-status-badge" class="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-xs font-semibold text-emerald-300">
@@ -278,29 +302,35 @@
 
       <!-- MAIN CONTENT AREA -->
       <main class="max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex-1">
-        <!-- Real-Time Dashboard Metrics -->
-        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+        <!-- Executive Summary Real-Time Metrics -->
+        <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-5 gap-3 mb-6">
           <div class="cms-card rounded-2xl p-4 border-white/10">
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Kendaraan Aktif</div>
-            <div id="metric-vehicles" class="font-display text-2xl font-extrabold text-white mt-1">--</div>
-            <div id="metric-slots" class="text-[11px] text-emerald-300 mt-0.5">-- slot terjual</div>
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Warga Terdaftar</div>
+            <div id="metric-registered-users" class="font-display text-2xl font-extrabold text-white mt-1">--</div>
+            <div id="metric-system" class="text-[11px] font-semibold text-emerald-300 mt-0.5 truncate">Menghubungkan...</div>
           </div>
-          <div class="cms-card rounded-2xl p-4 border-white/10">
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Top Spender</div>
-            <div id="metric-spenders" class="font-display text-2xl font-extrabold text-amber-300 mt-1">--</div>
-            <div class="text-[11px] text-gray-400 mt-0.5">Bulan Ini &amp; All-Time</div>
+          <div class="cms-card rounded-2xl p-4 border-cyan-500/20 bg-cyan-500/[0.03]">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-cyan-300/90">Pemain Online</div>
+            <div id="metric-online-players" class="font-display text-2xl font-extrabold text-cyan-300 mt-1">-- / --</div>
+            <div id="metric-online-meta" class="text-[11px] font-mono text-gray-400 mt-0.5 truncate">38.46.204.69:7035</div>
           </div>
-          <div class="cms-card rounded-2xl p-4 border-white/10">
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Tim &amp; Streamer</div>
-            <div id="metric-staff" class="font-display text-2xl font-extrabold text-indigo-300 mt-1">--</div>
-            <div id="metric-streamers" class="text-[11px] text-rose-300 mt-0.5">-- Official Streamer</div>
+          <div class="cms-card rounded-2xl p-4 border-amber-500/20 bg-amber-500/[0.03]">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-amber-300/90">Donasi Bulan Ini</div>
+            <div id="metric-monthly-donations" class="font-display text-xl sm:text-2xl font-extrabold text-amber-300 mt-1 truncate">Rp 0</div>
+            <div class="text-[11px] text-gray-400 mt-0.5"><span id="metric-spenders">--</span> Top Spender • <span id="metric-staff">--</span> Tim</div>
           </div>
-          <div class="cms-card rounded-2xl p-4 border-white/10">
-            <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400">Koneksi Sistem</div>
-            <div id="metric-system" class="font-display text-lg font-extrabold text-emerald-300 mt-1 truncate">Menghubungkan...</div>
-            <div class="text-[11px] text-gray-400 mt-0.5">D1 + Multi-AI Cascade</div>
+          <button id="metric-pending-orders-card" type="button" class="cms-card rounded-2xl p-4 border-rose-500/25 bg-rose-500/[0.04] hover:border-rose-400/50 text-left transition-colors cursor-pointer">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-rose-300/90">Order Pending</div>
+            <div id="metric-pending-orders" class="font-display text-2xl font-extrabold text-rose-300 mt-1">0</div>
+            <div class="text-[11px] text-gray-400 mt-0.5">Menunggu ACC Admin &rarr;</div>
+          </button>
+          <div class="cms-card rounded-2xl p-4 border-emerald-500/20 bg-emerald-500/[0.03] col-span-2 md:col-span-1">
+            <div class="text-[11px] font-semibold uppercase tracking-wider text-emerald-300/90">Sisa Slot Kendaraan</div>
+            <div id="metric-slots-remaining" class="font-display text-2xl font-extrabold text-emerald-300 mt-1">--</div>
+            <div class="text-[11px] text-gray-400 mt-0.5"><span id="metric-vehicles">--</span> unit • <span id="metric-slots">-- slot terjual</span></div>
           </div>
         </div>
+        <span id="metric-streamers" class="hidden"></span>
 
         <!-- Status Banner -->
         <div id="cms-status-banner" class="hidden mb-6 p-4 rounded-xl text-sm font-medium border"></div>
@@ -318,7 +348,7 @@
                 </span>
                 <h1 class="font-display text-2xl sm:text-3xl font-bold text-white mt-0.5">LogHorizon AI Copilot</h1>
                 <p class="text-xs sm:text-sm text-gray-400 mt-1">
-                  Ketik perintah natural untuk mengelola katalog, slot, faction, donatur, staff, atau popup info.
+                  Perintah bahasa alami dapat langsung memperbarui Database D1 untuk katalog, staff, faction, donatur, pengumuman, dan Memori AI.
                 </p>
               </div>
             </div>
@@ -327,16 +357,19 @@
             <div>
               <div class="text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-2">Perintah Cepat</div>
               <div class="flex flex-wrap gap-2">
-                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/30 text-xs font-semibold text-amber-200 transition-colors cursor-pointer" data-cmd="Tambahkan top spender Budi_Santoso donasi 500rb bulan ini">
+                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/30 text-xs font-semibold text-amber-200 transition-colors cursor-pointer" data-cmd="Tambah donatur Budi 500000 bulan ini">
                   + Tambah Donatur
                 </button>
-                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-xs font-semibold text-emerald-200 transition-colors cursor-pointer" data-cmd="Tambahkan discord ID 123456789012345678 nama Staff_Baru sebagai Staff & Helper">
+                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-xs font-semibold text-emerald-200 transition-colors cursor-pointer" data-cmd="Angkat discord id 1578763567396687894 jadi helper">
                   + Tambah Staff
+                </button>
+                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-sky-500/15 hover:bg-sky-500/30 border border-sky-500/30 text-xs font-semibold text-sky-200 transition-colors cursor-pointer" data-cmd="Ubah slot Bullet jadi 2 dan buka rekrutmen Kepolisian">
+                  Slot &amp; Faction
                 </button>
                 <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-indigo-600/15 hover:bg-indigo-600/30 border border-indigo-500/30 text-xs font-semibold text-indigo-200 transition-colors cursor-pointer" data-cmd="Aktifkan popup pengumuman judul Event Akhir Pekan pesan Jangan lewatkan event balap kota malam ini pukul 20:00 WIB!">
                   Update Popup Announcement
                 </button>
-                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-fuchsia-600/15 hover:bg-fuchsia-600/30 border border-fuchsia-500/30 text-xs font-semibold text-fuchsia-200 transition-colors cursor-pointer" data-cmd="Pelajari bahwa jam restart server rutin adalah pukul 05:00 WIB setiap hari.">
+                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-fuchsia-600/15 hover:bg-fuchsia-600/30 border border-fuchsia-500/30 text-xs font-semibold text-fuchsia-200 transition-colors cursor-pointer" data-cmd="Ajari AI bahwa jam restart server rutin adalah pukul 05:00 WIB setiap hari.">
                   Ajari AI
                 </button>
               </div>
@@ -352,7 +385,7 @@
                 rows="3"
                 required
                 autocomplete="off"
-                placeholder="Contoh: Ubah slot terjual Bullet menjadi 2 dan buka rekrutmen EMS..."
+                placeholder="Contoh: Jadiin hlper 1578763567396687894, ubah slot Bullet jadi 2, buka rekrutmen Kepolisian, atau tambah donatur Budi 500000..."
                 class="cms-input w-full px-4 py-3 rounded-xl text-sm text-white placeholder-gray-500"
               ></textarea>
               <div class="flex flex-wrap items-center gap-3">
@@ -361,7 +394,7 @@
                   type="submit"
                   class="min-h-[44px] w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white text-sm font-bold shadow-lg shadow-indigo-700/25 transition-all cursor-pointer"
                 >
-                  ✨ Proses Perintah AI
+                  ✨ Proses &amp; Eksekusi Aksi AI
                 </button>
               </div>
             </form>
@@ -423,11 +456,11 @@
                 </div>
                 <div>
                   <label for="srv-ip" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">IP Server</label>
-                  <input id="srv-ip" type="text" class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white font-mono" />
+                  <input id="srv-ip" type="text" placeholder="38.46.204.69" class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white font-mono" />
                 </div>
                 <div>
                   <label for="srv-port" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Port Server</label>
-                  <input id="srv-port" type="number" class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white font-mono" />
+                  <input id="srv-port" type="number" placeholder="7035" class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white font-mono" />
                 </div>
               </div>
             </div>
@@ -584,6 +617,165 @@
           </div>
         </section>
 
+        <section id="cms-tab-verification" class="cms-tab-panel hidden space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+            <div>
+              <h1 class="font-display text-2xl sm:text-3xl font-bold text-white">Verification Panel</h1>
+              <p class="text-xs sm:text-sm text-gray-400 mt-1">Atur pesan verifikasi Discord untuk server LogHorizon. Konfigurasi tersimpan permanen di D1.</p>
+            </div>
+            <button id="verification-refresh-btn" type="button" class="px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-gray-200 cursor-pointer">Muat Ulang</button>
+          </div>
+
+          <div class="cms-card rounded-2xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Server Discord Terkunci</div>
+              <div class="mt-1 text-sm font-mono font-semibold text-white">Guild ID: 1575522895755743386</div>
+              <div id="verification-message-id" class="mt-1 text-[11px] text-gray-400">Belum ada pesan verifikasi tersimpan.</div>
+            </div>
+            <div id="verification-bot-status" class="px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-xs font-semibold text-amber-200">Memeriksa bot...</div>
+          </div>
+
+          <div id="verification-status" class="hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
+            <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-5">
+              <div>
+                <h2 class="font-display text-xl font-bold text-white">Pengaturan Pesan Verify</h2>
+                <p class="text-xs text-gray-400 mt-1">Pilih channel dan role dari daftar bot atau masukkan ID Discord secara manual.</p>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label for="verification-channel-select" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Channel Tujuan</label>
+                  <select id="verification-channel-select" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white bg-[#0d0d14]">
+                    <option value="">Pilih channel dari bot</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="verification-channel-id" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Channel ID</label>
+                  <input id="verification-channel-id" class="verification-input cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white font-mono" inputmode="numeric" maxlength="20" placeholder="ID channel Discord" />
+                </div>
+                <div>
+                  <label for="verification-role-select" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Role Diberikan (Verified)</label>
+                  <select id="verification-role-select" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white bg-[#0d0d14]">
+                    <option value="">Pilih role dari bot</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="verification-role-id" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Verified Role ID</label>
+                  <input id="verification-role-id" class="verification-input cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white font-mono" inputmode="numeric" maxlength="20" placeholder="ID role verified" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label for="verification-unverified-select" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Role Dicabut (Opsional)</label>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <select id="verification-unverified-select" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white bg-[#0d0d14]">
+                      <option value="">Tidak mencabut role</option>
+                    </select>
+                    <input id="verification-unverified-role-id" class="verification-input cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white font-mono" inputmode="numeric" maxlength="20" placeholder="Unverified Role ID (opsional)" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div class="sm:col-span-2">
+                  <label for="verification-author" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Author / Header</label>
+                  <input id="verification-author" class="verification-input cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white" maxlength="256" placeholder="LogHorizon Roleplay | Pengambilan Role Civilian" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label for="verification-title" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Judul Embed</label>
+                  <input id="verification-title" class="verification-input cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white" maxlength="256" placeholder="SELAMAT DATANG DI LOGHORIZON ROLEPLAY" />
+                </div>
+                <div class="sm:col-span-2">
+                  <label for="verification-description" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Deskripsi Embed</label>
+                  <textarea id="verification-description" class="verification-input cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white" rows="5" maxlength="4000" placeholder="Baca peraturan lalu tekan tombol Verify untuk mendapatkan role warga. Mendukung Markdown dan mention role."></textarea>
+                </div>
+                <div class="sm:col-span-2">
+                  <label for="verification-thumbnail" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Thumbnail / Logo HTTPS</label>
+                  <input id="verification-thumbnail" type="url" class="verification-input cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white" maxlength="2048" placeholder="https://example.com/logo.png" />
+                </div>
+                <div>
+                  <label for="verification-color" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Warna Embed</label>
+                  <input id="verification-color" type="color" value="#5865f2" class="verification-input cms-input h-11 w-full rounded-xl p-1 cursor-pointer" />
+                </div>
+                <div>
+                  <label for="verification-footer" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Footer Text</label>
+                  <input id="verification-footer" class="verification-input cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white" maxlength="2048" placeholder="LogHorizon Roleplay" />
+                </div>
+              </div>
+
+              <div class="rounded-xl border border-white/10 bg-black/20 p-4 space-y-4">
+                <label class="flex items-center gap-2 text-sm font-semibold text-white cursor-pointer">
+                  <input id="verification-button-enabled" type="checkbox" class="verification-input w-4 h-4 accent-emerald-500" checked />
+                  Aktifkan tombol interaktif
+                </label>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label for="verification-button-label" class="block text-[11px] font-semibold text-gray-300 mb-1">Label Tombol</label>
+                    <input id="verification-button-label" class="verification-input cms-input w-full px-3 py-2 rounded-lg text-sm text-white" maxlength="80" value="Verify" />
+                  </div>
+                  <div>
+                    <label for="verification-button-emoji" class="block text-[11px] font-semibold text-gray-300 mb-1">Emoji Tombol</label>
+                    <input id="verification-button-emoji" class="verification-input cms-input w-full px-3 py-2 rounded-lg text-sm text-white" maxlength="100" value="✅" />
+                  </div>
+                  <div>
+                    <label for="verification-button-style" class="block text-[11px] font-semibold text-gray-300 mb-1">Warna Tombol</label>
+                    <select id="verification-button-style" class="verification-input cms-input w-full px-3 py-2 rounded-lg text-sm text-white bg-[#0d0d14]">
+                      <option value="success">Hijau / Success</option>
+                      <option value="primary">Biru / Primary</option>
+                      <option value="secondary">Abu / Secondary</option>
+                    </select>
+                  </div>
+                </div>
+                <label class="flex items-center gap-2 text-sm font-semibold text-white cursor-pointer">
+                  <input id="verification-reaction-enabled" type="checkbox" class="verification-input w-4 h-4 accent-emerald-500" />
+                  Aktifkan Reaction Role
+                </label>
+                <div>
+                  <label for="verification-reaction-emoji" class="block text-[11px] font-semibold text-gray-300 mb-1">Emoji Reaksi</label>
+                  <input id="verification-reaction-emoji" class="verification-input cms-input w-full px-3 py-2 rounded-lg text-sm text-white" maxlength="100" value="✅" />
+                </div>
+              </div>
+
+              <div class="flex flex-col sm:flex-row gap-3">
+                <button id="verification-send-btn" type="button" class="min-h-[44px] flex-1 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold cursor-pointer">Simpan &amp; Kirim ke Discord</button>
+                <button id="verification-update-btn" type="button" class="min-h-[44px] flex-1 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold cursor-pointer" disabled>Update Pesan di Discord</button>
+              </div>
+            </div>
+
+            <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4 xl:sticky xl:top-24">
+              <div>
+                <h2 class="font-display text-xl font-bold text-white">Live Preview Discord</h2>
+                <p class="text-xs text-gray-400 mt-1">Pratinjau embed dark mode diperbarui saat form diubah.</p>
+              </div>
+              <div class="rounded-xl bg-[#313338] p-4 sm:p-5 min-h-[300px]">
+                <div class="flex gap-3">
+                  <div class="w-10 h-10 rounded-full bg-[#5865f2] flex items-center justify-center text-white font-bold shrink-0">LH</div>
+                  <div class="min-w-0 flex-1">
+                    <div class="text-xs font-semibold text-white">LogHorizon Verification <span class="ml-1 rounded bg-[#5865f2] px-1 py-0.5 text-[9px] uppercase">Bot</span></div>
+                    <div class="mt-2 max-w-full rounded-r-lg border-l-4 bg-[#2b2d31] px-4 py-3" id="verification-preview-embed">
+                      <div class="flex items-start justify-between gap-3">
+                        <div class="min-w-0 flex-1">
+                          <div id="verification-preview-author" class="text-xs font-semibold text-gray-300"></div>
+                          <div id="verification-preview-title" class="mt-1 text-sm font-bold text-white">Judul Verification</div>
+                        </div>
+                        <img id="verification-preview-thumbnail" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" class="hidden w-16 h-16 rounded object-cover" alt="Thumbnail preview" />
+                      </div>
+                      <div id="verification-preview-description" class="mt-2 text-xs leading-relaxed text-gray-200 whitespace-pre-wrap break-words">Deskripsi pesan verifikasi akan tampil di sini.</div>
+                      <div class="mt-4 border-t border-white/10 pt-2 text-[10px] text-gray-400 flex justify-between gap-2">
+                        <span id="verification-preview-footer">LogHorizon Roleplay</span>
+                        <span id="verification-preview-time"></span>
+                      </div>
+                    </div>
+                    <div id="verification-preview-button" class="hidden mt-2 inline-flex items-center gap-1.5 rounded px-4 py-2 text-xs font-semibold text-white bg-emerald-600">✅ Verify</div>
+                    <div id="verification-preview-reaction" class="hidden mt-2 inline-flex items-center gap-1 rounded-lg border border-white/15 bg-[#2b2d31] px-2.5 py-1 text-xs text-gray-200">✅ <span>1</span></div>
+                  </div>
+                </div>
+              </div>
+              <div class="text-[11px] text-gray-500">Mention role pada deskripsi tampil sebagai teks embed; bot tidak mengirim ping massal.</div>
+            </div>
+          </div>
+        </section>
+
         <!-- ===============================================================
              TAB 3: KATALOG KENDARAAN & SLOT
              =============================================================== -->
@@ -632,7 +824,7 @@
         <section id="cms-tab-factions" class="cms-tab-panel hidden space-y-6">
           <div>
             <h1 class="font-display text-2xl sm:text-3xl font-bold text-white">Karir Faction &amp; Import Badside</h1>
-            <p class="text-xs sm:text-sm text-gray-400 mt-1">Atur status Open Recruitment / Tutup untuk 7 instansi legal dan jalur import family badside.</p>
+            <p class="text-xs sm:text-sm text-gray-400 mt-1">Atur status Open Recruitment / Tutup untuk 11 instansi &amp; bisnis resmi kota serta jalur import family badside.</p>
           </div>
 
           <!-- Badside Import Config -->
@@ -656,10 +848,10 @@
             </div>
           </div>
 
-          <!-- 7 Legal Factions -->
+          <!-- 11 Faction & Bisnis Resmi -->
           <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
             <div>
-              <h2 class="font-display text-xl font-bold text-white">7 Instansi Legal (Whitelist)</h2>
+              <h2 class="font-display text-xl font-bold text-white">11 Instansi &amp; Bisnis Resmi (Whitelist)</h2>
               <p class="text-xs text-gray-400">Klik tombol status untuk langsung membuka atau menutup rekrutmen.</p>
             </div>
             <div id="admin-factions-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
@@ -711,6 +903,14 @@
               </div>
               <span id="admin-registered-users-count" class="text-xs font-semibold text-indigo-300 shrink-0">0 Warga</span>
             </div>
+            <input
+              id="warga-directory-search"
+              type="search"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Cari Username UCP, Nama IC, Discord, atau ID..."
+              class="cms-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm text-white"
+            />
             <div id="admin-registered-users-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
           </div>
 
@@ -860,7 +1060,7 @@
               <div id="spender-selected-user-preview" class="hidden p-4 rounded-xl bg-indigo-500/15 border border-indigo-400/40 space-y-2.5">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div class="flex items-center gap-3 min-w-0">
-                    <img id="spender-selected-avatar" src="./assets/logo-fallback.svg" alt="Avatar" class="w-11 h-11 rounded-full object-cover border-2 border-indigo-400/70 shrink-0" />
+                    <img id="spender-selected-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar" class="w-11 h-11 rounded-full object-cover border-2 border-indigo-400/70 shrink-0" />
                     <div class="min-w-0">
                       <div id="spender-selected-name" class="text-sm font-extrabold text-white truncate">-</div>
                       <div id="spender-selected-meta" class="text-xs font-mono text-indigo-200 truncate">-</div>
@@ -1173,7 +1373,7 @@
                 Klik atau seret foto struk ke sini <span class="text-gray-500">(otomatis dikompres)</span>
               </div>
               <div id="fin-tx-proof-preview-wrap" class="hidden mt-2 flex flex-col items-center gap-2">
-                <img id="fin-tx-proof-preview" src="" alt="Preview Bukti" class="max-h-36 rounded-lg border border-white/15 object-contain" />
+                <img id="fin-tx-proof-preview" src="" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Preview Bukti" class="max-h-36 rounded-lg border border-white/15 object-contain" />
                 <button id="fin-tx-proof-clear" type="button" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-[11px] font-bold cursor-pointer">Hapus Foto</button>
               </div>
             </div>
@@ -1197,7 +1397,7 @@
     <div id="finance-proof-lightbox" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm">
       <div class="relative max-w-3xl w-full flex flex-col items-center gap-3">
         <button id="close-finance-lightbox-btn" type="button" class="self-end px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer">✕ Tutup</button>
-        <img id="finance-lightbox-img" src="" alt="Bukti Transaksi" class="max-h-[80vh] w-auto rounded-2xl border border-white/15 shadow-2xl object-contain" />
+        <img id="finance-lightbox-img" src="" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Bukti Transaksi" class="max-h-[80vh] w-auto rounded-2xl border border-white/15 shadow-2xl object-contain" />
         <div id="finance-lightbox-caption" class="text-xs text-gray-300 text-center"></div>
       </div>
     </div>
@@ -1208,7 +1408,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261207-v2"></script>
-  <script src="./js/admin.js?v=20261207-v2"></script>
+  <script src="./js/shared.js?v=20261210-v4"></script>
+  <script src="./js/admin.js?v=20261210-v4"></script>
 </body>
 </html>

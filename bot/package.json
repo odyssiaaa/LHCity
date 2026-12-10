@@ -1,0 +1,17 @@
+{
+  "name": "loghorizon-verification-bot",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Discord verification bot and private bridge for LogHorizon City",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node --env-file=.env src/index.js",
+    "check": "node --check src/index.js && node --check src/verification.js"
+  },
+  "dependencies": {
+    "discord.js": "^14.19.3"
+  }
+}

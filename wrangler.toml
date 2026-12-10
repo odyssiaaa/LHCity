@@ -29,3 +29,6 @@ binding = "AI"
 # - DISCORD_CLIENT_ID
 # - DISCORD_CLIENT_SECRET
 # - DISCORD_BOT_TOKEN
+# Verification Panel bridge (set as Cloudflare Pages secrets/variables):
+# - VERIFICATION_BOT_URL (HTTPS base URL of the separate Discord.js bot bridge)
+# - VERIFICATION_BOT_SECRET (same high-entropy secret configured on the bot)

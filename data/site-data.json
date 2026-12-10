@@ -1,8 +1,8 @@
 {
   "server": {
     "name": "LogHorizon City",
-    "ip": "95.135.92.147",
-    "port": 5032,
+    "ip": "38.46.204.69",
+    "port": 7035,
     "discordUrl": "https://discord.gg/GHypKuzwf",
     "heroVideoActive": true,
     "heroVideoUrl": "./assets/bg-hero.mp4?v=1796185011917"
@@ -51,7 +51,7 @@
       "step": "04",
       "icon": "connect",
       "title": "Connect melalui SA-MP Launcher",
-      "description": "Buka SA-MP Launcher di Android atau klien SA-MP 0.3.DL di PC, masukkan IP server 95.135.92.147:5032 dengan nama akun UCP-mu, lalu klik Connect untuk masuk ke kota."
+      "description": "Buka SA-MP Launcher di Android atau klien SA-MP 0.3.DL di PC, masukkan IP server 38.46.204.69:7035 dengan nama akun UCP-mu, lalu klik Connect untuk masuk ke kota."
     },
     {
       "step": "05",
@@ -194,7 +194,7 @@
   "faq": [
     {
       "question": "Bagaimana cara bermain LogHorizon City di HP Android?",
-      "answer": "Unduh aplikasi SA-MP Launcher resmi dari Play Store atau tautan di Discord kami, unduh data cache Lite/Full melalui launcher, lalu tambahkan IP 95.135.92.147:5032 pada tab Favorites."
+      "answer": "Unduh aplikasi SA-MP Launcher resmi dari Play Store atau tautan di Discord kami, unduh data cache Lite/Full melalui launcher, lalu tambahkan IP 38.46.204.69:7035 pada tab Favorites."
     },
     {
       "question": "Kenapa suara pemain lain tidak terdengar (Voice Chat)?",
@@ -238,67 +238,103 @@
   "divisionHeads": [],
   "factions": [
     {
-      "id": "police",
-      "icon": "police",
+      "id": "kepolisian-daerah",
+      "icon": "🚔",
+      "category": "Keamanan & Hukum",
       "skinImage": "https://assets.open.mp/assets/images/skins/280.png",
-      "name": "Police (Kepolisian)",
-      "description": "Menjaga keamanan, ketertiban, dan penegakan hukum kota.",
-      "status": "Open Recruitment",
-      "quota": "Terbuka"
+      "name": "Kepolisian Daerah LOGHORIZON CITY",
+      "description": "Instansi penegak hukum, patroli keamanan, & penjaga ketertiban kota.",
+      "status": "Open Recruitment"
     },
     {
-      "id": "government",
-      "icon": "government",
-      "skinImage": "https://assets.open.mp/assets/images/skins/147.png",
-      "name": "Government (Pemerintahan)",
-      "description": "Mengatur kebijakan publik, perizinan, dan tata kelola kota.",
-      "status": "Open Recruitment",
-      "quota": "Terbuka"
-    },
-    {
-      "id": "ems",
-      "icon": "ems",
+      "id": "paramedis-kota",
+      "icon": "🚑",
+      "category": "Medis & Darurat",
       "skinImage": "https://assets.open.mp/assets/images/skins/274.png",
-      "name": "EMS (Medis & Rumah Sakit)",
-      "description": "Layanan darurat medis, penyelamatan, dan kesehatan warga.",
-      "status": "Open Recruitment",
-      "quota": "Terbuka"
+      "name": "Paramedis Kota LOGHORIZON CITY",
+      "description": "Layanan medis darurat, rumah sakit, & penyelamatan nyawa warga.",
+      "status": "Open Recruitment"
     },
     {
-      "id": "transportation",
-      "icon": "transport",
-      "skinImage": "https://assets.open.mp/assets/images/skins/255.png",
-      "name": "Transportation (Transportasi)",
-      "description": "Mengoperasikan layanan angkutan umum dan logistik kota.",
-      "status": "Open Recruitment",
-      "quota": "Terbuka"
-    },
-    {
-      "id": "bengkel",
-      "icon": "mechanic",
-      "skinImage": "https://assets.open.mp/assets/images/skins/50.png",
-      "name": "Bengkel (Mekanik)",
-      "description": "Layanan perbaikan, perawatan, dan modifikasi kendaraan warga.",
-      "status": "Open Recruitment",
-      "quota": "Terbuka"
-    },
-    {
-      "id": "restaurant",
-      "icon": "restaurant",
+      "id": "pring-sewu-beach-club",
+      "icon": "🏖️",
+      "category": "Kuliner & Hiburan",
       "skinImage": "https://assets.open.mp/assets/images/skins/167.png",
-      "name": "Restaurant (Restoran)",
-      "description": "Menyediakan kebutuhan pangan, minuman, dan pusat kuliner kota.",
-      "status": "Open Recruitment",
-      "quota": "Terbuka"
+      "name": "Pring Sewu Beach Club",
+      "description": "Restoran tepi pantai dengan sajian kuliner lengkap sekaligus pusat hiburan & rekreasi warga.",
+      "status": "Open Recruitment"
     },
     {
-      "id": "military",
-      "icon": "military",
-      "skinImage": "https://assets.open.mp/assets/images/skins/287.png",
-      "name": "Military (Tentara / Militer)",
-      "description": "Pertahanan wilayah, keamanan nasional, dan operasi taktis tingkat tinggi.",
-      "status": "Open Recruitment",
-      "quota": "Terbuka"
+      "id": "pemerintah-daerah",
+      "icon": "🏛️",
+      "category": "Pemerintahan",
+      "skinImage": "https://assets.open.mp/assets/images/skins/147.png",
+      "name": "Pemerintah Daerah LOGHORIZON CITY",
+      "description": "Pusat administrasi kota, perizinan bisnis, & pelayanan publik warga.",
+      "status": "Open Recruitment"
+    },
+    {
+      "id": "bennys-automotive",
+      "icon": "🔧",
+      "category": "Bengkel & Otomotif",
+      "skinImage": "https://assets.open.mp/assets/images/skins/50.png",
+      "name": "Bennys Automotive",
+      "description": "Bengkel modifikasi kendaraan, perbaikan mesin, & layanan derek kota.",
+      "status": "Open Recruitment"
+    },
+    {
+      "id": "uber",
+      "icon": "🚕",
+      "category": "Transportasi Publik",
+      "skinImage": "https://assets.open.mp/assets/images/skins/255.png",
+      "name": "Uber",
+      "description": "Layanan transportasi publik, taksi resmi, & antar-jemput warga ke seluruh penjuru kota.",
+      "status": "Open Recruitment"
+    },
+    {
+      "id": "pinky-tiger-club",
+      "icon": "🪩",
+      "category": "Hiburan Malam & VIP",
+      "skinImage": "https://assets.open.mp/assets/images/skins/172.png",
+      "name": "Pinky Tiger Club",
+      "description": "Klub malam eksklusif, lounge VIP, & penyelenggara acara hiburan malam.",
+      "status": "Open Recruitment"
+    },
+    {
+      "id": "pewarta-berita-kota",
+      "icon": "🎙️",
+      "category": "Media & Jurnalisme",
+      "skinImage": "https://assets.open.mp/assets/images/skins/187.png",
+      "name": "Pewarta Berita Kota LOGHORIZON CITY",
+      "description": "Media jurnalisme, siaran berita terkini, & liputan langsung event kota.",
+      "status": "Open Recruitment"
+    },
+    {
+      "id": "driftking-workshop",
+      "icon": "🏎️",
+      "category": "Tuning & Modifikasi",
+      "skinImage": "https://assets.open.mp/assets/images/skins/268.png",
+      "name": "DriftKing Workshop",
+      "description": "Bengkel spesialis tuning performa balap, modif, & perawatan kendaraan.",
+      "status": "Open Recruitment"
+    },
+    {
+      "id": "jaya-abadi",
+      "icon": "🛠️",
+      "category": "Bengkel & Servis",
+      "skinImage": "https://assets.open.mp/assets/images/skins/309.png",
+      "name": "Jaya Abadi",
+      "description": "Bengkel perbaikan kendaraan, servis mesin, & kebutuhan otomotif warga kota.",
+      "status": "Open Recruitment"
+    },
+    {
+      "id": "sri-mersing-resto",
+      "icon": "🍛",
+      "category": "Kuliner Nusantara",
+      "skinImage": "https://assets.open.mp/assets/images/skins/168.png",
+      "name": "Sri Mersing Resto",
+      "description": "Restoran kuliner nusantara, layanan pesan-antar makanan, & katering kota.",
+      "status": "Open Recruitment"
     }
   ],
   "badsideImport": {

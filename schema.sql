@@ -26,3 +26,10 @@ CREATE TABLE IF NOT EXISTS vehicles (
   image TEXT NOT NULL,
   sort_order INTEGER NOT NULL UNIQUE
 );
+
+CREATE TABLE IF NOT EXISTS verification_settings (
+  guild_id TEXT PRIMARY KEY,
+  config_json TEXT NOT NULL,
+  message_id TEXT NOT NULL DEFAULT '',
+  updated_at TEXT NOT NULL
+);

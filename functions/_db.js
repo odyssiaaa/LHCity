@@ -135,6 +135,7 @@ export function normalizeVehicleCatalog(vehicles) {
   const byModelId = new Map(officialVehicles.map((vehicle) => [Number(vehicle.modelId), vehicle]));
   const byName = new Map(officialVehicles.map((vehicle) => [normalizeVehicleKey(vehicle.name), vehicle]));
   const soldByModelId = new Map();
+  const overridesByModelId = new Map();
   const matchedModelIds = new Set();
 
   for (const vehicle of Array.isArray(vehicles) ? vehicles : []) {
@@ -146,6 +147,20 @@ export function normalizeVehicleCatalog(vehicles) {
     matchedModelIds.add(modelId);
     const sold = Math.max(0, Math.round(Number(vehicle.sold) || 0));
     soldByModelId.set(modelId, Math.max(soldByModelId.get(modelId) || 0, sold));
+
+    const prevOverride = overridesByModelId.get(modelId) || {};
+    const nextOverride = { ...prevOverride };
+    if (vehicle._priceOverridden === true && Number.isFinite(Number(vehicle.price)) && Number(vehicle.price) >= 0) {
+      nextOverride.price = Math.round(Number(vehicle.price));
+      nextOverride._priceOverridden = true;
+    }
+    if (vehicle._maxSlotOverridden === true && Number.isFinite(Number(vehicle.maxSlot))) {
+      nextOverride.maxSlot = Math.round(Number(vehicle.maxSlot));
+      nextOverride._maxSlotOverridden = true;
+    }
+    if (nextOverride._priceOverridden || nextOverride._maxSlotOverridden) {
+      overridesByModelId.set(modelId, nextOverride);
+    }
   }
   if ((Array.isArray(vehicles) ? vehicles.length : 0) !== officialVehicles.length ||
     matchedModelIds.size !== officialVehicles.length) {
@@ -156,19 +171,36 @@ export function normalizeVehicleCatalog(vehicles) {
 
   return officialVehicles
     .map((vehicle, index) => {
-      const maxSlot = Number(vehicle.maxSlot);
-      const sold = soldByModelId.get(Number(vehicle.modelId)) || 0;
+      const modelId = Number(vehicle.modelId);
+      const override = overridesByModelId.get(modelId);
+      const hasMaxSlotOverride = Boolean(override?._maxSlotOverridden);
+      const hasPriceOverride = Boolean(override?._priceOverridden);
+      const maxSlot = hasMaxSlotOverride ? Number(override.maxSlot) : Number(vehicle.maxSlot);
+      const unlimited = maxSlot <= 0 || (!hasMaxSlotOverride && Boolean(vehicle.isUnlimited));
+      const sold = soldByModelId.get(modelId) || 0;
       const description = String(vehicle.description || vehicle.specs || '').trim();
+      const canonicalPrice = Number.isFinite(Number(vehicle.price)) && Number(vehicle.price) >= 0
+        ? Math.round(Number(vehicle.price))
+        : getOfficialVehiclePrice(vehicle.category, maxSlot, unlimited) ?? 0;
       return {
         ...vehicle,
         description,
         specs: description,
-        price: getOfficialVehiclePrice(vehicle.category, maxSlot, vehicle.isUnlimited) ?? Number(vehicle.price),
-        sold: isUnlimitedVehicleSlot(vehicle) ? sold : Math.min(sold, maxSlot),
+        price: hasPriceOverride ? Number(override.price) : canonicalPrice,
+        sold: unlimited ? sold : Math.min(sold, maxSlot),
         maxSlot,
-        ...(isUnlimitedVehicleSlot(vehicle) ? { isUnlimited: true } : {}),
+        ...(unlimited ? { isUnlimited: true } : { isUnlimited: false }),
+        ...(hasPriceOverride ? { _priceOverridden: true } : {}),
+        ...(hasMaxSlotOverride ? { _maxSlotOverridden: true } : {}),
         _catalogIndex: index,
       };
+    })
+    .map((vehicle) => {
+      if (vehicle.isUnlimited === false) {
+        const { isUnlimited, ...rest } = vehicle;
+        return rest;
+      }
+      return vehicle;
     })
     .sort((a, b) => {
       const categoryDiff = VEHICLE_CATEGORY_ORDER.indexOf(a.category) - VEHICLE_CATEGORY_ORDER.indexOf(b.category);
@@ -295,7 +327,7 @@ async function syncOfficialVehicleCatalog(db, siteData, updatedAt) {
   await syncVehicleTable(db, vehicles);
 
   const topic = 'Katalog Donasi Kendaraan Resmi';
-  const content = buildVehicleCatalogKnowledge(getDefaultSiteData().vehicles || []);
+  const content = buildVehicleCatalogKnowledge(vehicles);
   const existingKnowledge = await db
     .prepare('SELECT id, content FROM ai_knowledge_base WHERE topic = ? LIMIT 1')
     .bind(topic)
@@ -321,6 +353,16 @@ export async function ensureTables(db) {
     )
     .run();
   await ensureVehicleTableSchema(db);
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS verification_settings (
+        guild_id TEXT PRIMARY KEY,
+        config_json TEXT NOT NULL,
+        message_id TEXT NOT NULL DEFAULT '',
+        updated_at TEXT NOT NULL
+      )`
+    )
+    .run();
 
   await db
     .prepare(
@@ -424,6 +466,37 @@ export async function ensureTables(db) {
       "CREATE TABLE IF NOT EXISTS ai_chat_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, role_type TEXT NOT NULL DEFAULT 'public', user_id TEXT DEFAULT 'anonymous', prompt TEXT NOT NULL, response TEXT NOT NULL, provider_used TEXT DEFAULT '', was_helpful INTEGER DEFAULT NULL, created_at TEXT DEFAULT (datetime('now')))"
     )
     .run();
+}
+
+export async function getVerificationSettings(db, guildId) {
+  await ensureTables(db);
+  const row = await db
+    .prepare('SELECT config_json, message_id, updated_at FROM verification_settings WHERE guild_id = ? LIMIT 1')
+    .bind(String(guildId))
+    .first();
+  if (!row) return null;
+  return {
+    config: JSON.parse(row.config_json),
+    messageId: String(row.message_id || ''),
+    updatedAt: String(row.updated_at || ''),
+  };
+}
+
+export async function saveVerificationSettings(db, { guildId, config, messageId }) {
+  await ensureTables(db);
+  const updatedAt = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT INTO verification_settings (guild_id, config_json, message_id, updated_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(guild_id) DO UPDATE SET
+         config_json = excluded.config_json,
+         message_id = excluded.message_id,
+         updated_at = excluded.updated_at`
+    )
+    .bind(String(guildId), JSON.stringify(config), String(messageId || ''), updatedAt)
+    .run();
+  return updatedAt;
 }
 
 export function normalizeTopSpender(item = {}) {
@@ -1049,6 +1122,108 @@ export async function saveTopSpendersToDb(db, spenders = []) {
     .run();
 }
 
+export function sanitizeFactionsList(factions) {
+  return (Array.isArray(factions) ? factions : [])
+    .filter((f) => f && typeof f === 'object')
+    .map((f) => {
+      const { quota, ...rest } = f;
+      return rest;
+    });
+}
+
+async function syncFactionCatalogKnowledge(db, factions) {
+  if (!db) return;
+  const list = sanitizeFactionsList(factions);
+  if (list.length === 0) return;
+  const topic = 'Daftar 11 Faction & Bisnis Resmi (Whitelist)';
+  const content = `Daftar ${list.length} Instansi & Bisnis Resmi (Whitelist) LogHorizon City — pendaftaran melalui tiket Discord resmi:\n${list
+    .map((f) => `- ${f.name}${f.category ? ` [${f.category}]` : ''} (${f.status || 'Open Recruitment'}): ${f.description || ''}`)
+    .join('\n')}`;
+  try {
+    const existing = await db
+      .prepare('SELECT id, content FROM ai_knowledge_base WHERE topic = ? LIMIT 1')
+      .bind(topic)
+      .first();
+    if (!existing) {
+      await db
+        .prepare('INSERT INTO ai_knowledge_base (category, topic, content, source) VALUES (?, ?, ?, ?)')
+        .bind('factions', topic, content, 'system')
+        .run();
+    } else if (existing.content !== content) {
+      await db
+        .prepare("UPDATE ai_knowledge_base SET category = 'factions', content = ?, source = 'system', updated_at = ? WHERE id = ?")
+        .bind(content, new Date().toISOString(), existing.id)
+        .run();
+    }
+  } catch (err) {
+    console.warn('[D1 faction knowledge sync warning]:', err?.message || err);
+  }
+}
+
+function healMissingSiteSections(parsed, defaults) {
+  let healed = false;
+  const target = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+
+  if (!target.server || typeof target.server !== 'object') {
+    target.server = { ...(defaults.server || {}) };
+    healed = true;
+  } else {
+    if (!target.server.name && defaults.server?.name) {
+      target.server.name = defaults.server.name;
+      healed = true;
+    }
+    if (!target.server.ip && defaults.server?.ip) {
+      target.server.ip = defaults.server.ip;
+      healed = true;
+    }
+    if (!target.server.port && defaults.server?.port) {
+      target.server.port = defaults.server.port;
+      healed = true;
+    }
+    if (!target.server.discordUrl && defaults.server?.discordUrl) {
+      target.server.discordUrl = defaults.server.discordUrl;
+      healed = true;
+    }
+  }
+
+  for (const key of ['announcement', 'popupAnnouncement', 'downloads', 'badsideImport']) {
+    if (!target[key] || typeof target[key] !== 'object') {
+      target[key] = JSON.parse(JSON.stringify(defaults[key] || {}));
+      healed = true;
+    }
+  }
+
+  if (!target.rules || typeof target.rules !== 'object') {
+    target.rules = JSON.parse(JSON.stringify(defaults.rules || {}));
+    healed = true;
+  } else {
+    for (const rKey of ['cityRules', 'criminalRules', 'rpGlossary']) {
+      if (!Array.isArray(target.rules[rKey]) || target.rules[rKey].length === 0) {
+        target.rules[rKey] = JSON.parse(JSON.stringify(defaults.rules?.[rKey] || []));
+        healed = true;
+      }
+    }
+  }
+
+  for (const arrKey of ['gallery', 'faq', 'joinSteps', 'staff']) {
+    if (!Array.isArray(target[arrKey]) || target[arrKey].length === 0) {
+      target[arrKey] = JSON.parse(JSON.stringify(defaults[arrKey] || []));
+      healed = true;
+    }
+  }
+  const legacyFactionIds = new Set(['police', 'government', 'ems', 'transportation', 'bengkel', 'restaurant', 'military']);
+  if (
+    !Array.isArray(target.factions) ||
+    target.factions.length === 0 ||
+    (target.factions.length === 7 && target.factions.every((f) => legacyFactionIds.has(String(f?.id || ''))))
+  ) {
+    target.factions = JSON.parse(JSON.stringify(defaults.factions || []));
+    healed = true;
+  }
+
+  return { parsed: target, healed };
+}
+
 export async function ensureSchemaAndSeed(db) {
   await ensureTables(db);
 
@@ -1058,24 +1233,99 @@ export async function ensureSchemaAndSeed(db) {
     .first();
 
   if (existing && existing.value) {
-    let updatedAt = existing.updated_at || new Date().toISOString();
-    const parsed = JSON.parse(existing.value);
-    const prevStaffJson = JSON.stringify(parsed.staff || []);
-    parsed.staff = normalizeStaffCatalog(parsed.staff);
-    const staffMigrated = JSON.stringify(parsed.staff) !== prevStaffJson;
-    if (staffMigrated) {
-      const configPayload = { ...parsed };
-      delete configPayload.discordUsers;
-      delete configPayload.topSpenders;
-      delete configPayload._updatedAt;
-      updatedAt = new Date().toISOString();
-      await db
-        .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
-        .bind('site_data', JSON.stringify(configPayload), updatedAt)
-        .run();
+    let parsed = null;
+    let corrupt = false;
+    try {
+      parsed = JSON.parse(existing.value);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        corrupt = true;
+      }
+    } catch {
+      corrupt = true;
     }
-    updatedAt = await syncOfficialVehicleCatalog(db, parsed, updatedAt);
-    return { value: JSON.stringify(parsed), updatedAt };
+
+    if (!corrupt && parsed) {
+      let updatedAt = existing.updated_at || new Date().toISOString();
+      const defaults = getDefaultSiteData();
+      const prevStaffJson = JSON.stringify(parsed.staff || []);
+      parsed.staff = normalizeStaffCatalog(parsed.staff);
+      let needsWrite = JSON.stringify(parsed.staff) !== prevStaffJson;
+
+      const prevFactionsJson = JSON.stringify(parsed.factions || []);
+      const { healed } = healMissingSiteSections(parsed, defaults);
+      if (healed) needsWrite = true;
+
+      const ipMigration = await db
+        .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
+        .bind('server_ip_migration_v2')
+        .first();
+      if (ipMigration?.value !== '38.46.204.69:7035') {
+        if (!parsed.server.ip || parsed.server.ip === '95.135.92.147') {
+          parsed.server.ip = '38.46.204.69';
+          parsed.server.port = 7035;
+        }
+        const activeIpPort = `${parsed.server.ip}:${parsed.server.port || 7035}`;
+        if (Array.isArray(parsed.joinSteps)) {
+          parsed.joinSteps = parsed.joinSteps.map((step) =>
+            step && typeof step.description === 'string' && step.description.includes('95.135.92.147:5032')
+              ? { ...step, description: step.description.replaceAll('95.135.92.147:5032', activeIpPort) }
+              : step
+          );
+        }
+        if (Array.isArray(parsed.faq)) {
+          parsed.faq = parsed.faq.map((item) =>
+            item && typeof item.answer === 'string' && item.answer.includes('95.135.92.147:5032')
+              ? { ...item, answer: item.answer.replaceAll('95.135.92.147:5032', activeIpPort) }
+              : item
+          );
+        }
+        needsWrite = true;
+        updatedAt = new Date().toISOString();
+        await db
+          .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+          .bind('server_ip_migration_v2', '38.46.204.69:7035', updatedAt)
+          .run();
+        await db.prepare('DELETE FROM site_config WHERE key = ?').bind('server_status_cache').run();
+      }
+
+      const factionsMigration = await db
+        .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
+        .bind('factions_11_migration_v1')
+        .first();
+      if (factionsMigration?.value !== '1') {
+        parsed.factions = JSON.parse(JSON.stringify(defaults.factions || []));
+        needsWrite = true;
+        updatedAt = new Date().toISOString();
+        await db
+          .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+          .bind('factions_11_migration_v1', '1', updatedAt)
+          .run();
+      }
+      parsed.factions = sanitizeFactionsList(parsed.factions);
+      if (JSON.stringify(parsed.factions) !== prevFactionsJson) {
+        needsWrite = true;
+      }
+
+      if (needsWrite) {
+        const configPayload = { ...parsed };
+        delete configPayload.discordUsers;
+        delete configPayload.registeredUsers;
+        delete configPayload.donationOrders;
+        delete configPayload.donationHistory;
+        delete configPayload.topSpenders;
+        delete configPayload._currentMonthKey;
+        delete configPayload._updatedAt;
+        updatedAt = new Date().toISOString();
+        await db
+          .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+          .bind('site_data', JSON.stringify(configPayload), updatedAt)
+          .run();
+      }
+      updatedAt = await syncOfficialVehicleCatalog(db, parsed, updatedAt);
+      await syncFactionCatalogKnowledge(db, parsed.factions);
+      return { value: JSON.stringify(parsed), updatedAt };
+    }
+    console.warn('[D1 site_data] Detected corrupt JSON in site_config; re-seeding from default site-data.json.');
   }
 
   const seedData = getDefaultSiteData();
@@ -1085,18 +1335,33 @@ export async function ensureSchemaAndSeed(db) {
 
   const nowIso = new Date().toISOString();
   const initialUsers = Array.isArray(seedData.discordUsers) ? seedData.discordUsers : [];
-  const configPayload = { ...seedData };
+  const configPayload = {
+    ...seedData,
+    factions: sanitizeFactionsList(seedData.factions),
+  };
   delete configPayload.discordUsers;
+  delete configPayload.registeredUsers;
+  delete configPayload.donationOrders;
+  delete configPayload.donationHistory;
+  delete configPayload.topSpenders;
+  delete configPayload._currentMonthKey;
   delete configPayload._updatedAt;
 
   const serialized = JSON.stringify(configPayload);
   await db
     .prepare(
-      `INSERT INTO site_config (key, value, updated_at)
-       VALUES (?, ?, ?)
-       ON CONFLICT(key) DO NOTHING`
+      `INSERT OR REPLACE INTO site_config (key, value, updated_at)
+       VALUES (?, ?, ?)`
     )
     .bind('site_data', serialized, nowIso)
+    .run();
+  await db
+    .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+    .bind('server_ip_migration_v2', '38.46.204.69:7035', nowIso)
+    .run();
+  await db
+    .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+    .bind('factions_11_migration_v1', '1', nowIso)
     .run();
 
   for (const u of initialUsers) {
@@ -1119,6 +1384,7 @@ export async function ensureSchemaAndSeed(db) {
 
   const parsedConfig = { ...configPayload };
   const updatedAt = await syncOfficialVehicleCatalog(db, parsedConfig, nowIso);
+  await syncFactionCatalogKnowledge(db, parsedConfig.factions);
   return { value: JSON.stringify(parsedConfig), updatedAt };
 }
 
@@ -1163,6 +1429,7 @@ export async function saveSiteDataToDb(db, siteData) {
     ...siteData,
     vehicles: normalizeVehicleCatalog(siteData.vehicles),
     staff: normalizeStaffCatalog(siteData.staff),
+    factions: sanitizeFactionsList(siteData.factions),
   };
   delete configPayload.discordUsers;
   delete configPayload.registeredUsers;
@@ -1179,7 +1446,9 @@ export async function saveSiteDataToDb(db, siteData) {
     )
     .bind('site_data', JSON.stringify(configPayload), nowIso)
     .run();
+  await db.prepare('DELETE FROM site_config WHERE key = ?').bind('server_status_cache').run();
   await syncOfficialVehicleCatalog(db, configPayload, nowIso);
+  await syncFactionCatalogKnowledge(db, configPayload.factions);
 
   await db.prepare('DELETE FROM discord_users').run();
 
@@ -1204,6 +1473,44 @@ export async function saveSiteDataToDb(db, siteData) {
     await saveTopSpendersToDb(db, siteData.topSpenders);
   }
 
+  return nowIso;
+}
+
+export async function saveCmsSectionToDb(db, section, value) {
+  const jsonPaths = {
+    vehicles: '$.vehicles',
+    staff: '$.staff',
+    factions: '$.factions',
+    announcement: '$.announcement',
+    popupAnnouncement: '$.popupAnnouncement',
+  };
+  const jsonPath = jsonPaths[section];
+  if (!jsonPath) throw new Error(`Unsupported CMS section: ${section}`);
+
+  await ensureSchemaAndSeed(db);
+  const nextValue = section === 'factions' ? sanitizeFactionsList(value) : value;
+  const nowIso = new Date().toISOString();
+  const result = await db
+    .prepare(
+      `UPDATE site_config
+       SET value = json_set(value, ?, json(?)), updated_at = ?
+       WHERE key = 'site_data'`
+    )
+    .bind(jsonPath, JSON.stringify(nextValue), nowIso)
+    .run();
+  if (!result?.meta?.changes) throw new Error(`Could not update CMS section: ${section}`);
+
+  if (section === 'vehicles') {
+    const row = await db.prepare("SELECT value FROM site_config WHERE key = 'site_data' LIMIT 1").first();
+    if (!row?.value) throw new Error('Updated site data was not available for vehicle synchronization.');
+    await syncOfficialVehicleCatalog(db, JSON.parse(row.value), nowIso);
+  }
+  if (section === 'factions') {
+    await syncFactionCatalogKnowledge(db, nextValue);
+  }
+  if (section === 'staff') {
+    await backfillRegisteredUsers(db, Array.isArray(nextValue) ? nextValue : []);
+  }
   return nowIso;
 }
 

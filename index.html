@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LogHorizon City — Official SA-MP Roleplay Portal (PC & Android)</title>
-  <meta name="description" content="Portal resmi LogHorizon City, server GTA San Andreas Multiplayer (SA-MP) Roleplay cross-platform PC & Android. IP: 95.135.92.147:5032" />
+  <meta name="description" content="Portal resmi LogHorizon City, server GTA San Andreas Multiplayer (SA-MP) Roleplay cross-platform PC & Android. IP: 38.46.204.69:7035" />
   <meta name="theme-color" content="#6366f1" />
   <link rel="canonical" href="https://logcity.web.id/" />
 
@@ -13,11 +13,11 @@
   <meta property="og:site_name" content="LogHorizon City" />
   <meta property="og:url" content="https://logcity.web.id/" />
   <meta property="og:title" content="LogHorizon City — Official SA-MP Roleplay Portal (PC & Android)" />
-  <meta property="og:description" content="Server GTA San Andreas Multiplayer (SA-MP) Roleplay Cross-Platform PC & Android. Klaim Starterpack Gratis di Bandara! IP: 95.135.92.147:5032" />
+  <meta property="og:description" content="Server GTA San Andreas Multiplayer (SA-MP) Roleplay Cross-Platform PC & Android. Klaim Starterpack Gratis di Bandara! IP: 38.46.204.69:7035" />
   <meta property="og:image" content="https://logcity.web.id/assets/logo.png" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="LogHorizon City — Official SA-MP Roleplay Portal" />
-  <meta name="twitter:description" content="Server GTA SA-MP Roleplay Cross-Platform PC & Android. IP: 95.135.92.147:5032" />
+  <meta name="twitter:description" content="Server GTA SA-MP Roleplay Cross-Platform PC & Android. IP: 38.46.204.69:7035" />
   <meta name="twitter:image" content="https://logcity.web.id/assets/logo.png" />
 
   <!-- Favicon -->
@@ -49,7 +49,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="./css/style.css" />
+  <link rel="stylesheet" href="./css/style.css?v=20261210-v4" />
 </head>
 <body class="bg-lh-bg text-zinc-100 antialiased selection:bg-indigo-600/40 selection:text-white">
 
@@ -61,7 +61,7 @@
   <!-- =====================================================================
        NAVBAR (SINGLE-ROW)
        ===================================================================== -->
-  <header id="navbar" class="fixed top-0 inset-x-0 z-40 transition-colors duration-200">
+  <header id="navbar" class="fixed top-0 inset-x-0 z-40 bg-[#09090b]/80 backdrop-blur-md border-b border-white/[0.06] transition-colors duration-200">
     <div class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex items-center justify-between h-20 gap-2 sm:gap-3 flex-nowrap">
         <!-- Brand -->
@@ -90,6 +90,18 @@
 
         <!-- Auth, Discord CTA & Mobile/Tablet Toggle -->
         <div class="flex items-center gap-2.5 shrink-0 whitespace-nowrap">
+          <!-- Quick IP Status Pill -->
+          <button
+            id="navbar-ip-pill"
+            type="button"
+            data-ip="38.46.204.69:7035"
+            title="Salin IP Server LogHorizon City"
+            class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-[11px] font-mono font-semibold text-emerald-300 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+            <span id="navbar-ip-text">38.46.204.69:7035</span>
+          </button>
+
           <!-- Tombol Info Server (Lonceng Pengumuman) -->
           <button
             id="navbar-info-server-btn"
@@ -139,7 +151,7 @@
               type="button"
               class="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
             >
-              <img id="discord-nav-avatar" src="./assets/logo-fallback.svg" alt="PP Discord" class="w-7 h-7 rounded-full object-cover border border-indigo-400/50 shrink-0" />
+              <img id="discord-nav-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="PP Discord" class="w-7 h-7 rounded-full object-cover border border-indigo-400/50 shrink-0" />
               <span id="discord-nav-name" class="max-w-[96px] truncate">User</span>
               <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
             </button>
@@ -241,7 +253,7 @@
       <!-- Mobile Drawer User Profile (Saat Sudah Login) -->
       <div id="mobile-drawer-profile" class="hidden p-3.5 rounded-xl pro-card space-y-2.5">
         <div class="flex items-center gap-3">
-          <img id="mobile-drawer-avatar" src="./assets/logo-fallback.svg" alt="PP Discord" class="w-9 h-9 rounded-full object-cover border border-indigo-400/50 shrink-0" />
+          <img id="mobile-drawer-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="PP Discord" class="w-9 h-9 rounded-full object-cover border border-indigo-400/50 shrink-0" />
           <div class="min-w-0 flex-1">
             <div class="text-[10px] uppercase tracking-wider text-indigo-300 font-semibold">Terhubung Discord</div>
             <div id="mobile-drawer-name" class="text-sm font-bold text-white truncate">User</div>
@@ -315,16 +327,18 @@
         </div>
 
         <!-- Live Server Status -->
-        <div class="inline-flex items-center gap-2.5 px-4 py-2 rounded-full pro-card text-xs sm:text-sm">
+        <div class="inline-flex flex-wrap items-center justify-center gap-2.5 px-4 py-2 rounded-full pro-card text-xs sm:text-sm">
           <span class="relative flex h-2.5 w-2.5">
             <span id="status-ping-ring" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
             <span id="status-dot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
           </span>
-          <span id="status-label" class="font-semibold text-zinc-400 uppercase tracking-wider animate-pulse">Sinkronisasi...</span>
+          <span id="status-label" class="font-semibold text-emerald-400 tracking-wider">LOGHORIZON CITY Roleplay • 38.46.204.69:7035</span>
           <span class="text-zinc-600">|</span>
-          <span id="status-players" class="font-mono font-bold text-white">-- / -- Pemain</span>
+          <span id="status-players" class="font-mono font-bold text-white">0 / 100 Pemain</span>
           <span class="hidden sm:inline text-zinc-600">|</span>
-          <span id="status-ping" class="hidden sm:inline font-mono text-indigo-300">-- ms</span>
+          <span id="status-ping" class="hidden sm:inline font-mono text-indigo-300">Live</span>
+          <span class="hidden md:inline text-zinc-600">|</span>
+          <span id="status-gamemode" class="hidden md:inline text-xs font-semibold text-cyan-300">N:RP V0.1.5 • Indonesia</span>
         </div>
 
         <h1 class="font-display text-4xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white uppercase">
@@ -338,7 +352,7 @@
         <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3 w-full sm:w-auto mt-1">
           <a
             id="direct-connect-btn"
-            href="samp://95.135.92.147:5032"
+            href="samp://38.46.204.69:7035"
             class="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2 px-7 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition-colors whitespace-nowrap"
           >
             <span>Direct Connect</span>
@@ -347,10 +361,10 @@
           <button
             id="copy-ip-btn"
             type="button"
-            data-ip="95.135.92.147:5032"
+            data-ip="38.46.204.69:7035"
             class="w-full sm:w-auto min-h-[48px] inline-flex items-center justify-center gap-2.5 px-6 py-3 rounded-xl bg-[#111114]/90 border border-white/15 hover:border-white/30 text-white text-sm font-semibold cursor-pointer whitespace-nowrap transition-colors"
           >
-            <span>Salin IP: <code id="hero-ip-text" class="font-mono text-indigo-300">95.135.92.147:5032</code></span>
+            <span>Salin IP: <code id="hero-ip-text" class="font-mono text-indigo-300">38.46.204.69:7035</code></span>
           </button>
         </div>
       </div>
@@ -476,6 +490,17 @@
         <div class="text-center mb-10">
           <span class="text-xs font-bold tracking-[0.2em] text-indigo-400 uppercase">Regulasi Warga</span>
           <h2 class="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold text-white mt-1.5">Peraturan &amp; Istilah Roleplay</h2>
+        </div>
+
+        <div class="max-w-md mx-auto mb-5">
+          <input
+            id="rules-search"
+            type="search"
+            autocomplete="off"
+            spellcheck="false"
+            placeholder="Cari peraturan, sanksi, atau istilah RP..."
+            class="w-full px-4 py-2.5 rounded-xl bg-[#111114] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white placeholder-zinc-500"
+          />
         </div>
 
         <div class="flex flex-wrap justify-center gap-2.5 mb-6" role="tablist">
@@ -618,16 +643,16 @@
     </section>
 
     <!-- ===================================================================
-         KARIR 7 LEGAL FACTIONS & OPEN IMPORT BADSIDE
+         KARIR 11 FACTION & BISNIS WHITELIST & OPEN IMPORT BADSIDE
          =================================================================== -->
     <section id="karir" class="py-20 md:py-28 px-4 sm:px-6 lg:px-8 border-t border-white/5">
       <div class="max-w-7xl mx-auto">
         <div class="text-center mb-12">
           <span class="inline-block px-3 py-1 rounded-full text-xs font-bold tracking-wider text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 uppercase mb-2.5">
-            Open Recruitment Whitelist Mulai 1 Desember 2026
+            Open Recruitment Whitelist Kota
           </span>
           <h2 class="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold text-white">Karir Instansi &amp; Faction Kota</h2>
-          <p class="text-zinc-400 mt-2 text-sm sm:text-base">Bergabunglah dengan 7 instansi legal resmi atau daftarkan organisasi Badside-mu.</p>
+          <p class="text-zinc-400 mt-2 text-sm sm:text-base">Bergabunglah dengan 11 instansi &amp; bisnis resmi kota atau daftarkan organisasi Badside-mu.</p>
         </div>
 
         <div id="factions-grid" class="flex flex-wrap justify-center gap-5"></div>
@@ -739,8 +764,8 @@
   </footer>
 
   <!-- MODAL ORDER DISCORD -->
-  <div id="order-modal" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/75 backdrop-blur-sm" aria-hidden="true">
-    <div class="modal-panel pro-card w-[calc(100vw-2rem)] max-w-md rounded-2xl p-6 relative max-h-[90vh] overflow-y-auto">
+  <div id="order-modal" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md" aria-hidden="true">
+    <div class="modal-panel pro-card bg-[#111116] w-[calc(100vw-2rem)] max-w-md rounded-2xl p-6 relative max-h-[90vh] overflow-y-auto shadow-2xl">
       <button id="close-modal-btn" type="button" aria-label="Tutup modal" class="absolute top-4 right-4 p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
       </button>
@@ -794,8 +819,8 @@
   </div>
 
   <!-- Modal Popup Pemberitahuan / Announcement Layar Utama -->
-  <div id="server-announcement-modal" class="modal-backdrop fixed inset-0 z-50 bg-black/80 backdrop-blur-sm items-center justify-center p-4" aria-hidden="true">
-    <div class="w-full max-w-lg rounded-2xl pro-card border-amber-500/35 p-6 shadow-2xl relative">
+  <div id="server-announcement-modal" class="modal-backdrop fixed inset-0 z-50 flex bg-black/85 backdrop-blur-md items-center justify-center p-4" aria-hidden="true">
+    <div class="modal-panel w-full max-w-lg rounded-2xl pro-card bg-[#111116] border-amber-500/35 p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
       <button id="close-popup-ann-btn" type="button" aria-label="Tutup pengumuman" class="absolute top-4 right-4 p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
       </button>
@@ -817,14 +842,14 @@
   </div>
 
   <!-- Modal Pengaturan Profil & Akun Warga -->
-  <div id="user-profile-modal" class="modal-backdrop fixed inset-0 z-50 bg-black/80 backdrop-blur-sm items-center justify-center p-4" aria-hidden="true">
-    <div class="w-full max-w-2xl rounded-2xl pro-card border-indigo-500/35 p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
+  <div id="user-profile-modal" class="modal-backdrop fixed inset-0 z-50 flex bg-black/85 backdrop-blur-md items-center justify-center p-4" aria-hidden="true">
+    <div class="modal-panel w-full max-w-2xl rounded-2xl pro-card bg-[#111116] border-indigo-500/35 p-6 shadow-2xl relative max-h-[90vh] overflow-y-auto">
       <button id="close-profile-modal-btn" type="button" aria-label="Tutup modal profil" class="absolute top-4 right-4 p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
       </button>
 
       <div class="flex items-center gap-3.5 pb-4 border-b border-white/10 pr-8">
-        <img id="prof-modal-avatar" src="./assets/logo-fallback.svg" alt="Avatar" class="w-12 h-12 rounded-full object-cover border-2 border-indigo-400/60 shrink-0" />
+        <img id="prof-modal-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar" class="w-12 h-12 rounded-full object-cover border-2 border-indigo-400/60 shrink-0" />
         <div class="min-w-0">
           <div class="text-[10px] font-bold uppercase tracking-widest text-indigo-300">Pengaturan Akun Warga</div>
           <h3 id="prof-modal-display-name" class="font-display text-xl font-bold text-white truncate">Warga LogHorizon</h3>
@@ -927,6 +952,22 @@
     </div>
   </div>
 
+  <!-- Modal Lightbox Galeri Showcase -->
+  <div id="gallery-lightbox-modal" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md" aria-hidden="true">
+    <div class="modal-panel w-full max-w-3xl rounded-2xl pro-card bg-[#111116] border-white/15 overflow-hidden shadow-2xl relative">
+      <button id="close-gallery-lightbox-btn" type="button" aria-label="Tutup lightbox galeri" class="absolute top-3 right-3 z-10 p-2 rounded-xl bg-black/70 hover:bg-black/90 border border-white/15 text-zinc-200 hover:text-white cursor-pointer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+      <div class="aspect-video w-full bg-[#09090b]">
+        <img id="gallery-lightbox-img" src="./assets/vehicle-placeholder.svg" onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';" alt="Preview Galeri" class="w-full h-full object-cover" />
+      </div>
+      <div class="p-5">
+        <h3 id="gallery-lightbox-title" class="font-display text-xl font-bold text-white">Galeri Kota</h3>
+        <p id="gallery-lightbox-caption" class="text-xs sm:text-sm text-zinc-400 mt-1"></p>
+      </div>
+    </div>
+  </div>
+
   <!-- Back to Top -->
   <button
     id="back-to-top-btn"
@@ -939,7 +980,7 @@
 
   <!-- Floating AI Widget: Tanya AI Kota -->
   <div id="ai-widget-root" class="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 pb-[env(safe-area-inset-bottom)] z-40 flex flex-col items-end gap-3">
-    <div id="ai-chat-window" class="hidden w-[calc(100vw-2rem)] max-w-md rounded-2xl pro-card border-indigo-500/40 shadow-2xl overflow-hidden flex flex-col max-h-[75vh]">
+    <div id="ai-chat-window" class="hidden w-[calc(100vw-2rem)] max-w-md rounded-2xl pro-card bg-[#111116]/98 backdrop-blur-xl border-indigo-500/40 shadow-2xl overflow-hidden flex flex-col max-h-[75vh]">
       <div class="px-4 py-3 bg-indigo-950/60 border-b border-white/10 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
           <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
@@ -1001,7 +1042,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261207-v1"></script>
-  <script src="./js/app.js?v=20261207-v1"></script>
+  <script src="./js/shared.js?v=20261210-v4"></script>
+  <script src="./js/app.js?v=20261210-v4"></script>
 </body>
 </html>

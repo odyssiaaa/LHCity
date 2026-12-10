@@ -1,13 +1,48 @@
 /**
- * LogHorizon City — Cloudflare Pages Function: /api/status
- * Query UDP/SA-MP server (95.135.92.147:5032) melalui backend API + cache D1
+ * LogHorizon City — Cloudflare Pages Function: /api/status & /api/server-status
+ * Query UDP/SA-MP server (38.46.204.69:7035 atau dari D1) melalui backend API + cache D1
  */
 
 import { jsonResponse } from '../_auth.js';
 
-const SERVER_ADDRESS = '95.135.92.147:5032';
-const VERCEL_TIMEOUT_MS = 5000;
-const FALLBACK_TIMEOUT_MS = 3000;
+const DEFAULT_SERVER_IP = '38.46.204.69';
+const DEFAULT_SERVER_PORT = 7035;
+const LEGACY_SERVER_IP = '95.135.92.147';
+const BRIDGE_TIMEOUT_MS = 6800;
+const FALLBACK_TIMEOUT_MS = 3500;
+const SERVER_META = {
+  hostname: 'LOGHORIZON CITY Roleplay',
+  gamemode: 'N:RP V0.1.5',
+  language: 'Indonesia',
+  maxPlayers: 100,
+};
+
+async function resolveTargetServer(env) {
+  let ip = DEFAULT_SERVER_IP;
+  let port = DEFAULT_SERVER_PORT;
+  if (env?.DB) {
+    try {
+      const row = await env.DB
+        .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
+        .bind('site_data')
+        .first();
+      if (row?.value) {
+        const parsed = JSON.parse(row.value);
+        const dbIp = String(parsed?.server?.ip || '').trim();
+        const dbPort = Number(parsed?.server?.port);
+        if (dbIp && dbIp !== LEGACY_SERVER_IP && /^[a-z0-9.-]{3,100}$/i.test(dbIp)) {
+          ip = dbIp;
+          if (Number.isInteger(dbPort) && dbPort >= 1 && dbPort <= 65535) {
+            port = dbPort;
+          }
+        }
+      }
+    } catch {
+      // fallback to default host/port
+    }
+  }
+  return { ip, port, serverAddress: `${ip}:${port}` };
+}
 
 async function fetchWithTimeout(url, timeoutMs) {
   const controller = new AbortController();
@@ -42,7 +77,7 @@ async function saveStatusCache(env, payload) {
   }
 }
 
-async function readStatusCache(env) {
+async function readStatusCache(env, serverAddress) {
   if (!env.DB) return null;
   try {
     const row = await env.DB
@@ -51,8 +86,10 @@ async function readStatusCache(env) {
       .first();
     if (!row || !row.value) return null;
     const parsed = JSON.parse(row.value);
+    if (String(parsed.ip || '') !== String(serverAddress)) return null;
+    if (parsed.standby === true || parsed.players === null || parsed.players === undefined) return null;
     const ageMs = Date.now() - new Date(row.updated_at || parsed.updatedAt || 0).getTime();
-    if (ageMs <= 15 * 60 * 1000) {
+    if (ageMs <= 3 * 60 * 1000) {
       return { ...parsed, cached: true };
     }
   } catch {
@@ -62,37 +99,80 @@ async function readStatusCache(env) {
 }
 
 export async function onRequestGet({ env }) {
-  // 1. Panggil jembatan UDP Vercel terlebih dahulu
-  try {
-    const bridgeData = await fetchWithTimeout(
-      `https://lhcityroleplay.vercel.app/api/status?t=${Date.now()}`,
-      VERCEL_TIMEOUT_MS
+  const { ip, port, serverAddress } = await resolveTargetServer(env);
+
+  // 1. Panggil jembatan UDP (custom bridge, Vercel, & opsional Bot Bridge) secara paralel
+  const bridgeRequests = [];
+  const customBridgeBase = String(env?.SAMP_STATUS_BRIDGE_URL || '').trim().replace(/\/+$/, '');
+  if (customBridgeBase) {
+    const sep = customBridgeBase.includes('?') ? '&' : '?';
+    bridgeRequests.push(
+      fetchWithTimeout(
+        `${customBridgeBase}${sep}ip=${encodeURIComponent(ip)}&port=${encodeURIComponent(port)}&t=${Date.now()}`,
+        BRIDGE_TIMEOUT_MS
+      )
     );
-    if (bridgeData && bridgeData.online === true) {
-      const payload = {
-        online: true,
-        ip: bridgeData.ip || SERVER_ADDRESS,
-        players: Number(bridgeData.players ?? 0),
-        maxPlayers: Number(bridgeData.maxPlayers ?? 40),
-        hostname: bridgeData.hostname || 'LogHorizon City Roleplay',
-        gamemode: bridgeData.gamemode || 'LHC Roleplay',
-        language: bridgeData.language || 'Indonesia',
-        ping: bridgeData.ping ?? 24,
-        updatedAt: bridgeData.updatedAt || new Date().toISOString(),
-      };
-      await saveStatusCache(env, payload);
-      return jsonResponse(payload, 200, { 'Cache-Control': 'public, max-age=10' });
+  }
+
+  bridgeRequests.push(
+    fetchWithTimeout(
+      `https://lhcityroleplay.vercel.app/api/status?ip=${encodeURIComponent(ip)}&port=${encodeURIComponent(port)}&t=${Date.now()}`,
+      BRIDGE_TIMEOUT_MS
+    )
+  );
+
+  const botBridgeBase = String(env?.VERIFICATION_BOT_URL || '').trim().replace(/\/+$/, '');
+  const botSecret = String(env?.VERIFICATION_BOT_SECRET || '').trim();
+  if (botBridgeBase && botSecret) {
+    bridgeRequests.push(
+      fetch(
+        `${botBridgeBase}/samp-status?ip=${encodeURIComponent(ip)}&port=${encodeURIComponent(port)}`,
+        {
+          headers: { Accept: 'application/json', Authorization: `Bearer ${botSecret}` },
+          signal: AbortSignal.timeout(BRIDGE_TIMEOUT_MS),
+        }
+      ).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+    );
+  }
+
+  let bestPing = null;
+  try {
+    const settledBridges = await Promise.allSettled(bridgeRequests);
+    for (const res of settledBridges) {
+      if (res.status !== 'fulfilled' || !res.value) continue;
+      const data = res.value;
+      if (data.online !== true || String(data.ip || '') !== serverAddress) continue;
+      const numericPing = Number(data.ping);
+      if (Number.isFinite(numericPing) && numericPing >= 0) {
+        bestPing = bestPing === null ? Math.round(numericPing) : Math.min(bestPing, Math.round(numericPing));
+      }
+      if (!data.standby && !data.infoUnavailable && typeof data.players === 'number' && Number.isFinite(data.players)) {
+        const payload = {
+          online: true,
+          ip: serverAddress,
+          players: Math.max(0, Math.round(data.players)),
+          maxPlayers: Number(data.maxPlayers) > 0 ? Number(data.maxPlayers) : SERVER_META.maxPlayers,
+          hostname: data.hostname || SERVER_META.hostname,
+          gamemode: data.gamemode || SERVER_META.gamemode,
+          language: data.language || SERVER_META.language,
+          ping: Number.isFinite(numericPing) ? Math.round(numericPing) : 24,
+          updatedAt: data.updatedAt || new Date().toISOString(),
+        };
+        await saveStatusCache(env, payload);
+        return jsonResponse(payload, 200, { 'Cache-Control': 'no-store, max-age=0' });
+      }
     }
   } catch {
     // Lanjut ke fallback API publik
   }
 
-  // 2. Fallback ke API publik open.mp & samp-servers.net secara paralel
+  // 2. Fallback ke API publik open.mp, samp-servers.net, dan sam.markski.ar secara paralel
   const startTime = Date.now();
   try {
-    const [openMpRes, sampServersRes] = await Promise.allSettled([
-      fetchWithTimeout(`https://api.open.mp/server/${SERVER_ADDRESS}`, FALLBACK_TIMEOUT_MS),
-      fetchWithTimeout(`https://samp-servers.net/api/server/${SERVER_ADDRESS}`, FALLBACK_TIMEOUT_MS),
+    const [openMpRes, sampServersRes, samRes] = await Promise.allSettled([
+      fetchWithTimeout(`https://api.open.mp/server/${serverAddress}`, FALLBACK_TIMEOUT_MS),
+      fetchWithTimeout(`https://samp-servers.net/api/server/${serverAddress}`, FALLBACK_TIMEOUT_MS),
+      fetchWithTimeout(`https://sam.markski.ar/api/GetServerByIP?ip_addr=${encodeURIComponent(serverAddress)}`, FALLBACK_TIMEOUT_MS),
     ]);
 
     if (openMpRes.status === 'fulfilled' && openMpRes.value) {
@@ -103,17 +183,17 @@ export async function onRequestGet({ env }) {
       if (data.active !== false && maxPlayers > 0) {
         const payload = {
           online: true,
-          ip: SERVER_ADDRESS,
+          ip: serverAddress,
           players,
           maxPlayers,
-          hostname: core.hn || core.hostname || 'LogHorizon City Roleplay',
-          gamemode: core.gm || core.gamemode || 'LHC Roleplay',
-          language: core.la || core.language || 'Indonesia',
-          ping: Date.now() - startTime,
+          hostname: core.hn || core.hostname || SERVER_META.hostname,
+          gamemode: core.gm || core.gamemode || SERVER_META.gamemode,
+          language: core.la || core.language || SERVER_META.language,
+          ping: bestPing ?? Date.now() - startTime,
           updatedAt: new Date().toISOString(),
         };
         await saveStatusCache(env, payload);
-        return jsonResponse(payload, 200, { 'Cache-Control': 'public, max-age=15' });
+        return jsonResponse(payload, 200, { 'Cache-Control': 'no-store, max-age=0' });
       }
     }
 
@@ -124,37 +204,62 @@ export async function onRequestGet({ env }) {
       if (maxPlayers > 0) {
         const payload = {
           online: true,
-          ip: SERVER_ADDRESS,
+          ip: serverAddress,
           players,
           maxPlayers,
-          hostname: sampData.hostname || 'LogHorizon City Roleplay',
-          ping: Date.now() - startTime,
+          hostname: sampData.hostname || SERVER_META.hostname,
+          gamemode: sampData.gamemode || SERVER_META.gamemode,
+          language: sampData.language || SERVER_META.language,
+          ping: bestPing ?? Date.now() - startTime,
           updatedAt: new Date().toISOString(),
         };
         await saveStatusCache(env, payload);
-        return jsonResponse(payload, 200, { 'Cache-Control': 'public, max-age=15' });
+        return jsonResponse(payload, 200, { 'Cache-Control': 'no-store, max-age=0' });
       }
+    }
+
+    if (samRes.status === 'fulfilled' && samRes.value && Number(samRes.value.maxPlayers || samRes.value.maxplayers || 0) > 0) {
+      const s = samRes.value;
+      const payload = {
+        online: true,
+        ip: serverAddress,
+        players: Number(s.players ?? 0),
+        maxPlayers: Number(s.maxPlayers ?? s.maxplayers ?? SERVER_META.maxPlayers),
+        hostname: s.hostname || SERVER_META.hostname,
+        gamemode: s.gamemode || SERVER_META.gamemode,
+        language: s.language || SERVER_META.language,
+        ping: bestPing ?? Date.now() - startTime,
+        updatedAt: new Date().toISOString(),
+      };
+      await saveStatusCache(env, payload);
+      return jsonResponse(payload, 200, { 'Cache-Control': 'no-store, max-age=0' });
     }
   } catch {
     // Lanjut ke cache D1 / standby fallback
   }
 
-  // 3. Fallback ke cache D1 terakhir jika tersedia
-  const cached = await readStatusCache(env);
+  // 3. Fallback ke cache D1 terakhir jika sesuai serverAddress
+  const cached = await readStatusCache(env, serverAddress);
   if (cached) {
-    return jsonResponse(cached, 200, { 'Cache-Control': 'no-store' });
+    return jsonResponse(
+      { ...cached, ping: bestPing ?? cached.ping },
+      200,
+      { 'Cache-Control': 'no-store' }
+    );
   }
 
-  // 4. Standby fallback yang rapi jika query UDP timeout sementara
+  // 4. Standby fallback dengan metadata server resmi jika query UDP timeout sementara
   return jsonResponse(
     {
       online: true,
       standby: true,
-      ip: SERVER_ADDRESS,
-      players: null,
-      maxPlayers: 40,
-      hostname: 'LogHorizon City Roleplay',
-      ping: null,
+      ip: serverAddress,
+      players: 0,
+      maxPlayers: SERVER_META.maxPlayers,
+      hostname: SERVER_META.hostname,
+      gamemode: SERVER_META.gamemode,
+      language: SERVER_META.language,
+      ping: bestPing,
       message: 'Server Online • Siap Bermain',
       updatedAt: new Date().toISOString(),
     },

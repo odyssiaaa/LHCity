@@ -47,7 +47,7 @@
   }
 
   let cmsData = {
-    server: { name: 'LogHorizon City', ip: '95.135.92.147', port: 5032, discordUrl: 'https://discord.gg/GHypKuzwf' },
+    server: { name: 'LogHorizon City', ip: '38.46.204.69', port: 7035, discordUrl: 'https://discord.gg/GHypKuzwf' },
     announcement: { active: true, text: '', link: '#cara-main' },
     downloads: { pcClientUrl: '', androidLauncherUrl: '', voicePluginUrl: '' },
     gallery: [],
@@ -224,8 +224,37 @@
     dashboardView.style.display = '';
     dashboardView.classList.remove('hidden');
     await loadCmsData();
+    loadAdminServerStatus().catch(() => {});
+    setInterval(() => {
+      if (!document.hidden) loadAdminServerStatus().catch(() => {});
+    }, 30000);
     if (session.canAccessFinance) {
       loadFinanceData().catch(() => {});
+    }
+  }
+
+  async function loadAdminServerStatus() {
+    const hdrText = document.getElementById('admin-server-status-text');
+    const onlineEl = document.getElementById('metric-online-players');
+    const metaEl = document.getElementById('metric-online-meta');
+    const ipPort = `${cmsData.server?.ip || '38.46.204.69'}:${cmsData.server?.port || 7035}`;
+    try {
+      const res = await fetch(`/api/server-status?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.online && !data.standby) {
+        const playersTxt = `${data.players ?? 0} / ${data.maxPlayers ?? 100}`;
+        const pingTxt = `${data.ping ?? 24} ms`;
+        if (hdrText) hdrText.textContent = `${data.ip || ipPort} • ${playersTxt} Pemain (${pingTxt})`;
+        if (onlineEl) onlineEl.textContent = playersTxt;
+        if (metaEl) metaEl.textContent = `${data.ip || ipPort} • ${data.gamemode || 'N:RP V0.1.5'}`;
+      } else {
+        if (hdrText) hdrText.textContent = `${ipPort} • 0 / ${data?.maxPlayers ?? 100} Pemain`;
+        if (onlineEl) onlineEl.textContent = `0 / ${data?.maxPlayers ?? 100}`;
+        if (metaEl) metaEl.textContent = `${ipPort} • ${data?.gamemode || 'N:RP V0.1.5'}`;
+      }
+    } catch {
+      if (hdrText) hdrText.textContent = `${ipPort} • Ready`;
     }
   }
 
@@ -233,9 +262,23 @@
   document.getElementById('logout-btn-mobile')?.addEventListener('click', handleLogout);
 
   // =========================================================================
-  // TABS (SYNCHRONIZED DESKTOP SIDEBAR + MOBILE PILLS)
+  // TABS (SYNCHRONIZED DESKTOP SIDEBAR + COLLAPSIBLE MOBILE DRAWER + PILLS)
   // =========================================================================
+  function toggleAdminMobileSidebar(forceOpen) {
+    const sidebar = document.getElementById('admin-sidebar');
+    const backdrop = document.getElementById('admin-sidebar-backdrop');
+    if (!sidebar) return;
+    const isClosed = sidebar.classList.contains('-translate-x-full');
+    const open = typeof forceOpen === 'boolean' ? forceOpen : isClosed;
+    sidebar.classList.toggle('-translate-x-full', !open);
+    sidebar.classList.toggle('translate-x-0', open);
+    if (backdrop) backdrop.classList.toggle('hidden', !open);
+  }
+  document.getElementById('admin-mobile-sidebar-btn')?.addEventListener('click', () => toggleAdminMobileSidebar());
+  document.getElementById('admin-sidebar-backdrop')?.addEventListener('click', () => toggleAdminMobileSidebar(false));
+
   function switchTab(target) {
+    toggleAdminMobileSidebar(false);
     document.querySelectorAll('.cms-tab-btn').forEach((b) => {
       const isMatch = b.getAttribute('data-cms-tab') === target;
       b.classList.toggle('active', isMatch);
@@ -273,10 +316,247 @@
             .catch(() => {});
         } else if (target === 'finance') {
           loadFinanceData();
+        } else if (target === 'verification') {
+          loadVerificationPanel();
         }
       }
     });
   });
+
+  let verificationLoaded = false;
+  const VERIFICATION_DEFAULTS = {
+    author: 'Loghorizon Roleplay | Pengambilan Role Civilian',
+    title: 'SELAMAT DATANG DI LOGHORIZON ROLEPLAY',
+    description: 'Baca peraturan server, lalu tekan tombol Verify untuk mendapatkan role warga.',
+    thumbnailUrl: '',
+    color: '#5865f2',
+    footer: 'LogHorizon Roleplay',
+    buttonEnabled: true,
+    buttonLabel: 'Verify',
+    buttonEmoji: '✅',
+    buttonStyle: 'success',
+    reactionEnabled: false,
+    reactionEmoji: '✅',
+  };
+
+  function verificationElement(id) {
+    return document.getElementById(`verification-${id}`);
+  }
+
+  function readVerificationForm() {
+    return {
+      channelId: verificationElement('channel-id')?.value.trim() || '',
+      roleId: verificationElement('role-id')?.value.trim() || '',
+      unverifiedRoleId: verificationElement('unverified-role-id')?.value.trim() || '',
+      author: verificationElement('author')?.value || '',
+      title: verificationElement('title')?.value || '',
+      description: verificationElement('description')?.value || '',
+      thumbnailUrl: verificationElement('thumbnail')?.value.trim() || '',
+      color: verificationElement('color')?.value || '#5865f2',
+      footer: verificationElement('footer')?.value || '',
+      buttonEnabled: Boolean(verificationElement('button-enabled')?.checked),
+      buttonLabel: verificationElement('button-label')?.value || '',
+      buttonEmoji: verificationElement('button-emoji')?.value || '',
+      buttonStyle: verificationElement('button-style')?.value || 'success',
+      reactionEnabled: Boolean(verificationElement('reaction-enabled')?.checked),
+      reactionEmoji: verificationElement('reaction-emoji')?.value || '',
+    };
+  }
+
+  function populateVerificationOptions(selectId, options, placeholder, formatLabel) {
+    const select = verificationElement(selectId);
+    if (!select) return;
+    select.replaceChildren(new Option(placeholder, ''));
+    options.forEach((item) => {
+      const option = new Option(formatLabel(item), item.id);
+      select.add(option);
+    });
+  }
+
+  function applyVerificationConfig(config = {}) {
+    const values = { ...VERIFICATION_DEFAULTS, ...config };
+    const fields = {
+      'channel-id': values.channelId || '',
+      'role-id': values.roleId || '',
+      'unverified-role-id': values.unverifiedRoleId || '',
+      author: values.author,
+      title: values.title,
+      description: values.description,
+      thumbnail: values.thumbnailUrl || '',
+      color: /^#[\da-f]{6}$/i.test(values.color) ? values.color : '#5865f2',
+      footer: values.footer,
+      'button-label': values.buttonLabel,
+      'button-emoji': values.buttonEmoji,
+      'button-style': values.buttonStyle,
+      'reaction-emoji': values.reactionEmoji,
+    };
+    Object.entries(fields).forEach(([id, value]) => {
+      const input = verificationElement(id);
+      if (input) input.value = value;
+    });
+    const buttonEnabled = verificationElement('button-enabled');
+    const reactionEnabled = verificationElement('reaction-enabled');
+    if (buttonEnabled) buttonEnabled.checked = Boolean(values.buttonEnabled);
+    if (reactionEnabled) reactionEnabled.checked = Boolean(values.reactionEnabled);
+    ['channel-select', 'role-select', 'unverified-select'].forEach((id) => {
+      const select = verificationElement(id);
+      const value = id === 'channel-select' ? values.channelId : id === 'role-select' ? values.roleId : values.unverifiedRoleId;
+      if (select && Array.from(select.options).some((option) => option.value === value)) select.value = value || '';
+    });
+    renderVerificationPreview();
+  }
+
+  function renderVerificationPreview() {
+    const config = readVerificationForm();
+    const preview = verificationElement('preview-embed');
+    if (preview) preview.style.borderLeftColor = /^#[\da-f]{6}$/i.test(config.color) ? config.color : '#5865f2';
+    const author = verificationElement('preview-author');
+    const title = verificationElement('preview-title');
+    const description = verificationElement('preview-description');
+    const footer = verificationElement('preview-footer');
+    const time = verificationElement('preview-time');
+    if (author) author.textContent = config.author;
+    if (title) title.textContent = config.title || 'Judul Verification';
+    if (description) description.textContent = config.description || 'Deskripsi pesan verifikasi akan tampil di sini.';
+    if (footer) footer.textContent = config.footer || 'LogHorizon Roleplay';
+    if (time) time.textContent = new Date().toLocaleString('id-ID');
+
+    const thumbnail = verificationElement('preview-thumbnail');
+    let thumbnailUrl = '';
+    try {
+      const parsed = new URL(config.thumbnailUrl);
+      if (parsed.protocol === 'https:') thumbnailUrl = safeMediaUrl(config.thumbnailUrl);
+    } catch {}
+    if (thumbnail) {
+      thumbnail.classList.toggle('hidden', !thumbnailUrl);
+      if (thumbnailUrl) thumbnail.src = thumbnailUrl;
+      else thumbnail.removeAttribute('src');
+    }
+
+    const button = verificationElement('preview-button');
+    const buttonStyles = { success: 'bg-emerald-600', primary: 'bg-indigo-600', secondary: 'bg-gray-600' };
+    if (button) {
+      button.className = `mt-2 inline-flex items-center gap-1.5 rounded px-4 py-2 text-xs font-semibold text-white ${buttonStyles[config.buttonStyle] || buttonStyles.success}`;
+      button.classList.toggle('hidden', !config.buttonEnabled);
+      button.textContent = `${config.buttonEmoji} ${config.buttonLabel || 'Verify'}`;
+    }
+    const reaction = verificationElement('preview-reaction');
+    if (reaction) {
+      reaction.classList.toggle('hidden', !config.reactionEnabled);
+      reaction.firstChild.textContent = `${config.reactionEmoji} `;
+    }
+  }
+
+  function setVerificationStatus(message, type = 'info') {
+    const status = verificationElement('status');
+    if (!status) return;
+    status.textContent = message;
+    status.className = `rounded-xl border px-4 py-3 text-sm ${
+      type === 'error'
+        ? 'border-rose-500/40 bg-rose-500/10 text-rose-200'
+        : type === 'success'
+          ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200'
+          : 'border-indigo-500/30 bg-indigo-500/10 text-indigo-200'
+    }`;
+  }
+
+  async function verificationRequest(method = 'GET', body = null) {
+    const response = await fetch('/api/admin/verification', {
+      method,
+      credentials: 'include',
+      cache: 'no-store',
+      headers: body ? { 'Content-Type': 'application/json' } : {},
+      ...(body ? { body: JSON.stringify(body) } : {}),
+    });
+    const result = await response.json().catch(() => null);
+    if (!response.ok || result?.success !== true) {
+      throw new Error(result?.message || `Permintaan gagal (HTTP ${response.status}).`);
+    }
+    return result;
+  }
+
+  async function loadVerificationPanel(force = false) {
+    if (verificationLoaded && !force) return;
+    setVerificationStatus('Memuat konfigurasi dan daftar channel/role dari bot Discord...');
+    try {
+      const result = await verificationRequest();
+      const channels = result.bot?.channels || [];
+      const roles = result.bot?.roles || [];
+      populateVerificationOptions(
+        'channel-select',
+        channels,
+        'Pilih channel dari bot',
+        (item) => `#${item.name} (${item.id})`
+      );
+      populateVerificationOptions('role-select', roles, 'Pilih role dari bot', (item) => `${item.name} (${item.id})`);
+      populateVerificationOptions('unverified-select', roles, 'Tidak mencabut role', (item) => `${item.name} (${item.id})`);
+      applyVerificationConfig(result.config || VERIFICATION_DEFAULTS);
+
+      const botStatus = verificationElement('bot-status');
+      if (botStatus) {
+        botStatus.textContent = result.bot?.connected ? 'Bot terhubung' : 'Bot belum terhubung';
+        botStatus.className = `px-3 py-1.5 rounded-full border text-xs font-semibold ${
+          result.bot?.connected
+            ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+            : 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+        }`;
+      }
+      const messageId = verificationElement('message-id');
+      const updateButton = verificationElement('update-btn');
+      if (messageId) messageId.textContent = result.messageId ? `Message ID: ${result.messageId}` : 'Belum ada pesan verifikasi tersimpan.';
+      if (updateButton) updateButton.disabled = !result.messageId;
+      verificationLoaded = true;
+      if (!result.bot?.connected) {
+        setVerificationStatus(result.botMessage || 'Bot belum terhubung. Periksa URL dan secret bridge di konfigurasi deployment.', 'error');
+      } else {
+        setVerificationStatus('Konfigurasi dan metadata Discord berhasil dimuat.', 'success');
+      }
+    } catch (error) {
+      setVerificationStatus(error.message || 'Gagal memuat Verification Panel.', 'error');
+      console.error('[LHC Admin] Failed to load verification settings:', error);
+    }
+  }
+
+  async function runVerificationAction(action) {
+    const sendButton = verificationElement('send-btn');
+    const updateButton = verificationElement('update-btn');
+    if (sendButton) sendButton.disabled = true;
+    if (updateButton) updateButton.disabled = true;
+    setVerificationStatus(action === 'send' ? 'Menyimpan konfigurasi dan mengirim pesan ke Discord...' : 'Menyimpan konfigurasi dan memperbarui pesan Discord...');
+    try {
+      const result = await verificationRequest('POST', { action, config: readVerificationForm() });
+      const messageId = verificationElement('message-id');
+      if (messageId) messageId.textContent = `Message ID: ${result.messageId}`;
+      if (updateButton) updateButton.disabled = false;
+      setVerificationStatus(result.message || 'Pengaturan verifikasi berhasil diterapkan.', 'success');
+      showToast(result.message || 'Pengaturan verifikasi berhasil diterapkan.', 'success');
+    } catch (error) {
+      setVerificationStatus(error.message || 'Gagal menerapkan pengaturan verifikasi.', 'error');
+      showToast(error.message || 'Gagal menerapkan pengaturan verifikasi.', 'error');
+      console.error('[LHC Admin] Verification action failed:', error);
+    } finally {
+      if (sendButton) sendButton.disabled = false;
+      if (updateButton && !verificationElement('message-id')?.textContent.includes('Message ID:')) updateButton.disabled = true;
+    }
+  }
+
+  document.querySelectorAll('.verification-input').forEach((input) => {
+    input.addEventListener('input', renderVerificationPreview);
+    input.addEventListener('change', renderVerificationPreview);
+  });
+  [
+    ['channel-select', 'channel-id'],
+    ['role-select', 'role-id'],
+    ['unverified-select', 'unverified-role-id'],
+  ].forEach(([selectId, inputId]) => {
+    verificationElement(selectId)?.addEventListener('change', (event) => {
+      verificationElement(inputId).value = event.target.value;
+    });
+  });
+  verificationElement('send-btn')?.addEventListener('click', () => runVerificationAction('send'));
+  verificationElement('update-btn')?.addEventListener('click', () => runVerificationAction('update'));
+  verificationElement('refresh-btn')?.addEventListener('click', () => loadVerificationPanel(true));
+  renderVerificationPreview();
 
   // =========================================================================
   // LOAD & RENDER CMS FORMS
@@ -310,7 +590,19 @@
   function updateDashboardMetrics() {
     const vehicles = Array.isArray(cmsData.vehicles) ? cmsData.vehicles : [];
     const totalSold = vehicles.reduce((acc, v) => acc + Math.max(0, Number(v?.sold) || 0), 0);
+    const totalLimitedRemaining = vehicles.reduce((acc, v) => {
+      if (!v || v.isUnlimited || Number(v.maxSlot) <= 0) return acc;
+      return acc + Math.max(0, Number(v.maxSlot) - Math.max(0, Number(v.sold) || 0));
+    }, 0);
     const spenders = Array.isArray(cmsData.topSpenders) ? cmsData.topSpenders : [];
+    const currentMonthKey = cmsData._currentMonthKey || getJakartaMonthKey();
+    const monthlyDonasiTotal = spenders
+      .filter((s) => s && s.periode !== 'all_time' && (!s.month_key || s.month_key === currentMonthKey))
+      .reduce((acc, s) => acc + Math.max(0, Number(s.total_donasi) || 0), 0);
+    const pendingOrdersCount = (Array.isArray(cmsData.donationOrders) ? cmsData.donationOrders : []).filter(
+      (o) => o && o.status === 'pending'
+    ).length;
+    const wargaCount = getRegisteredWargaList().length;
     const staff = Array.isArray(cmsData.staff) ? cmsData.staff : [];
     const streamerCount = staff.filter(
       (s) => s?.role === 'Official Streamer' || s?.division === 'Official Streamer' ||
@@ -318,11 +610,19 @@
     ).length;
 
     const factions = Array.isArray(cmsData.factions) ? cmsData.factions : [];
+    const mReg = document.getElementById('metric-registered-users');
+    const mDon = document.getElementById('metric-monthly-donations');
+    const mPend = document.getElementById('metric-pending-orders');
+    const mRem = document.getElementById('metric-slots-remaining');
     const mv = document.getElementById('metric-vehicles');
     const ms = document.getElementById('metric-slots');
     const msp = document.getElementById('metric-spenders');
     const mst = document.getElementById('metric-staff');
     const mstr = document.getElementById('metric-streamers');
+    if (mReg) mReg.textContent = String(wargaCount);
+    if (mDon) mDon.textContent = formatRupiah(monthlyDonasiTotal);
+    if (mPend) mPend.textContent = String(pendingOrdersCount);
+    if (mRem) mRem.textContent = `${totalLimitedRemaining} Limited`;
     if (mv) mv.textContent = String(vehicles.length);
     if (ms) ms.textContent = `${totalSold} slot terjual`;
     if (msp) msp.textContent = String(spenders.length);
@@ -338,6 +638,10 @@
     if (nf) nf.textContent = String(factions.length);
     if (nst) nst.textContent = String(staff.length);
   }
+
+  document.getElementById('metric-pending-orders-card')?.addEventListener('click', () => {
+    switchTab('top-spenders');
+  });
 
   async function loadCmsData() {
     try {
@@ -374,8 +678,8 @@
 
   function renderAllTabs() {
     document.getElementById('srv-name').value = cmsData.server?.name || '';
-    document.getElementById('srv-ip').value = cmsData.server?.ip || '';
-    document.getElementById('srv-port').value = cmsData.server?.port || 5032;
+    document.getElementById('srv-ip').value = cmsData.server?.ip || '38.46.204.69';
+    document.getElementById('srv-port').value = cmsData.server?.port || 7035;
     document.getElementById('srv-discord').value = cmsData.server?.discordUrl || '';
     document.getElementById('srv-video-active').checked = Boolean(cmsData.server?.heroVideoActive);
     document.getElementById('srv-video-url').value = cmsData.server?.heroVideoUrl || '';
@@ -902,7 +1206,7 @@
       <div class="p-4 rounded-xl bg-black/35 border border-white/10 space-y-3">
         <div class="flex items-start justify-between gap-3">
           <div class="flex-1 min-w-0">
-            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Nama Instansi</label>
+            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">${f.icon ? `${escapeHtml(f.icon)} ` : ''}Nama Instansi</label>
             <input type="text" data-fac-idx="${idx}" data-fac-field="name" value="${escapeHtml(f.name)}" class="fac-input w-full px-3 py-2 rounded-lg cms-input text-sm font-bold text-white" />
           </div>
           <div class="shrink-0">
@@ -926,8 +1230,8 @@
             <input type="text" data-fac-idx="${idx}" data-fac-field="description" value="${escapeHtml(f.description)}" class="fac-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
           </div>
           <div>
-            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Kuota</label>
-            <input type="text" data-fac-idx="${idx}" data-fac-field="quota" value="${escapeHtml(f.quota || 'Terbuka')}" class="fac-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
+            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Kategori / Bidang</label>
+            <input type="text" data-fac-idx="${idx}" data-fac-field="category" value="${escapeHtml(f.category || 'Instansi & Bisnis')}" class="fac-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
           </div>
         </div>
       </div>`;
@@ -1247,16 +1551,24 @@
 
     const dirEl = document.getElementById('admin-registered-users-list');
     const countEl = document.getElementById('admin-registered-users-count');
-    if (countEl) countEl.textContent = `${list.length} Warga`;
+    const qWarga = String(document.getElementById('warga-directory-search')?.value || '').trim().toLowerCase();
+    const filteredList = qWarga
+      ? list.filter((u) =>
+          [u.ucp_name, u.ic_name, u.username, u.global_name, u.discord_id]
+            .some((v) => String(v || '').toLowerCase().includes(qWarga))
+        )
+      : list;
+    if (countEl) countEl.textContent = qWarga ? `${filteredList.length} / ${list.length} Warga` : `${list.length} Warga`;
     if (!dirEl) return;
 
-    if (list.length === 0) {
-      dirEl.innerHTML =
-        '<div class="col-span-full p-5 rounded-xl bg-black/35 border border-white/10 text-center text-xs text-gray-400">Belum ada warga yang login menggunakan Discord.</div>';
+    if (filteredList.length === 0) {
+      dirEl.innerHTML = qWarga
+        ? `<div class="col-span-full p-5 rounded-xl bg-black/35 border border-white/10 text-center text-xs text-gray-400">Tidak ada warga yang cocok dengan "${escapeHtml(qWarga)}".</div>`
+        : '<div class="col-span-full p-5 rounded-xl bg-black/35 border border-white/10 text-center text-xs text-gray-400">Belum ada warga yang login menggunakan Discord.</div>';
       return;
     }
 
-    dirEl.innerHTML = list
+    dirEl.innerHTML = filteredList
       .map((u) => {
         const ucpBadge = u.ucp_name
           ? `<span class="px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 font-mono">UCP: ${escapeHtml(u.ucp_name)}</span>`
@@ -1264,6 +1576,9 @@
         const icBadge = u.ic_name
           ? `<span class="px-2 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">IC: ${escapeHtml(u.ic_name)}</span>`
           : '<span class="px-2 py-0.5 rounded bg-white/5 text-gray-500 border border-white/10">IC: -</span>';
+        const anonBadge = u.is_anonymous_spender
+          ? '<span class="px-2 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-400/30">🕶️ Anonymous Sultan</span>'
+          : '';
         return `
           <div class="p-3.5 rounded-xl bg-black/35 border border-white/10 flex items-start gap-3">
             <img src="${escapeHtml(safeMediaUrl(u.avatar_url))}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="${escapeHtml(u.username)}" class="w-10 h-10 rounded-full object-cover border border-indigo-400/40 shrink-0" />
@@ -1276,12 +1591,15 @@
               <div class="flex flex-wrap gap-1.5 text-[10px]">
                 ${ucpBadge}
                 ${icBadge}
+                ${anonBadge}
               </div>
             </div>
           </div>`;
       })
       .join('');
   }
+
+  document.getElementById('warga-directory-search')?.addEventListener('input', renderRegisteredUsersDirectory);
 
   function renderDiscordUsersEditor() {
     const container = document.getElementById('admin-discord-users-list');
@@ -2068,567 +2386,7 @@
     const session = getSession();
     if (!session) {
       clearSession();
-      // =========================================================================
-  // BUKU KAS & TRACKING KEUANGAN OPERASIONAL SERVER
-  // =========================================================================
-  const FINANCE_INCOME_CATEGORIES = [
-    'Donasi & VIP',
-    'Sponsorship',
-    'Saldo Awal Kas',
-    'Operasional Lainnya',
-  ];
-  const FINANCE_EXPENSE_CATEGORIES = [
-    'Sewa VPS & Hosting',
-    'Domain & Infrastruktur',
-    'Script & Mapping',
-    'Event & Hadiah',
-    'Promosi & Streamer',
-    'Operasional Lainnya',
-  ];
-  let financeState = {
-    monthFilter: '',
-    currentMonthKey: getJakartaMonthKey(),
-    transactions: [],
-    pendingQueue: [],
-    summary: {
-      netBalance: 0,
-      allTimeIncome: 0,
-      allTimeExpense: 0,
-      periodIncome: 0,
-      periodExpense: 0,
-      pendingCount: 0,
-      categoryBreakdown: [],
-    },
-    permissions: {
-      isFinanceApprover: false,
-      isFinanceSubmitter: false,
-      roleLabel: '',
-    },
-    proofDataUrl: '',
-  };
-
-  function populateFinanceMonthOptions(currentKey) {
-    const sel = document.getElementById('finance-month-filter');
-    if (!sel) return;
-    const prev = sel.value;
-    const months = [];
-    const now = new Date();
-    for (let i = 0; i < 6; i += 1) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      months.push({ key, label: i === 0 ? `Bulan Ini (${formatMonthLabelId(key)})` : formatMonthLabelId(key) });
-    }
-    sel.innerHTML = [
-      ...months.map((m) => `<option value="${escapeHtml(m.key)}">${escapeHtml(m.label)}</option>`),
-      '<option value="all">Semua Bulan (All-Time)</option>',
-    ].join('');
-    if (prev && (prev === 'all' || months.some((m) => m.key === prev))) {
-      sel.value = prev;
-    } else {
-      sel.value = currentKey || months[0].key;
-    }
-  }
-
-  function updateFinanceCategoryOptions(type) {
-    const catSel = document.getElementById('fin-tx-category');
-    if (!catSel) return;
-    const isApprover = Boolean(financeState.permissions?.isFinanceApprover || serverSession?.isFinanceApprover);
-    const list =
-      type === 'income'
-        ? FINANCE_INCOME_CATEGORIES.filter((c) => isApprover || c !== 'Saldo Awal Kas')
-        : FINANCE_EXPENSE_CATEGORIES;
-    catSel.innerHTML = list.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
-  }
-
-  function setFinanceTxType(type) {
-    const normalized = type === 'income' ? 'income' : 'expense';
-    const hidden = document.getElementById('fin-tx-type');
-    const incBtn = document.getElementById('fin-type-income-btn');
-    const expBtn = document.getElementById('fin-type-expense-btn');
-    if (hidden) hidden.value = normalized;
-    if (incBtn) {
-      incBtn.className =
-        normalized === 'income'
-          ? 'fin-type-toggle py-3 px-4 rounded-xl border border-emerald-500/60 bg-emerald-500/15 text-emerald-300 text-sm font-bold transition-all cursor-pointer'
-          : 'fin-type-toggle py-3 px-4 rounded-xl border border-white/10 bg-white/[0.03] text-gray-400 hover:text-white text-sm font-bold transition-all cursor-pointer';
-    }
-    if (expBtn) {
-      expBtn.className =
-        normalized === 'expense'
-          ? 'fin-type-toggle py-3 px-4 rounded-xl border border-rose-500/60 bg-rose-500/15 text-rose-300 text-sm font-bold transition-all cursor-pointer'
-          : 'fin-type-toggle py-3 px-4 rounded-xl border border-white/10 bg-white/[0.03] text-gray-400 hover:text-white text-sm font-bold transition-all cursor-pointer';
-    }
-    updateFinanceCategoryOptions(normalized);
-  }
-
-  function updateFinanceAmountPreview() {
-    const amtInput = document.getElementById('fin-tx-amount');
-    const preview = document.getElementById('fin-tx-amount-preview');
-    if (!amtInput || !preview) return;
-    const val = Math.max(0, Math.round(Number(amtInput.value) || 0));
-    preview.textContent = `Preview: ${formatRupiah(val)}`;
-  }
-
-  function openFinanceProofLightbox(src, caption = '') {
-    const modal = document.getElementById('finance-proof-lightbox');
-    const img = document.getElementById('finance-lightbox-img');
-    const cap = document.getElementById('finance-lightbox-caption');
-    if (!modal || !img || !src) return;
-    img.src = src;
-    if (cap) cap.textContent = caption;
-    modal.classList.remove('hidden');
-  }
-
-  function compressProofImageFile(file) {
-    return new Promise((resolve, reject) => {
-      if (!file || !file.type.startsWith('image/')) {
-        reject(new Error('File harus berupa gambar (PNG/JPG/WEBP).'));
-        return;
-      }
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
-      reader.onload = () => {
-        const img = new Image();
-        img.onerror = () => reject(new Error('Gambar tidak valid.'));
-        img.onload = () => {
-          const maxW = 800;
-          const scale = img.width > maxW ? maxW / img.width : 1;
-          const w = Math.max(1, Math.round(img.width * scale));
-          const h = Math.max(1, Math.round(img.height * scale));
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL('image/jpeg', 0.75));
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  function setFinanceProofPreview(dataUrl) {
-    financeState.proofDataUrl = dataUrl || '';
-    const wrap = document.getElementById('fin-tx-proof-preview-wrap');
-    const img = document.getElementById('fin-tx-proof-preview');
-    const lbl = document.getElementById('fin-tx-dropzone-label');
-    if (wrap && img && lbl) {
-      if (dataUrl) {
-        img.src = dataUrl;
-        wrap.classList.remove('hidden');
-        lbl.classList.add('hidden');
-      } else {
-        img.src = '';
-        wrap.classList.add('hidden');
-        lbl.classList.remove('hidden');
-      }
-    }
-  }
-
-  function openFinanceModal() {
-    const modal = document.getElementById('finance-tx-modal');
-    if (!modal) return;
-    document.getElementById('finance-tx-form')?.reset();
-    setFinanceTxType('expense');
-    setFinanceProofPreview('');
-    updateFinanceAmountPreview();
-    const isApprover = Boolean(financeState.permissions?.isFinanceApprover || serverSession?.isFinanceApprover);
-    const hint = document.getElementById('fin-tx-submit-hint');
-    if (hint) {
-      hint.className = isApprover
-        ? 'px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs font-semibold text-emerald-300'
-        : 'px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs font-semibold text-amber-200';
-      hint.textContent = isApprover
-        ? 'Status saat simpan: Langsung Tercatat (Auto-ACC)'
-        : 'Status saat simpan: Terkirim sebagai Pengajuan (Menunggu ACC Founder/Developer)';
-    }
-    modal.classList.remove('hidden');
-  }
-
-  function closeFinanceModal() {
-    document.getElementById('finance-tx-modal')?.classList.add('hidden');
-  }
-
-  function renderFinanceDashboard(data) {
-    if (!data) return;
-    financeState = {
-      ...financeState,
-      ...data,
-      proofDataUrl: financeState.proofDataUrl || '',
-    };
-
-    const isApprover = Boolean(data.permissions?.isFinanceApprover);
-    const roleLabel = data.permissions?.roleLabel || (isApprover ? 'Founder / Developer' : 'Admin');
-    const roleBadge = document.getElementById('finance-role-badge');
-    if (roleBadge) {
-      roleBadge.textContent = isApprover ? `${roleLabel} • Akses Penuh (Auto-ACC)` : `${roleLabel} • Pengajuan Pending ACC`;
-      roleBadge.className = isApprover
-        ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-300'
-        : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 border border-amber-500/30 text-amber-200';
-    }
-
-    const exportBtn = document.getElementById('export-finance-csv-btn');
-    if (exportBtn) exportBtn.classList.toggle('hidden', !isApprover);
-
-    const summary = data.summary || {};
-    const balEl = document.getElementById('fin-stat-balance');
-    const incEl = document.getElementById('fin-stat-income');
-    const expEl = document.getElementById('fin-stat-expense');
-    const penEl = document.getElementById('fin-stat-pending');
-    if (balEl) balEl.textContent = formatRupiah(summary.netBalance || 0);
-    if (incEl) incEl.textContent = `+${formatRupiah(summary.periodIncome || 0)}`;
-    if (expEl) expEl.textContent = `-${formatRupiah(summary.periodExpense || 0)}`;
-    if (penEl) penEl.textContent = String(summary.pendingCount || 0);
-
-    const navBadge = document.getElementById('nav-count-finance');
-    if (navBadge) {
-      const pCount = Number(summary.pendingCount || 0);
-      navBadge.textContent = String(pCount);
-      navBadge.classList.toggle('hidden', pCount <= 0);
-    }
-
-    // Antrian Persetujuan (Khusus Founder & Developer, muncul hanya jika ada pending)
-    const pendingSection = document.getElementById('finance-pending-section');
-    const pendingList = document.getElementById('finance-pending-list');
-    const pendingBadge = document.getElementById('finance-pending-badge');
-    const pendingQueue = Array.isArray(data.pendingQueue) ? data.pendingQueue : [];
-    if (pendingSection && pendingList) {
-      if (isApprover && pendingQueue.length > 0) {
-        pendingSection.classList.remove('hidden');
-        if (pendingBadge) pendingBadge.textContent = `${pendingQueue.length} Pending`;
-        pendingList.innerHTML = pendingQueue
-          .map((tx) => {
-            const isIncome = tx.type === 'income';
-            const amtClass = isIncome ? 'text-emerald-300' : 'text-rose-300';
-            const prefix = isIncome ? '+' : '-';
-            const proofThumb = tx.proof_image
-              ? `<button type="button" data-fin-proof="${escapeHtml(tx.proof_image)}" data-fin-caption="${escapeHtml(tx.title)}" class="fin-proof-trigger shrink-0 w-12 h-12 rounded-lg overflow-hidden border border-white/15 bg-black/40 cursor-pointer"><img src="${escapeHtml(tx.proof_image)}" alt="Bukti" class="w-full h-full object-cover" /></button>`
-              : `<div class="shrink-0 w-12 h-12 rounded-lg border border-white/10 bg-white/[0.02] flex items-center justify-center text-[10px] text-gray-500">No Foto</div>`;
-            return `
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0e0e15] border border-amber-500/25">
-                <div class="flex items-start gap-3 min-w-0">
-                  ${proofThumb}
-                  <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="text-sm font-bold text-white truncate">${escapeHtml(tx.title)}</span>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 text-gray-300">${escapeHtml(tx.category)}</span>
-                    </div>
-                    <div class="text-xs text-gray-400 mt-0.5">Diajukan oleh: <span class="text-gray-200 font-semibold">${escapeHtml(tx.submitted_by_name || '-')}</span>${tx.description ? ` • ${escapeHtml(tx.description)}` : ''}</div>
-                  </div>
-                </div>
-                <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                  <span class="font-display text-sm font-extrabold ${amtClass}">${prefix}${formatRupiah(tx.amount)}</span>
-                  <div class="flex items-center gap-1.5">
-                    <button type="button" data-fin-review="${escapeHtml(tx.id)}" data-fin-action="approve" class="fin-review-btn px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-xs font-bold text-emerald-300 cursor-pointer">✅ ACC</button>
-                    <button type="button" data-fin-review="${escapeHtml(tx.id)}" data-fin-action="reject" class="fin-review-btn px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-xs font-bold text-rose-300 cursor-pointer">❌ Tolak</button>
-                  </div>
-                </div>
-              </div>
-            `;
-          })
-          .join('');
-      } else {
-        pendingSection.classList.add('hidden');
-        pendingList.innerHTML = '';
-      }
-    }
-
-    // Tabel Riwayat Buku Kas
-    const tbody = document.getElementById('finance-tx-tbody');
-    const txCountEl = document.getElementById('finance-tx-count');
-    const txs = Array.isArray(data.transactions) ? data.transactions : [];
-    if (txCountEl) txCountEl.textContent = `${txs.length} Transaksi`;
-    if (tbody) {
-      if (txs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-xs text-gray-500">Belum ada transaksi kas pada periode ini. Klik "+ Catat Transaksi" untuk memulai.</td></tr>`;
-      } else {
-        tbody.innerHTML = txs
-          .map((tx) => {
-            const isIncome = tx.type === 'income';
-            const amtClass = isIncome ? 'text-emerald-300' : 'text-rose-300';
-            const prefix = isIncome ? '+' : '-';
-            const dateStr = tx.created_at ? new Date(tx.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
-            const statusBadge =
-              tx.status === 'approved'
-                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300">Approved</span>'
-                : tx.status === 'rejected'
-                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300">Ditolak</span>'
-                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-200">Pending</span>';
-            const proofBtn = tx.proof_image
-              ? `<button type="button" data-fin-proof="${escapeHtml(tx.proof_image)}" data-fin-caption="${escapeHtml(tx.title)}" class="fin-proof-trigger px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-semibold text-sky-300 cursor-pointer" title="Lihat Bukti">🖼️</button>`
-              : '<span class="text-[11px] text-gray-600">—</span>';
-            const delBtn = isApprover
-              ? `<button type="button" data-fin-delete="${escapeHtml(tx.id)}" class="fin-delete-btn px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-[11px] font-semibold text-rose-300 cursor-pointer" title="Hapus Transaksi">🗑️</button>`
-              : '';
-            return `
-              <tr class="hover:bg-white/[0.02] transition-colors">
-                <td class="py-3 pr-3 text-xs text-gray-400 whitespace-nowrap">${escapeHtml(dateStr)}</td>
-                <td class="py-3 px-3 min-w-[200px]">
-                  <div class="font-semibold text-white">${escapeHtml(tx.title)}</div>
-                  <div class="text-[11px] text-gray-400">${escapeHtml(tx.category)}${tx.description ? ` • ${escapeHtml(tx.description)}` : ''}</div>
-                </td>
-                <td class="py-3 px-3 text-xs text-gray-300">
-                  <div>${escapeHtml(tx.submitted_by_name || '-')}</div>
-                  ${tx.approved_by_name ? `<div class="text-[10px] text-emerald-400/80">ACC: ${escapeHtml(tx.approved_by_name)}</div>` : ''}
-                </td>
-                <td class="py-3 px-3 whitespace-nowrap">${statusBadge}</td>
-                <td class="py-3 px-3 text-right font-bold whitespace-nowrap ${amtClass}">${prefix}${formatRupiah(tx.amount)}</td>
-                <td class="py-3 pl-3 text-right whitespace-nowrap">
-                  <div class="inline-flex items-center gap-1.5">${proofBtn}${delBtn}</div>
-                </td>
-              </tr>
-            `;
-          })
-          .join('');
-      }
-    }
-
-    // Rekap Pengeluaran per Kategori (Progress Bar)
-    const breakdownEl = document.getElementById('finance-category-breakdown');
-    const breakdown = Array.isArray(summary.categoryBreakdown) ? summary.categoryBreakdown : [];
-    if (breakdownEl) {
-      if (breakdown.length === 0) {
-        breakdownEl.innerHTML = '<div class="text-xs text-gray-500 py-4 text-center">Belum ada pengeluaran approved pada periode ini.</div>';
-      } else {
-        breakdownEl.innerHTML = breakdown
-          .map(
-            (item) => `
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between text-xs">
-                <span class="font-semibold text-gray-200">${escapeHtml(item.category)}</span>
-                <span class="font-bold text-rose-300">${formatRupiah(item.total)} <span class="text-gray-500 font-normal">(${item.percent}%)</span></span>
-              </div>
-              <div class="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden">
-                <div class="h-full rounded-full bg-gradient-to-r from-rose-500 to-amber-500" style="width:${Math.max(4, Math.min(100, Number(item.percent) || 0))}%"></div>
-              </div>
-            </div>
-          `
-          )
-          .join('');
-      }
-    }
-
-    // Bind dynamic row buttons
-    document.querySelectorAll('.fin-proof-trigger').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        openFinanceProofLightbox(btn.getAttribute('data-fin-proof'), btn.getAttribute('data-fin-caption') || '');
-      });
-    });
-
-    document.querySelectorAll('.fin-review-btn').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-fin-review');
-        const action = btn.getAttribute('data-fin-action');
-        if (!id) return;
-        btn.disabled = true;
-        try {
-          const res = await fetch('/api/finance', {
-            method: 'PUT',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id, action, monthFilter: document.getElementById('finance-month-filter')?.value || '' }),
-          });
-          const result = await res.json();
-          if (!res.ok || !result.success) throw new Error(result.message || 'Gagal memproses transaksi.');
-          renderFinanceDashboard(result);
-          showToast(result.message || 'Status transaksi diperbarui.');
-        } catch (err) {
-          showToast(err.message || 'Gagal memproses transaksi.', 'error');
-        } finally {
-          btn.disabled = false;
-        }
-      });
-    });
-
-    document.querySelectorAll('.fin-delete-btn').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-fin-delete');
-        if (!id || !window.confirm('Hapus permanen transaksi kas ini?')) return;
-        btn.disabled = true;
-        try {
-          const monthFilter = document.getElementById('finance-month-filter')?.value || '';
-          const res = await fetch(`/api/finance?id=${encodeURIComponent(id)}&month=${encodeURIComponent(monthFilter)}`, {
-            method: 'DELETE',
-            credentials: 'include',
-          });
-          const result = await res.json();
-          if (!res.ok || !result.success) throw new Error(result.message || 'Gagal menghapus transaksi.');
-          renderFinanceDashboard(result);
-          showToast(result.message || 'Transaksi dihapus.');
-        } catch (err) {
-          showToast(err.message || 'Gagal menghapus transaksi.', 'error');
-        } finally {
-          btn.disabled = false;
-        }
-      });
-    });
-  }
-
-  async function loadFinanceData(monthOverride = '') {
-    const sel = document.getElementById('finance-month-filter');
-    if (sel && sel.options.length <= 2) {
-      populateFinanceMonthOptions(financeState.currentMonthKey);
-    }
-    const month = monthOverride || sel?.value || '';
-    try {
-      const res = await fetch(`/api/finance?month=${encodeURIComponent(month)}&t=${Date.now()}`, {
-        credentials: 'include',
-        cache: 'no-store',
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Gagal memuat Buku Kas.');
-      }
-      renderFinanceDashboard(data);
-    } catch (err) {
-      console.warn('[Finance] Load error:', err?.message || err);
-    }
-  }
-
-  function exportFinanceCsv() {
-    const txs = Array.isArray(financeState.transactions) ? financeState.transactions : [];
-    if (txs.length === 0) {
-      showToast('Tidak ada data transaksi untuk diekspor.', 'error');
-      return;
-    }
-    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const headers = ['Tanggal', 'Bulan', 'Tipe', 'Kategori', 'Judul', 'Nominal', 'Status', 'Pengaju', 'Approver', 'Catatan'];
-    const rows = txs.map((t) => [
-      esc(t.created_at || ''),
-      esc(t.month_key || ''),
-      esc(t.type === 'income' ? 'Pemasukan' : 'Pengeluaran'),
-      esc(t.category || ''),
-      esc(t.title || ''),
-      esc(t.amount || 0),
-      esc(t.status || ''),
-      esc(t.submitted_by_name || ''),
-      esc(t.approved_by_name || ''),
-      esc(t.description || ''),
-    ].join(','));
-    const csv = [headers.join(','), ...rows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `loghorizon-buku-kas-${financeState.monthFilter || getJakartaMonthKey()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Laporan Buku Kas CSV berhasil diunduh.');
-  }
-
-  document.getElementById('finance-month-filter')?.addEventListener('change', (e) => {
-    loadFinanceData(e.target.value);
-  });
-  document.getElementById('open-finance-modal-btn')?.addEventListener('click', openFinanceModal);
-  document.getElementById('close-finance-modal-btn')?.addEventListener('click', closeFinanceModal);
-  document.getElementById('cancel-finance-modal-btn')?.addEventListener('click', closeFinanceModal);
-  document.getElementById('export-finance-csv-btn')?.addEventListener('click', exportFinanceCsv);
-  document.getElementById('close-finance-lightbox-btn')?.addEventListener('click', () => {
-    document.getElementById('finance-proof-lightbox')?.classList.add('hidden');
-  });
-  document.getElementById('finance-proof-lightbox')?.addEventListener('click', (e) => {
-    if (e.target.id === 'finance-proof-lightbox') {
-      e.target.classList.add('hidden');
-    }
-  });
-  document.getElementById('fin-type-income-btn')?.addEventListener('click', () => setFinanceTxType('income'));
-  document.getElementById('fin-type-expense-btn')?.addEventListener('click', () => setFinanceTxType('expense'));
-  document.getElementById('fin-tx-amount')?.addEventListener('input', updateFinanceAmountPreview);
-  document.querySelectorAll('.fin-quick-amt').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const amtInput = document.getElementById('fin-tx-amount');
-      if (!amtInput) return;
-      const add = Number(btn.getAttribute('data-fin-quick') || 0);
-      amtInput.value = String((Number(amtInput.value) || 0) + add);
-      updateFinanceAmountPreview();
-    });
-  });
-
-  const finDropzone = document.getElementById('fin-tx-dropzone');
-  const finFileInput = document.getElementById('fin-tx-proof-file');
-  finDropzone?.addEventListener('click', (e) => {
-    if (e.target.id === 'fin-tx-proof-clear') return;
-    finFileInput?.click();
-  });
-  finDropzone?.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    finDropzone.classList.add('border-emerald-400');
-  });
-  finDropzone?.addEventListener('dragleave', () => {
-    finDropzone.classList.remove('border-emerald-400');
-  });
-  finDropzone?.addEventListener('drop', async (e) => {
-    e.preventDefault();
-    finDropzone.classList.remove('border-emerald-400');
-    const file = e.dataTransfer?.files?.[0];
-    if (!file) return;
-    try {
-      const compressed = await compressProofImageFile(file);
-      setFinanceProofPreview(compressed);
-    } catch (err) {
-      showToast(err.message || 'Gagal memproses gambar.', 'error');
-    }
-  });
-  finFileInput?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const compressed = await compressProofImageFile(file);
-      setFinanceProofPreview(compressed);
-    } catch (err) {
-      showToast(err.message || 'Gagal memproses gambar.', 'error');
-    }
-  });
-  document.getElementById('fin-tx-proof-clear')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (finFileInput) finFileInput.value = '';
-    setFinanceProofPreview('');
-  });
-
-  document.getElementById('finance-tx-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const submitBtn = document.getElementById('submit-finance-tx-btn');
-    const payload = {
-      type: document.getElementById('fin-tx-type')?.value || 'expense',
-      category: document.getElementById('fin-tx-category')?.value || 'Operasional Lainnya',
-      title: document.getElementById('fin-tx-title')?.value?.trim() || '',
-      amount: Number(document.getElementById('fin-tx-amount')?.value || 0),
-      description: document.getElementById('fin-tx-description')?.value?.trim() || '',
-      proof_image: financeState.proofDataUrl || '',
-      monthFilter: document.getElementById('finance-month-filter')?.value || '',
-    };
-    if (!payload.title || payload.amount <= 0) {
-      showToast('Judul dan nominal transaksi wajib diisi.', 'error');
-      return;
-    }
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Menyimpan...';
-    }
-    try {
-      const res = await fetch('/api/finance', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const result = await res.json();
-      if (!res.ok || !result.success) throw new Error(result.message || 'Gagal menyimpan transaksi.');
-      closeFinanceModal();
-      renderFinanceDashboard(result);
-      showToast(result.message || 'Transaksi berhasil dicatat.');
-    } catch (err) {
-      showToast(err.message || 'Gagal menyimpan transaksi.', 'error');
-    } finally {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Simpan Transaksi';
-      }
-    }
-  });
-
-  enterDashboard();
+      enterDashboard();
       return;
     }
 
@@ -2793,575 +2551,15 @@
     const session = getSession();
     if (!session) {
       clearSession();
-      // =========================================================================
-  // BUKU KAS & TRACKING KEUANGAN OPERASIONAL SERVER
-  // =========================================================================
-  const FINANCE_INCOME_CATEGORIES = [
-    'Donasi & VIP',
-    'Sponsorship',
-    'Saldo Awal Kas',
-    'Operasional Lainnya',
-  ];
-  const FINANCE_EXPENSE_CATEGORIES = [
-    'Sewa VPS & Hosting',
-    'Domain & Infrastruktur',
-    'Script & Mapping',
-    'Event & Hadiah',
-    'Promosi & Streamer',
-    'Operasional Lainnya',
-  ];
-  let financeState = {
-    monthFilter: '',
-    currentMonthKey: getJakartaMonthKey(),
-    transactions: [],
-    pendingQueue: [],
-    summary: {
-      netBalance: 0,
-      allTimeIncome: 0,
-      allTimeExpense: 0,
-      periodIncome: 0,
-      periodExpense: 0,
-      pendingCount: 0,
-      categoryBreakdown: [],
-    },
-    permissions: {
-      isFinanceApprover: false,
-      isFinanceSubmitter: false,
-      roleLabel: '',
-    },
-    proofDataUrl: '',
-  };
-
-  function populateFinanceMonthOptions(currentKey) {
-    const sel = document.getElementById('finance-month-filter');
-    if (!sel) return;
-    const prev = sel.value;
-    const months = [];
-    const now = new Date();
-    for (let i = 0; i < 6; i += 1) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      months.push({ key, label: i === 0 ? `Bulan Ini (${formatMonthLabelId(key)})` : formatMonthLabelId(key) });
-    }
-    sel.innerHTML = [
-      ...months.map((m) => `<option value="${escapeHtml(m.key)}">${escapeHtml(m.label)}</option>`),
-      '<option value="all">Semua Bulan (All-Time)</option>',
-    ].join('');
-    if (prev && (prev === 'all' || months.some((m) => m.key === prev))) {
-      sel.value = prev;
-    } else {
-      sel.value = currentKey || months[0].key;
-    }
-  }
-
-  function updateFinanceCategoryOptions(type) {
-    const catSel = document.getElementById('fin-tx-category');
-    if (!catSel) return;
-    const isApprover = Boolean(financeState.permissions?.isFinanceApprover || serverSession?.isFinanceApprover);
-    const list =
-      type === 'income'
-        ? FINANCE_INCOME_CATEGORIES.filter((c) => isApprover || c !== 'Saldo Awal Kas')
-        : FINANCE_EXPENSE_CATEGORIES;
-    catSel.innerHTML = list.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
-  }
-
-  function setFinanceTxType(type) {
-    const normalized = type === 'income' ? 'income' : 'expense';
-    const hidden = document.getElementById('fin-tx-type');
-    const incBtn = document.getElementById('fin-type-income-btn');
-    const expBtn = document.getElementById('fin-type-expense-btn');
-    if (hidden) hidden.value = normalized;
-    if (incBtn) {
-      incBtn.className =
-        normalized === 'income'
-          ? 'fin-type-toggle py-3 px-4 rounded-xl border border-emerald-500/60 bg-emerald-500/15 text-emerald-300 text-sm font-bold transition-all cursor-pointer'
-          : 'fin-type-toggle py-3 px-4 rounded-xl border border-white/10 bg-white/[0.03] text-gray-400 hover:text-white text-sm font-bold transition-all cursor-pointer';
-    }
-    if (expBtn) {
-      expBtn.className =
-        normalized === 'expense'
-          ? 'fin-type-toggle py-3 px-4 rounded-xl border border-rose-500/60 bg-rose-500/15 text-rose-300 text-sm font-bold transition-all cursor-pointer'
-          : 'fin-type-toggle py-3 px-4 rounded-xl border border-white/10 bg-white/[0.03] text-gray-400 hover:text-white text-sm font-bold transition-all cursor-pointer';
-    }
-    updateFinanceCategoryOptions(normalized);
-  }
-
-  function updateFinanceAmountPreview() {
-    const amtInput = document.getElementById('fin-tx-amount');
-    const preview = document.getElementById('fin-tx-amount-preview');
-    if (!amtInput || !preview) return;
-    const val = Math.max(0, Math.round(Number(amtInput.value) || 0));
-    preview.textContent = `Preview: ${formatRupiah(val)}`;
-  }
-
-  function openFinanceProofLightbox(src, caption = '') {
-    const modal = document.getElementById('finance-proof-lightbox');
-    const img = document.getElementById('finance-lightbox-img');
-    const cap = document.getElementById('finance-lightbox-caption');
-    if (!modal || !img || !src) return;
-    img.src = src;
-    if (cap) cap.textContent = caption;
-    modal.classList.remove('hidden');
-  }
-
-  function compressProofImageFile(file) {
-    return new Promise((resolve, reject) => {
-      if (!file || !file.type.startsWith('image/')) {
-        reject(new Error('File harus berupa gambar (PNG/JPG/WEBP).'));
-        return;
-      }
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
-      reader.onload = () => {
-        const img = new Image();
-        img.onerror = () => reject(new Error('Gambar tidak valid.'));
-        img.onload = () => {
-          const maxW = 800;
-          const scale = img.width > maxW ? maxW / img.width : 1;
-          const w = Math.max(1, Math.round(img.width * scale));
-          const h = Math.max(1, Math.round(img.height * scale));
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL('image/jpeg', 0.75));
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  function setFinanceProofPreview(dataUrl) {
-    financeState.proofDataUrl = dataUrl || '';
-    const wrap = document.getElementById('fin-tx-proof-preview-wrap');
-    const img = document.getElementById('fin-tx-proof-preview');
-    const lbl = document.getElementById('fin-tx-dropzone-label');
-    if (wrap && img && lbl) {
-      if (dataUrl) {
-        img.src = dataUrl;
-        wrap.classList.remove('hidden');
-        lbl.classList.add('hidden');
-      } else {
-        img.src = '';
-        wrap.classList.add('hidden');
-        lbl.classList.remove('hidden');
-      }
-    }
-  }
-
-  function openFinanceModal() {
-    const modal = document.getElementById('finance-tx-modal');
-    if (!modal) return;
-    document.getElementById('finance-tx-form')?.reset();
-    setFinanceTxType('expense');
-    setFinanceProofPreview('');
-    updateFinanceAmountPreview();
-    const isApprover = Boolean(financeState.permissions?.isFinanceApprover || serverSession?.isFinanceApprover);
-    const hint = document.getElementById('fin-tx-submit-hint');
-    if (hint) {
-      hint.className = isApprover
-        ? 'px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs font-semibold text-emerald-300'
-        : 'px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs font-semibold text-amber-200';
-      hint.textContent = isApprover
-        ? 'Status saat simpan: Langsung Tercatat (Auto-ACC)'
-        : 'Status saat simpan: Terkirim sebagai Pengajuan (Menunggu ACC Founder/Developer)';
-    }
-    modal.classList.remove('hidden');
-  }
-
-  function closeFinanceModal() {
-    document.getElementById('finance-tx-modal')?.classList.add('hidden');
-  }
-
-  function renderFinanceDashboard(data) {
-    if (!data) return;
-    financeState = {
-      ...financeState,
-      ...data,
-      proofDataUrl: financeState.proofDataUrl || '',
-    };
-
-    const isApprover = Boolean(data.permissions?.isFinanceApprover);
-    const roleLabel = data.permissions?.roleLabel || (isApprover ? 'Founder / Developer' : 'Admin');
-    const roleBadge = document.getElementById('finance-role-badge');
-    if (roleBadge) {
-      roleBadge.textContent = isApprover ? `${roleLabel} • Akses Penuh (Auto-ACC)` : `${roleLabel} • Pengajuan Pending ACC`;
-      roleBadge.className = isApprover
-        ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-300'
-        : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 border border-amber-500/30 text-amber-200';
-    }
-
-    const exportBtn = document.getElementById('export-finance-csv-btn');
-    if (exportBtn) exportBtn.classList.toggle('hidden', !isApprover);
-
-    const summary = data.summary || {};
-    const balEl = document.getElementById('fin-stat-balance');
-    const incEl = document.getElementById('fin-stat-income');
-    const expEl = document.getElementById('fin-stat-expense');
-    const penEl = document.getElementById('fin-stat-pending');
-    if (balEl) balEl.textContent = formatRupiah(summary.netBalance || 0);
-    if (incEl) incEl.textContent = `+${formatRupiah(summary.periodIncome || 0)}`;
-    if (expEl) expEl.textContent = `-${formatRupiah(summary.periodExpense || 0)}`;
-    if (penEl) penEl.textContent = String(summary.pendingCount || 0);
-
-    const navBadge = document.getElementById('nav-count-finance');
-    if (navBadge) {
-      const pCount = Number(summary.pendingCount || 0);
-      navBadge.textContent = String(pCount);
-      navBadge.classList.toggle('hidden', pCount <= 0);
-    }
-
-    // Antrian Persetujuan (Khusus Founder & Developer, muncul hanya jika ada pending)
-    const pendingSection = document.getElementById('finance-pending-section');
-    const pendingList = document.getElementById('finance-pending-list');
-    const pendingBadge = document.getElementById('finance-pending-badge');
-    const pendingQueue = Array.isArray(data.pendingQueue) ? data.pendingQueue : [];
-    if (pendingSection && pendingList) {
-      if (isApprover && pendingQueue.length > 0) {
-        pendingSection.classList.remove('hidden');
-        if (pendingBadge) pendingBadge.textContent = `${pendingQueue.length} Pending`;
-        pendingList.innerHTML = pendingQueue
-          .map((tx) => {
-            const isIncome = tx.type === 'income';
-            const amtClass = isIncome ? 'text-emerald-300' : 'text-rose-300';
-            const prefix = isIncome ? '+' : '-';
-            const proofThumb = tx.proof_image
-              ? `<button type="button" data-fin-proof="${escapeHtml(tx.proof_image)}" data-fin-caption="${escapeHtml(tx.title)}" class="fin-proof-trigger shrink-0 w-12 h-12 rounded-lg overflow-hidden border border-white/15 bg-black/40 cursor-pointer"><img src="${escapeHtml(tx.proof_image)}" alt="Bukti" class="w-full h-full object-cover" /></button>`
-              : `<div class="shrink-0 w-12 h-12 rounded-lg border border-white/10 bg-white/[0.02] flex items-center justify-center text-[10px] text-gray-500">No Foto</div>`;
-            return `
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0e0e15] border border-amber-500/25">
-                <div class="flex items-start gap-3 min-w-0">
-                  ${proofThumb}
-                  <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="text-sm font-bold text-white truncate">${escapeHtml(tx.title)}</span>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 text-gray-300">${escapeHtml(tx.category)}</span>
-                    </div>
-                    <div class="text-xs text-gray-400 mt-0.5">Diajukan oleh: <span class="text-gray-200 font-semibold">${escapeHtml(tx.submitted_by_name || '-')}</span>${tx.description ? ` • ${escapeHtml(tx.description)}` : ''}</div>
-                  </div>
-                </div>
-                <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                  <span class="font-display text-sm font-extrabold ${amtClass}">${prefix}${formatRupiah(tx.amount)}</span>
-                  <div class="flex items-center gap-1.5">
-                    <button type="button" data-fin-review="${escapeHtml(tx.id)}" data-fin-action="approve" class="fin-review-btn px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-xs font-bold text-emerald-300 cursor-pointer">✅ ACC</button>
-                    <button type="button" data-fin-review="${escapeHtml(tx.id)}" data-fin-action="reject" class="fin-review-btn px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-xs font-bold text-rose-300 cursor-pointer">❌ Tolak</button>
-                  </div>
-                </div>
-              </div>
-            `;
-          })
-          .join('');
-      } else {
-        pendingSection.classList.add('hidden');
-        pendingList.innerHTML = '';
-      }
-    }
-
-    // Tabel Riwayat Buku Kas
-    const tbody = document.getElementById('finance-tx-tbody');
-    const txCountEl = document.getElementById('finance-tx-count');
-    const txs = Array.isArray(data.transactions) ? data.transactions : [];
-    if (txCountEl) txCountEl.textContent = `${txs.length} Transaksi`;
-    if (tbody) {
-      if (txs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-xs text-gray-500">Belum ada transaksi kas pada periode ini. Klik "+ Catat Transaksi" untuk memulai.</td></tr>`;
-      } else {
-        tbody.innerHTML = txs
-          .map((tx) => {
-            const isIncome = tx.type === 'income';
-            const amtClass = isIncome ? 'text-emerald-300' : 'text-rose-300';
-            const prefix = isIncome ? '+' : '-';
-            const dateStr = tx.created_at ? new Date(tx.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
-            const statusBadge =
-              tx.status === 'approved'
-                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300">Approved</span>'
-                : tx.status === 'rejected'
-                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300">Ditolak</span>'
-                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-200">Pending</span>';
-            const proofBtn = tx.proof_image
-              ? `<button type="button" data-fin-proof="${escapeHtml(tx.proof_image)}" data-fin-caption="${escapeHtml(tx.title)}" class="fin-proof-trigger px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-semibold text-sky-300 cursor-pointer" title="Lihat Bukti">🖼️</button>`
-              : '<span class="text-[11px] text-gray-600">—</span>';
-            const delBtn = isApprover
-              ? `<button type="button" data-fin-delete="${escapeHtml(tx.id)}" class="fin-delete-btn px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-[11px] font-semibold text-rose-300 cursor-pointer" title="Hapus Transaksi">🗑️</button>`
-              : '';
-            return `
-              <tr class="hover:bg-white/[0.02] transition-colors">
-                <td class="py-3 pr-3 text-xs text-gray-400 whitespace-nowrap">${escapeHtml(dateStr)}</td>
-                <td class="py-3 px-3 min-w-[200px]">
-                  <div class="font-semibold text-white">${escapeHtml(tx.title)}</div>
-                  <div class="text-[11px] text-gray-400">${escapeHtml(tx.category)}${tx.description ? ` • ${escapeHtml(tx.description)}` : ''}</div>
-                </td>
-                <td class="py-3 px-3 text-xs text-gray-300">
-                  <div>${escapeHtml(tx.submitted_by_name || '-')}</div>
-                  ${tx.approved_by_name ? `<div class="text-[10px] text-emerald-400/80">ACC: ${escapeHtml(tx.approved_by_name)}</div>` : ''}
-                </td>
-                <td class="py-3 px-3 whitespace-nowrap">${statusBadge}</td>
-                <td class="py-3 px-3 text-right font-bold whitespace-nowrap ${amtClass}">${prefix}${formatRupiah(tx.amount)}</td>
-                <td class="py-3 pl-3 text-right whitespace-nowrap">
-                  <div class="inline-flex items-center gap-1.5">${proofBtn}${delBtn}</div>
-                </td>
-              </tr>
-            `;
-          })
-          .join('');
-      }
-    }
-
-    // Rekap Pengeluaran per Kategori (Progress Bar)
-    const breakdownEl = document.getElementById('finance-category-breakdown');
-    const breakdown = Array.isArray(summary.categoryBreakdown) ? summary.categoryBreakdown : [];
-    if (breakdownEl) {
-      if (breakdown.length === 0) {
-        breakdownEl.innerHTML = '<div class="text-xs text-gray-500 py-4 text-center">Belum ada pengeluaran approved pada periode ini.</div>';
-      } else {
-        breakdownEl.innerHTML = breakdown
-          .map(
-            (item) => `
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between text-xs">
-                <span class="font-semibold text-gray-200">${escapeHtml(item.category)}</span>
-                <span class="font-bold text-rose-300">${formatRupiah(item.total)} <span class="text-gray-500 font-normal">(${item.percent}%)</span></span>
-              </div>
-              <div class="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden">
-                <div class="h-full rounded-full bg-gradient-to-r from-rose-500 to-amber-500" style="width:${Math.max(4, Math.min(100, Number(item.percent) || 0))}%"></div>
-              </div>
-            </div>
-          `
-          )
-          .join('');
-      }
-    }
-
-    // Bind dynamic row buttons
-    document.querySelectorAll('.fin-proof-trigger').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        openFinanceProofLightbox(btn.getAttribute('data-fin-proof'), btn.getAttribute('data-fin-caption') || '');
-      });
-    });
-
-    document.querySelectorAll('.fin-review-btn').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-fin-review');
-        const action = btn.getAttribute('data-fin-action');
-        if (!id) return;
-        btn.disabled = true;
-        try {
-          const res = await fetch('/api/finance', {
-            method: 'PUT',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id, action, monthFilter: document.getElementById('finance-month-filter')?.value || '' }),
-          });
-          const result = await res.json();
-          if (!res.ok || !result.success) throw new Error(result.message || 'Gagal memproses transaksi.');
-          renderFinanceDashboard(result);
-          showToast(result.message || 'Status transaksi diperbarui.');
-        } catch (err) {
-          showToast(err.message || 'Gagal memproses transaksi.', 'error');
-        } finally {
-          btn.disabled = false;
-        }
-      });
-    });
-
-    document.querySelectorAll('.fin-delete-btn').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-fin-delete');
-        if (!id || !window.confirm('Hapus permanen transaksi kas ini?')) return;
-        btn.disabled = true;
-        try {
-          const monthFilter = document.getElementById('finance-month-filter')?.value || '';
-          const res = await fetch(`/api/finance?id=${encodeURIComponent(id)}&month=${encodeURIComponent(monthFilter)}`, {
-            method: 'DELETE',
-            credentials: 'include',
-          });
-          const result = await res.json();
-          if (!res.ok || !result.success) throw new Error(result.message || 'Gagal menghapus transaksi.');
-          renderFinanceDashboard(result);
-          showToast(result.message || 'Transaksi dihapus.');
-        } catch (err) {
-          showToast(err.message || 'Gagal menghapus transaksi.', 'error');
-        } finally {
-          btn.disabled = false;
-        }
-      });
-    });
-  }
-
-  async function loadFinanceData(monthOverride = '') {
-    const sel = document.getElementById('finance-month-filter');
-    if (sel && sel.options.length <= 2) {
-      populateFinanceMonthOptions(financeState.currentMonthKey);
-    }
-    const month = monthOverride || sel?.value || '';
-    try {
-      const res = await fetch(`/api/finance?month=${encodeURIComponent(month)}&t=${Date.now()}`, {
-        credentials: 'include',
-        cache: 'no-store',
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Gagal memuat Buku Kas.');
-      }
-      renderFinanceDashboard(data);
-    } catch (err) {
-      console.warn('[Finance] Load error:', err?.message || err);
-    }
-  }
-
-  function exportFinanceCsv() {
-    const txs = Array.isArray(financeState.transactions) ? financeState.transactions : [];
-    if (txs.length === 0) {
-      showToast('Tidak ada data transaksi untuk diekspor.', 'error');
-      return;
-    }
-    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const headers = ['Tanggal', 'Bulan', 'Tipe', 'Kategori', 'Judul', 'Nominal', 'Status', 'Pengaju', 'Approver', 'Catatan'];
-    const rows = txs.map((t) => [
-      esc(t.created_at || ''),
-      esc(t.month_key || ''),
-      esc(t.type === 'income' ? 'Pemasukan' : 'Pengeluaran'),
-      esc(t.category || ''),
-      esc(t.title || ''),
-      esc(t.amount || 0),
-      esc(t.status || ''),
-      esc(t.submitted_by_name || ''),
-      esc(t.approved_by_name || ''),
-      esc(t.description || ''),
-    ].join(','));
-    const csv = [headers.join(','), ...rows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `loghorizon-buku-kas-${financeState.monthFilter || getJakartaMonthKey()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Laporan Buku Kas CSV berhasil diunduh.');
-  }
-
-  document.getElementById('finance-month-filter')?.addEventListener('change', (e) => {
-    loadFinanceData(e.target.value);
-  });
-  document.getElementById('open-finance-modal-btn')?.addEventListener('click', openFinanceModal);
-  document.getElementById('close-finance-modal-btn')?.addEventListener('click', closeFinanceModal);
-  document.getElementById('cancel-finance-modal-btn')?.addEventListener('click', closeFinanceModal);
-  document.getElementById('export-finance-csv-btn')?.addEventListener('click', exportFinanceCsv);
-  document.getElementById('close-finance-lightbox-btn')?.addEventListener('click', () => {
-    document.getElementById('finance-proof-lightbox')?.classList.add('hidden');
-  });
-  document.getElementById('finance-proof-lightbox')?.addEventListener('click', (e) => {
-    if (e.target.id === 'finance-proof-lightbox') {
-      e.target.classList.add('hidden');
-    }
-  });
-  document.getElementById('fin-type-income-btn')?.addEventListener('click', () => setFinanceTxType('income'));
-  document.getElementById('fin-type-expense-btn')?.addEventListener('click', () => setFinanceTxType('expense'));
-  document.getElementById('fin-tx-amount')?.addEventListener('input', updateFinanceAmountPreview);
-  document.querySelectorAll('.fin-quick-amt').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const amtInput = document.getElementById('fin-tx-amount');
-      if (!amtInput) return;
-      const add = Number(btn.getAttribute('data-fin-quick') || 0);
-      amtInput.value = String((Number(amtInput.value) || 0) + add);
-      updateFinanceAmountPreview();
-    });
-  });
-
-  const finDropzone = document.getElementById('fin-tx-dropzone');
-  const finFileInput = document.getElementById('fin-tx-proof-file');
-  finDropzone?.addEventListener('click', (e) => {
-    if (e.target.id === 'fin-tx-proof-clear') return;
-    finFileInput?.click();
-  });
-  finDropzone?.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    finDropzone.classList.add('border-emerald-400');
-  });
-  finDropzone?.addEventListener('dragleave', () => {
-    finDropzone.classList.remove('border-emerald-400');
-  });
-  finDropzone?.addEventListener('drop', async (e) => {
-    e.preventDefault();
-    finDropzone.classList.remove('border-emerald-400');
-    const file = e.dataTransfer?.files?.[0];
-    if (!file) return;
-    try {
-      const compressed = await compressProofImageFile(file);
-      setFinanceProofPreview(compressed);
-    } catch (err) {
-      showToast(err.message || 'Gagal memproses gambar.', 'error');
-    }
-  });
-  finFileInput?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const compressed = await compressProofImageFile(file);
-      setFinanceProofPreview(compressed);
-    } catch (err) {
-      showToast(err.message || 'Gagal memproses gambar.', 'error');
-    }
-  });
-  document.getElementById('fin-tx-proof-clear')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (finFileInput) finFileInput.value = '';
-    setFinanceProofPreview('');
-  });
-
-  document.getElementById('finance-tx-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const submitBtn = document.getElementById('submit-finance-tx-btn');
-    const payload = {
-      type: document.getElementById('fin-tx-type')?.value || 'expense',
-      category: document.getElementById('fin-tx-category')?.value || 'Operasional Lainnya',
-      title: document.getElementById('fin-tx-title')?.value?.trim() || '',
-      amount: Number(document.getElementById('fin-tx-amount')?.value || 0),
-      description: document.getElementById('fin-tx-description')?.value?.trim() || '',
-      proof_image: financeState.proofDataUrl || '',
-      monthFilter: document.getElementById('finance-month-filter')?.value || '',
-    };
-    if (!payload.title || payload.amount <= 0) {
-      showToast('Judul dan nominal transaksi wajib diisi.', 'error');
-      return;
-    }
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Menyimpan...';
-    }
-    try {
-      const res = await fetch('/api/finance', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const result = await res.json();
-      if (!res.ok || !result.success) throw new Error(result.message || 'Gagal menyimpan transaksi.');
-      closeFinanceModal();
-      renderFinanceDashboard(result);
-      showToast(result.message || 'Transaksi berhasil dicatat.');
-    } catch (err) {
-      showToast(err.message || 'Gagal menyimpan transaksi.', 'error');
-    } finally {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Simpan Transaksi';
-      }
-    }
-  });
-
-  enterDashboard();
+      enterDashboard();
       return false;
     }
 
     if (syncFromInputs) {
       cmsData.server = {
         name: document.getElementById('srv-name').value.trim() || 'LogHorizon City',
-        ip: document.getElementById('srv-ip').value.trim() || '95.135.92.147',
-        port: Number(document.getElementById('srv-port').value) || 5032,
+        ip: document.getElementById('srv-ip').value.trim() || '38.46.204.69',
+        port: Number(document.getElementById('srv-port').value) || 7035,
         discordUrl: document.getElementById('srv-discord').value.trim() || 'https://discord.gg/GHypKuzwf',
         heroVideoActive: Boolean(document.getElementById('srv-video-active').checked),
         heroVideoUrl: document.getElementById('srv-video-url').value.trim(),
@@ -3423,567 +2621,7 @@
 
       if (res.status === 401) {
         clearSession();
-        // =========================================================================
-  // BUKU KAS & TRACKING KEUANGAN OPERASIONAL SERVER
-  // =========================================================================
-  const FINANCE_INCOME_CATEGORIES = [
-    'Donasi & VIP',
-    'Sponsorship',
-    'Saldo Awal Kas',
-    'Operasional Lainnya',
-  ];
-  const FINANCE_EXPENSE_CATEGORIES = [
-    'Sewa VPS & Hosting',
-    'Domain & Infrastruktur',
-    'Script & Mapping',
-    'Event & Hadiah',
-    'Promosi & Streamer',
-    'Operasional Lainnya',
-  ];
-  let financeState = {
-    monthFilter: '',
-    currentMonthKey: getJakartaMonthKey(),
-    transactions: [],
-    pendingQueue: [],
-    summary: {
-      netBalance: 0,
-      allTimeIncome: 0,
-      allTimeExpense: 0,
-      periodIncome: 0,
-      periodExpense: 0,
-      pendingCount: 0,
-      categoryBreakdown: [],
-    },
-    permissions: {
-      isFinanceApprover: false,
-      isFinanceSubmitter: false,
-      roleLabel: '',
-    },
-    proofDataUrl: '',
-  };
-
-  function populateFinanceMonthOptions(currentKey) {
-    const sel = document.getElementById('finance-month-filter');
-    if (!sel) return;
-    const prev = sel.value;
-    const months = [];
-    const now = new Date();
-    for (let i = 0; i < 6; i += 1) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      months.push({ key, label: i === 0 ? `Bulan Ini (${formatMonthLabelId(key)})` : formatMonthLabelId(key) });
-    }
-    sel.innerHTML = [
-      ...months.map((m) => `<option value="${escapeHtml(m.key)}">${escapeHtml(m.label)}</option>`),
-      '<option value="all">Semua Bulan (All-Time)</option>',
-    ].join('');
-    if (prev && (prev === 'all' || months.some((m) => m.key === prev))) {
-      sel.value = prev;
-    } else {
-      sel.value = currentKey || months[0].key;
-    }
-  }
-
-  function updateFinanceCategoryOptions(type) {
-    const catSel = document.getElementById('fin-tx-category');
-    if (!catSel) return;
-    const isApprover = Boolean(financeState.permissions?.isFinanceApprover || serverSession?.isFinanceApprover);
-    const list =
-      type === 'income'
-        ? FINANCE_INCOME_CATEGORIES.filter((c) => isApprover || c !== 'Saldo Awal Kas')
-        : FINANCE_EXPENSE_CATEGORIES;
-    catSel.innerHTML = list.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
-  }
-
-  function setFinanceTxType(type) {
-    const normalized = type === 'income' ? 'income' : 'expense';
-    const hidden = document.getElementById('fin-tx-type');
-    const incBtn = document.getElementById('fin-type-income-btn');
-    const expBtn = document.getElementById('fin-type-expense-btn');
-    if (hidden) hidden.value = normalized;
-    if (incBtn) {
-      incBtn.className =
-        normalized === 'income'
-          ? 'fin-type-toggle py-3 px-4 rounded-xl border border-emerald-500/60 bg-emerald-500/15 text-emerald-300 text-sm font-bold transition-all cursor-pointer'
-          : 'fin-type-toggle py-3 px-4 rounded-xl border border-white/10 bg-white/[0.03] text-gray-400 hover:text-white text-sm font-bold transition-all cursor-pointer';
-    }
-    if (expBtn) {
-      expBtn.className =
-        normalized === 'expense'
-          ? 'fin-type-toggle py-3 px-4 rounded-xl border border-rose-500/60 bg-rose-500/15 text-rose-300 text-sm font-bold transition-all cursor-pointer'
-          : 'fin-type-toggle py-3 px-4 rounded-xl border border-white/10 bg-white/[0.03] text-gray-400 hover:text-white text-sm font-bold transition-all cursor-pointer';
-    }
-    updateFinanceCategoryOptions(normalized);
-  }
-
-  function updateFinanceAmountPreview() {
-    const amtInput = document.getElementById('fin-tx-amount');
-    const preview = document.getElementById('fin-tx-amount-preview');
-    if (!amtInput || !preview) return;
-    const val = Math.max(0, Math.round(Number(amtInput.value) || 0));
-    preview.textContent = `Preview: ${formatRupiah(val)}`;
-  }
-
-  function openFinanceProofLightbox(src, caption = '') {
-    const modal = document.getElementById('finance-proof-lightbox');
-    const img = document.getElementById('finance-lightbox-img');
-    const cap = document.getElementById('finance-lightbox-caption');
-    if (!modal || !img || !src) return;
-    img.src = src;
-    if (cap) cap.textContent = caption;
-    modal.classList.remove('hidden');
-  }
-
-  function compressProofImageFile(file) {
-    return new Promise((resolve, reject) => {
-      if (!file || !file.type.startsWith('image/')) {
-        reject(new Error('File harus berupa gambar (PNG/JPG/WEBP).'));
-        return;
-      }
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
-      reader.onload = () => {
-        const img = new Image();
-        img.onerror = () => reject(new Error('Gambar tidak valid.'));
-        img.onload = () => {
-          const maxW = 800;
-          const scale = img.width > maxW ? maxW / img.width : 1;
-          const w = Math.max(1, Math.round(img.width * scale));
-          const h = Math.max(1, Math.round(img.height * scale));
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL('image/jpeg', 0.75));
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  function setFinanceProofPreview(dataUrl) {
-    financeState.proofDataUrl = dataUrl || '';
-    const wrap = document.getElementById('fin-tx-proof-preview-wrap');
-    const img = document.getElementById('fin-tx-proof-preview');
-    const lbl = document.getElementById('fin-tx-dropzone-label');
-    if (wrap && img && lbl) {
-      if (dataUrl) {
-        img.src = dataUrl;
-        wrap.classList.remove('hidden');
-        lbl.classList.add('hidden');
-      } else {
-        img.src = '';
-        wrap.classList.add('hidden');
-        lbl.classList.remove('hidden');
-      }
-    }
-  }
-
-  function openFinanceModal() {
-    const modal = document.getElementById('finance-tx-modal');
-    if (!modal) return;
-    document.getElementById('finance-tx-form')?.reset();
-    setFinanceTxType('expense');
-    setFinanceProofPreview('');
-    updateFinanceAmountPreview();
-    const isApprover = Boolean(financeState.permissions?.isFinanceApprover || serverSession?.isFinanceApprover);
-    const hint = document.getElementById('fin-tx-submit-hint');
-    if (hint) {
-      hint.className = isApprover
-        ? 'px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs font-semibold text-emerald-300'
-        : 'px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs font-semibold text-amber-200';
-      hint.textContent = isApprover
-        ? 'Status saat simpan: Langsung Tercatat (Auto-ACC)'
-        : 'Status saat simpan: Terkirim sebagai Pengajuan (Menunggu ACC Founder/Developer)';
-    }
-    modal.classList.remove('hidden');
-  }
-
-  function closeFinanceModal() {
-    document.getElementById('finance-tx-modal')?.classList.add('hidden');
-  }
-
-  function renderFinanceDashboard(data) {
-    if (!data) return;
-    financeState = {
-      ...financeState,
-      ...data,
-      proofDataUrl: financeState.proofDataUrl || '',
-    };
-
-    const isApprover = Boolean(data.permissions?.isFinanceApprover);
-    const roleLabel = data.permissions?.roleLabel || (isApprover ? 'Founder / Developer' : 'Admin');
-    const roleBadge = document.getElementById('finance-role-badge');
-    if (roleBadge) {
-      roleBadge.textContent = isApprover ? `${roleLabel} • Akses Penuh (Auto-ACC)` : `${roleLabel} • Pengajuan Pending ACC`;
-      roleBadge.className = isApprover
-        ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-300'
-        : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 border border-amber-500/30 text-amber-200';
-    }
-
-    const exportBtn = document.getElementById('export-finance-csv-btn');
-    if (exportBtn) exportBtn.classList.toggle('hidden', !isApprover);
-
-    const summary = data.summary || {};
-    const balEl = document.getElementById('fin-stat-balance');
-    const incEl = document.getElementById('fin-stat-income');
-    const expEl = document.getElementById('fin-stat-expense');
-    const penEl = document.getElementById('fin-stat-pending');
-    if (balEl) balEl.textContent = formatRupiah(summary.netBalance || 0);
-    if (incEl) incEl.textContent = `+${formatRupiah(summary.periodIncome || 0)}`;
-    if (expEl) expEl.textContent = `-${formatRupiah(summary.periodExpense || 0)}`;
-    if (penEl) penEl.textContent = String(summary.pendingCount || 0);
-
-    const navBadge = document.getElementById('nav-count-finance');
-    if (navBadge) {
-      const pCount = Number(summary.pendingCount || 0);
-      navBadge.textContent = String(pCount);
-      navBadge.classList.toggle('hidden', pCount <= 0);
-    }
-
-    // Antrian Persetujuan (Khusus Founder & Developer, muncul hanya jika ada pending)
-    const pendingSection = document.getElementById('finance-pending-section');
-    const pendingList = document.getElementById('finance-pending-list');
-    const pendingBadge = document.getElementById('finance-pending-badge');
-    const pendingQueue = Array.isArray(data.pendingQueue) ? data.pendingQueue : [];
-    if (pendingSection && pendingList) {
-      if (isApprover && pendingQueue.length > 0) {
-        pendingSection.classList.remove('hidden');
-        if (pendingBadge) pendingBadge.textContent = `${pendingQueue.length} Pending`;
-        pendingList.innerHTML = pendingQueue
-          .map((tx) => {
-            const isIncome = tx.type === 'income';
-            const amtClass = isIncome ? 'text-emerald-300' : 'text-rose-300';
-            const prefix = isIncome ? '+' : '-';
-            const proofThumb = tx.proof_image
-              ? `<button type="button" data-fin-proof="${escapeHtml(tx.proof_image)}" data-fin-caption="${escapeHtml(tx.title)}" class="fin-proof-trigger shrink-0 w-12 h-12 rounded-lg overflow-hidden border border-white/15 bg-black/40 cursor-pointer"><img src="${escapeHtml(tx.proof_image)}" alt="Bukti" class="w-full h-full object-cover" /></button>`
-              : `<div class="shrink-0 w-12 h-12 rounded-lg border border-white/10 bg-white/[0.02] flex items-center justify-center text-[10px] text-gray-500">No Foto</div>`;
-            return `
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0e0e15] border border-amber-500/25">
-                <div class="flex items-start gap-3 min-w-0">
-                  ${proofThumb}
-                  <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="text-sm font-bold text-white truncate">${escapeHtml(tx.title)}</span>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 text-gray-300">${escapeHtml(tx.category)}</span>
-                    </div>
-                    <div class="text-xs text-gray-400 mt-0.5">Diajukan oleh: <span class="text-gray-200 font-semibold">${escapeHtml(tx.submitted_by_name || '-')}</span>${tx.description ? ` • ${escapeHtml(tx.description)}` : ''}</div>
-                  </div>
-                </div>
-                <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                  <span class="font-display text-sm font-extrabold ${amtClass}">${prefix}${formatRupiah(tx.amount)}</span>
-                  <div class="flex items-center gap-1.5">
-                    <button type="button" data-fin-review="${escapeHtml(tx.id)}" data-fin-action="approve" class="fin-review-btn px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-xs font-bold text-emerald-300 cursor-pointer">✅ ACC</button>
-                    <button type="button" data-fin-review="${escapeHtml(tx.id)}" data-fin-action="reject" class="fin-review-btn px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-xs font-bold text-rose-300 cursor-pointer">❌ Tolak</button>
-                  </div>
-                </div>
-              </div>
-            `;
-          })
-          .join('');
-      } else {
-        pendingSection.classList.add('hidden');
-        pendingList.innerHTML = '';
-      }
-    }
-
-    // Tabel Riwayat Buku Kas
-    const tbody = document.getElementById('finance-tx-tbody');
-    const txCountEl = document.getElementById('finance-tx-count');
-    const txs = Array.isArray(data.transactions) ? data.transactions : [];
-    if (txCountEl) txCountEl.textContent = `${txs.length} Transaksi`;
-    if (tbody) {
-      if (txs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-xs text-gray-500">Belum ada transaksi kas pada periode ini. Klik "+ Catat Transaksi" untuk memulai.</td></tr>`;
-      } else {
-        tbody.innerHTML = txs
-          .map((tx) => {
-            const isIncome = tx.type === 'income';
-            const amtClass = isIncome ? 'text-emerald-300' : 'text-rose-300';
-            const prefix = isIncome ? '+' : '-';
-            const dateStr = tx.created_at ? new Date(tx.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
-            const statusBadge =
-              tx.status === 'approved'
-                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300">Approved</span>'
-                : tx.status === 'rejected'
-                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300">Ditolak</span>'
-                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-200">Pending</span>';
-            const proofBtn = tx.proof_image
-              ? `<button type="button" data-fin-proof="${escapeHtml(tx.proof_image)}" data-fin-caption="${escapeHtml(tx.title)}" class="fin-proof-trigger px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-semibold text-sky-300 cursor-pointer" title="Lihat Bukti">🖼️</button>`
-              : '<span class="text-[11px] text-gray-600">—</span>';
-            const delBtn = isApprover
-              ? `<button type="button" data-fin-delete="${escapeHtml(tx.id)}" class="fin-delete-btn px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-[11px] font-semibold text-rose-300 cursor-pointer" title="Hapus Transaksi">🗑️</button>`
-              : '';
-            return `
-              <tr class="hover:bg-white/[0.02] transition-colors">
-                <td class="py-3 pr-3 text-xs text-gray-400 whitespace-nowrap">${escapeHtml(dateStr)}</td>
-                <td class="py-3 px-3 min-w-[200px]">
-                  <div class="font-semibold text-white">${escapeHtml(tx.title)}</div>
-                  <div class="text-[11px] text-gray-400">${escapeHtml(tx.category)}${tx.description ? ` • ${escapeHtml(tx.description)}` : ''}</div>
-                </td>
-                <td class="py-3 px-3 text-xs text-gray-300">
-                  <div>${escapeHtml(tx.submitted_by_name || '-')}</div>
-                  ${tx.approved_by_name ? `<div class="text-[10px] text-emerald-400/80">ACC: ${escapeHtml(tx.approved_by_name)}</div>` : ''}
-                </td>
-                <td class="py-3 px-3 whitespace-nowrap">${statusBadge}</td>
-                <td class="py-3 px-3 text-right font-bold whitespace-nowrap ${amtClass}">${prefix}${formatRupiah(tx.amount)}</td>
-                <td class="py-3 pl-3 text-right whitespace-nowrap">
-                  <div class="inline-flex items-center gap-1.5">${proofBtn}${delBtn}</div>
-                </td>
-              </tr>
-            `;
-          })
-          .join('');
-      }
-    }
-
-    // Rekap Pengeluaran per Kategori (Progress Bar)
-    const breakdownEl = document.getElementById('finance-category-breakdown');
-    const breakdown = Array.isArray(summary.categoryBreakdown) ? summary.categoryBreakdown : [];
-    if (breakdownEl) {
-      if (breakdown.length === 0) {
-        breakdownEl.innerHTML = '<div class="text-xs text-gray-500 py-4 text-center">Belum ada pengeluaran approved pada periode ini.</div>';
-      } else {
-        breakdownEl.innerHTML = breakdown
-          .map(
-            (item) => `
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between text-xs">
-                <span class="font-semibold text-gray-200">${escapeHtml(item.category)}</span>
-                <span class="font-bold text-rose-300">${formatRupiah(item.total)} <span class="text-gray-500 font-normal">(${item.percent}%)</span></span>
-              </div>
-              <div class="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden">
-                <div class="h-full rounded-full bg-gradient-to-r from-rose-500 to-amber-500" style="width:${Math.max(4, Math.min(100, Number(item.percent) || 0))}%"></div>
-              </div>
-            </div>
-          `
-          )
-          .join('');
-      }
-    }
-
-    // Bind dynamic row buttons
-    document.querySelectorAll('.fin-proof-trigger').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        openFinanceProofLightbox(btn.getAttribute('data-fin-proof'), btn.getAttribute('data-fin-caption') || '');
-      });
-    });
-
-    document.querySelectorAll('.fin-review-btn').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-fin-review');
-        const action = btn.getAttribute('data-fin-action');
-        if (!id) return;
-        btn.disabled = true;
-        try {
-          const res = await fetch('/api/finance', {
-            method: 'PUT',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id, action, monthFilter: document.getElementById('finance-month-filter')?.value || '' }),
-          });
-          const result = await res.json();
-          if (!res.ok || !result.success) throw new Error(result.message || 'Gagal memproses transaksi.');
-          renderFinanceDashboard(result);
-          showToast(result.message || 'Status transaksi diperbarui.');
-        } catch (err) {
-          showToast(err.message || 'Gagal memproses transaksi.', 'error');
-        } finally {
-          btn.disabled = false;
-        }
-      });
-    });
-
-    document.querySelectorAll('.fin-delete-btn').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-fin-delete');
-        if (!id || !window.confirm('Hapus permanen transaksi kas ini?')) return;
-        btn.disabled = true;
-        try {
-          const monthFilter = document.getElementById('finance-month-filter')?.value || '';
-          const res = await fetch(`/api/finance?id=${encodeURIComponent(id)}&month=${encodeURIComponent(monthFilter)}`, {
-            method: 'DELETE',
-            credentials: 'include',
-          });
-          const result = await res.json();
-          if (!res.ok || !result.success) throw new Error(result.message || 'Gagal menghapus transaksi.');
-          renderFinanceDashboard(result);
-          showToast(result.message || 'Transaksi dihapus.');
-        } catch (err) {
-          showToast(err.message || 'Gagal menghapus transaksi.', 'error');
-        } finally {
-          btn.disabled = false;
-        }
-      });
-    });
-  }
-
-  async function loadFinanceData(monthOverride = '') {
-    const sel = document.getElementById('finance-month-filter');
-    if (sel && sel.options.length <= 2) {
-      populateFinanceMonthOptions(financeState.currentMonthKey);
-    }
-    const month = monthOverride || sel?.value || '';
-    try {
-      const res = await fetch(`/api/finance?month=${encodeURIComponent(month)}&t=${Date.now()}`, {
-        credentials: 'include',
-        cache: 'no-store',
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Gagal memuat Buku Kas.');
-      }
-      renderFinanceDashboard(data);
-    } catch (err) {
-      console.warn('[Finance] Load error:', err?.message || err);
-    }
-  }
-
-  function exportFinanceCsv() {
-    const txs = Array.isArray(financeState.transactions) ? financeState.transactions : [];
-    if (txs.length === 0) {
-      showToast('Tidak ada data transaksi untuk diekspor.', 'error');
-      return;
-    }
-    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const headers = ['Tanggal', 'Bulan', 'Tipe', 'Kategori', 'Judul', 'Nominal', 'Status', 'Pengaju', 'Approver', 'Catatan'];
-    const rows = txs.map((t) => [
-      esc(t.created_at || ''),
-      esc(t.month_key || ''),
-      esc(t.type === 'income' ? 'Pemasukan' : 'Pengeluaran'),
-      esc(t.category || ''),
-      esc(t.title || ''),
-      esc(t.amount || 0),
-      esc(t.status || ''),
-      esc(t.submitted_by_name || ''),
-      esc(t.approved_by_name || ''),
-      esc(t.description || ''),
-    ].join(','));
-    const csv = [headers.join(','), ...rows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `loghorizon-buku-kas-${financeState.monthFilter || getJakartaMonthKey()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Laporan Buku Kas CSV berhasil diunduh.');
-  }
-
-  document.getElementById('finance-month-filter')?.addEventListener('change', (e) => {
-    loadFinanceData(e.target.value);
-  });
-  document.getElementById('open-finance-modal-btn')?.addEventListener('click', openFinanceModal);
-  document.getElementById('close-finance-modal-btn')?.addEventListener('click', closeFinanceModal);
-  document.getElementById('cancel-finance-modal-btn')?.addEventListener('click', closeFinanceModal);
-  document.getElementById('export-finance-csv-btn')?.addEventListener('click', exportFinanceCsv);
-  document.getElementById('close-finance-lightbox-btn')?.addEventListener('click', () => {
-    document.getElementById('finance-proof-lightbox')?.classList.add('hidden');
-  });
-  document.getElementById('finance-proof-lightbox')?.addEventListener('click', (e) => {
-    if (e.target.id === 'finance-proof-lightbox') {
-      e.target.classList.add('hidden');
-    }
-  });
-  document.getElementById('fin-type-income-btn')?.addEventListener('click', () => setFinanceTxType('income'));
-  document.getElementById('fin-type-expense-btn')?.addEventListener('click', () => setFinanceTxType('expense'));
-  document.getElementById('fin-tx-amount')?.addEventListener('input', updateFinanceAmountPreview);
-  document.querySelectorAll('.fin-quick-amt').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const amtInput = document.getElementById('fin-tx-amount');
-      if (!amtInput) return;
-      const add = Number(btn.getAttribute('data-fin-quick') || 0);
-      amtInput.value = String((Number(amtInput.value) || 0) + add);
-      updateFinanceAmountPreview();
-    });
-  });
-
-  const finDropzone = document.getElementById('fin-tx-dropzone');
-  const finFileInput = document.getElementById('fin-tx-proof-file');
-  finDropzone?.addEventListener('click', (e) => {
-    if (e.target.id === 'fin-tx-proof-clear') return;
-    finFileInput?.click();
-  });
-  finDropzone?.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    finDropzone.classList.add('border-emerald-400');
-  });
-  finDropzone?.addEventListener('dragleave', () => {
-    finDropzone.classList.remove('border-emerald-400');
-  });
-  finDropzone?.addEventListener('drop', async (e) => {
-    e.preventDefault();
-    finDropzone.classList.remove('border-emerald-400');
-    const file = e.dataTransfer?.files?.[0];
-    if (!file) return;
-    try {
-      const compressed = await compressProofImageFile(file);
-      setFinanceProofPreview(compressed);
-    } catch (err) {
-      showToast(err.message || 'Gagal memproses gambar.', 'error');
-    }
-  });
-  finFileInput?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const compressed = await compressProofImageFile(file);
-      setFinanceProofPreview(compressed);
-    } catch (err) {
-      showToast(err.message || 'Gagal memproses gambar.', 'error');
-    }
-  });
-  document.getElementById('fin-tx-proof-clear')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (finFileInput) finFileInput.value = '';
-    setFinanceProofPreview('');
-  });
-
-  document.getElementById('finance-tx-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const submitBtn = document.getElementById('submit-finance-tx-btn');
-    const payload = {
-      type: document.getElementById('fin-tx-type')?.value || 'expense',
-      category: document.getElementById('fin-tx-category')?.value || 'Operasional Lainnya',
-      title: document.getElementById('fin-tx-title')?.value?.trim() || '',
-      amount: Number(document.getElementById('fin-tx-amount')?.value || 0),
-      description: document.getElementById('fin-tx-description')?.value?.trim() || '',
-      proof_image: financeState.proofDataUrl || '',
-      monthFilter: document.getElementById('finance-month-filter')?.value || '',
-    };
-    if (!payload.title || payload.amount <= 0) {
-      showToast('Judul dan nominal transaksi wajib diisi.', 'error');
-      return;
-    }
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Menyimpan...';
-    }
-    try {
-      const res = await fetch('/api/finance', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const result = await res.json();
-      if (!res.ok || !result.success) throw new Error(result.message || 'Gagal menyimpan transaksi.');
-      closeFinanceModal();
-      renderFinanceDashboard(result);
-      showToast(result.message || 'Transaksi berhasil dicatat.');
-    } catch (err) {
-      showToast(err.message || 'Gagal menyimpan transaksi.', 'error');
-    } finally {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Simpan Transaksi';
-      }
-    }
-  });
-
-  enterDashboard();
+        enterDashboard();
         throw new Error((result && result.message) || 'Sesi berakhir. Silakan login ulang.');
       }
 
@@ -4101,8 +2739,19 @@
             <button type="button" class="ai-fb-btn px-2 py-0.5 rounded bg-white/5 hover:bg-rose-500/20 border border-white/10 cursor-pointer" data-log-id="${meta.logId}" data-helpful="0">👎</button>
           </div>`
         : '';
+    const executedActionsHtml =
+      !isUser && Array.isArray(meta.executedActions) && meta.executedActions.length
+        ? `<div class="mt-2.5 space-y-1.5">${meta.executedActions
+            .map((action) => {
+              const typeBadge = action.action
+                ? `<span class="px-1.5 py-0.5 rounded bg-emerald-400/15 border border-emerald-400/30 text-[9px] font-mono font-bold text-emerald-200 uppercase shrink-0">${escapeHtml(action.action)}</span>`
+                : '';
+              return `<div class="rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 py-2 text-[11px] font-semibold text-emerald-200 flex flex-wrap items-center justify-between gap-2"><span>✅ Berhasil memperbarui D1: ${escapeHtml(action.message || 'Aksi berhasil dijalankan.')}</span>${typeBadge}</div>`;
+            })
+            .join('')}</div>`
+        : '';
     const renderedContent = isUser ? escapeHtml(text) : formatAiMessageHtml(text);
-    bubble.innerHTML = `<div class="text-[10px] font-bold uppercase tracking-wider mb-1 flex flex-wrap items-center ${isUser ? 'text-indigo-300' : 'text-purple-300'}"><span>${isUser ? 'Admin' : 'LogHorizon AI Copilot'}</span>${badgeHtml}</div><div>${renderedContent}</div>${feedbackHtml}`;
+    bubble.innerHTML = `<div class="text-[10px] font-bold uppercase tracking-wider mb-1 flex flex-wrap items-center ${isUser ? 'text-indigo-300' : 'text-purple-300'}"><span>${isUser ? 'Admin' : 'LogHorizon AI Copilot'}</span>${badgeHtml}</div><div>${renderedContent}</div>${executedActionsHtml}${feedbackHtml}`;
     if (!isUser && meta.logId) {
       bubble.querySelectorAll('.ai-fb-btn').forEach((btn) => {
         btn.addEventListener('click', async () => {
@@ -4222,7 +2871,8 @@
       }
       const fChanges = [];
       if (of.status !== nf.status) fChanges.push(`${of.status} → ${nf.status}`);
-      if ((of.quota || '') !== (nf.quota || '')) fChanges.push(`Kuota "${of.quota || '-'}" → "${nf.quota || '-'}"`);
+      if ((of.category || '') !== (nf.category || '')) fChanges.push(`Kategori "${of.category || '-'}" → "${nf.category || '-'}"`);
+      if ((of.description || '') !== (nf.description || '')) fChanges.push('Deskripsi diperbarui');
       if (fChanges.length > 0) diffs.push(`${nf.name}: ${fChanges.join(' | ')}`);
     });
     oldFactions.forEach((of) => {
@@ -4366,12 +3016,14 @@
           return v;
         });
       } else if (op.action === 'set_faction_status' && Array.isArray(next.factions)) {
-        const target = String(op.name || '').toLowerCase();
+        const target = String(op.name || '').toLowerCase().trim();
         const st = op.status === 'Tutup' ? 'Tutup' : 'Open Recruitment';
         next.factions = next.factions.map((f) => {
           const fn = String(f.name || '').toLowerCase();
-          if (target === 'all' || target === 'semua' || fn.includes(target)) {
-            return { ...f, status: st, quota: op.quota !== undefined ? String(op.quota) : st === 'Tutup' ? 'Penuh' : f.quota };
+          const fid = String(f.id || '').toLowerCase();
+          if (target === 'all' || target === 'semua' || fid === target || fn === target || fn.includes(target)) {
+            const { quota, ...rest } = f;
+            return { ...rest, status: st };
           }
           return f;
         });
@@ -4508,14 +3160,13 @@
       if (aiPreview) aiPreview.classList.add('hidden');
 
       try {
-        const res = await fetch('/api/ai-chat', {
+        const res = await fetch('/api/ai-copilot', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
             message: command,
             mode: 'admin',
-            currentSiteData: cmsData,
             historyMessages: aiChatHistory.slice(-6),
           }),
         });
@@ -4554,11 +3205,35 @@
           appendAiMessage('assistant', result.reply, {
             providerBadge: result.providerBadge || 'Tersimpan ke Memori AI (D1)',
             logId: result.logId,
+            executedActions: result.executedActions,
           });
           aiLog.classList.add('hidden');
           aiInput.value = '';
           loadAiMemory();
           showToast('Pengetahuan baru disimpan ke Memori AI D1!');
+          return;
+        }
+
+        if (result.actionExecuted) {
+          appendAiMessage('assistant', result.reply, {
+            providerBadge: result.providerBadge || 'LogHorizon AI · D1 Action',
+            logId: result.logId,
+            executedActions: result.executedActions,
+          });
+          aiLog.classList.add('hidden');
+          aiInput.value = '';
+          if (result.updatedData && typeof result.updatedData === 'object') {
+            cmsData = result.updatedData;
+            renderAllTabs();
+            setDirty(false);
+          }
+          await loadCmsData();
+          try { localStorage.setItem('lh_cms_last_published', String(Date.now())); } catch {}
+          if (cmsSyncChannel) {
+            cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
+          }
+          if (result.financeRecorded && serverSession?.canAccessFinance) loadFinanceData().catch(() => {});
+          showToast('Aksi AI berhasil diterapkan ke D1 dan dashboard diperbarui!');
           return;
         }
 
@@ -4624,7 +3299,7 @@
         aiLog.textContent = `❌ ${err.message}`;
       } finally {
         aiSubmit.disabled = false;
-        aiSubmit.textContent = '✨ Proses Perintah AI';
+        aiSubmit.textContent = '✨ Proses & Eksekusi Aksi AI';
       }
     });
   }
@@ -4707,567 +3382,7 @@
 
       if (!session) {
         clearSession();
-        // =========================================================================
-  // BUKU KAS & TRACKING KEUANGAN OPERASIONAL SERVER
-  // =========================================================================
-  const FINANCE_INCOME_CATEGORIES = [
-    'Donasi & VIP',
-    'Sponsorship',
-    'Saldo Awal Kas',
-    'Operasional Lainnya',
-  ];
-  const FINANCE_EXPENSE_CATEGORIES = [
-    'Sewa VPS & Hosting',
-    'Domain & Infrastruktur',
-    'Script & Mapping',
-    'Event & Hadiah',
-    'Promosi & Streamer',
-    'Operasional Lainnya',
-  ];
-  let financeState = {
-    monthFilter: '',
-    currentMonthKey: getJakartaMonthKey(),
-    transactions: [],
-    pendingQueue: [],
-    summary: {
-      netBalance: 0,
-      allTimeIncome: 0,
-      allTimeExpense: 0,
-      periodIncome: 0,
-      periodExpense: 0,
-      pendingCount: 0,
-      categoryBreakdown: [],
-    },
-    permissions: {
-      isFinanceApprover: false,
-      isFinanceSubmitter: false,
-      roleLabel: '',
-    },
-    proofDataUrl: '',
-  };
-
-  function populateFinanceMonthOptions(currentKey) {
-    const sel = document.getElementById('finance-month-filter');
-    if (!sel) return;
-    const prev = sel.value;
-    const months = [];
-    const now = new Date();
-    for (let i = 0; i < 6; i += 1) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-      months.push({ key, label: i === 0 ? `Bulan Ini (${formatMonthLabelId(key)})` : formatMonthLabelId(key) });
-    }
-    sel.innerHTML = [
-      ...months.map((m) => `<option value="${escapeHtml(m.key)}">${escapeHtml(m.label)}</option>`),
-      '<option value="all">Semua Bulan (All-Time)</option>',
-    ].join('');
-    if (prev && (prev === 'all' || months.some((m) => m.key === prev))) {
-      sel.value = prev;
-    } else {
-      sel.value = currentKey || months[0].key;
-    }
-  }
-
-  function updateFinanceCategoryOptions(type) {
-    const catSel = document.getElementById('fin-tx-category');
-    if (!catSel) return;
-    const isApprover = Boolean(financeState.permissions?.isFinanceApprover || serverSession?.isFinanceApprover);
-    const list =
-      type === 'income'
-        ? FINANCE_INCOME_CATEGORIES.filter((c) => isApprover || c !== 'Saldo Awal Kas')
-        : FINANCE_EXPENSE_CATEGORIES;
-    catSel.innerHTML = list.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
-  }
-
-  function setFinanceTxType(type) {
-    const normalized = type === 'income' ? 'income' : 'expense';
-    const hidden = document.getElementById('fin-tx-type');
-    const incBtn = document.getElementById('fin-type-income-btn');
-    const expBtn = document.getElementById('fin-type-expense-btn');
-    if (hidden) hidden.value = normalized;
-    if (incBtn) {
-      incBtn.className =
-        normalized === 'income'
-          ? 'fin-type-toggle py-3 px-4 rounded-xl border border-emerald-500/60 bg-emerald-500/15 text-emerald-300 text-sm font-bold transition-all cursor-pointer'
-          : 'fin-type-toggle py-3 px-4 rounded-xl border border-white/10 bg-white/[0.03] text-gray-400 hover:text-white text-sm font-bold transition-all cursor-pointer';
-    }
-    if (expBtn) {
-      expBtn.className =
-        normalized === 'expense'
-          ? 'fin-type-toggle py-3 px-4 rounded-xl border border-rose-500/60 bg-rose-500/15 text-rose-300 text-sm font-bold transition-all cursor-pointer'
-          : 'fin-type-toggle py-3 px-4 rounded-xl border border-white/10 bg-white/[0.03] text-gray-400 hover:text-white text-sm font-bold transition-all cursor-pointer';
-    }
-    updateFinanceCategoryOptions(normalized);
-  }
-
-  function updateFinanceAmountPreview() {
-    const amtInput = document.getElementById('fin-tx-amount');
-    const preview = document.getElementById('fin-tx-amount-preview');
-    if (!amtInput || !preview) return;
-    const val = Math.max(0, Math.round(Number(amtInput.value) || 0));
-    preview.textContent = `Preview: ${formatRupiah(val)}`;
-  }
-
-  function openFinanceProofLightbox(src, caption = '') {
-    const modal = document.getElementById('finance-proof-lightbox');
-    const img = document.getElementById('finance-lightbox-img');
-    const cap = document.getElementById('finance-lightbox-caption');
-    if (!modal || !img || !src) return;
-    img.src = src;
-    if (cap) cap.textContent = caption;
-    modal.classList.remove('hidden');
-  }
-
-  function compressProofImageFile(file) {
-    return new Promise((resolve, reject) => {
-      if (!file || !file.type.startsWith('image/')) {
-        reject(new Error('File harus berupa gambar (PNG/JPG/WEBP).'));
-        return;
-      }
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
-      reader.onload = () => {
-        const img = new Image();
-        img.onerror = () => reject(new Error('Gambar tidak valid.'));
-        img.onload = () => {
-          const maxW = 800;
-          const scale = img.width > maxW ? maxW / img.width : 1;
-          const w = Math.max(1, Math.round(img.width * scale));
-          const h = Math.max(1, Math.round(img.height * scale));
-          const canvas = document.createElement('canvas');
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, w, h);
-          resolve(canvas.toDataURL('image/jpeg', 0.75));
-        };
-        img.src = reader.result;
-      };
-      reader.readAsDataURL(file);
-    });
-  }
-
-  function setFinanceProofPreview(dataUrl) {
-    financeState.proofDataUrl = dataUrl || '';
-    const wrap = document.getElementById('fin-tx-proof-preview-wrap');
-    const img = document.getElementById('fin-tx-proof-preview');
-    const lbl = document.getElementById('fin-tx-dropzone-label');
-    if (wrap && img && lbl) {
-      if (dataUrl) {
-        img.src = dataUrl;
-        wrap.classList.remove('hidden');
-        lbl.classList.add('hidden');
-      } else {
-        img.src = '';
-        wrap.classList.add('hidden');
-        lbl.classList.remove('hidden');
-      }
-    }
-  }
-
-  function openFinanceModal() {
-    const modal = document.getElementById('finance-tx-modal');
-    if (!modal) return;
-    document.getElementById('finance-tx-form')?.reset();
-    setFinanceTxType('expense');
-    setFinanceProofPreview('');
-    updateFinanceAmountPreview();
-    const isApprover = Boolean(financeState.permissions?.isFinanceApprover || serverSession?.isFinanceApprover);
-    const hint = document.getElementById('fin-tx-submit-hint');
-    if (hint) {
-      hint.className = isApprover
-        ? 'px-3.5 py-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs font-semibold text-emerald-300'
-        : 'px-3.5 py-2.5 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs font-semibold text-amber-200';
-      hint.textContent = isApprover
-        ? 'Status saat simpan: Langsung Tercatat (Auto-ACC)'
-        : 'Status saat simpan: Terkirim sebagai Pengajuan (Menunggu ACC Founder/Developer)';
-    }
-    modal.classList.remove('hidden');
-  }
-
-  function closeFinanceModal() {
-    document.getElementById('finance-tx-modal')?.classList.add('hidden');
-  }
-
-  function renderFinanceDashboard(data) {
-    if (!data) return;
-    financeState = {
-      ...financeState,
-      ...data,
-      proofDataUrl: financeState.proofDataUrl || '',
-    };
-
-    const isApprover = Boolean(data.permissions?.isFinanceApprover);
-    const roleLabel = data.permissions?.roleLabel || (isApprover ? 'Founder / Developer' : 'Admin');
-    const roleBadge = document.getElementById('finance-role-badge');
-    if (roleBadge) {
-      roleBadge.textContent = isApprover ? `${roleLabel} • Akses Penuh (Auto-ACC)` : `${roleLabel} • Pengajuan Pending ACC`;
-      roleBadge.className = isApprover
-        ? 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 border border-emerald-500/30 text-emerald-300'
-        : 'px-2.5 py-1 rounded-full text-[11px] font-bold bg-amber-500/15 border border-amber-500/30 text-amber-200';
-    }
-
-    const exportBtn = document.getElementById('export-finance-csv-btn');
-    if (exportBtn) exportBtn.classList.toggle('hidden', !isApprover);
-
-    const summary = data.summary || {};
-    const balEl = document.getElementById('fin-stat-balance');
-    const incEl = document.getElementById('fin-stat-income');
-    const expEl = document.getElementById('fin-stat-expense');
-    const penEl = document.getElementById('fin-stat-pending');
-    if (balEl) balEl.textContent = formatRupiah(summary.netBalance || 0);
-    if (incEl) incEl.textContent = `+${formatRupiah(summary.periodIncome || 0)}`;
-    if (expEl) expEl.textContent = `-${formatRupiah(summary.periodExpense || 0)}`;
-    if (penEl) penEl.textContent = String(summary.pendingCount || 0);
-
-    const navBadge = document.getElementById('nav-count-finance');
-    if (navBadge) {
-      const pCount = Number(summary.pendingCount || 0);
-      navBadge.textContent = String(pCount);
-      navBadge.classList.toggle('hidden', pCount <= 0);
-    }
-
-    // Antrian Persetujuan (Khusus Founder & Developer, muncul hanya jika ada pending)
-    const pendingSection = document.getElementById('finance-pending-section');
-    const pendingList = document.getElementById('finance-pending-list');
-    const pendingBadge = document.getElementById('finance-pending-badge');
-    const pendingQueue = Array.isArray(data.pendingQueue) ? data.pendingQueue : [];
-    if (pendingSection && pendingList) {
-      if (isApprover && pendingQueue.length > 0) {
-        pendingSection.classList.remove('hidden');
-        if (pendingBadge) pendingBadge.textContent = `${pendingQueue.length} Pending`;
-        pendingList.innerHTML = pendingQueue
-          .map((tx) => {
-            const isIncome = tx.type === 'income';
-            const amtClass = isIncome ? 'text-emerald-300' : 'text-rose-300';
-            const prefix = isIncome ? '+' : '-';
-            const proofThumb = tx.proof_image
-              ? `<button type="button" data-fin-proof="${escapeHtml(tx.proof_image)}" data-fin-caption="${escapeHtml(tx.title)}" class="fin-proof-trigger shrink-0 w-12 h-12 rounded-lg overflow-hidden border border-white/15 bg-black/40 cursor-pointer"><img src="${escapeHtml(tx.proof_image)}" alt="Bukti" class="w-full h-full object-cover" /></button>`
-              : `<div class="shrink-0 w-12 h-12 rounded-lg border border-white/10 bg-white/[0.02] flex items-center justify-center text-[10px] text-gray-500">No Foto</div>`;
-            return `
-              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0e0e15] border border-amber-500/25">
-                <div class="flex items-start gap-3 min-w-0">
-                  ${proofThumb}
-                  <div class="min-w-0">
-                    <div class="flex flex-wrap items-center gap-2">
-                      <span class="text-sm font-bold text-white truncate">${escapeHtml(tx.title)}</span>
-                      <span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/10 text-gray-300">${escapeHtml(tx.category)}</span>
-                    </div>
-                    <div class="text-xs text-gray-400 mt-0.5">Diajukan oleh: <span class="text-gray-200 font-semibold">${escapeHtml(tx.submitted_by_name || '-')}</span>${tx.description ? ` • ${escapeHtml(tx.description)}` : ''}</div>
-                  </div>
-                </div>
-                <div class="flex items-center justify-between sm:justify-end gap-3 shrink-0">
-                  <span class="font-display text-sm font-extrabold ${amtClass}">${prefix}${formatRupiah(tx.amount)}</span>
-                  <div class="flex items-center gap-1.5">
-                    <button type="button" data-fin-review="${escapeHtml(tx.id)}" data-fin-action="approve" class="fin-review-btn px-3 py-1.5 rounded-lg bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-500/40 text-xs font-bold text-emerald-300 cursor-pointer">✅ ACC</button>
-                    <button type="button" data-fin-review="${escapeHtml(tx.id)}" data-fin-action="reject" class="fin-review-btn px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-xs font-bold text-rose-300 cursor-pointer">❌ Tolak</button>
-                  </div>
-                </div>
-              </div>
-            `;
-          })
-          .join('');
-      } else {
-        pendingSection.classList.add('hidden');
-        pendingList.innerHTML = '';
-      }
-    }
-
-    // Tabel Riwayat Buku Kas
-    const tbody = document.getElementById('finance-tx-tbody');
-    const txCountEl = document.getElementById('finance-tx-count');
-    const txs = Array.isArray(data.transactions) ? data.transactions : [];
-    if (txCountEl) txCountEl.textContent = `${txs.length} Transaksi`;
-    if (tbody) {
-      if (txs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-xs text-gray-500">Belum ada transaksi kas pada periode ini. Klik "+ Catat Transaksi" untuk memulai.</td></tr>`;
-      } else {
-        tbody.innerHTML = txs
-          .map((tx) => {
-            const isIncome = tx.type === 'income';
-            const amtClass = isIncome ? 'text-emerald-300' : 'text-rose-300';
-            const prefix = isIncome ? '+' : '-';
-            const dateStr = tx.created_at ? new Date(tx.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
-            const statusBadge =
-              tx.status === 'approved'
-                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300">Approved</span>'
-                : tx.status === 'rejected'
-                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300">Ditolak</span>'
-                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-200">Pending</span>';
-            const proofBtn = tx.proof_image
-              ? `<button type="button" data-fin-proof="${escapeHtml(tx.proof_image)}" data-fin-caption="${escapeHtml(tx.title)}" class="fin-proof-trigger px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-semibold text-sky-300 cursor-pointer" title="Lihat Bukti">🖼️</button>`
-              : '<span class="text-[11px] text-gray-600">—</span>';
-            const delBtn = isApprover
-              ? `<button type="button" data-fin-delete="${escapeHtml(tx.id)}" class="fin-delete-btn px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-[11px] font-semibold text-rose-300 cursor-pointer" title="Hapus Transaksi">🗑️</button>`
-              : '';
-            return `
-              <tr class="hover:bg-white/[0.02] transition-colors">
-                <td class="py-3 pr-3 text-xs text-gray-400 whitespace-nowrap">${escapeHtml(dateStr)}</td>
-                <td class="py-3 px-3 min-w-[200px]">
-                  <div class="font-semibold text-white">${escapeHtml(tx.title)}</div>
-                  <div class="text-[11px] text-gray-400">${escapeHtml(tx.category)}${tx.description ? ` • ${escapeHtml(tx.description)}` : ''}</div>
-                </td>
-                <td class="py-3 px-3 text-xs text-gray-300">
-                  <div>${escapeHtml(tx.submitted_by_name || '-')}</div>
-                  ${tx.approved_by_name ? `<div class="text-[10px] text-emerald-400/80">ACC: ${escapeHtml(tx.approved_by_name)}</div>` : ''}
-                </td>
-                <td class="py-3 px-3 whitespace-nowrap">${statusBadge}</td>
-                <td class="py-3 px-3 text-right font-bold whitespace-nowrap ${amtClass}">${prefix}${formatRupiah(tx.amount)}</td>
-                <td class="py-3 pl-3 text-right whitespace-nowrap">
-                  <div class="inline-flex items-center gap-1.5">${proofBtn}${delBtn}</div>
-                </td>
-              </tr>
-            `;
-          })
-          .join('');
-      }
-    }
-
-    // Rekap Pengeluaran per Kategori (Progress Bar)
-    const breakdownEl = document.getElementById('finance-category-breakdown');
-    const breakdown = Array.isArray(summary.categoryBreakdown) ? summary.categoryBreakdown : [];
-    if (breakdownEl) {
-      if (breakdown.length === 0) {
-        breakdownEl.innerHTML = '<div class="text-xs text-gray-500 py-4 text-center">Belum ada pengeluaran approved pada periode ini.</div>';
-      } else {
-        breakdownEl.innerHTML = breakdown
-          .map(
-            (item) => `
-            <div class="space-y-1.5">
-              <div class="flex items-center justify-between text-xs">
-                <span class="font-semibold text-gray-200">${escapeHtml(item.category)}</span>
-                <span class="font-bold text-rose-300">${formatRupiah(item.total)} <span class="text-gray-500 font-normal">(${item.percent}%)</span></span>
-              </div>
-              <div class="h-2 w-full rounded-full bg-white/[0.06] overflow-hidden">
-                <div class="h-full rounded-full bg-gradient-to-r from-rose-500 to-amber-500" style="width:${Math.max(4, Math.min(100, Number(item.percent) || 0))}%"></div>
-              </div>
-            </div>
-          `
-          )
-          .join('');
-      }
-    }
-
-    // Bind dynamic row buttons
-    document.querySelectorAll('.fin-proof-trigger').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        openFinanceProofLightbox(btn.getAttribute('data-fin-proof'), btn.getAttribute('data-fin-caption') || '');
-      });
-    });
-
-    document.querySelectorAll('.fin-review-btn').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-fin-review');
-        const action = btn.getAttribute('data-fin-action');
-        if (!id) return;
-        btn.disabled = true;
-        try {
-          const res = await fetch('/api/finance', {
-            method: 'PUT',
-            credentials: 'include',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id, action, monthFilter: document.getElementById('finance-month-filter')?.value || '' }),
-          });
-          const result = await res.json();
-          if (!res.ok || !result.success) throw new Error(result.message || 'Gagal memproses transaksi.');
-          renderFinanceDashboard(result);
-          showToast(result.message || 'Status transaksi diperbarui.');
-        } catch (err) {
-          showToast(err.message || 'Gagal memproses transaksi.', 'error');
-        } finally {
-          btn.disabled = false;
-        }
-      });
-    });
-
-    document.querySelectorAll('.fin-delete-btn').forEach((btn) => {
-      btn.addEventListener('click', async () => {
-        const id = btn.getAttribute('data-fin-delete');
-        if (!id || !window.confirm('Hapus permanen transaksi kas ini?')) return;
-        btn.disabled = true;
-        try {
-          const monthFilter = document.getElementById('finance-month-filter')?.value || '';
-          const res = await fetch(`/api/finance?id=${encodeURIComponent(id)}&month=${encodeURIComponent(monthFilter)}`, {
-            method: 'DELETE',
-            credentials: 'include',
-          });
-          const result = await res.json();
-          if (!res.ok || !result.success) throw new Error(result.message || 'Gagal menghapus transaksi.');
-          renderFinanceDashboard(result);
-          showToast(result.message || 'Transaksi dihapus.');
-        } catch (err) {
-          showToast(err.message || 'Gagal menghapus transaksi.', 'error');
-        } finally {
-          btn.disabled = false;
-        }
-      });
-    });
-  }
-
-  async function loadFinanceData(monthOverride = '') {
-    const sel = document.getElementById('finance-month-filter');
-    if (sel && sel.options.length <= 2) {
-      populateFinanceMonthOptions(financeState.currentMonthKey);
-    }
-    const month = monthOverride || sel?.value || '';
-    try {
-      const res = await fetch(`/api/finance?month=${encodeURIComponent(month)}&t=${Date.now()}`, {
-        credentials: 'include',
-        cache: 'no-store',
-      });
-      const data = await res.json();
-      if (!res.ok || !data.success) {
-        throw new Error(data.message || 'Gagal memuat Buku Kas.');
-      }
-      renderFinanceDashboard(data);
-    } catch (err) {
-      console.warn('[Finance] Load error:', err?.message || err);
-    }
-  }
-
-  function exportFinanceCsv() {
-    const txs = Array.isArray(financeState.transactions) ? financeState.transactions : [];
-    if (txs.length === 0) {
-      showToast('Tidak ada data transaksi untuk diekspor.', 'error');
-      return;
-    }
-    const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const headers = ['Tanggal', 'Bulan', 'Tipe', 'Kategori', 'Judul', 'Nominal', 'Status', 'Pengaju', 'Approver', 'Catatan'];
-    const rows = txs.map((t) => [
-      esc(t.created_at || ''),
-      esc(t.month_key || ''),
-      esc(t.type === 'income' ? 'Pemasukan' : 'Pengeluaran'),
-      esc(t.category || ''),
-      esc(t.title || ''),
-      esc(t.amount || 0),
-      esc(t.status || ''),
-      esc(t.submitted_by_name || ''),
-      esc(t.approved_by_name || ''),
-      esc(t.description || ''),
-    ].join(','));
-    const csv = [headers.join(','), ...rows].join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `loghorizon-buku-kas-${financeState.monthFilter || getJakartaMonthKey()}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
-    showToast('Laporan Buku Kas CSV berhasil diunduh.');
-  }
-
-  document.getElementById('finance-month-filter')?.addEventListener('change', (e) => {
-    loadFinanceData(e.target.value);
-  });
-  document.getElementById('open-finance-modal-btn')?.addEventListener('click', openFinanceModal);
-  document.getElementById('close-finance-modal-btn')?.addEventListener('click', closeFinanceModal);
-  document.getElementById('cancel-finance-modal-btn')?.addEventListener('click', closeFinanceModal);
-  document.getElementById('export-finance-csv-btn')?.addEventListener('click', exportFinanceCsv);
-  document.getElementById('close-finance-lightbox-btn')?.addEventListener('click', () => {
-    document.getElementById('finance-proof-lightbox')?.classList.add('hidden');
-  });
-  document.getElementById('finance-proof-lightbox')?.addEventListener('click', (e) => {
-    if (e.target.id === 'finance-proof-lightbox') {
-      e.target.classList.add('hidden');
-    }
-  });
-  document.getElementById('fin-type-income-btn')?.addEventListener('click', () => setFinanceTxType('income'));
-  document.getElementById('fin-type-expense-btn')?.addEventListener('click', () => setFinanceTxType('expense'));
-  document.getElementById('fin-tx-amount')?.addEventListener('input', updateFinanceAmountPreview);
-  document.querySelectorAll('.fin-quick-amt').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const amtInput = document.getElementById('fin-tx-amount');
-      if (!amtInput) return;
-      const add = Number(btn.getAttribute('data-fin-quick') || 0);
-      amtInput.value = String((Number(amtInput.value) || 0) + add);
-      updateFinanceAmountPreview();
-    });
-  });
-
-  const finDropzone = document.getElementById('fin-tx-dropzone');
-  const finFileInput = document.getElementById('fin-tx-proof-file');
-  finDropzone?.addEventListener('click', (e) => {
-    if (e.target.id === 'fin-tx-proof-clear') return;
-    finFileInput?.click();
-  });
-  finDropzone?.addEventListener('dragover', (e) => {
-    e.preventDefault();
-    finDropzone.classList.add('border-emerald-400');
-  });
-  finDropzone?.addEventListener('dragleave', () => {
-    finDropzone.classList.remove('border-emerald-400');
-  });
-  finDropzone?.addEventListener('drop', async (e) => {
-    e.preventDefault();
-    finDropzone.classList.remove('border-emerald-400');
-    const file = e.dataTransfer?.files?.[0];
-    if (!file) return;
-    try {
-      const compressed = await compressProofImageFile(file);
-      setFinanceProofPreview(compressed);
-    } catch (err) {
-      showToast(err.message || 'Gagal memproses gambar.', 'error');
-    }
-  });
-  finFileInput?.addEventListener('change', async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    try {
-      const compressed = await compressProofImageFile(file);
-      setFinanceProofPreview(compressed);
-    } catch (err) {
-      showToast(err.message || 'Gagal memproses gambar.', 'error');
-    }
-  });
-  document.getElementById('fin-tx-proof-clear')?.addEventListener('click', (e) => {
-    e.stopPropagation();
-    if (finFileInput) finFileInput.value = '';
-    setFinanceProofPreview('');
-  });
-
-  document.getElementById('finance-tx-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const submitBtn = document.getElementById('submit-finance-tx-btn');
-    const payload = {
-      type: document.getElementById('fin-tx-type')?.value || 'expense',
-      category: document.getElementById('fin-tx-category')?.value || 'Operasional Lainnya',
-      title: document.getElementById('fin-tx-title')?.value?.trim() || '',
-      amount: Number(document.getElementById('fin-tx-amount')?.value || 0),
-      description: document.getElementById('fin-tx-description')?.value?.trim() || '',
-      proof_image: financeState.proofDataUrl || '',
-      monthFilter: document.getElementById('finance-month-filter')?.value || '',
-    };
-    if (!payload.title || payload.amount <= 0) {
-      showToast('Judul dan nominal transaksi wajib diisi.', 'error');
-      return;
-    }
-    if (submitBtn) {
-      submitBtn.disabled = true;
-      submitBtn.textContent = 'Menyimpan...';
-    }
-    try {
-      const res = await fetch('/api/finance', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
-      });
-      const result = await res.json();
-      if (!res.ok || !result.success) throw new Error(result.message || 'Gagal menyimpan transaksi.');
-      closeFinanceModal();
-      renderFinanceDashboard(result);
-      showToast(result.message || 'Transaksi berhasil dicatat.');
-    } catch (err) {
-      showToast(err.message || 'Gagal menyimpan transaksi.', 'error');
-    } finally {
-      if (submitBtn) {
-        submitBtn.disabled = false;
-        submitBtn.textContent = 'Simpan Transaksi';
-      }
-    }
-  });
-
-  enterDashboard();
+        enterDashboard();
         return;
       }
 
@@ -5558,7 +3673,7 @@
             const amtClass = isIncome ? 'text-emerald-300' : 'text-rose-300';
             const prefix = isIncome ? '+' : '-';
             const proofThumb = tx.proof_image
-              ? `<button type="button" data-fin-proof="${escapeHtml(tx.proof_image)}" data-fin-caption="${escapeHtml(tx.title)}" class="fin-proof-trigger shrink-0 w-12 h-12 rounded-lg overflow-hidden border border-white/15 bg-black/40 cursor-pointer"><img src="${escapeHtml(tx.proof_image)}" alt="Bukti" class="w-full h-full object-cover" /></button>`
+              ? `<button type="button" data-fin-proof="${escapeHtml(tx.proof_image)}" data-fin-caption="${escapeHtml(tx.title)}" class="fin-proof-trigger shrink-0 w-12 h-12 rounded-lg overflow-hidden border border-white/15 bg-black/40 cursor-pointer"><img src="${escapeHtml(tx.proof_image)}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Bukti" class="w-full h-full object-cover" /></button>`
               : `<div class="shrink-0 w-12 h-12 rounded-lg border border-white/10 bg-white/[0.02] flex items-center justify-center text-[10px] text-gray-500">No Foto</div>`;
             return `
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0e0e15] border border-amber-500/25">
@@ -5880,6 +3995,20 @@
         submitBtn.disabled = false;
         submitBtn.textContent = 'Simpan Transaksi';
       }
+    }
+  });
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    toggleAdminMobileSidebar(false);
+    const lightbox = document.getElementById('finance-proof-lightbox');
+    if (lightbox && !lightbox.classList.contains('hidden')) {
+      lightbox.classList.add('hidden');
+      return;
+    }
+    const txModal = document.getElementById('finance-tx-modal');
+    if (txModal && !txModal.classList.contains('hidden')) {
+      closeFinanceModal();
     }
   });
 

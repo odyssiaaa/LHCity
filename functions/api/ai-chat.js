@@ -15,6 +15,7 @@ import {
 } from '../_auth.js';
 import {
   calculateSpenderTier,
+  accumulateTopSpenderDonation,
   createFinanceTransaction,
   getDefaultSiteData,
   getFinanceSummaryFromDb,
@@ -24,6 +25,9 @@ import {
   getSiteDataFromDb,
   isUnlimitedVehicleSlot,
   resolveCanonicalStaffRole,
+  saveCmsSectionToDb,
+  upsertDiscordUser,
+  upsertRegisteredUser,
 } from '../_db.js';
 import { buildLocalGreetingReply, routeAiRequest } from '../_ai-router.js';
 import {
@@ -168,15 +172,29 @@ function isSeedTopSpender(spender) {
   return SEED_TOP_SPENDER_IDENTITIES.has(getTopSpenderIdentity(spender));
 }
 
+function normalizeAdminCommandText(text) {
+  return String(text || '')
+    .replace(/\b(?:hlper|hlpr|helpr|hepler|helpre|hlprr)\b/gi, 'helper')
+    .replace(/\b(?:staf|stafff)\b/gi, 'staff')
+    .replace(/\b(?:admn|adnim)\b/gi, 'admin')
+    .replace(/\b(?:devloper|devoloper|develper)\b/gi, 'developer')
+    .replace(/\b(?:stramer|stremer|stremar)\b/gi, 'streamer')
+    .replace(/\b(?:donatr|donatru|donatour)\b/gi, 'donatur')
+    .replace(/\b(?:rekrutm[ae]n|rekruitmen|rekrumen)\b/gi, 'rekrutmen')
+    .replace(/\b(?:pengumman|pengumuan|pengumumn)\b/gi, 'pengumuman')
+    .replace(/\b(?:slott|slotnya)\b/gi, 'slot')
+    .replace(/\b(?:faksion|faktion|faksi)\b/gi, 'faction');
+}
+
 function isCmsChangeRequest(message) {
-  const normalized = String(message || '').trim();
+  const normalized = normalizeAdminCommandText(message).trim();
   if (
     /^(?:apa|bagaimana|gimana|kenapa|mengapa|siapa|kapan|di mana|jelaskan|ceritakan|what|how|why|who|when)\b/i.test(normalized) ||
     /\b(?:jelaskan|ceritakan|terangkan|describe|explain|what is|how to|bagaimana cara|cara untuk)\b/i.test(normalized)
   ) {
     return false;
   }
-  return /\b(?:ubah(?:kan|lah)?|mengubah|ganti(?:kan)?|atur|set(?:el)?|jadikan|reset|hapus|tambah(?:kan)?|kurangi|naikkan|turunkan|perbarui|update|edit|delete|remove|add|change|clear|publish|simpan|nonaktifkan|aktifkan|make|kirim|pasang|masukkan|terapkan)\b/i.test(
+  return /\b(?:ubah(?:kan|lah)?|mengubah|ganti(?:kan)?|atur|set(?:el)?|jadiin|jadi|angkat|jadikan|promosi(?:kan)?|reset|hapus|tambah(?:kan)?|kurangi|naikkan|turunkan|perbarui|update|edit|delete|remove|add|change|clear|publish|simpan|nonaktifkan|aktifkan|make|kirim|pasang|masukkan|terapkan|buka|tutup|ajari|pelajari|ingat)\b/i.test(
     normalized
   ) || /\bbuat\s+(?:(?:semua|seluruh)\s+)?(?:kendaraan|vehicle|harga|slot|faction|instansi|banner|top spender|staff|pengumuman|popup)\b/i.test(
     normalized
@@ -202,6 +220,53 @@ async function verifyAdminSession(request, body, env) {
 // =========================================================================
 // SMART PATCH ENGINE & NATURAL LANGUAGE LOCAL PARSER
 // =========================================================================
+const FACTION_ALIASES = {
+  'kepolisian-daerah': ['kepolisian', 'polisi', 'police', 'sapd', 'polda', 'lhc pd', 'polres'],
+  'paramedis-kota': ['paramedis', 'medis', 'ems', 'rumah sakit', 'dokter', 'rs', 'hospital'],
+  'pring-sewu-beach-club': ['pring sewu', 'pringsewu', 'beach club', 'pring'],
+  'pemerintah-daerah': ['pemerintah', 'pemda', 'government', 'gov', 'balai kota'],
+  'bennys-automotive': ['bennys', "benny's", 'benny', 'automotive'],
+  uber: ['uber', 'taksi', 'taxi', 'ojek'],
+  'pinky-tiger-club': ['pinky tiger', 'pinky', 'tiger club', 'tiger'],
+  'pewarta-berita-kota': ['pewarta', 'jurnalis', 'wartawan', 'berita kota', 'news', 'media'],
+  'driftking-workshop': ['driftking', 'drift king'],
+  'jaya-abadi': ['jaya abadi', 'jaya'],
+  'sri-mersing-resto': ['sri mersing', 'mersing', 'sri'],
+};
+
+const FACTION_STOP_WORDS = new Set([
+  'loghorizon', 'city', 'kota', 'daerah', 'club', 'beach', 'resto',
+  'workshop', 'berita', 'instansi', 'faction', 'bisnis', 'resmi',
+]);
+
+function matchFactionsFromText(text, factions) {
+  const lower = String(text || '').toLocaleLowerCase('id-ID').trim();
+  if (!lower || !Array.isArray(factions)) return [];
+  const matches = [];
+  for (const f of factions) {
+    if (!f || typeof f !== 'object') continue;
+    const fid = String(f.id || '').toLocaleLowerCase('id-ID').trim();
+    const fname = String(f.name || '').toLocaleLowerCase('id-ID').trim();
+    if (!fname && !fid) continue;
+    if ((fid && lower.includes(fid)) || (fname && (lower.includes(fname) || fname.includes(lower)))) {
+      matches.push(f);
+      continue;
+    }
+    const aliases = FACTION_ALIASES[fid] || [];
+    if (aliases.some((alias) => new RegExp(`(^|[^a-z0-9])${alias.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`, 'i').test(lower))) {
+      matches.push(f);
+      continue;
+    }
+    const tokens = fname
+      .split(/[^a-z0-9]+/i)
+      .map((t) => t.trim())
+      .filter((t) => t.length >= 4 && !FACTION_STOP_WORDS.has(t));
+    if (tokens.some((tok) => new RegExp(`(^|[^a-z0-9])${tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9]|$)`, 'i').test(lower))) {
+      matches.push(f);
+    }
+  }
+  return matches;
+}
 async function enrichUpdatedStaffProfiles(updatedData, env) {
   if (!updatedData || !Array.isArray(updatedData.staff)) return updatedData;
   const ids = updatedData.staff
@@ -261,21 +326,28 @@ function applyPatchOperations(baseData, operations) {
             const vn = String(v.name || '').toLowerCase();
             if (vn === target || vn.includes(target) || target.includes(vn)) {
               const updated = { ...v };
-              if (op.price !== undefined && Number.isFinite(Number(op.price))) updated.price = Number(op.price);
-              if (op.sold !== undefined && Number.isFinite(Number(op.sold))) updated.sold = Math.max(0, Number(op.sold));
+              if (op.price !== undefined && Number.isFinite(Number(op.price)) && Number(op.price) >= 0) {
+                updated.price = Math.round(Number(op.price));
+                updated._priceOverridden = true;
+              }
+              if (op.sold !== undefined && Number.isFinite(Number(op.sold))) updated.sold = Math.max(0, Math.round(Number(op.sold)));
               if (op.maxSlot !== undefined) {
                 const maxSlot = Number(op.maxSlot);
                 updated.maxSlot = op.maxSlot === null || op.maxSlot === '' || !Number.isFinite(maxSlot) || maxSlot <= 0
                   ? -1
-                  : Math.max(1, maxSlot);
+                  : Math.max(1, Math.round(maxSlot));
                 updated.isUnlimited = updated.maxSlot <= 0;
+                updated._maxSlotOverridden = true;
               }
               if (op.isUnlimited === true) {
                 updated.isUnlimited = true;
                 updated.maxSlot = -1;
+                updated._maxSlotOverridden = true;
               }
               if (op.category) updated.category = String(op.category);
-              updated.price = getOfficialVehiclePrice(updated.category, updated.maxSlot, updated.isUnlimited) ?? updated.price;
+              if (op.price === undefined && !updated._priceOverridden) {
+                updated.price = getOfficialVehiclePrice(updated.category, updated.maxSlot, updated.isUnlimited) ?? updated.price;
+              }
               return updated;
             }
             return v;
@@ -288,19 +360,22 @@ function applyPatchOperations(baseData, operations) {
         if (Array.isArray(next.factions)) {
           const target = String(op.name || '').toLowerCase().trim();
           const nextStatus = op.status === 'Tutup' ? 'Tutup' : 'Open Recruitment';
+          const isAll = target === 'all' || target === 'semua';
+          const aliasMatched = !isAll ? matchFactionsFromText(target, next.factions) : [];
+          const matchedIds = new Set(aliasMatched.map((m) => String(m.id || m.name || '').toLowerCase()));
           next.factions = next.factions.map((f) => {
             const fn = String(f.name || '').toLowerCase();
             const fid = String(f.id || '').toLowerCase();
-            const isAll = target === 'all' || target === 'semua';
-            const isMatch = isAll || fid === target || fn.includes(target) || (target.length >= 3 && fn.split(/[(\s)]+/).some((t) => t === target));
+            const isMatch =
+              isAll ||
+              fid === target ||
+              fn === target ||
+              (matchedIds.size === 1 && (matchedIds.has(fid) || matchedIds.has(fn)));
+            const { quota, ...rest } = f;
             if (isMatch) {
-              return {
-                ...f,
-                status: nextStatus,
-                quota: op.quota !== undefined ? String(op.quota) : nextStatus === 'Tutup' ? 'Penuh' : f.quota === 'Penuh' ? 'Terbuka' : f.quota,
-              };
+              return { ...rest, status: nextStatus };
             }
-            return f;
+            return rest;
           });
         }
         break;
@@ -409,6 +484,7 @@ function applyPatchOperations(baseData, operations) {
             role,
             ...(sname ? { name: sname } : {}),
             ...(did ? { discordId: did } : {}),
+            ...(op.avatar && !next.staff[existingIdx].avatar ? { avatar: String(op.avatar) } : {}),
             ...(typeof op.isAdmin === 'boolean' ? { isAdmin: op.isAdmin } : {}),
             ...(op.initials ? { initials: String(op.initials).toUpperCase().slice(0, 3) } : {}),
             ...(op.color ? { color: String(op.color) } : {}),
@@ -425,6 +501,7 @@ function applyPatchOperations(baseData, operations) {
             discordId: did,
             isAdmin: Boolean(op.isAdmin),
             color: String(op.color || (division === 'Official Streamer' ? 'rose' : 'emerald')),
+            ...(op.avatar ? { avatar: String(op.avatar) } : {}),
             ...(streamUrl ? { streamUrl } : {}),
           });
         }
@@ -553,6 +630,116 @@ function applyPatchOperations(baseData, operations) {
   return next;
 }
 
+const DIRECT_CMS_ACTIONS = new Set([
+  'upsert_staff',
+  'set_discord_role',
+  'update_vehicle',
+  'set_faction_status',
+  'set_popup_announcement',
+  'set_announcement',
+  'add_top_spender_donation',
+  'upsert_top_spender',
+  'add_ai_knowledge',
+]);
+
+function normalizeStructuredActions(parsed) {
+  if (!parsed || typeof parsed !== 'object') return null;
+  const rawActions = Array.isArray(parsed.actions) ? parsed.actions : null;
+  if (!rawActions?.length) return null;
+  const normalized = [];
+
+  for (const raw of rawActions) {
+    if (!raw || typeof raw !== 'object') return null;
+    const type = String(raw.type || raw.action || '').trim().toUpperCase();
+    const roleText = String(raw.role || raw.staffRole || '').replace(/\bhlper\b/gi, 'helper').trim();
+    const name = String(raw.displayName || raw.name || raw.nama_ic || '').trim();
+    const discordId = String(raw.discordId || raw.discord_id || raw.id || '').trim();
+    switch (type) {
+      case 'ADD_OR_UPDATE_STAFF': {
+        const role = roleText || 'Staff & Helper';
+        const canonical = resolveCanonicalStaffRole(role, raw.division);
+        normalized.push({
+          action: 'upsert_staff',
+          ...(discordId ? { discordId } : {}),
+          ...(name ? { name } : {}),
+          division: canonical.division,
+          role: canonical.role,
+          ...(raw.streamUrl ? { streamUrl: String(raw.streamUrl) } : {}),
+        });
+        break;
+      }
+      case 'UPDATE_VEHICLE_SLOT':
+        normalized.push({
+          action: 'update_vehicle',
+          name: String(raw.vehicleName || raw.name || raw.vehicle || '').trim(),
+          ...(raw.sold !== undefined ? { sold: raw.sold } : raw.slotsSold !== undefined ? { sold: raw.slotsSold } : {}),
+          ...(raw.maxSlot !== undefined ? { maxSlot: raw.maxSlot } : raw.maxSlots !== undefined ? { maxSlot: raw.maxSlots } : {}),
+          ...(raw.price !== undefined ? { price: raw.price } : {}),
+          ...(raw.isUnlimited === true ? { isUnlimited: true } : {}),
+        });
+        break;
+      case 'ADD_TOP_SPENDER':
+        normalized.push({
+          action: raw.mode === 'set' ? 'upsert_top_spender' : 'add_top_spender_donation',
+          nama_ic: String(raw.nama_ic || raw.displayName || raw.name || '').trim(),
+          ...(discordId ? { discord_id: discordId } : {}),
+          ...(raw.discordUsername ? { discord_username: String(raw.discordUsername) } : {}),
+          amount: raw.amount ?? raw.total_donasi ?? raw.totalDonation,
+          ...(raw.mode === 'set' ? { total_donasi: raw.amount ?? raw.total_donasi ?? raw.totalDonation } : {}),
+          periode: raw.period === 'all_time' || raw.periode === 'all_time' ? 'all_time' : 'monthly',
+        });
+        break;
+      case 'TOGGLE_FACTION_RECRUITMENT':
+        normalized.push({
+          action: 'set_faction_status',
+          name: String(raw.factionName || raw.name || raw.faction || '').trim(),
+          status: raw.open === false || /^(closed|close|tutup)$/i.test(String(raw.status || '')) ? 'Tutup' : 'Open Recruitment',
+        });
+        break;
+      case 'UPDATE_ANNOUNCEMENT':
+        normalized.push({
+          action: 'set_popup_announcement',
+          active: raw.active !== false,
+          ...(raw.badge !== undefined ? { badge: raw.badge } : {}),
+          ...(raw.title !== undefined ? { title: raw.title } : {}),
+          ...(raw.message !== undefined ? { message: raw.message } : raw.text !== undefined ? { message: raw.text } : {}),
+          ...(raw.ctaText !== undefined ? { ctaText: raw.ctaText } : {}),
+          ...(raw.ctaUrl !== undefined ? { ctaUrl: raw.ctaUrl } : {}),
+          republish: true,
+        });
+        break;
+      case 'ADD_AI_KNOWLEDGE':
+        normalized.push({
+          action: 'add_ai_knowledge',
+          topic: String(raw.topic || '').trim(),
+          content: String(raw.content || raw.knowledge || '').trim(),
+          category: String(raw.category || 'admin_taught').trim(),
+        });
+        break;
+      case 'RECORD_FINANCE_TRANSACTION':
+        normalized.push({
+          action: 'record_finance_transaction',
+          type: raw.type === 'income' ? 'income' : 'expense',
+          category: String(raw.category || 'Operasional Lainnya'),
+          title: String(raw.title || '').trim(),
+          amount: raw.amount,
+          description: String(raw.description || ''),
+        });
+        break;
+      default: {
+        const legacyAction = String(raw.action || '').trim();
+        if (!DIRECT_CMS_ACTIONS.has(legacyAction)) return null;
+        normalized.push(raw);
+      }
+    }
+  }
+  return normalized;
+}
+
+function isDirectCmsOperation(operation) {
+  return Boolean(operation && DIRECT_CMS_ACTIONS.has(String(operation.action || '')));
+}
+
 function cleanDraftText(raw) {
   return String(raw || '')
     .replace(/\*\*\*([^*]+)\*\*\*/g, '$1')
@@ -561,6 +748,270 @@ function cleanDraftText(raw) {
     .replace(/^\s*#{1,6}\s*/gm, '')
     .replace(/\*{2,}/g, '')
     .trim();
+}
+
+function findUniqueNamedItem(items, requestedName, label) {
+  const query = String(requestedName || '').toLocaleLowerCase('id-ID').trim();
+  if (!query) throw new Error(`${label} wajib disebutkan.`);
+  const exact = items.filter((item) => String(item.name || '').toLocaleLowerCase('id-ID').trim() === query);
+  if (exact.length === 1) return exact[0];
+  const matches = items.filter((item) => {
+    const name = String(item.name || '').toLocaleLowerCase('id-ID').trim();
+    return name.includes(query) || query.includes(name);
+  });
+  if (matches.length !== 1) {
+    throw new Error(matches.length ? `Nama ${label.toLowerCase()} "${requestedName}" cocok dengan beberapa data.` : `${label} "${requestedName}" tidak ditemukan.`);
+  }
+  return matches[0];
+}
+
+async function executeDirectAdminOperations({ db, siteData, operations, env, adminUserId, requesterIsFounder }) {
+  const updatedData = JSON.parse(JSON.stringify(siteData || {}));
+  const changedSections = new Set();
+  const executedActions = [];
+  const staffToSync = [];
+  const privilegedRoles = new Set(['Founder', 'Lead Developer', 'Developer', 'Head Admin', 'Admin', 'Head Staff & Helper']);
+
+  for (const rawOperation of operations) {
+    const operation = { ...rawOperation };
+    if (!isDirectCmsOperation(operation)) {
+      throw new Error(`Aksi "${operation.action || 'unknown'}" tidak didukung untuk eksekusi langsung.`);
+    }
+
+    if (operation.action === 'set_discord_role') {
+      if (!requesterIsFounder) {
+        throw new Error('Hanya Owner / Founder (odyssia, Allegrio, Abbasta) yang dapat mengubah hak akses Admin Discord.');
+      }
+      const id = String(operation.id || '').trim();
+      if (!/^\d{17,20}$/.test(id)) throw new Error('Discord ID harus berisi 17–20 digit.');
+      const targetRole = operation.role === 'admin' ? 'admin' : 'member';
+      const existingReg = await db
+        .prepare('SELECT username, global_name, avatar_url FROM registered_users WHERE discord_id = ? LIMIT 1')
+        .bind(id)
+        .first()
+        .catch(() => null);
+      const username = String(operation.username || existingReg?.global_name || existingReg?.username || `User_${id.slice(-4)}`).trim();
+      const avatar = String(operation.avatar || existingReg?.avatar_url || '').trim();
+      await upsertDiscordUser(db, { id, username, avatar, role: targetRole });
+      executedActions.push({
+        action: 'ADD_OR_UPDATE_STAFF',
+        message: `Role Discord ID ${id} ditetapkan sebagai ${targetRole === 'admin' ? 'Admin' : 'Member'}`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'upsert_staff') {
+      const discordId = String(operation.discordId || '').trim();
+      if (discordId && !/^\d{17,20}$/.test(discordId)) throw new Error('Discord ID harus berisi 17–20 digit.');
+      if (!discordId && !String(operation.name || '').trim()) throw new Error('Sebutkan nama atau Discord ID untuk menambahkan staff.');
+      const canonical = resolveCanonicalStaffRole(operation.role, operation.division);
+      if (privilegedRoles.has(canonical.role) && !requesterIsFounder) {
+        throw new Error('Hanya Founder yang dapat menambahkan role staff dengan akses Admin Panel.');
+      }
+
+      const [existingUser, existingDiscordUser] = discordId
+        ? await Promise.all([
+            db.prepare('SELECT username, global_name, avatar_url FROM registered_users WHERE discord_id = ? LIMIT 1').bind(discordId).first().catch(() => null),
+            db.prepare('SELECT username, avatar FROM discord_users WHERE id = ? LIMIT 1').bind(discordId).first().catch(() => null),
+          ])
+        : [null, null];
+      const explicitName = /^Staff_\d{4}$/i.test(String(operation.name || '').trim()) ? '' : String(operation.name || '').trim();
+      operation.discordId = discordId;
+      operation.avatar = String(operation.avatar || existingUser?.avatar_url || existingDiscordUser?.avatar || '').trim();
+      operation.name = explicitName || existingUser?.global_name || existingUser?.username || existingDiscordUser?.username || (discordId ? `Staff_${discordId.slice(-4)}` : '');
+      operation.division = canonical.division;
+      operation.role = canonical.role;
+      const result = applyPatchOperations(updatedData, [operation]);
+      updatedData.staff = result.staff;
+      changedSections.add('staff');
+      staffToSync.push({
+        discordId,
+        division: canonical.division,
+        role: canonical.role,
+        hadExplicitName: Boolean(explicitName),
+      });
+      executedActions.push({
+        action: 'ADD_OR_UPDATE_STAFF',
+        message: `Discord ID ${discordId || '—'} ditetapkan sebagai ${canonical.role}${/^Staff_\d{4}$/i.test(operation.name) ? ` (nama sementara ${operation.name} — sebutkan nama tampilan jika ingin mengganti)` : ` (${operation.name})`}`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'update_vehicle') {
+      const vehicle = findUniqueNamedItem(updatedData.vehicles || [], operation.name, 'Kendaraan');
+      const hasAnyField =
+        operation.sold !== undefined ||
+        operation.maxSlot !== undefined ||
+        operation.price !== undefined ||
+        operation.isUnlimited === true;
+      if (!hasAnyField) {
+        throw new Error(`Sebutkan slot atau harga yang ingin diubah untuk ${vehicle.name}.`);
+      }
+      if (operation.price !== undefined && (!Number.isFinite(Number(operation.price)) || Number(operation.price) < 0 || Number(operation.price) > 1_000_000_000)) {
+        throw new Error('Harga kendaraan harus berupa angka antara Rp 0 dan Rp 1.000.000.000.');
+      }
+      const normalizedOperation = { ...operation, name: vehicle.name };
+      const result = applyPatchOperations(updatedData, [normalizedOperation]);
+      const updatedVehicle = result.vehicles.find((item) => item.name === vehicle.name);
+      if (!updatedVehicle) throw new Error(`Gagal memperbarui data ${vehicle.name}.`);
+      updatedData.vehicles = result.vehicles;
+      changedSections.add('vehicles');
+      executedActions.push({
+        action: 'UPDATE_VEHICLE_SLOT',
+        message: `${vehicle.name}: ${isUnlimitedVehicleSlot(updatedVehicle) ? 'Unlimited Slot' : `${updatedVehicle.sold}/${updatedVehicle.maxSlot} Slot`}${Number(updatedVehicle.price) !== Number(vehicle.price) ? `, Rp ${Number(updatedVehicle.price).toLocaleString('id-ID')}` : ''}`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'set_faction_status') {
+      const targetRaw = String(operation.name || '').trim();
+      const isAll = /^(all|semua)$/i.test(targetRaw);
+      if (isAll) {
+        const result = applyPatchOperations(updatedData, [operation]);
+        updatedData.factions = result.factions;
+        changedSections.add('factions');
+        const nextStatus = operation.status === 'Tutup' ? 'Tutup' : 'Open Recruitment';
+        executedActions.push({
+          action: 'TOGGLE_FACTION_RECRUITMENT',
+          message: `Rekrutmen seluruh 11 Faction & Bisnis: ${nextStatus}`,
+        });
+        continue;
+      }
+      const matched = matchFactionsFromText(targetRaw, updatedData.factions || []);
+      const faction = matched.length === 1
+        ? matched[0]
+        : findUniqueNamedItem(updatedData.factions || [], targetRaw, 'Faction / bisnis');
+      const result = applyPatchOperations(updatedData, [{ ...operation, name: faction.name }]);
+      const updatedFaction = result.factions.find((item) => item.id === faction.id);
+      if (!updatedFaction) {
+        throw new Error(`Faction ${faction.name} tidak ditemukan.`);
+      }
+      updatedData.factions = result.factions;
+      changedSections.add('factions');
+      executedActions.push({
+        action: 'TOGGLE_FACTION_RECRUITMENT',
+        message: `Rekrutmen ${faction.name}: ${updatedFaction.status}`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'set_popup_announcement' || operation.action === 'set_announcement') {
+      const section = operation.action === 'set_popup_announcement' ? 'popupAnnouncement' : 'announcement';
+      if (section === 'popupAnnouncement' && operation.active !== false &&
+          !String(operation.title || updatedData.popupAnnouncement?.title || '').trim() &&
+          !String(operation.message || updatedData.popupAnnouncement?.message || '').trim()) {
+        throw new Error('Isi judul atau pesan popup wajib disebutkan sebelum mengaktifkan pengumuman.');
+      }
+      if (section === 'popupAnnouncement' && operation.ctaUrl) {
+        let ctaUrl;
+        try {
+          ctaUrl = new URL(String(operation.ctaUrl));
+        } catch {
+          throw new Error('URL tombol pengumuman tidak valid.');
+        }
+        if (!['https:', 'http:'].includes(ctaUrl.protocol)) throw new Error('URL tombol pengumuman harus HTTP atau HTTPS.');
+      }
+      const result = applyPatchOperations(updatedData, [operation]);
+      updatedData[section] = result[section];
+      changedSections.add(section);
+      const title = section === 'popupAnnouncement' ? result[section]?.title : result[section]?.text;
+      executedActions.push({
+        action: 'UPDATE_ANNOUNCEMENT',
+        message: `${result[section]?.active ? 'Pengumuman aktif' : 'Pengumuman dinonaktifkan'}${title ? `: ${title}` : ''}`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'add_top_spender_donation' || operation.action === 'upsert_top_spender') {
+      const discordId = String(operation.discord_id || operation.discordId || '').trim();
+      if (discordId && !/^\d{17,20}$/.test(discordId)) throw new Error('Discord ID donatur harus berisi 17–20 digit.');
+      const amount = Number(operation.amount ?? operation.total_donasi);
+      const registered = !operation.nama_ic && !operation.name && discordId
+        ? await db.prepare('SELECT username, global_name FROM registered_users WHERE discord_id = ? LIMIT 1').bind(discordId).first()
+        : null;
+      const name = String(operation.nama_ic || operation.name || registered?.global_name || registered?.username || '').trim();
+      if ((!name && !discordId) || !Number.isFinite(amount) || amount <= 0) {
+        throw new Error('Untuk Top Spender, sebutkan nama warga atau Discord ID dan nominal donasi lebih dari nol.');
+      }
+      const result = await accumulateTopSpenderDonation(db, {
+        nama_ic: name,
+        discord_id: discordId,
+        discord_username: operation.discord_username || '',
+        amount,
+        mode: operation.action === 'upsert_top_spender' ? 'set' : 'add',
+        periode: operation.periode === 'all_time' ? 'all_time' : 'monthly',
+        auto_tier: true,
+        sync_all_time: operation.action === 'add_top_spender_donation' && operation.periode !== 'all_time',
+      });
+      const savedName = name || `Discord ID ${discordId}`;
+      executedActions.push({
+        action: 'ADD_TOP_SPENDER',
+        message: `${savedName}: ${operation.action === 'upsert_top_spender' ? 'total' : 'donasi'} Rp ${Number(result.total_donasi).toLocaleString('id-ID')} (${result.accumulated ? 'diperbarui' : 'ditambahkan'})`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'add_ai_knowledge') {
+      const topic = String(operation.topic || '').trim();
+      const content = String(operation.content || '').trim();
+      if (!topic || !content) throw new Error('Pengetahuan AI memerlukan topik dan isi.');
+      const id = await saveKnowledgeEntry(db, {
+        category: String(operation.category || 'admin_taught'),
+        topic,
+        content,
+        source: `copilot:${adminUserId}`,
+      });
+      if (!id) throw new Error('Informasi tidak berhasil disimpan ke Memori AI D1.');
+      executedActions.push({ action: 'ADD_AI_KNOWLEDGE', message: `Pengetahuan "${topic}" disimpan ke Memori AI D1` });
+    }
+  }
+
+  if (changedSections.has('staff')) {
+    await enrichUpdatedStaffProfiles(updatedData, env);
+    for (const item of staffToSync) {
+      if (!item.discordId) continue;
+      const staff = (updatedData.staff || []).find(
+        (s) => String(s.discordId || '') === item.discordId && s.division === item.division
+      );
+      if (!staff) continue;
+      const isTempName = /^Staff_\d{4}$/i.test(String(staff.name || ''));
+      if (!isTempName || staff.avatar) {
+        try {
+          await upsertRegisteredUser(db, {
+            discordId: item.discordId,
+            username: staff.name,
+            globalName: staff.name,
+            avatarUrl: staff.avatar || '',
+          });
+        } catch {}
+      }
+      if (privilegedRoles.has(staff.role) && requesterIsFounder) {
+        try {
+          await upsertDiscordUser(db, {
+            id: item.discordId,
+            username: staff.name,
+            avatar: staff.avatar || '',
+            role: 'admin',
+          });
+        } catch {}
+      }
+      const action = executedActions.find((entry) => entry.action === 'ADD_OR_UPDATE_STAFF' && entry.message.includes(item.discordId));
+      if (action && !isTempName) {
+        action.message = `Discord ID ${item.discordId} ditetapkan sebagai ${staff.role} (${staff.name})`;
+      }
+    }
+  }
+
+  for (const section of changedSections) {
+    await saveCmsSectionToDb(db, section, updatedData[section]);
+  }
+
+  const persistedData = await getSiteDataFromDb(db);
+  return {
+    updatedData: persistedData || updatedData,
+    executedActions,
+    changes: computeDetailedChanges(siteData, persistedData || updatedData),
+  };
 }
 
 function extractDraftAnnouncementFromHistory(historyMessages = []) {
@@ -630,25 +1081,31 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
   if (/(top\s*spender|hall\s*of\s*fame|donatur|donasi)/.test(lower)) {
     const atMatch = q.match(/@([A-Za-z0-9_.-]+)/);
     const discordHandle = atMatch ? atMatch[1].trim() : '';
+    const spenderDiscordId = (q.match(/(?<!\d)\d{17,20}(?!\d)/) || [])[0] || '';
     const regUsers = Array.isArray(siteData.registeredUsers) ? siteData.registeredUsers : [];
     const disUsers = Array.isArray(siteData.discordUsers) ? siteData.discordUsers : [];
     const matchedReg = discordHandle
       ? regUsers.find((u) => String(u.username || '').toLowerCase() === discordHandle.toLowerCase() || String(u.global_name || '').toLowerCase() === discordHandle.toLowerCase())
-      : null;
-    const matchedDis = !matchedReg && discordHandle
-      ? disUsers.find((u) => String(u.username || '').toLowerCase() === discordHandle.toLowerCase())
+      : spenderDiscordId
+        ? regUsers.find((u) => String(u.discord_id || '') === spenderDiscordId)
+        : null;
+    const matchedDis = !matchedReg && (discordHandle || spenderDiscordId)
+      ? disUsers.find((u) => (discordHandle && String(u.username || '').toLowerCase() === discordHandle.toLowerCase()) || (spenderDiscordId && String(u.id || '') === spenderDiscordId))
       : null;
 
     const icMatch =
       q.match(/(?:karakter|nama(?:\s+ic)?|untuk|set|hapus)\s+([A-Za-z0-9]+_[A-Za-z0-9_]+)/i) ||
-      q.match(/\b([A-Z][A-Za-z0-9]+_[A-Z][A-Za-z0-9_]+)\b/);
+      q.match(/\b([A-Z][A-Za-z0-9]+_[A-Z][A-Za-z0-9_]+)\b/) ||
+      q.match(/(?:donatur|top\s*spender|atas\s*nama|untuk)\s+(?!sebesar\b|nominal\b|rp\b|bulan\b|all\b|sepanjang\b|badge\b)([A-Za-z][A-Za-z0-9_.-]{1,31}(?:\s+[A-Za-z][A-Za-z0-9_.-]{1,20})?)(?=\s+(?:sebesar|nominal|rp\.?|\d|bulan|all|sepanjang|badge|di\b)|$)/i);
     const existingSpender = discordHandle
       ? (siteData.topSpenders || []).find((s) => String(s.discord_username || '').replace(/^@/, '').toLowerCase() === discordHandle.toLowerCase())
-      : null;
+      : spenderDiscordId
+        ? (siteData.topSpenders || []).find((s) => String(s.discord_id || '') === spenderDiscordId)
+        : null;
     const namaIc = icMatch
       ? icMatch[1].trim()
       : existingSpender?.nama_ic || matchedReg?.global_name || matchedReg?.username || matchedDis?.username || (discordHandle || null);
-    const discordId = matchedReg?.discord_id || matchedDis?.id || existingSpender?.discord_id || '';
+    const discordId = spenderDiscordId || matchedReg?.discord_id || matchedDis?.id || existingSpender?.discord_id || '';
     const avatar = matchedReg?.avatar_url || matchedDis?.avatar || existingSpender?.avatar || '';
     const periode = /(all[\s_-]?time|sepanjang\s*masa|selamanya)/i.test(lower) ? 'all_time' : 'monthly';
     const badgeMatch = q.match(/(?:badge|gelar|title)(?:\s+nya)?\s+["']?([^"'\n,]+?)["']?(?:\s+(?:di|pada|untuk|periode|$)|$)/i);
@@ -680,18 +1137,20 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
       };
     }
 
-    const amountMatch = lower.match(/(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta))?)/i);
+    const lowerNoIds = lower.replace(/(?<!\d)\d{17,20}(?!\d)/g, ' ');
+    const amountMatch = lowerNoIds.match(/(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta))?)/i);
     const parsedAmount = amountMatch ? parseRupiahAmount(amountMatch[1]) : null;
-    if (namaIc && parsedAmount !== null && parsedAmount >= 0) {
+    if ((namaIc || discordId) && parsedAmount !== null && parsedAmount > 0) {
       const isAdd = /(tambah|tambahkan|add|\+)/i.test(lower);
+      const displayTarget = namaIc || `Discord ID ${discordId}`;
       return {
         reply: isAdd
-          ? `Donasi sebesar Rp ${parsedAmount.toLocaleString('id-ID')} ditambahkan & diakumulasikan untuk ${namaIc}${discordHandle ? ` (@${discordHandle})` : ''} di Top Spender (${periode === 'all_time' ? 'All-Time' : 'Bulan Ini & All-Time'}).`
-          : `Total donasi ${namaIc} di Top Spender (${periode === 'all_time' ? 'All-Time' : 'Bulan Ini'}) diatur menjadi Rp ${parsedAmount.toLocaleString('id-ID')}.`,
+          ? `Donasi sebesar Rp ${parsedAmount.toLocaleString('id-ID')} ditambahkan & diakumulasikan untuk ${displayTarget}${discordHandle ? ` (@${discordHandle})` : ''} di Top Spender (${periode === 'all_time' ? 'All-Time' : 'Bulan Ini & All-Time'}).`
+          : `Total donasi ${displayTarget} di Top Spender (${periode === 'all_time' ? 'All-Time' : 'Bulan Ini'}) diatur menjadi Rp ${parsedAmount.toLocaleString('id-ID')}.`,
         operations: [
           {
             action: isAdd ? 'add_top_spender_donation' : 'upsert_top_spender',
-            nama_ic: namaIc,
+            ...(namaIc ? { nama_ic: namaIc } : {}),
             ...(discordHandle ? { discord_username: discordHandle } : {}),
             ...(discordId ? { discord_id: discordId } : {}),
             ...(avatar ? { avatar } : {}),
@@ -710,6 +1169,7 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
   const allDiscordIds = q.match(/(?<!\d)\d{17,20}(?!\d)/g) || [];
   if (allDiscordIds.length > 0 && /(admin|member|role|staff|helper|moderator|developer|dev|head|lead|founder|owner|streamer|creator|konten|isi|hapus)/.test(lower)) {
     const users = Array.isArray(siteData.discordUsers) ? siteData.discordUsers : [];
+    const regUsers = Array.isArray(siteData.registeredUsers) ? siteData.registeredUsers : [];
     const staffList = Array.isArray(siteData.staff) ? siteData.staff : [];
     const clauses = allDiscordIds.length > 1
       ? q.split(/[,;\n]+/).map((s) => s.trim()).filter((s) => /(?<!\d)\d{17,20}(?!\d)/.test(s))
@@ -725,22 +1185,25 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
       const streamUrl = streamUrlMatch ? streamUrlMatch[0] : '';
       for (const uid of clauseIds) {
         const matchedUser = users.find((u) => String(u.id) === uid);
+        const matchedReg = regUsers.find((u) => String(u.discord_id) === uid);
         const matchedStaff = staffList.find((s) => String(s.discordId || '') === uid);
         const nameMatch = clause.match(/(?:nama(?:nya)?|name)\s+([A-Za-z0-9_.-]+)/i);
-        const resolvedName =
-          (matchedStaff && matchedStaff.name) ||
-          (matchedUser && matchedUser.username) ||
+        const explicitOrKnownName =
           (nameMatch && nameMatch[1]) ||
-          `Staff_${uid.slice(-4)}`;
+          (matchedStaff && matchedStaff.name) ||
+          (matchedReg && (matchedReg.global_name || matchedReg.username)) ||
+          (matchedUser && matchedUser.username) ||
+          '';
+        const displayName = explicitOrKnownName || `Staff_${uid.slice(-4)}`;
 
         const wantsAdmin = /(jadiin|jadikan|jadi|angkat|promosi|set|ubah.*ke|role).*admin|admin\s+juga|head\s+admin|lead\s+developer|head\s+staff|founder|owner/.test(clauseLower);
         const wantsMember = /(turunkan|jadi|jadikan|set).*member/.test(clauseLower);
 
         if (wantsAdmin) {
-          ops.push({ action: 'set_discord_role', id: uid, role: 'admin', username: resolvedName });
+          ops.push({ action: 'set_discord_role', id: uid, role: 'admin', ...(explicitOrKnownName ? { username: explicitOrKnownName } : {}) });
           notes.push(`Role Discord ID ${uid} dijadikan Admin`);
         } else if (wantsMember) {
-          ops.push({ action: 'set_discord_role', id: uid, role: 'member', username: resolvedName });
+          ops.push({ action: 'set_discord_role', id: uid, role: 'member', ...(explicitOrKnownName ? { username: explicitOrKnownName } : {}) });
           notes.push(`Role Discord ID ${uid} dijadikan Member`);
         }
 
@@ -780,27 +1243,27 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
           ops.push({
             action: 'upsert_staff',
             discordId: uid,
-            name: resolvedName,
+            ...(explicitOrKnownName ? { name: explicitOrKnownName } : {}),
             division,
             role,
             color,
             isAdmin: wantsAdmin,
             ...(streamUrl && division === 'Official Streamer' ? { streamUrl } : {}),
           });
-          notes.push(`${resolvedName} (${uid}) → ${division} - ${role}${streamUrl && division === 'Official Streamer' ? ` (${streamUrl})` : ''}`);
+          notes.push(`${displayName} (${uid}) → ${division} - ${role}${streamUrl && division === 'Official Streamer' ? ` (${streamUrl})` : ''}`);
         }
 
         if (/(founder|owner)/.test(clauseLower)) {
           ops.push({
             action: 'upsert_staff',
             discordId: uid,
-            name: resolvedName,
+            ...(explicitOrKnownName ? { name: explicitOrKnownName } : {}),
             division: 'Founder',
             role: 'Founder',
             color: 'amber',
             isAdmin: true,
           });
-          notes.push(`${resolvedName} (${uid}) → Founder`);
+          notes.push(`${displayName} (${uid}) → Founder`);
         }
       }
     }
@@ -855,22 +1318,16 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
     };
   }
 
-  // 5. Buka / Tutup faction spesifik (cth: "tutup police", "buka ems")
-  if (/(buka|open|tutup|close)/.test(lower) && Array.isArray(siteData.factions)) {
-    const matchedFaction = siteData.factions.find((f) => {
-      const fname = String(f.name || '').toLowerCase();
-      const fid = String(f.id || '').toLowerCase();
-      return (fid && lower.includes(fid)) || fname.split(/[(\s)]+/).some((tok) => tok.length >= 3 && lower.includes(tok));
-    });
-    if (matchedFaction && !/kendaraan|mobil|motor|slot|harga/.test(lower)) {
+  // 5. Buka / Tutup faction spesifik (cth: "tutup polisi", "buka paramedis", "tutup uber")
+  if (/(buka|open|tutup|close)/.test(lower) && Array.isArray(siteData.factions) && !/kendaraan|mobil|motor|slot|harga/.test(lower)) {
+    const matchedList = matchFactionsFromText(lower, siteData.factions);
+    if (matchedList.length === 1) {
+      const matchedFaction = matchedList[0];
       const isClose = /(tutup|close)/.test(lower);
       const nextStatus = isClose ? 'Tutup' : 'Open Recruitment';
-      const quotaMatch = q.match(/kuota(?:nya)?\s+(?:jadi|menjadi|=)\s+([^.,]+)/i);
-      const op = { action: 'set_faction_status', name: matchedFaction.name, status: nextStatus };
-      if (quotaMatch) op.quota = quotaMatch[1].trim();
       return {
         reply: `Rekrutmen ${matchedFaction.name} diubah menjadi "${nextStatus}".`,
-        operations: [op],
+        operations: [{ action: 'set_faction_status', name: matchedFaction.name, status: nextStatus }],
       };
     }
   }
@@ -939,7 +1396,7 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
     }
   }
 
-  // 7. Ubah harga atau slot kendaraan spesifik (cth: "infernus slot 2", "infernus 120k", "ubah harga bullet jadi 200rb")
+  // 7. Ubah harga atau slot kendaraan spesifik (cth: "infernus slot 2", "ubah slot bullet jadi 2", "ubah harga bullet jadi 200rb")
   if (Array.isArray(siteData.vehicles)) {
     const matchedVeh = siteData.vehicles.find((v) => {
       const vname = String(v.name || '').toLowerCase();
@@ -949,29 +1406,36 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
       const op = { action: 'update_vehicle', name: matchedVeh.name };
       const notes = [];
 
-      const slotMatch = lower.match(/(?:slot(?:\s+terjual)?|sold)\s*(?:jadi|menjadi|=|:)?\s*(\d+)(?:\s*\/\s*(\d+))?/i);
-      if (slotMatch) {
-        op.sold = Math.max(0, Number(slotMatch[1]) || 0);
-        if (slotMatch[2]) op.maxSlot = Math.max(1, Number(slotMatch[2]) || 1);
-        notes.push(`slot ${op.sold}/${op.maxSlot ?? matchedVeh.maxSlot ?? 'Unlim'}`);
-      } else if (/(?:max\s*slot|slot)\s*(?:jadi|menjadi|=|:)?\s*(?:unlimited|unlim|bebas)/i.test(lower)) {
-        op.maxSlot = -1;
-        notes.push('Unlimited Slot');
+      const maxSlotMatch = lower.match(/(?:max\s*slot|slot\s*(?:maks(?:imal)?|tersedia))(?:\s+[a-z0-9-]+){0,4}?\s*(?:jadi|menjadi|ke|=|:)?\s*(\d+|unlimited|unlim|bebas)/i);
+      const soldSlotMatch = !maxSlotMatch
+        ? lower.match(/(?:slot(?:\s+terjual)?|sold)(?:\s+[a-z0-9-]+){0,4}?\s*(?:jadi|menjadi|ke|=|:)?\s*(\d+)(?:\s*\/\s*(\d+))?/i)
+        : null;
+
+      if (maxSlotMatch) {
+        if (/unlimited|unlim|bebas/i.test(maxSlotMatch[1])) {
+          op.maxSlot = -1;
+          op.isUnlimited = true;
+          notes.push('Unlimited Slot');
+        } else {
+          op.maxSlot = Math.max(1, Number(maxSlotMatch[1]) || 1);
+          notes.push(`max slot ${op.maxSlot}`);
+        }
+      } else if (soldSlotMatch) {
+        op.sold = Math.max(0, Number(soldSlotMatch[1]) || 0);
+        if (soldSlotMatch[2]) op.maxSlot = Math.max(1, Number(soldSlotMatch[2]) || 1);
+        notes.push(`slot ${op.sold}/${op.maxSlot ?? (isUnlimitedVehicleSlot(matchedVeh) ? 'Unlim' : matchedVeh.maxSlot)}`);
       }
 
-      const priceMatch = lower.match(/(?:harga(?:\s+[a-z0-9\s]+)?\s*(?:jadi|menjadi|=|:)?|rp\.?)\s*(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta))?)/i);
-      const shortPriceMatch = !priceMatch && !slotMatch ? lower.match(/(\d+(?:[.,]\d+)*\s*(?:rb|ribu|k|jt|juta)|\d{4,})/i) : null;
+      const priceMatch = lower.match(/(?:harga(?:\s+[a-z0-9-]+){0,3}?\s*(?:jadi|menjadi|ke|=|:)?|rp\.?)\s*(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta))?)/i);
+      const shortPriceMatch = !priceMatch && !maxSlotMatch && !soldSlotMatch
+        ? lower.match(/(\d+(?:[.,]\d+)*\s*(?:rb|ribu|k|jt|juta)|\d{4,})/i)
+        : null;
       const rawPrice = priceMatch ? priceMatch[1] : shortPriceMatch ? shortPriceMatch[1] : null;
       if (rawPrice) {
         const nextPrice = parseRupiahAmount(rawPrice);
-        if (nextPrice !== null) {
-          const officialPrice = getOfficialVehiclePrice(matchedVeh.category, op.maxSlot ?? matchedVeh.maxSlot, op.maxSlot === undefined && matchedVeh.isUnlimited);
-          if (officialPrice !== null) {
-            notes.push(`harga resmi tetap Rp ${officialPrice.toLocaleString('id-ID')} sesuai kategori dan slot`);
-          } else {
-            op.price = nextPrice;
-            notes.push(`harga Rp ${nextPrice.toLocaleString('id-ID')}`);
-          }
+        if (nextPrice !== null && nextPrice >= 0) {
+          op.price = nextPrice;
+          notes.push(`harga Rp ${nextPrice.toLocaleString('id-ID')}`);
         }
       }
 
@@ -991,8 +1455,8 @@ function buildSmartLocalFallback(message, siteData) {
   const q = String(message || '').toLowerCase();
   const srv = (siteData && siteData.server) || {
     name: 'LogHorizon City',
-    ip: '95.135.92.147',
-    port: 5032,
+    ip: '38.46.204.69',
+    port: 7035,
     discordUrl: 'https://discord.gg/GHypKuzwf',
   };
   const ipPort = `${srv.ip}:${srv.port}`;
@@ -1019,11 +1483,11 @@ function buildSmartLocalFallback(message, siteData) {
     return `Katalog Donasi **${srv.name}** memiliki **${vehicles.length || 44} kendaraan eksklusif** serta opsi Rumah/Properti Custom.\n\n* Klik **"Beli via Discord"** pada kendaraan pilihanmu untuk membuat tiket di ${srv.discordUrl}.`;
   }
 
-  if (/(faction|instansi|karir|polisi|police|ems|dokter|mekanik|bengkel|pemerintah|government|militer|tentara|restoran|transport|badside|gang|mc|cartel|mafia|whitelist)/.test(q)) {
+  if (/(faction|instansi|karir|bisnis|lowongan|loker|kerja|rekrutmen|open recruitment|daftar|polisi|kepolisian|paramedis|pring|sewu|pemerintah|bennys|uber|pinky|tiger|pewarta|berita|driftking|jaya abadi|sri mersing|bengkel|restoran|badside|gang|mc|cartel|mafia|whitelist)/.test(q)) {
     const openFacs = ((siteData && siteData.factions) || [])
       .filter((f) => f.status === 'Open Recruitment')
-      .map((f) => f.name.split(' ')[0]);
-    return `**7 Legal Factions** membuka Whitelist (sedang buka: ${openFacs.join(', ') || 'cek di website'}), serta tersedia **Open Import Family & Badside** (Gangster, MC, Cartel, Mafia).\n\n* Pengajuan diproses langsung lewat tiket Discord (${srv.discordUrl}).`;
+      .map((f) => f.name);
+    return `**11 Faction & Bisnis Resmi Kota** membuka Whitelist (sedang buka: ${openFacs.join(', ') || 'cek di website'}), serta tersedia **Open Import Family & Badside** (Gangster, MC, Cartel, Mafia).\n\n* Pengajuan diproses langsung lewat tiket Discord (${srv.discordUrl}).`;
   }
 
   if (/(aturan|peraturan|rules|rdm|vdm|mg|pg|ban|rmt)/.test(q)) {
@@ -1058,11 +1522,11 @@ async function loadLatestSiteData(request, env, fallbackData = null) {
   return {};
 }
 
-function buildPublicSystemPrompt(publicSiteData) {
+function buildPublicSystemPrompt(publicSiteData, userPlatform = '') {
   const srv = (publicSiteData && publicSiteData.server) || {
     name: 'LogHorizon City',
-    ip: '95.135.92.147',
-    port: 5032,
+    ip: '38.46.204.69',
+    port: 7035,
     discordUrl: 'https://discord.gg/GHypKuzwf',
   };
 
@@ -1076,7 +1540,7 @@ function buildPublicSystemPrompt(publicSiteData) {
     .join('\n');
 
   const factionsSummary = ((publicSiteData && publicSiteData.factions) || [])
-    .map((f) => `- ${f.name}: ${f.status} (Kuota: ${f.quota || 'Terbuka'})`)
+    .map((f) => `- ${f.name}${f.category ? ` [${f.category}]` : ''}: ${f.status} — ${f.description || ''}`)
     .join('\n');
 
   const cityRules = ((publicSiteData && publicSiteData.rules && publicSiteData.rules.cityRules) || [])
@@ -1102,23 +1566,31 @@ function buildPublicSystemPrompt(publicSiteData) {
     .map((k) => `- [${k.category}] ${k.topic}: ${k.content}`)
     .join('\n');
 
+  const platformHint =
+    userPlatform === 'Android'
+      ? '\n- Preferensi perangkat warga: Android Mobile (SA-MP Launcher) — prioritaskan panduan Android jika bertanya cara main/voice.'
+      : userPlatform === 'PC'
+        ? '\n- Preferensi perangkat warga: PC / Desktop (SA-MP 0.3.DL) — prioritaskan panduan PC jika bertanya cara main/voice.'
+        : '';
+
   return `Kamu adalah "LogHorizon AI Guide", asisten resmi server GTA SA-MP Roleplay ${srv.name} (Cross-Platform PC & Android).
 ATURAN KEAMANAN & FORMAT KETAT:
 - Jawab singkat, padat, ramah, dan langsung ke inti (maksimal 3-4 kalimat atau poin pendek).
 - Gunakan **teks tebal** seperlunya dan hindari paragraf panjang.
-- HANYA jawab informasi seputar ${srv.name} di bawah ini. DILARANG mengarang data atau membocorkan data sistem/admin/user.
+- HANYA jawab informasi seputar ${srv.name} di bawah ini. DILARANG mengarang data atau membocorkan data sistem/admin/user.${platformHint}
 
 INFO SERVER:
-- IP & Port: ${srv.ip}:${srv.port}
+- HostName: LOGHORIZON CITY Roleplay
+- IP & Port: ${srv.ip}:${srv.port} (Kapasitas 100 Pemain, Mode: N:RP V0.1.5, Bahasa: Indonesia)
 - Discord Resmi: ${srv.discordUrl}
 - Alur Daftar: Masuk Discord -> Verifikasi akun -> Buat akun UCP lewat bot Discord untuk PIN -> Connect ke ${srv.ip}:${srv.port} (SA-MP Launcher Android / SA-MP 0.3.DL PC) -> Klaim Starterpack Gratis di Bandara.
-- Sistem Tiket Discord: Semua donasi (kendaraan & rumah custom), Whitelist 7 Legal Factions, dan Open Import Badside (Gangster, MC, Cartel, Mafia) diproses lewat tiket di ${srv.discordUrl}.
+- Sistem Tiket Discord: Semua donasi (kendaraan & rumah custom), Whitelist 11 Faction & Bisnis Resmi, dan Open Import Badside (Gangster, MC, Cartel, Mafia) diproses lewat tiket di ${srv.discordUrl}.
 - Ketentuan Donasi: Sukarela & No Refund, tunduk hukum kota, DILARANG KERAS RMT.
 
 KATALOG KENDARAAN:
 ${vehiclesSummary}
 
-7 LEGAL FACTIONS:
+11 FACTION & BISNIS RESMI (WHITELIST):
 ${factionsSummary}
 
 TOP SPENDER HALL OF FAME:
@@ -1181,8 +1653,8 @@ function computeDetailedChanges(oldData, newData) {
     const of = oldFacs.find((f) => (nf.id && f.id === nf.id) || f.name === nf.name);
     if (!of) {
       changes.push(`+ Tambah Faction: ${nf.name} (${nf.status})`);
-    } else if (of.status !== nf.status || (of.quota || '') !== (nf.quota || '')) {
-      changes.push(`${nf.name}: ${of.status} → ${nf.status} (Kuota: ${nf.quota || '-'})`);
+    } else if (of.status !== nf.status) {
+      changes.push(`${nf.name}: ${of.status} → ${nf.status}`);
     }
   });
 
@@ -1244,7 +1716,7 @@ function computeDetailedChanges(oldData, newData) {
   return changes;
 }
 
-export async function onRequestPost({ request, env }) {
+export async function handleAiRequest(request, env, { forcedMode = null } = {}) {
   let body;
   try {
     body = await request.json();
@@ -1254,7 +1726,7 @@ export async function onRequestPost({ request, env }) {
 
   const rawMessage = String((body && body.message) || '');
   const message = rawMessage.replace(/[\u0000-\u001F\u007F]/g, ' ').trim();
-  const mode = body && body.mode === 'admin' ? 'admin' : 'public';
+  const mode = forcedMode || (body && body.mode === 'admin' ? 'admin' : 'public');
 
   if (!message) {
     return jsonResponse({ success: false, message: 'Pesan tidak boleh kosong.' }, 400);
@@ -1273,12 +1745,11 @@ export async function onRequestPost({ request, env }) {
     if (!authCheck.ok) {
       return jsonResponse({ success: false, message: authCheck.message }, authCheck.status);
     }
+    if (!env.DB) {
+      return jsonResponse({ success: false, message: 'Database D1 belum aktif; aksi Copilot tidak dapat dieksekusi.' }, 503);
+    }
 
-    const submittedSiteData = body?.currentSiteData;
-    const siteData =
-      submittedSiteData && typeof submittedSiteData === 'object' && !Array.isArray(submittedSiteData)
-        ? submittedSiteData
-        : trustedSiteData;
+    const siteData = trustedSiteData || getDefaultSiteData();
     const adminUserId = String(authCheck.payload?.discordId || authCheck.payload?.username || 'admin');
     const requesterIsFounder = isTokenFounder(authCheck.payload, env);
 
@@ -1307,6 +1778,8 @@ export async function onRequestPost({ request, env }) {
         success: true,
         reply: replyText,
         operations: [],
+        actionExecuted: true,
+        executedActions: [{ action: 'ADD_AI_KNOWLEDGE', message: `Pengetahuan "${topic}" disimpan ke Memori AI D1` }],
         taughtKnowledge: { id: savedId, topic, content: learnedText },
         changes: [`+ Memori AI Baru: "${learnedText}"`],
         logId,
@@ -1396,49 +1869,28 @@ export async function onRequestPost({ request, env }) {
       learnedMemory: knowledgeRows.map((k) => `[${k.category}] ${k.topic}: ${k.content}`),
     };
 
-    const adminSystemPrompt = `Kamu adalah "LogHorizon AI CMS Copilot".
-Tugasmu: ubah perintah admin menjadi daftar operasi JSON Patch ringkas (BUKAN menulis ulang seluruh site-data.json).
-Balas HANYA dengan JSON valid murni (tanpa markdown) format:
-{
-  "reply": "Penjelasan singkat dalam bahasa Indonesia",
-  "operations": [
-    { "action": "set_all_vehicle_price", "price": 70000 },
-    { "action": "update_vehicle", "name": "Infernus", "price": 150000, "sold": 1, "maxSlot": 3 },
-    { "action": "reset_all_slots" },
-    { "action": "set_faction_status", "name": "Police", "status": "Tutup", "quota": "Penuh" },
-    { "action": "set_badside_status", "status": "Tutup" },
-    { "action": "set_announcement", "active": true, "text": "Teks baru" },
-    { "action": "set_popup_announcement", "active": true, "badge": "EVENT KOTA", "title": "Judul Popup", "message": "Isi pesan popup", "ctaText": "Gabung Discord", "ctaUrl": "https://discord.gg/GHypKuzwf", "republish": true },
-    { "action": "add_rule", "group": "cityRules", "code": "CR-10", "title": "Judul", "description": "Deskripsi" },
-    { "action": "delete_rule", "group": "cityRules", "title": "Judul" },
-    { "action": "set_discord_role", "id": "1495455576325492826", "role": "admin", "username": "NamaUser" },
-    { "action": "upsert_staff", "discordId": "1495455576325492826", "name": "NamaStaff", "division": "Staff & Helper", "role": "Staff & Helper", "streamUrl": "https://www.youtube.com/@channel" },
-    { "action": "remove_staff", "discordId": "1495455576325492826", "name": "NamaStaff" },
-    { "action": "add_top_spender_donation", "nama_ic": "Budi_Santoso", "amount": 500000, "periode": "monthly", "badge_title": "Royal Donatur" },
-    { "action": "upsert_top_spender", "nama_ic": "Budi_Santoso", "discord_username": "budi", "total_donasi": 1500000, "badge_title": "Sultan Kota", "periode": "monthly", "is_anonymous": false },
-    { "action": "set_top_spender_rank", "nama_ic": "Budi_Santoso", "periode": "monthly", "badge_title": "Sultan Kota" },
-    { "action": "remove_top_spender", "nama_ic": "Budi_Santoso", "periode": "monthly" }${financePerm.canAccess ? `,
-    { "action": "record_finance_transaction", "type": "expense", "category": "Sewa VPS & Hosting", "title": "Perpanjangan VPS Bulan Ini", "amount": 150000, "description": "Catatan opsional" }` : ''}
-  ]
-}
-Catatan khusus:
-- Daftar 8 Role Resmi (baku) untuk "upsert_staff" adalah:
-  1. "Founder" (division: "Founder") — Akses Admin Panel: AKTIF
-  2. "Lead Developer" (division: "Developer") — Akses Admin Panel: AKTIF
-  3. "Developer" (division: "Developer") — Akses Admin Panel: AKTIF
-  4. "Head Admin" (division: "Admin") — Akses Admin Panel: AKTIF
-  5. "Admin" (division: "Admin") — Akses Admin Panel: AKTIF
-  6. "Head Staff & Helper" (division: "Staff & Helper") — Akses Admin Panel: AKTIF
-  7. "Staff & Helper" (division: "Staff & Helper" — mencakup seluruh Staff & Helper biasa; HANYA PUBLIK WEB, tidak memiliki akses Admin Panel)
-  8. "Official Streamer" (division: "Official Streamer" — sertakan "streamUrl" jika admin memberikan link YouTube/TikTok/Kick; HANYA PUBLIK WEB, tidak memiliki akses Admin Panel)
-- Satu orang (discordId yang sama) dapat memegang lebih dari 1 role/divisi (mis. Founder sekaligus Lead Developer atau Head Staff & Helper). Action "upsert_staff" menambah/memperbarui per pasangan (discordId + division), sehingga TIDAK menghapus role di divisi lain.
-- Jika perintah meminta menjadikan Discord ID sebagai admin dan staff bukan head, gabungkan action "set_discord_role" (role: "admin") dan "upsert_staff" (division: "Staff & Helper", role: "Staff & Helper").
-Gunakan HANYA action yang relevan dengan perintah admin.`;
+    const adminSystemPrompt = `Kamu adalah "LogHorizon AI CMS Copilot", asisten aksi CMS LogHorizon City.
+Untuk setiap perintah yang meminta perubahan CMS, keluarkan JSON valid murni tanpa Markdown:
+{"reply":"Ringkasan singkat bahasa Indonesia","actions":[{"type":"ADD_OR_UPDATE_STAFF","discordId":"1578763567396687894","displayName":"Nama Warga","role":"Staff & Helper"},{"type":"UPDATE_VEHICLE_SLOT","vehicleName":"Bullet","sold":2},{"type":"ADD_TOP_SPENDER","name":"Budi","amount":500000},{"type":"TOGGLE_FACTION_RECRUITMENT","factionName":"Kepolisian Daerah LOGHORIZON CITY","open":true},{"type":"UPDATE_ANNOUNCEMENT","title":"Judul","message":"Isi pengumuman","active":true},{"type":"ADD_AI_KNOWLEDGE","topic":"Jam Restart","content":"Server restart setiap pukul 05:00 WIB"}]}
+Supported action types:
+- ADD_OR_UPDATE_STAFF: fields discordId, displayName, role, division, streamUrl. Discord ID is preferred; if a display name is not provided, use the known registered username if available, otherwise create a temporary Staff_XXXX name and request its display-name correction in the reply.
+- UPDATE_VEHICLE_SLOT: fields vehicleName, sold (jumlah slot terjual), maxSlot (optional), price (optional; set it when the admin explicitly requests a price, otherwise slot changes use the configured category price).
+- ADD_TOP_SPENDER: fields name/nama_ic, discordId (optional), amount (nominal rupiah), period (monthly/all_time). Treat "tambah" as adding donation to the current total.
+- TOGGLE_FACTION_RECRUITMENT: fields factionName, open (boolean).
+- UPDATE_ANNOUNCEMENT: fields title, message, badge, active, ctaText, ctaUrl; republish the popup when changing its content.
+- ADD_AI_KNOWLEDGE: fields topic and content; store the fact in the D1 AI knowledge base.
+If the admin is only asking a question or requesting a draft, answer naturally as JSON {"reply":"...","actions":[]} and do not claim changes were made.
+If the user requests a finance transaction and they have access, also use RECORD_FINANCE_TRANSACTION with type, category, title, amount, description.
+Interpret informal Indonesian commands, common abbreviations, and light typos: "jadiin hlper 1578763567396687894" means add the Discord ID as Staff & Helper; "angkat discord id 123 jadi helper" means the same. Never reject a command only because of a minor typo. Choose faction/vehicle only from the current data below; if target is ambiguous, ask a clarifying question with no action. Never invent missing donation amounts.
+Role rules: canonical roles are Founder, Lead Developer, Developer, Head Admin, Admin, Head Staff & Helper, Staff & Helper, and Official Streamer. Only the Founder may add a role that grants Admin Panel access. Ordinary Staff & Helper and Official Streamer do not grant admin access. A staff action must not remove other divisions held by the same Discord ID. Use only actions supported above.${financePerm.canAccess ? ' Finance action may be included only for authorized finance roles.' : ' Do not emit finance actions.'}
+Data context:
+${JSON.stringify(compactSummary)}`;
 
-    const adminUserPrompt = `RINGKASAN DATA SAAT INI:\n${JSON.stringify(compactSummary)}\n\nPERINTAH ADMIN:\n${message}`;
-    const adminConversationPrompt = `Kamu adalah "LogHorizon AI CMS Copilot", asisten percakapan untuk admin LogHorizon City.
-Jawab pertanyaan, sapaan, atau permintaan draf pengumuman secara alami, rapi, dan informatif dalam bahasa Indonesia. Jangan keluarkan JSON, jangan gunakan simbol bintang mentah (** atau ***) di dalam draf pengumuman, jangan mengubah data CMS, dan jangan pernah mengklaim perubahan sudah dilakukan.
-Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSummary)}`;
+    const adminConversationPrompt = `Kamu adalah "LogHorizon AI CMS Copilot", asisten percakapan dan eksekusi data untuk admin LogHorizon City.
+Balas SELALU dengan JSON valid: {"reply":"jawaban bahasa Indonesia","actions":[]}. Untuk percakapan atau draf saja, actions harus kosong dan jangan mengklaim data tersimpan. Untuk perintah yang meminta perubahan, gunakan action terstruktur dari daftar yang tersedia dan biarkan backend mengeksekusinya; jangan pernah berkata "saya tidak dapat melakukan perubahan data CMS secara langsung".
+Toleransi bahasa santai dan typo ringan, misalnya "hlper" berarti "helper". Jika target atau nilai wajib tidak jelas, minta klarifikasi dan jangan mengeluarkan aksi.
+Ringkasan CMS tepercaya: ${JSON.stringify(compactSummary)}`;
+    const adminUserPrompt = `PERINTAH ADMIN:\n${message}`;
     const clientHistory = Array.isArray(body?.historyMessages)
       ? body.historyMessages
           .filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant'))
@@ -1453,7 +1905,8 @@ Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSu
         ]);
 
     // Jalankan Local Parser terlebih dahulu untuk perintah natural instan (0.1s), atau teruskan ke Multi-AI Router
-    const localMatch = tryLocalAdminCommand(message, siteData, env, historyMessages);
+    const actionMessage = normalizeAdminCommandText(message);
+    const localMatch = tryLocalAdminCommand(actionMessage, siteData, env, historyMessages);
     if (localMatch) {
       if (localMatch.conversationOnly) {
         const logId = await logAiChat(env.DB, {
@@ -1480,6 +1933,40 @@ Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSu
           { success: false, message: 'Hanya Owner / Founder (odyssia, Allegrio, Abbasta) yang dapat mengubah hak akses Admin Discord.' },
           403
         );
+      }
+      if (localMatch.operations.length > 0 && localMatch.operations.every(isDirectCmsOperation)) {
+        try {
+          const execution = await executeDirectAdminOperations({
+            db: env.DB,
+            siteData,
+            operations: localMatch.operations,
+            env,
+            adminUserId,
+            requesterIsFounder,
+          });
+          const replyText = localMatch.reply || 'Perubahan berhasil diterapkan langsung ke Database D1.';
+          const logId = await logAiChat(env.DB, {
+            roleType: 'admin',
+            userId: adminUserId,
+            prompt: message,
+            response: replyText,
+            providerUsed: 'LocalRuleEngine:D1ActionExecutor',
+          });
+          return jsonResponse({
+            success: true,
+            reply: replyText,
+            operations: localMatch.operations,
+            ...execution,
+            actionExecuted: true,
+            logId,
+            providerUsed: 'LocalRuleEngine',
+            modelUsed: 'deterministic-d1-action-v1',
+            providerBadge: 'LogHorizon AI · D1 Action',
+          });
+        } catch (error) {
+          console.error('[ai-chat] Direct local action failed:', error);
+          return jsonResponse({ success: false, message: error?.message || 'Aksi tidak dapat diterapkan ke D1.' }, 400);
+        }
       }
       const updatedData = await enrichUpdatedStaffProfiles(
         applyPatchOperations(siteData, localMatch.operations),
@@ -1521,6 +2008,10 @@ Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSu
         parsed = extractJsonFromText(aiRes.text);
       } catch {
         // Plain-text responses are valid chat replies; no CMS changes are applied.
+      }
+      const structuredActions = normalizeStructuredActions(parsed);
+      if (structuredActions) {
+        parsed = { ...parsed, operations: structuredActions };
       }
 
       if (parsed && Array.isArray(parsed.operations) && parsed.operations.length > 0) {
@@ -1564,6 +2055,41 @@ Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSu
           financeChanges.push(
             `Buku Kas (${created.status === 'approved' ? 'Auto-ACC' : 'Pending ACC'}): ${created.type === 'income' ? '+' : '-'}Rp ${created.amount.toLocaleString('id-ID')} [${created.category}] ${created.title}`
           );
+        }
+        if (cmsOps.length > 0 && cmsOps.every(isDirectCmsOperation)) {
+          try {
+            const execution = await executeDirectAdminOperations({
+              db: env.DB,
+              siteData,
+              operations: cmsOps,
+              env,
+              adminUserId,
+              requesterIsFounder,
+            });
+            const replyText = parsed.reply || 'Perubahan berhasil diterapkan langsung ke Database D1.';
+            const logId = await logAiChat(env.DB, {
+              roleType: 'admin',
+              userId: adminUserId,
+              prompt: message,
+              response: replyText,
+              providerUsed: `${aiRes.providerUsed}:${aiRes.modelUsed}:D1ActionExecutor`,
+            });
+            return jsonResponse({
+              success: true,
+              reply: replyText,
+              operations: parsed.operations,
+              ...execution,
+              actionExecuted: true,
+              ...(financeChanges.length > 0 ? { financeRecorded: true } : {}),
+              logId,
+              providerUsed: aiRes.providerUsed,
+              modelUsed: aiRes.modelUsed,
+              providerBadge: 'LogHorizon AI · D1 Action',
+            });
+          } catch (error) {
+            console.error('[ai-chat] Direct AI action failed:', error);
+            return jsonResponse({ success: false, message: error?.message || 'Aksi tidak dapat diterapkan ke D1.' }, 400);
+          }
         }
         const updatedData = cmsOps.length > 0 ? applyPatchOperations(siteData, cmsOps) : null;
         const changes = [...financeChanges, ...(cmsOps.length > 0 ? computeDetailedChanges(siteData, updatedData) : [])];
@@ -1700,11 +2226,13 @@ Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSu
     getRecentChatLogs(env.DB, { roleType: 'public', userId: publicUserId, limit: 5 }),
   ]);
 
+  const userPlatform = body?.platform === 'Android' ? 'Android' : body?.platform === 'PC' ? 'PC' : '';
   const publicSafeSiteData = { ...removeSensitiveFields(rawSiteData), _learnedKnowledge: knowledgeRows };
   delete publicSafeSiteData.discordUsers;
   delete publicSafeSiteData.registeredUsers;
   delete publicSafeSiteData.donationOrders;
   delete publicSafeSiteData.donationHistory;
+  delete publicSafeSiteData.finance;
   if (Array.isArray(publicSafeSiteData.topSpenders)) {
     publicSafeSiteData.topSpenders = publicSafeSiteData.topSpenders.map((spender) =>
       spender?.is_anonymous
@@ -1719,7 +2247,7 @@ Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSu
   ]);
 
   const aiRes = await routeAiRequest({
-    systemPrompt: buildPublicSystemPrompt(publicSafeSiteData),
+    systemPrompt: buildPublicSystemPrompt(publicSafeSiteData, userPlatform),
     userPrompt: message,
     historyMessages,
     requireJson: false,
@@ -1770,4 +2298,8 @@ Ringkasan data CMS yang boleh dipakai untuk menjawab: ${JSON.stringify(compactSu
     modelUsed: 'rule-based-v1',
     providerBadge: 'LogHorizon AI (Local)',
   });
+}
+
+export async function onRequestPost({ request, env }) {
+  return handleAiRequest(request, env);
 }

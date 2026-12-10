@@ -13,11 +13,14 @@ const ipOf = (request) => request.headers.get('CF-Connecting-IP') || request.hea
 const adminApi = (path, method) =>
   (path === '/api/save-cms' && method === 'POST') ||
   (path === '/api/upload-video' && method === 'POST') ||
+  (path === '/api/ai-copilot' && method === 'POST') ||
   (path === '/api/ai-memory' && ['GET', 'DELETE'].includes(method)) ||
   (path === '/api/ai-memory' && method === 'POST') ||
   (path === '/api/top-spenders' && ['POST', 'PUT', 'DELETE'].includes(method)) ||
+  (path === '/api/finance' && ['GET', 'POST', 'PUT', 'DELETE'].includes(method)) ||
   (path === '/api/orders' && ['GET', 'PUT', 'DELETE'].includes(method)) ||
-  (path === '/api/admin/users' && method === 'GET');
+  (path === '/api/admin/users' && method === 'GET') ||
+  (path === '/api/admin/verification' && ['GET', 'POST'].includes(method));
 function withCookieAuth(request, token) {
   const headers = new Headers(request.headers);
   headers.set('Authorization', `Bearer ${token}`);
