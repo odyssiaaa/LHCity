@@ -72,11 +72,10 @@
     popupAnnouncement: { active: false, badge: 'PENGUMUMAN PENTING', title: '', message: '', ctaText: '', ctaUrl: '', version: 1 },
     downloads: { pcClientUrl: 'https://sa-mp.mp/', androidLauncherUrl: 'https://play.google.com/store/apps/details?id=ru.unisamp_mobile.launcher', voicePluginUrl: 'https://github.com/CyberMor/sampvoice/releases' },
     joinSteps: [
-      { step: '01', title: 'Wajib Gabung Discord Resmi', description: 'Bergabung ke server Discord resmi LogHorizon City.', ctaLabel: 'Gabung Discord', ctaUrl: 'https://discord.gg/GHypKuzwf' },
-      { step: '02', title: 'Verifikasi Akun Discord', description: 'Lakukan verifikasi akun di channel verifikasi Discord.' },
-      { step: '03', title: 'Daftar Akun UCP', description: 'Buat akun UCP lewat bot Discord untuk mendapat PIN.' },
-      { step: '04', title: 'Buka SA-MP & Connect', description: 'Masukkan IP 82.25.36.26:7035 di PC atau Android.' },
-      { step: '05', title: 'Klaim Starterpack Bandara', description: 'Buat karakter IC dan klaim Starterpack Gratis di Bandara.' },
+      { step: '01', icon: 'download', title: 'Download SA-MP / Launcher', description: 'Unduh klien SA-MP 0.3.DL untuk PC atau SA-MP Launcher di Android beserta plugin SA-MP Voice.' },
+      { step: '02', icon: 'ucp', title: 'Buat Akun UCP', description: 'Gabung Discord resmi, verifikasi akun, lalu daftar UCP lewat bot untuk mendapatkan PIN akses.', ctaLabel: 'Gabung Discord', ctaUrl: 'https://discord.gg/GHypKuzwf' },
+      { step: '03', icon: 'connect', title: 'Masukkan IP 82.25.36.26:7035', description: 'Tambahkan server 82.25.36.26:7035 ke daftar Favorites launcher dan login dengan akun UCP-mu.' },
+      { step: '04', icon: 'character', title: 'Mulai Roleplay', description: 'Buat karakter IC pertamamu (Nama_Belakang) dan klaim Starterpack Gratis di Bandara.' },
     ],
     vehicles: RAW_VEHICLES.map(([id, name, category, description, price, maxSlot, modelId]) => ({
       id, name, modelId, category, description, specs: description, price, sold: 0, maxSlot, ...(maxSlot <= 0 ? { isUnlimited: true } : {}),
@@ -160,7 +159,10 @@
   let userSession = null;
   let userProfile = null;
   let activeCategory = 'Semua';
+  let activeFactionFilter = 'Semua';
   let activeSpenderPeriod = 'monthly';
+  let showAllVehicles = false;
+  const POPULAR_VEHICLE_IDS = new Set(['infernus', 'bullet', 'sultan', 'maverick']);
   let searchQuery = '';
   let rulesSearchQuery = '';
   let selectedVehicle = null;
@@ -280,6 +282,7 @@
       }
     } catch {}
     $('discord-profile-btn')?.addEventListener('click', (e) => { e.stopPropagation(); $('discord-nav-dropdown')?.classList.toggle('hidden'); });
+    $('discord-nav-dropdown')?.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => $('discord-nav-dropdown')?.classList.add('hidden')));
     document.addEventListener('click', () => $('discord-nav-dropdown')?.classList.add('hidden'));
     const doLogout = async () => {
       try {
@@ -476,7 +479,13 @@
   let activeNavSection = 'beranda';
 
   function updateActiveNav(sectionId) {
-    const normalized = sectionId === 'hall-of-fame' ? 'donasi' : (sectionId || 'beranda');
+    const normalized = sectionId === 'hall-of-fame'
+      ? 'donasi'
+      : sectionId === 'tentang-rp'
+        ? 'beranda'
+        : sectionId === 'spesifikasi'
+          ? 'cara-main'
+          : (sectionId || 'beranda');
     activeNavSection = normalized;
 
     const desktopNav = $('desktop-nav');
@@ -559,7 +568,7 @@
     }, { passive: true });
 
     if (typeof IntersectionObserver !== 'undefined') {
-      const trackedIds = ['beranda', 'cara-main', 'peraturan', 'hall-of-fame', 'donasi', 'karir', 'tim'];
+      const trackedIds = ['beranda', 'cara-main', 'hall-of-fame', 'donasi', 'karir'];
       const observer = new IntersectionObserver(
         (entries) => {
           const visible = entries
@@ -608,13 +617,11 @@
       }, 300);
     };
 
-    $('mobile-menu-btn')?.addEventListener('click', openDrawer);
     $('mobile-dock-menu-btn')?.addEventListener('click', openDrawer);
     $('mobile-menu-close')?.addEventListener('click', closeDrawer);
     drawer?.querySelectorAll('a').forEach((a) => a.addEventListener('click', closeDrawer));
 
     $('copy-ip-btn')?.addEventListener('click', () => copyText($('copy-ip-btn')?.getAttribute('data-ip') || '82.25.36.26:7035', 'IP Server berhasil disalin!'));
-    $('navbar-ip-pill')?.addEventListener('click', () => copyText($('navbar-ip-pill')?.getAttribute('data-ip') || '82.25.36.26:7035', 'IP Server berhasil disalin!'));
     $('mobile-copy-ip-btn')?.addEventListener('click', () => copyText($('mobile-copy-ip-btn')?.getAttribute('data-ip') || '82.25.36.26:7035', 'IP Server berhasil disalin!'));
   }
 
@@ -638,14 +645,7 @@
 
   async function checkServerStatus() {
     const lbl = $('status-label'), ply = $('status-players'), png = $('status-ping'), gm = $('status-gamemode'), dot = $('status-dot'), ring = $('status-ping-ring');
-    const navCount = $('navbar-player-count'), navDot = $('navbar-status-dot');
     const ipPort = `${siteData.server?.ip || '82.25.36.26'}:${siteData.server?.port || 7035}`;
-    const setNavStatus = (isOnline, players, maxPlayers) => {
-      if (navCount) navCount.textContent = isOnline ? `• ${players}/${maxPlayers}` : '• Offline';
-      if (navDot) navDot.className = isOnline
-        ? 'w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0'
-        : 'w-1.5 h-1.5 rounded-full bg-rose-500 shrink-0';
-    };
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 9000);
     try {
@@ -654,33 +654,28 @@
       const data = await res.json();
       if (data?.online === false) {
         if (gm) gm.textContent = `${data.gamemode || 'N:RP V0.1.5'} • ${data.language || 'Indonesia'}`;
-        if (lbl) { lbl.textContent = `Server Offline / Restart • ${ipPort}`; lbl.className = 'font-semibold text-rose-400 tracking-wider'; }
+        if (lbl) { lbl.textContent = `Offline • ${ipPort}`; lbl.className = 'font-mono font-semibold text-rose-400 tracking-wide'; }
         if (ply) ply.textContent = `0 / ${data.maxPlayers ?? 100} Pemain`;
         if (png) png.textContent = 'Offline';
         if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500';
         if (ring) ring.className = 'hidden';
-        setNavStatus(false, 0, data.maxPlayers ?? 100);
         return;
       }
       if (data?.online) {
-        const hostTitle = data.hostname || 'LOGHORIZON CITY Roleplay';
         const modeTxt = `${data.gamemode || 'N:RP V0.1.5'} • ${data.language || 'Indonesia'}`;
         const pCount = data.players ?? 0;
         const pMax = data.maxPlayers ?? 100;
         if (gm) gm.textContent = modeTxt;
+        if (lbl) { lbl.textContent = ipPort; lbl.className = 'font-mono font-semibold text-emerald-400 tracking-wide'; }
+        if (ply) ply.textContent = `${pCount} / ${pMax} Pemain`;
         if (data.standby) {
-          if (lbl) { lbl.textContent = `${hostTitle} • ${ipPort}`; lbl.className = 'font-semibold text-emerald-400 tracking-wider'; }
-          if (ply) ply.textContent = `${pCount} / ${pMax} Pemain`;
           if (png) png.textContent = data.ping != null ? `${data.ping} ms` : 'Online';
         } else {
-          if (lbl) { lbl.textContent = `${hostTitle} • ${ipPort}`; lbl.className = 'font-semibold text-emerald-400 tracking-wider'; }
-          if (ply) ply.textContent = `${pCount} / ${pMax} Pemain`;
           if (png) png.textContent = `${data.ping ?? 24} ms`;
           try { localStorage.setItem('lh_last_server_status', JSON.stringify({ ...data, ip: ipPort, savedAt: Date.now() })); } catch {}
         }
         if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
         if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
-        setNavStatus(true, pCount, pMax);
         return;
       }
     } catch { clearTimeout(timer); }
@@ -690,47 +685,59 @@
       if (cachedRaw) {
         const c = JSON.parse(cachedRaw);
         if (String(c.ip || '') === ipPort && Date.now() - (c.savedAt || 0) < 2 * 60 * 1000) {
-          if (lbl) { lbl.textContent = `${c.hostname || 'LOGHORIZON CITY Roleplay'} • ${ipPort}`; lbl.className = 'font-semibold text-emerald-400 tracking-wider'; }
+          if (lbl) { lbl.textContent = ipPort; lbl.className = 'font-mono font-semibold text-emerald-400 tracking-wide'; }
           if (ply) ply.textContent = `${c.players ?? 0} / ${c.maxPlayers ?? 100} Pemain`;
           if (png) png.textContent = `${c.ping ?? 24} ms`;
           if (gm) gm.textContent = `${c.gamemode || 'N:RP V0.1.5'} • ${c.language || 'Indonesia'}`;
           if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
           if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
-          setNavStatus(true, c.players ?? 0, c.maxPlayers ?? 100);
           return;
         }
       }
     } catch {}
 
-    if (lbl) { lbl.textContent = `LOGHORIZON CITY Roleplay • ${ipPort}`; lbl.className = 'font-semibold text-emerald-400 tracking-wider'; }
+    if (lbl) { lbl.textContent = ipPort; lbl.className = 'font-mono font-semibold text-emerald-400 tracking-wide'; }
     if (ply) ply.textContent = `0 / 100 Pemain`;
     if (png) png.textContent = 'Ready';
     if (gm) gm.textContent = 'N:RP V0.1.5 • Indonesia';
     if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
     if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
-    setNavStatus(true, 0, 100);
   }
 
   // =========================================================================
   // 3. RENDER ALL SECTIONS
   // =========================================================================
   function renderVehicles() {
-    const grid = $('donation-grid'), empty = $('catalog-empty');
+    const grid = $('donation-grid'), empty = $('catalog-empty'), toggleWrap = $('catalog-toggle-wrap'), toggleBtn = $('catalog-toggle-btn');
     if (!grid) return;
     const q = searchQuery.trim().toLowerCase();
     const list = (siteData.vehicles || []).filter((v) => (activeCategory === 'Semua' || v.category === activeCategory) && (!q || String(v.name).toLowerCase().includes(q)));
-    if (list.length === 0) { grid.innerHTML = ''; empty?.classList.remove('hidden'); return; }
+    if (list.length === 0) {
+      grid.innerHTML = '';
+      empty?.classList.remove('hidden');
+      toggleWrap?.classList.add('hidden');
+      return;
+    }
     empty?.classList.add('hidden');
-    grid.innerHTML = list.map((v) => {
+    const canCollapse = activeCategory === 'Semua' && !q && list.length > 9;
+    const visibleList = canCollapse && !showAllVehicles ? list.slice(0, 9) : list;
+    if (toggleWrap && toggleBtn) {
+      toggleWrap.classList.toggle('hidden', !canCollapse);
+      toggleBtn.textContent = showAllVehicles ? 'Ringkas Katalog' : `Lihat Semua Kendaraan (${list.length})`;
+    }
+    grid.innerHTML = visibleList.map((v) => {
       const sold = Number(v.sold) || 0, unlimited = isUnlimitedSlot(v), max = Number(getVehicleMaxSlots(v));
       const out = !unlimited && sold >= max;
       const pct = !unlimited ? Math.min(100, Math.round((sold / max) * 100)) : 0;
+      const isPopular = POPULAR_VEHICLE_IDS.has(String(v.id || ''));
       const badge = unlimited ? '<span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">UNLIMITED SLOT</span>'
         : `<span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold uppercase text-indigo-300">${sold}/${max} SLOT</span>`;
       const bar = !unlimited ? `<div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-2"><div class="h-full ${out ? 'bg-rose-500' : 'bg-indigo-500'}" style="width:${pct}%"></div></div>` : '';
       const description = v.description || v.specs || SPECS[String(v.name || '').toLowerCase()] || '';
+      const cardHighlight = isPopular ? 'border-indigo-500/40 bg-gradient-to-b from-indigo-500/[0.06] to-[#111114]' : '';
+      const popularBadge = isPopular ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/20 text-indigo-200 border border-indigo-400/40 shrink-0">Populer</span>' : '';
       return `
-      <div class="pro-card h-full rounded-2xl overflow-hidden flex flex-col justify-between group ${out ? 'opacity-75' : ''}">
+      <div class="pro-card h-full rounded-2xl overflow-hidden flex flex-col justify-between group ${cardHighlight} ${out ? 'opacity-75' : ''}">
         <div>
           <div class="relative aspect-video w-full overflow-hidden bg-[#0d0d10]">
             <img src="${escapeHtml(safeMediaUrl(v.image))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(v.name)}" loading="lazy" class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105" />
@@ -738,14 +745,17 @@
             <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-bold font-mono bg-black/70 text-zinc-200 border border-white/10">ID: ${escapeHtml(v.modelId)}</span>
           </div>
           <div class="p-5">
-            <h3 class="font-display text-xl font-bold text-white">${escapeHtml(v.name)}</h3>
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-display text-xl font-bold text-white truncate">${escapeHtml(v.name)}</h3>
+              ${popularBadge}
+            </div>
             <p class="mt-1.5 min-h-12 text-xs leading-relaxed text-zinc-400">${escapeHtml(description)}</p>
             <div class="text-2xl font-extrabold text-indigo-300 mt-2">${formatRp(v.price)}</div>
             <div class="mt-4 pt-3 border-t border-white/10">${badge}${bar}</div>
           </div>
         </div>
         <div class="px-5 pb-5">
-          <button type="button" ${out ? 'disabled' : ''} data-vid="${escapeHtml(v.id)}" class="order-veh-btn min-h-[44px] w-full py-2.5 rounded-xl font-bold text-sm transition-colors ${out ? 'bg-white/5 text-zinc-500 border border-white/10 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer'}">${out ? 'Slot Penuh' : 'Beli via Discord'}</button>
+          <button type="button" ${out ? 'disabled' : ''} data-vid="${escapeHtml(v.id)}" class="order-veh-btn min-h-[46px] w-full py-2.5 rounded-xl font-bold text-sm transition-colors ${out ? 'bg-white/5 text-zinc-500 border border-white/10 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer'}">${out ? 'Slot Penuh' : 'Beli via Discord'}</button>
         </div>
       </div>`;
     }).join('');
@@ -784,11 +794,49 @@
     }));
   }
 
+  function classifyFactionGroup(f) {
+    const hay = `${f?.id || ''} ${f?.category || ''} ${f?.name || ''}`.toLowerCase();
+    if (/kepolisian|paramedis|pemerintah|hukum|medis|pemerintahan/.test(hay)) return 'Instansi';
+    if (/bennys|driftking|jaya-abadi|bengkel|otomotif|tuning|servis/.test(hay)) return 'Bengkel';
+    if (/pring-sewu|pinky-tiger|sri-mersing|kuliner|hiburan|resto|club/.test(hay)) return 'Kuliner';
+    return 'Layanan';
+  }
+
+  function renderFactions() {
+    const grid = $('factions-grid');
+    if (!grid) return;
+    const srv = siteData.server || {};
+    const dUrl = safeLinkUrl(srv.discordUrl, '#');
+    const allFactions = Array.isArray(siteData.factions) ? siteData.factions : [];
+    const list = activeFactionFilter === 'Semua'
+      ? allFactions
+      : allFactions.filter((f) => classifyFactionGroup(f) === activeFactionFilter);
+
+    grid.innerHTML = list.map((f) => {
+      const open = String(f.status || 'Open Recruitment').toLowerCase().includes('open');
+      const skin = f.skinImage ? safeMediaUrl(f.skinImage, '') : '';
+      const catBadge = f.category ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/10 text-indigo-300 border border-indigo-500/25 truncate max-w-[160px]">${f.icon && /[^\x00-\x7F]/.test(String(f.icon)) ? `${escapeHtml(f.icon)} ` : ''}${escapeHtml(f.category)}</span>` : '';
+      return `
+      <div class="pro-card pro-card-interactive rounded-2xl p-5 flex flex-col justify-between gap-4">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${open ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/15 text-rose-300 border-rose-500/30'}">${escapeHtml(f.status || 'Open Recruitment')}</span>
+            ${catBadge}
+          </div>
+          <div class="flex items-center gap-3 mb-2">
+            ${skin ? `<div class="w-12 h-14 rounded-xl bg-[#0d0d12] border border-white/10 overflow-hidden shrink-0"><img src="${escapeHtml(skin)}" alt="${escapeHtml(f.name)}" loading="lazy" onerror="this.style.display='none'" class="w-full h-full object-contain p-0.5" /></div>` : ''}
+            <h3 class="font-display text-lg font-bold text-white leading-tight">${escapeHtml(f.name)}</h3>
+          </div>
+          <p class="text-xs text-zinc-400 mt-1 leading-relaxed">${escapeHtml(f.description)}</p>
+        </div>
+        <a href="${escapeHtml(dUrl)}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full inline-flex items-center justify-center rounded-xl font-bold text-xs ${open ? 'bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-200' : 'bg-white/5 text-zinc-500 pointer-events-none'}">${open ? 'Daftar di Discord' : 'Tutup'}</a>
+      </div>`;
+    }).join('');
+  }
+
   function renderAllSections() {
     const srv = siteData.server || {}, ipPort = `${srv.ip || '82.25.36.26'}:${srv.port || 7035}`, dUrl = safeLinkUrl(srv.discordUrl, '#');
     if ($('nav-server-name')) $('nav-server-name').textContent = (srv.name || 'LogHorizon City').toUpperCase();
-    if ($('navbar-ip-pill')) $('navbar-ip-pill').setAttribute('data-ip', ipPort);
-    if ($('navbar-ip-text')) $('navbar-ip-text').textContent = ipPort;
     if ($('copy-ip-btn')) $('copy-ip-btn').setAttribute('data-ip', ipPort);
     if ($('mobile-copy-ip-btn')) $('mobile-copy-ip-btn').setAttribute('data-ip', ipPort);
     if ($('hero-ip-text')) $('hero-ip-text').textContent = ipPort;
@@ -826,30 +874,7 @@
 
     renderRules();
     renderVehicles();
-
-    if ($('factions-grid')) {
-      $('factions-grid').className = 'flex flex-wrap justify-center gap-5';
-      $('factions-grid').innerHTML = (siteData.factions || []).map((f) => {
-        const open = String(f.status || 'Open Recruitment').toLowerCase().includes('open');
-        const skin = f.skinImage ? safeMediaUrl(f.skinImage, '') : '';
-        const catBadge = f.category ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/10 text-indigo-300 border border-indigo-500/25 truncate max-w-[140px]">${f.icon && /[^\x00-\x7F]/.test(String(f.icon)) ? `${escapeHtml(f.icon)} ` : ''}${escapeHtml(f.category)}</span>` : '';
-        return `
-        <div class="pro-card pro-card-interactive rounded-2xl p-5 flex flex-col justify-between gap-4 w-full sm:w-[calc(50%-0.625rem)] lg:w-[calc(25%-0.9375rem)]">
-          <div>
-            <div class="flex items-center justify-between gap-2 mb-3">
-              <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${open ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/15 text-rose-300 border-rose-500/30'}">${escapeHtml(f.status || 'Open Recruitment')}</span>
-              ${catBadge}
-            </div>
-            <div class="flex items-center gap-3 mb-2">
-              ${skin ? `<div class="w-12 h-14 rounded-xl bg-[#0d0d12] border border-white/10 overflow-hidden shrink-0"><img src="${escapeHtml(skin)}" alt="${escapeHtml(f.name)}" loading="lazy" onerror="this.style.display='none'" class="w-full h-full object-contain p-0.5" /></div>` : ''}
-              <h3 class="font-display text-lg font-bold text-white leading-tight">${escapeHtml(f.name)}</h3>
-            </div>
-            <p class="text-xs text-zinc-400 mt-1 leading-relaxed">${escapeHtml(f.description)}</p>
-          </div>
-          <a href="${escapeHtml(dUrl)}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full inline-flex items-center justify-center rounded-xl font-bold text-xs ${open ? 'bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-200' : 'bg-white/5 text-zinc-500 pointer-events-none'}">${open ? 'Daftar di Discord' : 'Tutup'}</a>
-        </div>`;
-      }).join('');
-    }
+    renderFactions();
 
     if ($('badside-import-card')) {
       const b = siteData.badsideImport || EMBEDDED_DATA.badsideImport;
@@ -891,13 +916,19 @@
     if ($('faq-accordion')) {
       $('faq-accordion').innerHTML = (siteData.faq || []).map((it) => `
         <div class="accordion-item pro-card rounded-2xl">
-          <button type="button" class="accordion-trigger w-full flex items-center justify-between p-5 text-left font-semibold text-sm sm:text-base text-white cursor-pointer"><span>${escapeHtml(it.question)}</span><svg class="accordion-chevron w-5 h-5 text-indigo-400 transition-transform duration-200 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg></button>
+          <button type="button" aria-expanded="false" class="accordion-trigger w-full flex items-center justify-between gap-3 p-5 text-left font-semibold text-sm sm:text-base text-white cursor-pointer"><span>${escapeHtml(it.question)}</span><svg class="accordion-chevron w-5 h-5 text-indigo-400 transition-transform duration-200 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg></button>
           <div class="accordion-content"><div class="accordion-inner px-5 pb-5 text-xs sm:text-sm text-zinc-400 leading-relaxed">${escapeHtml(it.answer)}</div></div>
         </div>`).join('');
       $('faq-accordion').querySelectorAll('.accordion-trigger').forEach((tr) => tr.addEventListener('click', () => {
         const item = tr.closest('.accordion-item'), wasOpen = item?.classList.contains('open');
-        $('faq-accordion').querySelectorAll('.accordion-item').forEach((el) => el.classList.remove('open'));
-        if (!wasOpen) item?.classList.add('open');
+        $('faq-accordion').querySelectorAll('.accordion-item').forEach((el) => {
+          el.classList.remove('open');
+          el.querySelector('.accordion-trigger')?.setAttribute('aria-expanded', 'false');
+        });
+        if (!wasOpen && item) {
+          item.classList.add('open');
+          tr.setAttribute('aria-expanded', 'true');
+        }
       }));
     }
 
@@ -1136,44 +1167,49 @@
       const divisionContainersHtml = divisionHeadsResolved
         .map((cfg) => {
           const members = membersByDivision[cfg.division] || [];
-          const spotlightHtml = cfg.assigned
+          const headSummaryHtml = cfg.assigned
             ? `
-              <div class="lg:col-span-4 flex flex-col items-center text-center p-5 rounded-2xl bg-black/35 border border-white/10">
-                ${avCircle(cfg.assigned, 'w-20 h-20', cfg.ringClass)}
-                <span class="mt-3 inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${cfg.badgeClass}">${escapeHtml(cfg.headRole)}</span>
-                <h4 class="font-display font-extrabold text-lg text-white mt-2">${escapeHtml(cfg.assigned.name)}</h4>
+              <div class="flex items-center gap-3 p-3 rounded-2xl bg-black/35 border border-white/10">
+                ${avCircle(cfg.assigned, 'w-12 h-12', cfg.ringClass)}
+                <div class="min-w-0 text-left">
+                  <span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider border ${cfg.badgeClass}">${escapeHtml(cfg.headRole)}</span>
+                  <div class="font-display font-extrabold text-sm text-white truncate mt-1">${escapeHtml(cfg.assigned.name)}</div>
+                </div>
               </div>`
             : `
-              <div class="lg:col-span-4 flex flex-col items-center justify-center text-center p-5 rounded-2xl border border-dashed border-white/15 bg-black/25">
-                <span class="px-3 py-1 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 mb-2">OPEN RECRUITMENT</span>
-                <div class="text-sm font-bold text-white">${escapeHtml(cfg.headRole)}</div>
+              <div class="flex items-center justify-between gap-2 p-3 rounded-2xl border border-dashed border-white/15 bg-black/25">
+                <div class="text-left">
+                  <span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">OPEN RECRUITMENT</span>
+                  <div class="text-xs font-bold text-white mt-1">${escapeHtml(cfg.headRole)}</div>
+                </div>
+                <a href="${escapeHtml(dUrl)}" target="_blank" rel="noopener noreferrer" class="shrink-0 px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-[11px] font-bold text-indigo-200">Daftar</a>
               </div>`;
 
-          const membersGridHtml = members.length
-            ? `<div class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 gap-4">
+          const membersListHtml = members.length
+            ? `<div class="grid grid-cols-2 gap-2.5 pt-2">
                 ${members
                   .map(
                     (m) => `
-                  <div class="flex flex-col items-center text-center p-2.5 rounded-xl hover:bg-white/[0.03] transition-colors">
-                    ${avCircle(m, 'w-14 h-14', cfg.ringClass)}
-                    <div class="font-bold text-xs sm:text-sm text-white mt-2.5 truncate max-w-full">${escapeHtml(m.name)}</div>
-                    <span class="mt-1 inline-block px-2 py-0.5 rounded-full text-[9px] font-bold uppercase border ${cfg.badgeClass}">${escapeHtml(m.role || cfg.division)}</span>
+                  <div class="flex items-center gap-2 p-2 rounded-xl bg-white/[0.02] border border-white/5 min-w-0">
+                    ${avCircle(m, 'w-9 h-9', cfg.ringClass)}
+                    <div class="min-w-0 text-left">
+                      <div class="font-bold text-xs text-white truncate">${escapeHtml(m.name)}</div>
+                      <div class="text-[10px] text-zinc-400 truncate">${escapeHtml(m.role || cfg.division)}</div>
+                    </div>
                   </div>`
                   )
                   .join('')}
               </div>`
-            : `<div class="flex items-center justify-center h-full min-h-[110px] rounded-2xl bg-black/25 border border-white/5 px-4 text-xs text-zinc-400 text-center">Belum ada anggota tambahan di ${escapeHtml(cfg.title)}.</div>`;
+            : `<p class="text-[11px] text-zinc-500 text-center py-2">Belum ada anggota tambahan di ${escapeHtml(cfg.title)}.</p>`;
 
           return `
-            <div class="rounded-3xl border p-6 sm:p-7 ${cfg.containerAccent}">
-              <div class="flex items-center justify-between gap-3 mb-5 pb-3 border-b border-white/10">
-                <h3 class="font-display text-sm sm:text-base font-extrabold tracking-[0.18em] ${cfg.headerColor} uppercase">${escapeHtml(cfg.title)}</h3>
+            <div class="rounded-2xl border p-5 flex flex-col gap-3 ${cfg.containerAccent}">
+              <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-white/10">
+                <h3 class="font-display text-xs sm:text-sm font-extrabold tracking-[0.16em] ${cfg.headerColor} uppercase">${escapeHtml(cfg.title)}</h3>
                 <span class="text-[11px] font-semibold text-zinc-400">${members.length + (cfg.assigned ? 1 : 0)} Personel</span>
               </div>
-              <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
-                ${spotlightHtml}
-                <div class="lg:col-span-8">${membersGridHtml}</div>
-              </div>
+              ${headSummaryHtml}
+              ${membersListHtml}
             </div>`;
         })
         .join('');
@@ -1181,26 +1217,21 @@
       $('staff-grid').innerHTML = `
         <div class="space-y-4">
           <h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-amber-300 uppercase">FOUNDER</h3>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-5">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             ${founders
               .map(
                 (m) => `
-              <div class="pro-card rounded-2xl p-6 text-center flex flex-col items-center justify-center border border-amber-400/35 bg-gradient-to-b from-amber-500/10 via-[#121218] to-[#0d0d12] shadow-[0_0_28px_rgba(245,158,11,0.08)]">
-                ${avCircle(m, 'w-16 h-16 avatar-frame-founder', 'border-amber-400/80')}
-                <span class="mt-3.5 inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-400/40">FOUNDER LOGHORIZON CITY</span>
-                <h3 class="font-bold text-base text-white mt-2.5">${escapeHtml(m.name)}</h3>
+              <div class="pro-card rounded-2xl p-5 text-center flex flex-col items-center justify-center border border-amber-400/35 bg-gradient-to-b from-amber-500/10 via-[#121218] to-[#0d0d12]">
+                ${avCircle(m, 'w-14 h-14 avatar-frame-founder', 'border-amber-400/80')}
+                <span class="mt-3 inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-400/40">FOUNDER</span>
+                <h3 class="font-bold text-base text-white mt-2">${escapeHtml(m.name)}</h3>
               </div>`
               )
               .join('')}
           </div>
         </div>
 
-        <div class="space-y-4">
-          <h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-zinc-400 uppercase">KEPALA DIVISI / HEAD</h3>
-          <div class="grid grid-cols-1 md:grid-cols-3 gap-5">${headCardsHtml}</div>
-        </div>
-
-        <div class="space-y-6">${divisionContainersHtml}</div>
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">${divisionContainersHtml}</div>
 
         ${streamerSectionHtml}`;
     }
@@ -1219,25 +1250,48 @@
           String(r.title || '').toLowerCase().includes(q) ||
           String(r.description || '').toLowerCase().includes(q)
       );
-    const emptyHtml = '<div class="p-6 rounded-xl bg-black/30 border border-white/10 text-center text-xs sm:text-sm text-zinc-400 col-span-full">Tidak ada peraturan atau istilah yang cocok dengan pencarian Anda.</div>';
+    const emptyHtml = '<div class="p-6 rounded-xl bg-black/30 border border-white/10 text-center text-xs sm:text-sm text-zinc-400">Tidak ada peraturan atau istilah yang cocok dengan pencarian Anda.</div>';
+    const renderRuleAccordion = (items, badgeCls, defaultBadgeFn) => {
+      if (!items.length) return emptyHtml;
+      return items.map((r, i) => {
+        const isOpen = q ? true : i === 0;
+        const badgeText = r.code || defaultBadgeFn(i);
+        return `
+        <div class="accordion-item rounded-xl bg-black/30 border border-white/10 transition-colors ${isOpen ? 'open' : ''}">
+          <button type="button" aria-expanded="${isOpen ? 'true' : 'false'}" class="accordion-trigger w-full flex items-center justify-between gap-3 p-4 text-left cursor-pointer">
+            <span class="flex items-center gap-3 min-w-0">
+              <span class="px-2.5 py-1 rounded-lg font-mono text-xs font-bold shrink-0 ${badgeCls}">${escapeHtml(badgeText)}</span>
+              <span class="font-bold text-white text-sm sm:text-base">${escapeHtml(r.title)}</span>
+            </span>
+            <svg class="accordion-chevron w-4 h-4 text-indigo-400 transition-transform duration-200 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+          </button>
+          <div class="accordion-content"><div class="accordion-inner px-4 pb-4 text-xs sm:text-sm text-zinc-400 leading-relaxed border-t border-white/5 pt-3">${escapeHtml(r.description)}</div></div>
+        </div>`;
+      }).join('');
+    };
+
     const cityList = filterList(rules.cityRules);
     const crimList = filterList(rules.criminalRules);
     const glossList = filterList(rules.rpGlossary);
-    if ($('tab-city-rules')) {
-      $('tab-city-rules').innerHTML = cityList.length
-        ? cityList.map((r, i) => `<div class="p-4 rounded-xl bg-black/30 border border-white/10 flex items-start gap-3.5"><span class="px-2.5 py-1 rounded-lg bg-indigo-600/20 text-indigo-300 font-mono text-xs font-bold shrink-0">${escapeHtml(r.code || String(i + 1).padStart(2, '0'))}</span><div><h4 class="font-bold text-white text-sm sm:text-base">${escapeHtml(r.title)}</h4><p class="text-xs sm:text-sm text-zinc-400 mt-1">${escapeHtml(r.description)}</p></div></div>`).join('')
-        : emptyHtml;
-    }
-    if ($('tab-kriminal')) {
-      $('tab-kriminal').innerHTML = crimList.length
-        ? crimList.map((r, i) => `<div class="p-4 rounded-xl bg-black/30 border border-white/10 flex items-start gap-3.5"><span class="px-2.5 py-1 rounded-lg bg-rose-600/20 text-rose-300 font-mono text-xs font-bold shrink-0">${escapeHtml(r.code || `KR-0${i + 1}`)}</span><div><h4 class="font-bold text-white text-sm sm:text-base">${escapeHtml(r.title)}</h4><p class="text-xs sm:text-sm text-zinc-400 mt-1">${escapeHtml(r.description)}</p></div></div>`).join('')
-        : emptyHtml;
-    }
-    if ($('tab-kamus-rp')) {
-      $('tab-kamus-rp').innerHTML = glossList.length
-        ? glossList.map((r) => `<div class="p-4 rounded-xl bg-black/30 border border-white/10"><h4 class="font-bold text-indigo-300 text-sm sm:text-base">${escapeHtml(r.title)}</h4><p class="text-xs sm:text-sm text-zinc-400 mt-1">${escapeHtml(r.description)}</p></div>`).join('')
-        : emptyHtml;
-    }
+    if ($('tab-city-rules')) $('tab-city-rules').innerHTML = renderRuleAccordion(cityList, 'bg-indigo-600/20 text-indigo-300', (i) => String(i + 1).padStart(2, '0'));
+    if ($('tab-kriminal')) $('tab-kriminal').innerHTML = renderRuleAccordion(crimList, 'bg-rose-600/20 text-rose-300', (i) => `KR-0${i + 1}`);
+    if ($('tab-kamus-rp')) $('tab-kamus-rp').innerHTML = renderRuleAccordion(glossList, 'bg-purple-600/20 text-purple-300', () => 'RP');
+
+    document.querySelectorAll('#peraturan .accordion-trigger').forEach((tr) => {
+      tr.addEventListener('click', () => {
+        const item = tr.closest('.accordion-item');
+        const container = tr.closest('.tab-panel');
+        const wasOpen = item?.classList.contains('open');
+        container?.querySelectorAll('.accordion-item').forEach((el) => {
+          el.classList.remove('open');
+          el.querySelector('.accordion-trigger')?.setAttribute('aria-expanded', 'false');
+        });
+        if (!wasOpen && item) {
+          item.classList.add('open');
+          tr.setAttribute('aria-expanded', 'true');
+        }
+      });
+    });
   }
 
   function renderTopSpenders() {
@@ -1410,6 +1464,18 @@
       document.querySelectorAll('.filter-btn').forEach((x) => { x.classList.remove('active'); x.classList.add('text-zinc-300'); });
       b.classList.add('active'); b.classList.remove('text-zinc-300');
       renderVehicles();
+    }));
+
+    $('catalog-toggle-btn')?.addEventListener('click', () => {
+      showAllVehicles = !showAllVehicles;
+      renderVehicles();
+    });
+
+    document.querySelectorAll('.faction-filter-btn').forEach((b) => b.addEventListener('click', () => {
+      activeFactionFilter = b.getAttribute('data-faction-filter') || 'Semua';
+      document.querySelectorAll('.faction-filter-btn').forEach((x) => { x.classList.remove('active'); x.classList.add('text-zinc-300'); });
+      b.classList.add('active'); b.classList.remove('text-zinc-300');
+      renderFactions();
     }));
 
     document.querySelectorAll('.spender-period-btn').forEach((b) => b.addEventListener('click', () => {
@@ -1600,7 +1666,13 @@
       gallery: recordsOrDefault(src.gallery, EMBEDDED_DATA.gallery, false),
       faq: recordsOrDefault(src.faq, EMBEDDED_DATA.faq, false),
       staff: recordsOrDefault(src.staff, EMBEDDED_DATA.staff, false),
-      joinSteps: recordsOrDefault(src.joinSteps, EMBEDDED_DATA.joinSteps, false),
+      joinSteps: (() => {
+        const list = recordsOrDefault(src.joinSteps, EMBEDDED_DATA.joinSteps, false);
+        if (list.length === 5 && String(list[0]?.title || '').trim() === 'Wajib Gabung Discord Resmi') {
+          return EMBEDDED_DATA.joinSteps;
+        }
+        return list;
+      })(),
       divisionHeads: recordsOrDefault(src.divisionHeads, EMBEDDED_DATA.divisionHeads, true),
       topSpenders: recordsOrDefault(src.topSpenders, EMBEDDED_DATA.topSpenders, true),
     };
@@ -1850,7 +1922,7 @@
 
       const pages = [
         ['beranda', 'Beranda & Status Server', 'Status live pemain, ping, dan tombol connect', 'beranda home awal status'],
-        ['cara-main', 'Cara Main & Download Launcher', '5 langkah gabung + link PC & Android', 'cara main download launcher ucp'],
+        ['cara-main', 'Cara Main & Download Launcher', '4 langkah gabung + download PC & Android', 'cara main download launcher ucp'],
         ['spesifikasi', 'Spesifikasi PC & Android', 'Kebutuhan perangkat untuk bermain SA-MP', 'spec spesifikasi pc android ram'],
         ['peraturan', 'Peraturan Kota & Kamus RP', 'City rules, kriminal, dan istilah RDM/VDM/MG/PG', 'peraturan rules kamus rdm vdm mg pg'],
         ['hall-of-fame', 'Leaderboard Top Spender', 'Podium donatur bulanan dan sepanjang masa', 'leaderboard top spender podium sultan'],
@@ -1961,7 +2033,7 @@
         ? scored.slice(0, 18).map((x) => x.item)
         : [
             ...all.filter((x) => x.group === 'Aksi Cepat Warga'),
-            ...all.filter((x) => x.group === 'Navigasi Halaman').slice(0, 7),
+            ...all.filter((x) => x.group === 'Navigasi Halaman'),
             ...all.filter((x) => x.group === '11 Fraksi Whitelist').slice(0, 4),
           ];
 
@@ -2043,7 +2115,6 @@
     };
 
     $('navbar-cmdk-btn')?.addEventListener('click', openPalette);
-    $('mobile-cmdk-btn')?.addEventListener('click', openPalette);
     $('cmdk-close-btn')?.addEventListener('click', closePalette);
     modal.addEventListener('click', (e) => {
       if (e.target === modal) closePalette();

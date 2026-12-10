@@ -29,35 +29,29 @@
   "joinSteps": [
     {
       "step": "01",
-      "icon": "discord",
-      "title": "Wajib Gabung Discord Resmi",
-      "description": "Langkah pertama, kamu wajib bergabung ke server Discord resmi LogHorizon City sebagai pusat informasi, komunitas, dan akses pendaftaran akun.",
-      "ctaLabel": "Buka Discord",
-      "ctaUrl": "https://discord.gg/GHypKuzwf"
+      "icon": "download",
+      "title": "Download SA-MP / Launcher",
+      "description": "Unduh klien SA-MP 0.3.DL untuk PC atau SA-MP Launcher di Android beserta plugin SA-MP Voice."
     },
     {
       "step": "02",
-      "icon": "verify",
-      "title": "Verifikasi Akun Discord",
-      "description": "Setelah masuk ke server Discord, segera lakukan verifikasi diri di channel verifikasi untuk membuka seluruh akses saluran warga dan fitur bot pendaftaran."
+      "icon": "ucp",
+      "title": "Buat Akun UCP",
+      "description": "Gabung Discord resmi, verifikasi akun, lalu daftar UCP lewat bot untuk mendapatkan PIN akses.",
+      "ctaLabel": "Gabung Discord",
+      "ctaUrl": "https://discord.gg/GHypKuzwf"
     },
     {
       "step": "03",
-      "icon": "ucp",
-      "title": "Buat Akun UCP (Create UCP)",
-      "description": "Masuk ke channel pendaftaran UCP dan ikuti instruksi dari bot resmi kami untuk membuat akun UCP (User Control Panel) serta mendapatkan kode PIN verifikasi."
+      "icon": "connect",
+      "title": "Masukkan IP 82.25.36.26:7035",
+      "description": "Tambahkan server 82.25.36.26:7035 ke daftar Favorites launcher dan login dengan akun UCP-mu."
     },
     {
       "step": "04",
-      "icon": "connect",
-      "title": "Connect melalui SA-MP Launcher",
-      "description": "Buka SA-MP Launcher di Android atau klien SA-MP 0.3.DL di PC, masukkan IP server 82.25.36.26:7035 dengan nama akun UCP-mu, lalu klik Connect untuk masuk ke kota."
-    },
-    {
-      "step": "05",
       "icon": "character",
-      "title": "Buat Karakter & Mulai Berpetualang",
-      "description": "Setelah berhasil terhubung dan memasukkan sandi UCP di dalam game, buat identitas karakter pertamamu (Nama_Belakang, tanggal lahir, dan asal), lalu mulai kisah roleplay-mu di LogHorizon City!"
+      "title": "Mulai Roleplay",
+      "description": "Buat karakter IC pertamamu (Nama_Belakang) dan klaim Starterpack Gratis di Bandara."
     }
   ],
   "gallery": [

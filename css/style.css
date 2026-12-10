@@ -136,7 +136,7 @@ body {
 
 .mobile-dock-btn {
   position: relative;
-  min-height: 48px;
+  min-height: 52px;
   transition: color 160ms ease-out, background-color 160ms ease-out;
 }
 
@@ -202,13 +202,17 @@ textarea:focus-visible {
 
 /* Active Tab & Filter */
 .tab-btn.active,
-.filter-btn.active {
+.filter-btn.active,
+.faction-filter-btn.active {
   background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
   color: #ffffff;
   border-color: rgba(139, 92, 246, 0.6);
 }
 
 /* Accordion */
+.accordion-item.open {
+  border-color: rgba(99, 102, 241, 0.35);
+}
 .accordion-content {
   display: grid;
   grid-template-rows: 0fr;
