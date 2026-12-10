@@ -49,7 +49,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="./css/style.css?v=20261210-v5" />
+  <link rel="stylesheet" href="./css/style.css?v=20261210-v6" />
 </head>
 <body class="bg-lh-bg text-zinc-100 antialiased selection:bg-indigo-600/40 selection:text-white">
 
@@ -59,47 +59,65 @@
   </div>
 
   <!-- =====================================================================
-       NAVBAR (SINGLE-ROW)
+       NAVBAR (ADAPTIVE FLOATING PILL • LIQUID GLASS)
        ===================================================================== -->
-  <header id="navbar" class="fixed top-0 inset-x-0 z-40 bg-[#09090b]/80 backdrop-blur-md border-b border-white/[0.06] transition-colors duration-200">
-    <div class="w-full max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-      <div class="flex items-center justify-between h-20 gap-2 sm:gap-3 flex-nowrap">
+  <header id="navbar" class="fixed top-2.5 sm:top-3.5 inset-x-0 z-40 px-3 sm:px-6 pointer-events-none">
+    <div id="navbar-pill" class="floating-nav-pill pointer-events-auto mx-auto max-w-6xl rounded-full px-3 sm:px-4 py-2 sm:py-2.5">
+      <div class="flex items-center justify-between gap-2 sm:gap-3 flex-nowrap">
         <!-- Brand -->
-        <a href="#beranda" class="flex items-center gap-2.5 min-w-0 shrink">
+        <a href="#beranda" class="flex items-center gap-2.5 min-w-0 shrink pl-1">
           <img
             src="./assets/logo.png"
             onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
             alt="Logo LogHorizon City"
-            class="h-9 w-9 object-contain shrink-0"
+            class="size-8 sm:size-9 object-contain shrink-0"
           />
           <div class="flex flex-col leading-none min-w-0">
-            <span id="nav-server-name" class="font-display text-base lg:text-lg font-bold tracking-wider text-white uppercase truncate">LOGHORIZON CITY</span>
-            <span class="hidden sm:block text-[10px] font-semibold tracking-[0.15em] text-indigo-400 uppercase truncate">SA-MP Cross-Platform</span>
+            <span id="nav-server-name" class="font-display text-sm sm:text-base font-bold tracking-wider text-white uppercase truncate">LOGHORIZON CITY</span>
+            <span class="nav-brand-subtitle hidden sm:block text-[10px] font-semibold tracking-[0.14em] text-indigo-400 uppercase truncate">SA-MP Roleplay</span>
           </div>
         </a>
 
-        <!-- Desktop Nav (6 Link Inti, xl+ agar Tablet/iPad pakai Drawer rapi) -->
-        <nav class="hidden xl:flex items-center gap-6 text-sm font-medium text-zinc-300 whitespace-nowrap">
-          <a href="#beranda" class="nav-link whitespace-nowrap hover:text-white transition-colors">Beranda</a>
-          <a href="#cara-main" class="nav-link whitespace-nowrap hover:text-white transition-colors">Cara Main</a>
-          <a href="#peraturan" class="nav-link whitespace-nowrap hover:text-white transition-colors">Peraturan</a>
-          <a href="#donasi" class="nav-link whitespace-nowrap hover:text-white transition-colors">Katalog Donasi</a>
-          <a href="#karir" class="nav-link whitespace-nowrap hover:text-white transition-colors">Faction &amp; Karir</a>
-          <a href="#tim" class="nav-link whitespace-nowrap hover:text-white transition-colors">Tim &amp; FAQ</a>
+        <!-- Desktop Nav with Sliding Active Pill -->
+        <nav id="desktop-nav" aria-label="Navigasi Utama" class="hidden xl:flex items-center relative p-1 rounded-full bg-white/[0.03] border border-white/[0.06] text-xs font-semibold text-zinc-300 whitespace-nowrap">
+          <span id="nav-active-pill" aria-hidden="true"></span>
+          <a href="#beranda" data-nav-section="beranda" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Beranda</a>
+          <a href="#cara-main" data-nav-section="cara-main" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Cara Main</a>
+          <a href="#peraturan" data-nav-section="peraturan" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Peraturan</a>
+          <a href="#donasi" data-nav-section="donasi" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Donasi</a>
+          <a href="#karir" data-nav-section="karir" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Fraksi</a>
+          <a href="#tim" data-nav-section="tim" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Tim &amp; FAQ</a>
         </nav>
 
-        <!-- Auth, Discord CTA & Mobile/Tablet Toggle -->
-        <div class="flex items-center gap-2.5 shrink-0 whitespace-nowrap">
-          <!-- Quick IP Status Pill -->
+        <!-- Status, Command Palette, Auth & Tablet Drawer -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap">
+          <!-- Compact Live IP & Player Pill -->
           <button
             id="navbar-ip-pill"
             type="button"
             data-ip="82.25.36.26:7035"
-            title="Salin IP Server LogHorizon City"
-            class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-[11px] font-mono font-semibold text-emerald-300 transition-colors cursor-pointer whitespace-nowrap"
+            aria-label="Salin IP Server 82.25.36.26:7035"
+            title="Klik untuk menyalin IP Server"
+            class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 text-[11px] font-mono font-semibold text-emerald-300 tabular-nums transition-colors cursor-pointer whitespace-nowrap"
           >
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
-            <span id="navbar-ip-text">82.25.36.26:7035</span>
+            <span id="navbar-status-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+            <span id="navbar-ip-text" class="hidden sm:inline">82.25.36.26:7035</span>
+            <span id="navbar-player-count" class="text-emerald-200/90">• 0/100</span>
+          </button>
+
+          <!-- Command Palette Trigger (Ctrl+K) -->
+          <button
+            id="navbar-cmdk-btn"
+            type="button"
+            aria-label="Buka pencarian cepat dan navigasi (Ctrl+K)"
+            title="Pencarian Cepat (Ctrl+K)"
+            class="hidden sm:inline-flex items-center gap-1.5 min-h-[36px] px-2.5 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <svg class="w-3.5 h-3.5 text-indigo-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+            </svg>
+            <span class="hidden lg:inline">Cari</span>
+            <kbd id="navbar-cmdk-kbd" class="cmdk-kbd hidden md:inline-flex">Ctrl K</kbd>
           </button>
 
           <!-- Tombol Info Server (Lonceng Pengumuman) -->
@@ -107,41 +125,39 @@
             id="navbar-info-server-btn"
             type="button"
             title="Info Server &amp; Pengumuman"
-            aria-label="Info Server"
-            class="hidden relative min-w-[40px] min-h-[40px] px-2.5 py-2 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/30 text-amber-300 hover:text-amber-200 items-center justify-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer"
+            aria-label="Info Server dan Pengumuman"
+            class="hidden relative min-w-[36px] min-h-[36px] px-2.5 py-1.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/30 text-amber-300 hover:text-amber-200 items-center justify-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer"
           >
             <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
             </svg>
-            <span class="hidden lg:inline">Info Server</span>
+            <span class="hidden 2xl:inline">Info</span>
           </button>
 
-          <!-- Tombol 1: Join Server Discord (CTA Utama) -->
+          <!-- Tombol Discord CTA -->
           <a
             href="https://discord.gg/GHypKuzwf"
             target="_blank"
             rel="noopener noreferrer"
-            class="discord-link hidden md:inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white text-xs font-semibold shadow-lg shadow-indigo-500/20 transition-colors whitespace-nowrap"
+            class="discord-link hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[#5865F2] hover:bg-[#4752C4] text-white text-xs font-semibold shadow-md shadow-indigo-500/20 transition-colors whitespace-nowrap"
           >
-            <svg viewBox="0 0 127.14 96.36" class="w-4 h-4 fill-current shrink-0" aria-hidden="true">
+            <svg viewBox="0 0 127.14 96.36" class="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true">
               <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/>
             </svg>
-            <span>Join Server</span>
+            <span>Discord</span>
           </a>
 
-          <span class="hidden md:inline-block h-5 w-[1px] bg-white/15"></span>
-
-          <!-- Tombol 2: Login Discord (Aksi Sekunder Ghost/Outline) -->
+          <!-- Login Discord -->
           <a
             id="discord-login-btn"
             data-auth-login
             href="/api/auth/discord"
-            class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-gray-200 hover:text-white text-xs font-semibold transition-colors whitespace-nowrap"
+            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-gray-200 hover:text-white text-xs font-semibold transition-colors whitespace-nowrap"
           >
-            <svg viewBox="0 0 127.14 96.36" class="w-4 h-4 fill-current shrink-0" aria-hidden="true">
+            <svg viewBox="0 0 127.14 96.36" class="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true">
               <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/>
             </svg>
-            <span>Login Discord</span>
+            <span class="hidden sm:inline">Login</span>
           </a>
 
           <!-- Badge Profil User (Saat Sudah Login) -->
@@ -149,44 +165,46 @@
             <button
               id="discord-profile-btn"
               type="button"
-              class="inline-flex items-center gap-2 pl-1.5 pr-2.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
+              aria-label="Menu profil warga"
+              class="inline-flex items-center gap-1.5 pl-1 pr-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/15 text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
             >
-              <img id="discord-nav-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="PP Discord" class="w-7 h-7 rounded-full object-cover border border-indigo-400/50 shrink-0" />
-              <span id="discord-nav-name" class="max-w-[96px] truncate">User</span>
-              <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+              <img id="discord-nav-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar Discord" class="w-6 h-6 rounded-full object-cover border border-indigo-400/50 shrink-0" />
+              <span id="discord-nav-name" class="hidden sm:inline max-w-[84px] truncate">User</span>
+              <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
             </button>
-            <div id="discord-nav-dropdown" class="hidden absolute right-0 mt-2 w-48 rounded-xl pro-card p-1.5 shadow-2xl z-50">
+            <div id="discord-nav-dropdown" class="hidden absolute right-0 mt-2.5 w-48 rounded-2xl pro-card bg-[#111116]/95 backdrop-blur-xl p-1.5 shadow-2xl z-50">
               <button
                 id="discord-profile-settings-btn"
                 type="button"
-                class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-zinc-200 hover:bg-white/10 hover:text-white cursor-pointer text-left"
+                class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-200 hover:bg-white/10 hover:text-white cursor-pointer text-left"
               >
                 Profil &amp; Pengaturan
               </button>
               <a
                 id="discord-admin-link"
                 href="/admin"
-                class="hidden w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-indigo-300 hover:bg-indigo-500/20 hover:text-white"
+                class="hidden w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-indigo-300 hover:bg-indigo-500/20 hover:text-white"
               >
                 Admin Panel
               </a>
               <button
                 id="discord-logout-btn"
                 type="button"
-                class="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-semibold text-rose-400 hover:bg-rose-500/15 cursor-pointer text-left"
+                class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-rose-400 hover:bg-rose-500/15 cursor-pointer text-left"
               >
                 Logout
               </button>
             </div>
           </div>
 
+          <!-- Tablet Menu Button (Mobile <768px menggunakan Bottom Tab Bar) -->
           <button
             id="mobile-menu-btn"
             type="button"
             aria-label="Buka menu navigasi"
-            class="xl:hidden min-w-[44px] min-h-[44px] flex items-center justify-center rounded-xl pro-card text-zinc-200 hover:text-white cursor-pointer"
+            class="hidden md:flex xl:hidden size-9 items-center justify-center rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-zinc-200 hover:text-white cursor-pointer"
           >
-            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
             </svg>
           </button>
@@ -231,8 +249,9 @@
         <a href="#cara-main" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Cara Main</a>
         <a href="#spesifikasi" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Spesifikasi</a>
         <a href="#peraturan" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Peraturan</a>
+        <a href="#hall-of-fame" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Leaderboard Top Spender</a>
         <a href="#donasi" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Katalog Donasi</a>
-        <a href="#karir" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Karir &amp; Faction</a>
+        <a href="#karir" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">11 Fraksi Whitelist</a>
         <a href="#faq" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">FAQ</a>
         <a href="#tim" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Tim Kami</a>
       </nav>
@@ -281,7 +300,7 @@
   </div>
 
   <!-- ANNOUNCEMENT BAR -->
-  <div id="announcement-bar" class="pt-20">
+  <div id="announcement-bar" class="pt-20 sm:pt-24">
     <a
       id="announcement-link"
       href="#cara-main"
@@ -320,7 +339,7 @@
         id="hero-mute-btn"
         type="button"
         aria-label="Toggle suara video hero"
-        class="absolute bottom-4 left-4 sm:bottom-6 sm:left-6 pb-[env(safe-area-inset-bottom)] z-20 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl pro-card text-xs font-semibold text-zinc-200 hover:text-white cursor-pointer"
+        class="absolute bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-6 left-4 sm:left-6 z-20 inline-flex items-center gap-1.5 px-3 py-2 rounded-xl pro-card text-xs font-semibold text-zinc-200 hover:text-white cursor-pointer"
       >
         <span id="hero-mute-label">Unmute Video</span>
       </button>
@@ -713,7 +732,7 @@
   <!-- ===================================================================
        FOOTER & STUDIO CREDITS
        =================================================================== -->
-  <footer class="border-t border-white/10 bg-[#070709] pt-12 pb-8 px-4 sm:px-6 lg:px-8">
+  <footer class="border-t border-white/10 bg-[#070709] pt-12 pb-28 md:pb-10 px-4 sm:px-6 lg:px-8">
     <div class="max-w-7xl mx-auto">
       <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 pb-8 border-b border-white/10">
         <div class="flex items-center gap-3.5">
@@ -981,13 +1000,13 @@
     id="back-to-top-btn"
     type="button"
     aria-label="Kembali ke atas"
-    class="hidden fixed bottom-4 left-4 sm:bottom-6 sm:left-6 z-30 w-11 h-11 rounded-xl pro-card hover:border-indigo-500/50 text-white shadow-lg items-center justify-center opacity-0 pointer-events-none translate-y-3 transition-all duration-200 cursor-pointer"
+    class="hidden fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-6 left-4 sm:left-6 z-[35] w-11 h-11 rounded-xl pro-card hover:border-indigo-500/50 text-white shadow-lg items-center justify-center opacity-0 pointer-events-none translate-y-3 transition-all duration-200 cursor-pointer"
   >
-    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
+    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
   </button>
 
   <!-- Floating AI Widget: Tanya AI Kota -->
-  <div id="ai-widget-root" class="fixed bottom-4 right-4 sm:bottom-6 sm:right-6 pb-[env(safe-area-inset-bottom)] z-40 flex flex-col items-end gap-3">
+  <div id="ai-widget-root" class="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-6 right-4 sm:right-6 z-[42] flex flex-col items-end gap-3">
     <div id="ai-chat-window" class="hidden w-[calc(100vw-2rem)] max-w-md rounded-2xl pro-card bg-[#111116]/98 backdrop-blur-xl border-indigo-500/40 shadow-2xl overflow-hidden flex flex-col max-h-[75vh]">
       <div class="px-4 py-3 bg-indigo-950/60 border-b border-white/10 flex items-center justify-between">
         <div class="flex items-center gap-2.5">
@@ -1044,13 +1063,75 @@
     </button>
   </div>
 
+  <!-- Mobile (<768px) Thumb-Friendly Bottom Tab Bar -->
+  <nav id="mobile-bottom-nav" aria-label="Navigasi Cepat Mobile" class="md:hidden fixed bottom-0 inset-x-0 z-40 pointer-events-none px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div class="mobile-bottom-dock pointer-events-auto mx-auto max-w-md rounded-2xl grid grid-cols-5 gap-1 p-1.5">
+      <a href="#beranda" data-mobile-tab="beranda" aria-current="page" class="mobile-dock-btn flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold text-zinc-300">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+        <span class="truncate">Kota</span>
+      </a>
+      <a href="#karir" data-mobile-tab="karir" class="mobile-dock-btn flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold text-zinc-300">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+        <span class="truncate">Fraksi</span>
+      </a>
+      <a href="#donasi" data-mobile-tab="donasi" class="mobile-dock-btn flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold text-zinc-300">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+        <span class="truncate">Donasi</span>
+      </a>
+      <button id="mobile-cmdk-btn" type="button" aria-label="Buka pencarian cepat" class="mobile-dock-btn flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold text-indigo-300 cursor-pointer">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+        <span class="truncate">Cari</span>
+      </button>
+      <button id="mobile-dock-menu-btn" type="button" aria-label="Buka menu lengkap dan profil" class="mobile-dock-btn flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold text-zinc-300 cursor-pointer">
+        <svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        <span class="truncate">Menu</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Global Command Palette (Ctrl+K / Cmd+K) -->
+  <div id="command-palette-modal" role="dialog" aria-modal="true" aria-labelledby="cmdk-title" aria-hidden="true" class="modal-backdrop fixed inset-0 z-[60] flex items-start sm:items-center justify-center pt-16 sm:pt-4 bg-black/80 backdrop-blur-md">
+    <div class="modal-panel w-full max-w-xl rounded-2xl pro-card bg-[#101016]/98 border-indigo-500/35 shadow-2xl overflow-hidden">
+      <h2 id="cmdk-title" class="sr-only">Pencarian Cepat &amp; Navigasi LogHorizon City</h2>
+      <div class="flex items-center gap-3 px-4 py-3 border-b border-white/10">
+        <svg class="w-5 h-5 text-indigo-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+        </svg>
+        <input
+          id="cmdk-input"
+          type="text"
+          role="combobox"
+          aria-autocomplete="list"
+          aria-expanded="true"
+          aria-controls="cmdk-results"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Cari halaman, 11 fraksi, kendaraan, atau aksi cepat..."
+          class="flex-1 bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none"
+        />
+        <button id="cmdk-close-btn" type="button" aria-label="Tutup pencarian cepat" class="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-mono text-zinc-300 cursor-pointer shrink-0">
+          Esc
+        </button>
+      </div>
+      <div id="cmdk-results" role="listbox" aria-label="Hasil pencarian" class="max-h-[55dvh] overflow-y-auto overscroll-contain p-2 space-y-3"></div>
+      <div class="px-4 py-2.5 border-t border-white/10 bg-black/40 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
+        <div class="flex items-center gap-3">
+          <span><kbd class="cmdk-kbd">↑</kbd> <kbd class="cmdk-kbd">↓</kbd> Navigasi</span>
+          <span><kbd class="cmdk-kbd">↵</kbd> Pilih</span>
+          <span><kbd class="cmdk-kbd">Esc</kbd> Tutup</span>
+        </div>
+        <span class="font-mono text-emerald-300">82.25.36.26:7035</span>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast -->
-  <div id="toast" class="toast-container fixed bottom-20 right-6 z-50 flex items-center gap-3 px-4 py-3 rounded-xl pro-card border-indigo-500/40 shadow-2xl max-w-[calc(100vw-3rem)]">
+  <div id="toast" class="toast-container fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] md:bottom-20 right-4 sm:right-6 z-[65] flex items-center gap-3 px-4 py-3 rounded-xl pro-card border-indigo-500/40 shadow-2xl max-w-[calc(100vw-2rem)]">
     <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261210-v5"></script>
-  <script src="./js/app.js?v=20261210-v5"></script>
+  <script src="./js/shared.js?v=20261210-v6"></script>
+  <script src="./js/app.js?v=20261210-v6"></script>
 </body>
 </html>
