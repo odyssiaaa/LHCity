@@ -11,6 +11,12 @@
 /admin
   Cache-Control: no-store, private
 
+/settings.html
+  Cache-Control: no-store, private
+
+/settings
+  Cache-Control: no-store, private
+
 /data/site-data.json
   Cache-Control: no-store, no-cache, must-revalidate
 

@@ -395,7 +395,7 @@ export async function ensureTables(db) {
 
   await db
     .prepare(
-      "CREATE TABLE IF NOT EXISTS registered_users (discord_id TEXT PRIMARY KEY, username TEXT NOT NULL, global_name TEXT DEFAULT '', avatar_url TEXT DEFAULT '', ucp_name TEXT DEFAULT '', ic_name TEXT DEFAULT '', platform TEXT DEFAULT 'PC', bio TEXT DEFAULT '', is_anonymous_spender INTEGER NOT NULL DEFAULT 0, notify_popup INTEGER NOT NULL DEFAULT 1, notify_sound INTEGER NOT NULL DEFAULT 1, total_donated INTEGER NOT NULL DEFAULT 0, last_login_at TEXT DEFAULT (datetime('now')))"
+      "CREATE TABLE IF NOT EXISTS registered_users (discord_id TEXT PRIMARY KEY, username TEXT NOT NULL, global_name TEXT DEFAULT '', avatar_url TEXT DEFAULT '', custom_avatar_url TEXT DEFAULT '', banner_preset TEXT DEFAULT 'obsidian', avatar_frame TEXT DEFAULT 'default', ucp_name TEXT DEFAULT '', ic_name TEXT DEFAULT '', faction_name TEXT DEFAULT '', platform TEXT DEFAULT 'PC', bio TEXT DEFAULT '', is_anonymous_spender INTEGER NOT NULL DEFAULT 0, show_online_status INTEGER NOT NULL DEFAULT 1, notify_popup INTEGER NOT NULL DEFAULT 1, notify_sound INTEGER NOT NULL DEFAULT 1, compact_mobile_ui INTEGER NOT NULL DEFAULT 0, session_version INTEGER NOT NULL DEFAULT 1, total_donated INTEGER NOT NULL DEFAULT 0, last_login_at TEXT DEFAULT (datetime('now')))"
     )
     .run();
 
@@ -411,6 +411,13 @@ export async function ensureTables(db) {
       ['notify_popup', 'INTEGER NOT NULL DEFAULT 1'],
       ['notify_sound', 'INTEGER NOT NULL DEFAULT 1'],
       ['total_donated', 'INTEGER NOT NULL DEFAULT 0'],
+      ['avatar_frame', "TEXT DEFAULT 'default'"],
+      ['custom_avatar_url', "TEXT DEFAULT ''"],
+      ['banner_preset', "TEXT DEFAULT 'obsidian'"],
+      ['faction_name', "TEXT DEFAULT ''"],
+      ['show_online_status', 'INTEGER NOT NULL DEFAULT 1'],
+      ['compact_mobile_ui', 'INTEGER NOT NULL DEFAULT 0'],
+      ['session_version', 'INTEGER NOT NULL DEFAULT 1'],
     ];
     for (const [col, def] of ruAdditions) {
       if (!ruColNames.has(col)) {
@@ -420,6 +427,21 @@ export async function ensureTables(db) {
   } catch (err) {
     console.warn('[D1 registered_users migration warning]:', err?.message || err);
   }
+
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS user_sessions (
+        session_id TEXT PRIMARY KEY,
+        discord_id TEXT NOT NULL,
+        user_agent TEXT DEFAULT '',
+        device_label TEXT DEFAULT '',
+        browser_label TEXT DEFAULT '',
+        ip_hint TEXT DEFAULT '',
+        created_at TEXT DEFAULT (datetime('now')),
+        last_active_at TEXT DEFAULT (datetime('now'))
+      )`
+    )
+    .run();
 
   await db
     .prepare(
@@ -868,7 +890,9 @@ export async function getRegisteredUserById(db, discordId) {
   await ensureTables(db);
   const row = await db
     .prepare(
-      `SELECT discord_id, username, global_name, avatar_url, ucp_name, ic_name, platform, bio, is_anonymous_spender, notify_popup, notify_sound, total_donated, last_login_at
+      `SELECT discord_id, username, global_name, avatar_url, custom_avatar_url, banner_preset, avatar_frame,
+              ucp_name, ic_name, faction_name, platform, bio, is_anonymous_spender, show_online_status,
+              notify_popup, notify_sound, compact_mobile_ui, session_version, total_donated, last_login_at
        FROM registered_users WHERE discord_id = ? LIMIT 1`
     )
     .bind(uid)
@@ -876,9 +900,16 @@ export async function getRegisteredUserById(db, discordId) {
   if (!row) return null;
   return {
     ...row,
+    custom_avatar_url: String(row.custom_avatar_url || ''),
+    banner_preset: String(row.banner_preset || 'obsidian'),
+    avatar_frame: String(row.avatar_frame || 'default'),
+    faction_name: String(row.faction_name || ''),
     is_anonymous_spender: Boolean(row.is_anonymous_spender),
+    show_online_status: row.show_online_status === undefined || row.show_online_status === null ? true : Boolean(row.show_online_status),
     notify_popup: row.notify_popup === undefined || row.notify_popup === null ? true : Boolean(row.notify_popup),
     notify_sound: row.notify_sound === undefined || row.notify_sound === null ? true : Boolean(row.notify_sound),
+    compact_mobile_ui: Boolean(row.compact_mobile_ui),
+    session_version: Math.max(1, Number(row.session_version) || 1),
     total_donated: Number(row.total_donated || 0),
   };
 }
@@ -895,24 +926,52 @@ export async function updateRegisteredUserProfile(db, discordId, fields = {}) {
 
   const ucpName = fields.ucp_name !== undefined ? String(fields.ucp_name).trim().slice(0, 32) : existing.ucp_name || '';
   const icName = fields.ic_name !== undefined ? String(fields.ic_name).trim().slice(0, 40) : existing.ic_name || '';
+  const factionName = fields.faction_name !== undefined ? String(fields.faction_name).trim().slice(0, 60) : existing.faction_name || '';
   const platform = fields.platform === 'Android' ? 'Android' : fields.platform === 'PC' ? 'PC' : existing.platform || 'PC';
-  const bio = fields.bio !== undefined ? String(fields.bio).trim().slice(0, 120) : existing.bio || '';
+  const bio = fields.bio !== undefined ? String(fields.bio).trim().slice(0, 160) : existing.bio || '';
+  const customAvatarUrl =
+    fields.custom_avatar_url !== undefined ? String(fields.custom_avatar_url || '').trim() : existing.custom_avatar_url || '';
+  const bannerPreset =
+    fields.banner_preset !== undefined ? String(fields.banner_preset || 'obsidian').trim() : existing.banner_preset || 'obsidian';
+  const avatarFrame =
+    fields.avatar_frame !== undefined ? String(fields.avatar_frame || 'default').trim() : existing.avatar_frame || 'default';
   const isAnon =
     typeof fields.is_anonymous_spender === 'boolean'
       ? fields.is_anonymous_spender
       : Boolean(existing.is_anonymous_spender);
+  const showOnlineStatus =
+    typeof fields.show_online_status === 'boolean' ? fields.show_online_status : Boolean(existing.show_online_status);
   const notifyPopup =
     typeof fields.notify_popup === 'boolean' ? fields.notify_popup : Boolean(existing.notify_popup);
   const notifySound =
     typeof fields.notify_sound === 'boolean' ? fields.notify_sound : Boolean(existing.notify_sound);
+  const compactMobileUi =
+    typeof fields.compact_mobile_ui === 'boolean' ? fields.compact_mobile_ui : Boolean(existing.compact_mobile_ui);
 
   await db
     .prepare(
       `UPDATE registered_users
-       SET ucp_name = ?, ic_name = ?, platform = ?, bio = ?, is_anonymous_spender = ?, notify_popup = ?, notify_sound = ?
+       SET ucp_name = ?, ic_name = ?, faction_name = ?, platform = ?, bio = ?,
+           custom_avatar_url = ?, banner_preset = ?, avatar_frame = ?,
+           is_anonymous_spender = ?, show_online_status = ?, notify_popup = ?, notify_sound = ?, compact_mobile_ui = ?
        WHERE discord_id = ?`
     )
-    .bind(ucpName, icName, platform, bio, isAnon ? 1 : 0, notifyPopup ? 1 : 0, notifySound ? 1 : 0, uid)
+    .bind(
+      ucpName,
+      icName,
+      factionName,
+      platform,
+      bio,
+      customAvatarUrl,
+      bannerPreset,
+      avatarFrame,
+      isAnon ? 1 : 0,
+      showOnlineStatus ? 1 : 0,
+      notifyPopup ? 1 : 0,
+      notifySound ? 1 : 0,
+      compactMobileUi ? 1 : 0,
+      uid
+    )
     .run();
 
   // Sinkronkan status privasi Anonymous Sultan ke tabel top_spenders milik warga ini
@@ -922,6 +981,137 @@ export async function updateRegisteredUserProfile(db, discordId, fields = {}) {
     .run();
 
   return getRegisteredUserById(db, uid);
+}
+
+export function parseDeviceFromUserAgent(ua = '') {
+  const s = String(ua || '');
+  let deviceLabel = 'Perangkat Web';
+  if (/iPhone/i.test(s)) deviceLabel = 'iPhone (iOS)';
+  else if (/iPad/i.test(s)) deviceLabel = 'iPad (iPadOS)';
+  else if (/Android/i.test(s)) deviceLabel = 'Android';
+  else if (/Windows NT/i.test(s)) deviceLabel = 'Windows PC';
+  else if (/Macintosh|Mac OS X/i.test(s)) deviceLabel = 'macOS';
+  else if (/Linux/i.test(s)) deviceLabel = 'Linux Desktop';
+
+  let browserLabel = 'Browser';
+  if (/Edg\//i.test(s)) browserLabel = 'Microsoft Edge';
+  else if (/OPR\/|Opera/i.test(s)) browserLabel = 'Opera';
+  else if (/Firefox\//i.test(s)) browserLabel = 'Firefox';
+  else if (/Chrome\//i.test(s) && !/Chromium/i.test(s)) browserLabel = 'Chrome';
+  else if (/Safari\//i.test(s) && !/Chrome\//i.test(s)) browserLabel = 'Safari';
+
+  return { deviceLabel, browserLabel };
+}
+
+export function maskIpHint(ip = '') {
+  const raw = String(ip || '').trim();
+  if (!raw || raw === 'unknown') return '-';
+  if (raw.includes('.')) {
+    const parts = raw.split('.');
+    if (parts.length === 4) return `${parts[0]}.${parts[1]}.${parts[2]}.x`;
+  }
+  if (raw.includes(':')) {
+    const segs = raw.split(':').filter(Boolean);
+    if (segs.length >= 2) return `${segs.slice(0, 3).join(':')}:xxxx`;
+  }
+  return raw.slice(0, 12);
+}
+
+export async function getUserSessionVersion(db, discordId) {
+  const uid = String(discordId || '').trim();
+  if (!/^\d{17,20}$/.test(uid) || !db) return 1;
+  await ensureTables(db);
+  try {
+    const row = await db.prepare('SELECT session_version FROM registered_users WHERE discord_id = ? LIMIT 1').bind(uid).first();
+    return Math.max(1, Number(row?.session_version) || 1);
+  } catch {
+    return 1;
+  }
+}
+
+export async function upsertUserSession(db, { sessionId, discordId, userAgent = '', ipHint = '' }) {
+  const sid = String(sessionId || '').trim().slice(0, 80);
+  const uid = String(discordId || '').trim();
+  if (!sid || !/^\d{17,20}$/.test(uid) || !db) return null;
+  await ensureTables(db);
+  const ua = String(userAgent || '').slice(0, 250);
+  const { deviceLabel, browserLabel } = parseDeviceFromUserAgent(ua);
+  const safeIpHint = String(ipHint || '-').slice(0, 48);
+  const nowIso = new Date().toISOString();
+
+  await db
+    .prepare(
+      `INSERT INTO user_sessions (session_id, discord_id, user_agent, device_label, browser_label, ip_hint, created_at, last_active_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(session_id) DO UPDATE SET
+         user_agent = excluded.user_agent,
+         device_label = excluded.device_label,
+         browser_label = excluded.browser_label,
+         ip_hint = excluded.ip_hint,
+         last_active_at = excluded.last_active_at`
+    )
+    .bind(sid, uid, ua, deviceLabel, browserLabel, safeIpHint, nowIso, nowIso)
+    .run();
+
+  try {
+    const { results } = await db
+      .prepare('SELECT session_id FROM user_sessions WHERE discord_id = ? ORDER BY last_active_at DESC')
+      .bind(uid)
+      .all();
+    const list = Array.isArray(results) ? results : [];
+    if (list.length > 15) {
+      const toDelete = list.slice(15);
+      for (const item of toDelete) {
+        await db.prepare('DELETE FROM user_sessions WHERE session_id = ?').bind(item.session_id).run();
+      }
+    }
+  } catch {}
+  return sid;
+}
+
+export async function getUserSessionsFromDb(db, discordId) {
+  const uid = String(discordId || '').trim();
+  if (!/^\d{17,20}$/.test(uid) || !db) return [];
+  await ensureTables(db);
+  const { results } = await db
+    .prepare(
+      `SELECT session_id, discord_id, device_label, browser_label, ip_hint, created_at, last_active_at
+       FROM user_sessions
+       WHERE discord_id = ?
+       ORDER BY last_active_at DESC`
+    )
+    .bind(uid)
+    .all();
+  return Array.isArray(results) ? results : [];
+}
+
+export async function deleteUserSessionById(db, sessionId) {
+  const sid = String(sessionId || '').trim();
+  if (!sid || !db) return;
+  await ensureTables(db);
+  await db.prepare('DELETE FROM user_sessions WHERE session_id = ?').bind(sid).run();
+}
+
+export async function revokeOtherUserSessions(db, discordId, keepSessionId = '') {
+  const uid = String(discordId || '').trim();
+  if (!/^\d{17,20}$/.test(uid) || !db) return 1;
+  await ensureTables(db);
+
+  await db
+    .prepare('UPDATE registered_users SET session_version = COALESCE(session_version, 1) + 1 WHERE discord_id = ?')
+    .bind(uid)
+    .run();
+
+  if (keepSessionId) {
+    await db
+      .prepare('DELETE FROM user_sessions WHERE discord_id = ? AND session_id != ?')
+      .bind(uid, String(keepSessionId))
+      .run();
+  } else {
+    await db.prepare('DELETE FROM user_sessions WHERE discord_id = ?').bind(uid).run();
+  }
+
+  return getUserSessionVersion(db, uid);
 }
 
 export async function createDonationOrder(db, order = {}) {

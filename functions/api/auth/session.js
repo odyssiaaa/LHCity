@@ -1,17 +1,36 @@
 /** Session introspection with sliding 30-day renewal. Never returns the signed credential to browser JavaScript. */
 import { SESSION_TTL_MS, buildAdminCookieHeader, extractTokenFromRequest, getUserFinancePermission, isDiscordAdmin, isDiscordStaff, isFounderDiscordId, jsonResponse, signToken, verifyTokenPayload } from '../../_auth.js';
-import { upsertRegisteredUser } from '../../_db.js';
+import {
+  getUserSessionVersion,
+  maskIpHint,
+  upsertRegisteredUser,
+  upsertUserSession,
+} from '../../_db.js';
 export async function onRequestGet({ request, env }) {
   const token = extractTokenFromRequest(request);
   const payload = await verifyTokenPayload(token, env);
   if (!payload || payload.authType !== 'discord') return jsonResponse({ authenticated: false, isAdmin: false }, 401);
+
+  let dbSv = 1;
+  const sessionId = String(payload.sid || crypto.randomUUID());
   if (env.DB) {
     try {
+      dbSv = await getUserSessionVersion(env.DB, payload.discordId);
+      const tokenSv = Number(payload.sv) || 1;
+      if (tokenSv < dbSv) {
+        return jsonResponse({ authenticated: false, isAdmin: false, revoked: true }, 401);
+      }
       await upsertRegisteredUser(env.DB, {
         discordId: payload.discordId,
         username: payload.username,
         globalName: payload.username,
         avatarUrl: payload.avatarUrl || '',
+      });
+      await upsertUserSession(env.DB, {
+        sessionId,
+        discordId: payload.discordId,
+        userAgent: request.headers.get('User-Agent') || '',
+        ipHint: maskIpHint(request.headers.get('CF-Connecting-IP') || ''),
       });
     } catch {}
   }
@@ -28,6 +47,8 @@ export async function onRequestGet({ request, env }) {
       avatarUrl: payload.avatarUrl || '',
       authType: 'discord',
       role: isFounder ? 'founder' : isAdmin ? 'admin' : 'member',
+      sid: sessionId,
+      sv: dbSv,
       iat: now,
       exp: now + SESSION_TTL_MS,
     }, env);

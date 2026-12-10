@@ -392,8 +392,6 @@
     };
     $('discord-logout-btn')?.addEventListener('click', doLogout);
     $('mobile-drawer-logout')?.addEventListener('click', doLogout);
-    $('discord-profile-settings-btn')?.addEventListener('click', () => openProfileModal());
-    $('mobile-profile-settings-btn')?.addEventListener('click', () => openProfileModal());
     initProfileModal();
   }
 
@@ -405,6 +403,15 @@
       const data = await res.json();
       if (data?.success && data.profile) {
         userProfile = data.profile;
+        const customAv = userProfile.custom_avatar_url ? safeMediaUrl(userProfile.custom_avatar_url, '') : '';
+        if (customAv) {
+          if ($('discord-nav-avatar')) $('discord-nav-avatar').src = customAv;
+          if ($('mobile-drawer-avatar')) $('mobile-drawer-avatar').src = customAv;
+        }
+        try {
+          localStorage.setItem('lh_compact_mobile', userProfile.compact_mobile_ui ? '1' : '0');
+          document.body.classList.toggle('compact-mobile', Boolean(userProfile.compact_mobile_ui));
+        } catch {}
         populateProfileModal(data);
         return data;
       }
@@ -1952,12 +1959,12 @@
         {
           id: 'act-profile',
           group: 'Aksi Cepat Warga',
-          title: userSession?.discordUser?.id ? 'Buka Profil & Pengaturan Warga' : 'Login Discord Warga',
-          subtitle: userSession?.discordUser?.id ? 'Kelola UCP, Nama IC, dan riwayat donasi' : 'Masuk dengan akun Discord resmi',
+          title: userSession?.discordUser?.id ? 'Buka Pengaturan Akun (/settings)' : 'Login Discord Warga',
+          subtitle: userSession?.discordUser?.id ? 'Kelola profil, avatar frame, sesi perangkat, dan privasi' : 'Masuk dengan akun Discord resmi',
           badge: 'Akun',
-          keywords: 'profil profile akun ucp ic donasi login',
+          keywords: 'profil profile settings pengaturan akun ucp ic donasi login',
           run: () => {
-            if (userSession?.discordUser?.id) openProfileModal();
+            if (userSession?.discordUser?.id) window.location.href = '/settings';
             else window.location.href = '/api/auth/discord';
           },
         },
@@ -2251,6 +2258,11 @@
   }
 
   function init() {
+    try {
+      if (localStorage.getItem('lh_compact_mobile') === '1') {
+        document.body.classList.add('compact-mobile');
+      }
+    } catch {}
     safeRun(renderAllSections); // Render instan dari EMBEDDED_DATA sebelum fetch selesai
     safeRun(initAuthUI);
     safeRun(initNavigation);

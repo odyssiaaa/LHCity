@@ -259,6 +259,14 @@ textarea:focus-visible {
 }
 
 /* Lightweight Luxury Avatar Frames */
+.avatar-frame-default {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22);
+}
+
+.avatar-frame-indigo {
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.78), 0 0 14px rgba(99, 102, 241, 0.22);
+}
+
 .avatar-frame-sultan {
   box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.85), 0 0 20px rgba(245, 158, 11, 0.32);
 }
@@ -275,6 +283,74 @@ textarea:focus-visible {
   box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.85), 0 0 18px rgba(99, 102, 241, 0.25);
 }
 
+/* Scrollbar hiding for mobile scrollable pill tabs */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Accessible Toggle Switch (.lh-switch) */
+.lh-switch {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  width: 44px;
+  height: 24px;
+  padding: 2px;
+  border-radius: 9999px;
+  background-color: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 160ms ease-out, border-color 160ms ease-out;
+}
+
+.lh-switch[aria-checked="true"] {
+  background-color: #6366f1;
+  border-color: rgba(129, 140, 248, 0.8);
+}
+
+.lh-switch-thumb {
+  width: 18px;
+  height: 18px;
+  border-radius: 9999px;
+  background-color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  transform: translate3d(0, 0, 0);
+  transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.lh-switch[aria-checked="true"] .lh-switch-thumb {
+  transform: translate3d(20px, 0, 0);
+}
+
+/* Smart Floating Save Bar (GPU-composited) */
+.settings-save-bar {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translate3d(-50%, 16px, 0);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease-out, visibility 160ms ease-out;
+}
+
+.settings-save-bar.visible {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translate3d(-50%, 0, 0);
+}
+
+/* Compact mobile UI density preference */
+@media (max-width: 767px) {
+  body.compact-mobile main section {
+    padding-top: 2.5rem;
+    padding-bottom: 2.5rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .modal-backdrop,
   .modal-panel,
@@ -283,7 +359,10 @@ textarea:focus-visible {
   #nav-active-pill,
   .mobile-dock-btn,
   .mobile-dock-btn::before,
-  .cmdk-item {
+  .cmdk-item,
+  .lh-switch,
+  .lh-switch-thumb,
+  .settings-save-bar {
     transition: none;
   }
 }

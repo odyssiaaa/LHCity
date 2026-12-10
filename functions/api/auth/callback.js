@@ -9,7 +9,13 @@ import {
   isFounderDiscordId,
   signToken,
 } from '../../_auth.js';
-import { upsertDiscordUser, upsertRegisteredUser } from '../../_db.js';
+import {
+  getUserSessionVersion,
+  maskIpHint,
+  upsertDiscordUser,
+  upsertRegisteredUser,
+  upsertUserSession,
+} from '../../_db.js';
 
 function cookie(request, name) {
   for (const part of (request.headers.get('Cookie') || '').split(';')) {
@@ -138,12 +144,28 @@ export async function onRequestGet({ request, env }) {
 
     const isAdmin = envAdmin || await isDiscordAdmin(id, env);
     const isFounder = isFounderDiscordId(id, env);
+    const sessionId = crypto.randomUUID();
+    const sessionVersion = env.DB ? await getUserSessionVersion(env.DB, id) : 1;
+    if (env.DB) {
+      try {
+        await upsertUserSession(env.DB, {
+          sessionId,
+          discordId: id,
+          userAgent: request.headers.get('User-Agent') || '',
+          ipHint: maskIpHint(request.headers.get('CF-Connecting-IP') || ''),
+        });
+      } catch (err) {
+        console.warn('[Discord OAuth] Failed to record user session:', err?.message || err);
+      }
+    }
     const token = await signToken({
       username: displayName,
       discordId: id,
       avatarUrl: avatar,
       authType: 'discord',
       role: isFounder ? 'founder' : isAdmin ? 'admin' : 'member',
+      sid: sessionId,
+      sv: sessionVersion,
       iat: Date.now(),
       exp: Date.now() + SESSION_TTL_MS,
     }, env);
