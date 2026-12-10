@@ -161,13 +161,28 @@
     window.location.reload();
   }
 
-  async function enterDashboard() {
+  async function enterDashboard(attempt = 0) {
     try {
       const response = await fetch('/api/auth/me', {
         credentials: 'include',
         cache: 'no-store',
       });
-      const session = response.ok ? await response.json() : null;
+      if (response.status === 401 || response.status === 403) {
+        serverSession = null;
+        window.location.replace('/?unauthorized=1');
+        return;
+      }
+      if (!response.ok) {
+        console.warn(`[LHC Admin] Temporary auth check failure (HTTP ${response.status}), attempt ${attempt + 1}`);
+        if (attempt < 2) {
+          showToast('Koneksi sementara terganggu, mencoba ulang verifikasi sesi...', 'error');
+          setTimeout(() => enterDashboard(attempt + 1), 1500 * (attempt + 1));
+          return;
+        }
+        showToast('Gagal memverifikasi sesi dari server. Periksa koneksi Anda lalu muat ulang halaman.', 'error');
+        return;
+      }
+      const session = await response.json();
       if (session?.authenticated && session.isAdmin && session.user?.id) {
         serverSession = {
           username: session.user.displayName || session.user.username || 'Admin',
@@ -181,15 +196,30 @@
           authType: 'discord',
           avatar: session.user.avatarUrl || './assets/logo-fallback.svg',
         };
+        try {
+          localStorage.setItem(USER_SESSION_KEY, JSON.stringify({
+            discordUser: {
+              ...session.user,
+              role: session.isFounder ? 'founder' : 'admin',
+            },
+            isAdmin: true,
+            isFounder: Boolean(session.isFounder),
+            savedAt: Date.now(),
+          }));
+        } catch {}
       } else {
         serverSession = null;
         window.location.replace('/?unauthorized=1');
         return;
       }
     } catch (error) {
-      console.error('[LHC Admin] Failed to verify the server session:', error);
-      serverSession = null;
-      window.location.replace('/?unauthorized=1');
+      console.warn('[LHC Admin] Temporary network error verifying server session:', error);
+      if (attempt < 2) {
+        showToast('Koneksi sementara terganggu, mencoba ulang verifikasi sesi...', 'error');
+        setTimeout(() => enterDashboard(attempt + 1), 1500 * (attempt + 1));
+        return;
+      }
+      showToast('Gagal terhubung ke server untuk memverifikasi sesi. Coba muat ulang halaman.', 'error');
       return;
     }
 

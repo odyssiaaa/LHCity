@@ -7,6 +7,18 @@ import { resolveCanonicalStaffRole } from './_db.js';
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
 
+export const SESSION_TTL_SECONDS = 60 * 60 * 24 * 30; // 30 days
+export const SESSION_TTL_MS = SESSION_TTL_SECONDS * 1000;
+
+function isSecureRequest(requestUrl) {
+  if (!requestUrl) return true;
+  try {
+    return new URL(requestUrl).protocol === 'https:';
+  } catch {
+    return true;
+  }
+}
+
 export const ADMIN_PANEL_ALLOWED_ROLES = new Set([
   'Founder',
   'Lead Developer',
@@ -203,11 +215,14 @@ export function extractTokenFromRequest(request, body = null) {
   if (auth.startsWith('Bearer ')) return auth.slice(7).trim();
   return String(body?.adminToken || body?.token || '').trim();
 }
-export function buildAdminCookieHeader(token) {
-  return `lh_admin_token=${encodeURIComponent(token)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=43200`;
+export function buildAdminCookieHeader(token, requestUrl) {
+  const secure = isSecureRequest(requestUrl) ? '; Secure' : '';
+  const expires = new Date(Date.now() + SESSION_TTL_MS).toUTCString();
+  return `lh_admin_token=${encodeURIComponent(token)}; Path=/; HttpOnly${secure}; SameSite=Lax; Max-Age=${SESSION_TTL_SECONDS}; Expires=${expires}`;
 }
-export function clearAdminCookieHeader() {
-  return 'lh_admin_token=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0';
+export function clearAdminCookieHeader(requestUrl) {
+  const secure = isSecureRequest(requestUrl) ? '; Secure' : '';
+  return `lh_admin_token=; Path=/; HttpOnly${secure}; SameSite=Lax; Max-Age=0; Expires=Thu, 01 Jan 1970 00:00:00 GMT`;
 }
 export function buildOAuthStateCookieHeader(state, requestUrl) {
   const secure = new URL(requestUrl).protocol === 'https:' ? '; Secure' : '';

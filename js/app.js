@@ -9,6 +9,8 @@
   const safeRun = (fn) => { try { fn(); } catch (e) { console.error('[LHC]', e); } };
   const FALLBACK_IMG = './assets/vehicle-placeholder.svg';
   const SESSION_KEY = 'lh_user_session';
+  const SESSION_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+  let lastAuthCheckAt = 0;
   const getVehicleMaxSlots = (vehicle) => vehicle?.maxSlots ?? vehicle?.maxSlot;
   const isUnlimitedSlot = (vehicle) => {
     const maxSlots = getVehicleMaxSlots(vehicle);
@@ -212,27 +214,60 @@
   // =========================================================================
   let loginPromptTimer = null;
 
-  async function syncAuthUI() {
-    userSession = null;
+  function readCachedSession() {
     try {
-      const response = await fetch('/api/auth/me', { credentials: 'include', cache: 'no-store' });
-      if (response.ok) {
-        const session = await response.json();
-        if (session?.authenticated && session.user?.id) {
-          userSession = {
-            discordUser: {
-              ...session.user,
-              role: session.isAdmin ? (session.isFounder ? 'founder' : 'admin') : 'member',
-            },
-            isAdmin: Boolean(session.isAdmin),
-            isFounder: Boolean(session.isFounder),
-          };
-        }
-      }
-    } catch (error) {
-      console.error('[LHC] Gagal memeriksa sesi Discord:', error);
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return null;
+      const u = parsed.discordUser;
+      if (!u || !u.id) return null;
+      if (!Number.isFinite(parsed.savedAt) || Date.now() - parsed.savedAt > SESSION_CACHE_TTL_MS) return null;
+      return {
+        discordUser: {
+          id: String(u.id),
+          username: u.username || u.displayName || 'Warga',
+          displayName: u.displayName || u.username || 'Warga',
+          avatarUrl: u.avatarUrl || '',
+          role: u.role || (parsed.isAdmin ? (parsed.isFounder ? 'founder' : 'admin') : 'member'),
+        },
+        isAdmin: Boolean(parsed.isAdmin),
+        isFounder: Boolean(parsed.isFounder),
+      };
+    } catch {
+      return null;
     }
+  }
 
+  function writeCachedSession(sessionObj) {
+    if (!sessionObj?.discordUser?.id) return;
+    try {
+      const u = sessionObj.discordUser;
+      localStorage.setItem(SESSION_KEY, JSON.stringify({
+        discordUser: {
+          id: String(u.id),
+          username: u.username || u.displayName || 'Warga',
+          displayName: u.displayName || u.username || 'Warga',
+          avatarUrl: u.avatarUrl || '',
+          role: u.role || (sessionObj.isAdmin ? (sessionObj.isFounder ? 'founder' : 'admin') : 'member'),
+        },
+        isAdmin: Boolean(sessionObj.isAdmin),
+        isFounder: Boolean(sessionObj.isFounder),
+        savedAt: Date.now(),
+      }));
+    } catch {}
+  }
+
+  function clearCachedSession() {
+    try {
+      localStorage.removeItem(SESSION_KEY);
+      localStorage.removeItem('lhc_discord_session');
+      localStorage.removeItem('discord_user');
+      sessionStorage.removeItem('lhc_admin_session');
+    } catch {}
+  }
+
+  function applyAuthUIState() {
     const u = userSession?.discordUser;
     const isAdmin = Boolean(userSession?.isAdmin);
     const loginEls = document.querySelectorAll('#discord-login-btn, #mobile-discord-login, #nav-login-btn, #mobile-login-btn, [data-auth-login]');
@@ -256,9 +291,7 @@
       if ($('mobile-drawer-name')) $('mobile-drawer-name').textContent = u.displayName || u.username || 'Warga';
       $('discord-admin-link')?.classList.toggle('hidden', !isAdmin);
       $('mobile-discord-admin')?.classList.toggle('hidden', !isAdmin);
-      loadUserProfile();
     } else {
-      userProfile = null;
       loginEls.forEach((el) => {
         el.style.removeProperty('display');
         el.classList.remove('hidden');
@@ -270,8 +303,67 @@
     }
   }
 
+  async function syncAuthUI() {
+    if (!userSession) {
+      const cached = readCachedSession();
+      if (cached) {
+        userSession = cached;
+        applyAuthUIState();
+      }
+    }
+
+    lastAuthCheckAt = Date.now();
+    try {
+      const response = await fetch('/api/auth/me', { credentials: 'include', cache: 'no-store' });
+      if (response.ok) {
+        const session = await response.json();
+        if (session?.authenticated && session.user?.id) {
+          userSession = {
+            discordUser: {
+              ...session.user,
+              role: session.isAdmin ? (session.isFounder ? 'founder' : 'admin') : 'member',
+            },
+            isAdmin: Boolean(session.isAdmin),
+            isFounder: Boolean(session.isFounder),
+          };
+          writeCachedSession(userSession);
+          applyAuthUIState();
+          loadUserProfile();
+          return;
+        }
+        if (session && session.authenticated === false) {
+          userSession = null;
+          userProfile = null;
+          clearCachedSession();
+          applyAuthUIState();
+          return;
+        }
+      } else if (response.status === 401) {
+        userSession = null;
+        userProfile = null;
+        clearCachedSession();
+        applyAuthUIState();
+        return;
+      } else {
+        console.warn(`[LHC] Cek sesi sementara gagal (HTTP ${response.status}), mempertahankan sesi lokal.`);
+        applyAuthUIState();
+        return;
+      }
+    } catch (error) {
+      console.warn('[LHC] Cek sesi sementara gagal, mempertahankan sesi lokal:', error);
+      applyAuthUIState();
+      return;
+    }
+    applyAuthUIState();
+  }
+
   function initAuthUI() {
     syncAuthUI();
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden && Date.now() - lastAuthCheckAt > 5 * 60 * 1000) {
+        syncAuthUI();
+      }
+    });
     try {
       const params = new URLSearchParams(window.location.search);
       if (params.get('unauthorized') === '1') {
@@ -293,10 +385,9 @@
       } catch (error) {
         console.error('[LHC] Gagal mengakhiri sesi Discord:', error);
       }
-      localStorage.removeItem(SESSION_KEY);
-      localStorage.removeItem('lhc_discord_session');
-      localStorage.removeItem('discord_user');
-      sessionStorage.removeItem('lhc_admin_session');
+      userSession = null;
+      userProfile = null;
+      clearCachedSession();
       window.location.reload();
     };
     $('discord-logout-btn')?.addEventListener('click', doLogout);

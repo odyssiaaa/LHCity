@@ -1,5 +1,6 @@
 /** Discord OAuth2 callback: validate state, exchange code server-side, and issue a signed HttpOnly session. */
 import {
+  SESSION_TTL_MS,
   buildAdminCookieHeader,
   clearOAuthStateCookieHeader,
   getAdminDiscordIds,
@@ -144,14 +145,14 @@ export async function onRequestGet({ request, env }) {
       authType: 'discord',
       role: isFounder ? 'founder' : isAdmin ? 'admin' : 'member',
       iat: Date.now(),
-      exp: Date.now() + 12 * 60 * 60 * 1000,
+      exp: Date.now() + SESSION_TTL_MS,
     }, env);
     const headers = new Headers({
       Location: new URL('/', url.origin).toString(),
       'Cache-Control': 'no-store',
     });
     headers.append('Set-Cookie', clearOAuthStateCookieHeader(request.url));
-    headers.append('Set-Cookie', buildAdminCookieHeader(token));
+    headers.append('Set-Cookie', buildAdminCookieHeader(token, request.url));
     return new Response(null, { status: 302, headers });
   } catch (error) {
     console.error('[Discord OAuth] callback_internal_error:', error?.stack || error?.message || error);

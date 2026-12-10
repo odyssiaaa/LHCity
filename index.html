@@ -49,7 +49,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="./css/style.css?v=20261210-v7" />
+  <link rel="stylesheet" href="./css/style.css?v=20261211-v8" />
 </head>
 <body class="bg-lh-bg text-zinc-100 antialiased overflow-x-hidden selection:bg-indigo-600/40 selection:text-white">
 
@@ -62,10 +62,10 @@
        NAVBAR (ADAPTIVE FLOATING PILL • LIQUID GLASS)
        ===================================================================== -->
   <header id="navbar" class="fixed top-2.5 sm:top-3.5 inset-x-0 z-40 px-3 sm:px-6 pointer-events-none">
-    <div id="navbar-pill" class="floating-nav-pill pointer-events-auto mx-auto max-w-5xl rounded-full px-3 sm:px-4 py-2">
-      <div class="flex items-center justify-between gap-2 sm:gap-3 flex-nowrap">
+    <div id="navbar-pill" class="floating-nav-pill pointer-events-auto mx-auto max-w-5xl rounded-full px-3.5 sm:px-5 py-2">
+      <div class="flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] md:items-center gap-2 sm:gap-4 flex-nowrap">
         <!-- Brand (Never truncated) -->
-        <a href="#beranda" class="flex items-center gap-2 shrink-0 pl-1">
+        <a href="#beranda" class="flex items-center gap-2.5 shrink-0 pl-0.5 md:justify-self-start">
           <img
             src="./assets/logo.png"
             onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
@@ -79,16 +79,16 @@
         </a>
 
         <!-- Desktop & Tablet Nav (4 Main Links + Sliding Active Pill) -->
-        <nav id="desktop-nav" aria-label="Navigasi Utama" class="hidden md:flex items-center relative p-1 rounded-full bg-white/[0.03] border border-white/[0.06] text-xs font-semibold text-zinc-300 whitespace-nowrap">
+        <nav id="desktop-nav" aria-label="Navigasi Utama" class="hidden md:flex md:justify-self-center items-center relative p-1 rounded-full bg-white/[0.03] border border-white/[0.06] text-[13px] font-semibold text-zinc-300 whitespace-nowrap">
           <span id="nav-active-pill" aria-hidden="true"></span>
-          <a href="#beranda" data-nav-section="beranda" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Beranda</a>
-          <a href="#cara-main" data-nav-section="cara-main" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Cara Main</a>
-          <a href="#karir" data-nav-section="karir" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Fraksi</a>
-          <a href="#donasi" data-nav-section="donasi" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Donasi</a>
+          <a href="#beranda" data-nav-section="beranda" class="nav-link relative z-10 px-4 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Beranda</a>
+          <a href="#cara-main" data-nav-section="cara-main" class="nav-link relative z-10 px-4 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Cara Main</a>
+          <a href="#karir" data-nav-section="karir" class="nav-link relative z-10 px-4 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Fraksi</a>
+          <a href="#donasi" data-nav-section="donasi" class="nav-link relative z-10 px-4 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Donasi</a>
         </nav>
 
         <!-- Command Palette, Announcements & Auth/Profile -->
-        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap">
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap md:justify-self-end">
           <!-- Command Palette Trigger (Ctrl+K) -->
           <button
             id="navbar-cmdk-btn"
@@ -1107,7 +1107,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261210-v7"></script>
-  <script src="./js/app.js?v=20261210-v7"></script>
+  <script src="./js/shared.js?v=20261211-v8"></script>
+  <script src="./js/app.js?v=20261211-v8"></script>
 </body>
 </html>
