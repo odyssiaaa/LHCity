@@ -5,10 +5,10 @@
 
 const dgram = require('dgram');
 
-const SERVER_IP = '38.46.204.69';
+const SERVER_IP = '82.25.36.26';
 const SERVER_PORT = 7035;
-const QUERY_TIMEOUT_MS = 6500;
-const RETRY_DELAY_MS = 1800;
+const QUERY_TIMEOUT_MS = 4500;
+const RETRY_DELAY_MS = 1400;
 
 function isPrivateOrInvalidIp(ip) {
   const parts = String(ip || '').trim().split('.');

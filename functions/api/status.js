@@ -1,15 +1,15 @@
 /**
  * LogHorizon City — Cloudflare Pages Function: /api/status & /api/server-status
- * Query UDP/SA-MP server (38.46.204.69:7035 atau dari D1) melalui backend API + cache D1
+ * Query UDP/SA-MP server (82.25.36.26:7035 atau dari D1) melalui backend API + cache D1
  */
 
 import { jsonResponse } from '../_auth.js';
 
-const DEFAULT_SERVER_IP = '38.46.204.69';
+const DEFAULT_SERVER_IP = '82.25.36.26';
 const DEFAULT_SERVER_PORT = 7035;
-const LEGACY_SERVER_IP = '95.135.92.147';
-const BRIDGE_TIMEOUT_MS = 6800;
-const FALLBACK_TIMEOUT_MS = 3500;
+const LEGACY_SERVER_IPS = new Set(['95.135.92.147', '38.46.204.69']);
+const BRIDGE_TIMEOUT_MS = 5500;
+const FALLBACK_TIMEOUT_MS = 3000;
 const SERVER_META = {
   hostname: 'LOGHORIZON CITY Roleplay',
   gamemode: 'N:RP V0.1.5',
@@ -30,7 +30,7 @@ async function resolveTargetServer(env) {
         const parsed = JSON.parse(row.value);
         const dbIp = String(parsed?.server?.ip || '').trim();
         const dbPort = Number(parsed?.server?.port);
-        if (dbIp && dbIp !== LEGACY_SERVER_IP && /^[a-z0-9.-]{3,100}$/i.test(dbIp)) {
+        if (dbIp && !LEGACY_SERVER_IPS.has(dbIp) && /^[a-z0-9.-]{3,100}$/i.test(dbIp)) {
           ip = dbIp;
           if (Number.isInteger(dbPort) && dbPort >= 1 && dbPort <= 65535) {
             port = dbPort;
@@ -136,12 +136,18 @@ export async function onRequestGet({ env }) {
   }
 
   let bestPing = null;
+  let bridgeReportedOffline = false;
   try {
     const settledBridges = await Promise.allSettled(bridgeRequests);
     for (const res of settledBridges) {
       if (res.status !== 'fulfilled' || !res.value) continue;
       const data = res.value;
-      if (data.online !== true || String(data.ip || '') !== serverAddress) continue;
+      if (String(data.ip || '') !== serverAddress) continue;
+      if (data.online === false && !data.standby) {
+        bridgeReportedOffline = true;
+        continue;
+      }
+      if (data.online !== true) continue;
       const numericPing = Number(data.ping);
       if (Number.isFinite(numericPing) && numericPing >= 0) {
         bestPing = bestPing === null ? Math.round(numericPing) : Math.min(bestPing, Math.round(numericPing));
@@ -248,7 +254,28 @@ export async function onRequestGet({ env }) {
     );
   }
 
-  // 4. Standby fallback dengan metadata server resmi jika query UDP timeout sementara
+  // 4. Jika semua bridge eksplisit melaporkan offline & tidak ada data publik/cache, laporkan offline
+  if (bridgeReportedOffline && bestPing === null) {
+    return jsonResponse(
+      {
+        online: false,
+        standby: false,
+        ip: serverAddress,
+        players: 0,
+        maxPlayers: SERVER_META.maxPlayers,
+        hostname: SERVER_META.hostname,
+        gamemode: SERVER_META.gamemode,
+        language: SERVER_META.language,
+        ping: null,
+        message: 'Server Sedang Offline / Restart',
+        updatedAt: new Date().toISOString(),
+      },
+      200,
+      { 'Cache-Control': 'no-store, max-age=0' }
+    );
+  }
+
+  // 5. Standby fallback dengan metadata server resmi jika query UDP timeout sementara
   return jsonResponse(
     {
       online: true,

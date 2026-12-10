@@ -47,7 +47,7 @@
   }
 
   let cmsData = {
-    server: { name: 'LogHorizon City', ip: '38.46.204.69', port: 7035, discordUrl: 'https://discord.gg/GHypKuzwf' },
+    server: { name: 'LogHorizon City', ip: '82.25.36.26', port: 7035, discordUrl: 'https://discord.gg/GHypKuzwf' },
     announcement: { active: true, text: '', link: '#cara-main' },
     downloads: { pcClientUrl: '', androidLauncherUrl: '', voicePluginUrl: '' },
     gallery: [],
@@ -237,12 +237,16 @@
     const hdrText = document.getElementById('admin-server-status-text');
     const onlineEl = document.getElementById('metric-online-players');
     const metaEl = document.getElementById('metric-online-meta');
-    const ipPort = `${cmsData.server?.ip || '38.46.204.69'}:${cmsData.server?.port || 7035}`;
+    const ipPort = `${cmsData.server?.ip || '82.25.36.26'}:${cmsData.server?.port || 7035}`;
     try {
       const res = await fetch(`/api/server-status?t=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json();
-      if (data?.online && !data.standby) {
+      if (data?.online === false) {
+        if (hdrText) hdrText.textContent = `${data.ip || ipPort} • Offline`;
+        if (onlineEl) onlineEl.textContent = `Offline`;
+        if (metaEl) metaEl.textContent = `${data.ip || ipPort} • ${data.gamemode || 'N:RP V0.1.5'}`;
+      } else if (data?.online && !data.standby) {
         const playersTxt = `${data.players ?? 0} / ${data.maxPlayers ?? 100}`;
         const pingTxt = `${data.ping ?? 24} ms`;
         if (hdrText) hdrText.textContent = `${data.ip || ipPort} • ${playersTxt} Pemain (${pingTxt})`;
@@ -678,7 +682,7 @@
 
   function renderAllTabs() {
     document.getElementById('srv-name').value = cmsData.server?.name || '';
-    document.getElementById('srv-ip').value = cmsData.server?.ip || '38.46.204.69';
+    document.getElementById('srv-ip').value = cmsData.server?.ip || '82.25.36.26';
     document.getElementById('srv-port').value = cmsData.server?.port || 7035;
     document.getElementById('srv-discord').value = cmsData.server?.discordUrl || '';
     document.getElementById('srv-video-active').checked = Boolean(cmsData.server?.heroVideoActive);
@@ -2558,7 +2562,7 @@
     if (syncFromInputs) {
       cmsData.server = {
         name: document.getElementById('srv-name').value.trim() || 'LogHorizon City',
-        ip: document.getElementById('srv-ip').value.trim() || '38.46.204.69',
+        ip: document.getElementById('srv-ip').value.trim() || '82.25.36.26',
         port: Number(document.getElementById('srv-port').value) || 7035,
         discordUrl: document.getElementById('srv-discord').value.trim() || 'https://discord.gg/GHypKuzwf',
         heroVideoActive: Boolean(document.getElementById('srv-video-active').checked),
@@ -3539,6 +3543,12 @@
     preview.textContent = `Preview: ${formatRupiah(val)}`;
   }
 
+  function syncAdminModalLock() {
+    const txOpen = !document.getElementById('finance-tx-modal')?.classList.contains('hidden');
+    const lbOpen = !document.getElementById('finance-proof-lightbox')?.classList.contains('hidden');
+    document.body.classList.toggle('modal-open', Boolean(txOpen || lbOpen));
+  }
+
   function openFinanceProofLightbox(src, caption = '') {
     const modal = document.getElementById('finance-proof-lightbox');
     const img = document.getElementById('finance-lightbox-img');
@@ -3547,6 +3557,7 @@
     img.src = src;
     if (cap) cap.textContent = caption;
     modal.classList.remove('hidden');
+    syncAdminModalLock();
   }
 
   function compressProofImageFile(file) {
@@ -3614,10 +3625,12 @@
         : 'Status saat simpan: Terkirim sebagai Pengajuan (Menunggu ACC Founder/Developer)';
     }
     modal.classList.remove('hidden');
+    syncAdminModalLock();
   }
 
   function closeFinanceModal() {
     document.getElementById('finance-tx-modal')?.classList.add('hidden');
+    syncAdminModalLock();
   }
 
   function renderFinanceDashboard(data) {
@@ -3896,10 +3909,12 @@
   document.getElementById('export-finance-csv-btn')?.addEventListener('click', exportFinanceCsv);
   document.getElementById('close-finance-lightbox-btn')?.addEventListener('click', () => {
     document.getElementById('finance-proof-lightbox')?.classList.add('hidden');
+    syncAdminModalLock();
   });
   document.getElementById('finance-proof-lightbox')?.addEventListener('click', (e) => {
     if (e.target.id === 'finance-proof-lightbox') {
       e.target.classList.add('hidden');
+      syncAdminModalLock();
     }
   });
   document.getElementById('fin-type-income-btn')?.addEventListener('click', () => setFinanceTxType('income'));
@@ -4004,6 +4019,7 @@
     const lightbox = document.getElementById('finance-proof-lightbox');
     if (lightbox && !lightbox.classList.contains('hidden')) {
       lightbox.classList.add('hidden');
+      syncAdminModalLock();
       return;
     }
     const txModal = document.getElementById('finance-tx-modal');

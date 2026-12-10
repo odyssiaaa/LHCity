@@ -100,7 +100,7 @@ const server = createServer(async (request, response) => {
   try {
     if (request.method === 'GET' && path === '/samp-status') {
       const sp = new URL(request.url || '/', 'http://localhost').searchParams;
-      const ip = String(sp.get('ip') || '38.46.204.69').trim();
+      const ip = String(sp.get('ip') || '82.25.36.26').trim();
       const port = Number(sp.get('port') || 7035);
       const parts = ip.split('.').map((n) => Number(n));
       const badIp = parts.length !== 4 || parts.some((n) => !Number.isInteger(n) || n < 0 || n > 255) ||

@@ -1257,33 +1257,37 @@ export async function ensureSchemaAndSeed(db) {
 
       const ipMigration = await db
         .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
-        .bind('server_ip_migration_v2')
+        .bind('server_ip_migration_v3')
         .first();
-      if (ipMigration?.value !== '38.46.204.69:7035') {
-        if (!parsed.server.ip || parsed.server.ip === '95.135.92.147') {
-          parsed.server.ip = '38.46.204.69';
+      if (ipMigration?.value !== '82.25.36.26:7035') {
+        if (!parsed.server.ip || parsed.server.ip === '95.135.92.147' || parsed.server.ip === '38.46.204.69') {
+          parsed.server.ip = '82.25.36.26';
           parsed.server.port = 7035;
         }
         const activeIpPort = `${parsed.server.ip}:${parsed.server.port || 7035}`;
         if (Array.isArray(parsed.joinSteps)) {
-          parsed.joinSteps = parsed.joinSteps.map((step) =>
-            step && typeof step.description === 'string' && step.description.includes('95.135.92.147:5032')
-              ? { ...step, description: step.description.replaceAll('95.135.92.147:5032', activeIpPort) }
-              : step
-          );
+          parsed.joinSteps = parsed.joinSteps.map((step) => {
+            if (!step || typeof step.description !== 'string') return step;
+            let desc = step.description;
+            if (desc.includes('95.135.92.147:5032')) desc = desc.replaceAll('95.135.92.147:5032', activeIpPort);
+            if (desc.includes('38.46.204.69:7035')) desc = desc.replaceAll('38.46.204.69:7035', activeIpPort);
+            return desc !== step.description ? { ...step, description: desc } : step;
+          });
         }
         if (Array.isArray(parsed.faq)) {
-          parsed.faq = parsed.faq.map((item) =>
-            item && typeof item.answer === 'string' && item.answer.includes('95.135.92.147:5032')
-              ? { ...item, answer: item.answer.replaceAll('95.135.92.147:5032', activeIpPort) }
-              : item
-          );
+          parsed.faq = parsed.faq.map((item) => {
+            if (!item || typeof item.answer !== 'string') return item;
+            let ans = item.answer;
+            if (ans.includes('95.135.92.147:5032')) ans = ans.replaceAll('95.135.92.147:5032', activeIpPort);
+            if (ans.includes('38.46.204.69:7035')) ans = ans.replaceAll('38.46.204.69:7035', activeIpPort);
+            return ans !== item.answer ? { ...item, answer: ans } : item;
+          });
         }
         needsWrite = true;
         updatedAt = new Date().toISOString();
         await db
           .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
-          .bind('server_ip_migration_v2', '38.46.204.69:7035', updatedAt)
+          .bind('server_ip_migration_v3', '82.25.36.26:7035', updatedAt)
           .run();
         await db.prepare('DELETE FROM site_config WHERE key = ?').bind('server_status_cache').run();
       }
@@ -1357,7 +1361,7 @@ export async function ensureSchemaAndSeed(db) {
     .run();
   await db
     .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
-    .bind('server_ip_migration_v2', '38.46.204.69:7035', nowIso)
+    .bind('server_ip_migration_v3', '82.25.36.26:7035', nowIso)
     .run();
   await db
     .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')

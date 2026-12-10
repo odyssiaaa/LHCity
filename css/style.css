@@ -15,8 +15,13 @@ html,
 body {
   max-width: 100%;
   overflow-x: hidden;
+  overflow-x: clip;
   position: relative;
   background-color: var(--bg-primary);
+}
+
+body.modal-open {
+  overflow: hidden;
 }
 
 html {
@@ -103,6 +108,8 @@ body {
   opacity: 0;
   visibility: hidden;
   pointer-events: none;
+  overscroll-behavior: contain;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
   transition: opacity 0.2s ease, visibility 0.2s ease;
 }
 
@@ -113,12 +120,39 @@ body {
 }
 
 .modal-panel {
+  max-height: 90dvh;
+  overscroll-behavior: contain;
   transform: translateY(10px) scale(0.97);
   transition: transform 0.22s ease;
 }
 
 .modal-backdrop.open .modal-panel {
   transform: translateY(0) scale(1);
+}
+
+/* Lightweight Luxury Avatar Frames */
+.avatar-frame-sultan {
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.85), 0 0 20px rgba(245, 158, 11, 0.32);
+}
+
+.avatar-frame-silver {
+  box-shadow: 0 0 0 2px rgba(226, 232, 240, 0.78), 0 0 16px rgba(148, 163, 184, 0.24);
+}
+
+.avatar-frame-bronze {
+  box-shadow: 0 0 0 2px rgba(251, 146, 60, 0.78), 0 0 16px rgba(234, 88, 12, 0.24);
+}
+
+.avatar-frame-founder {
+  box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.85), 0 0 18px rgba(99, 102, 241, 0.25);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal-backdrop,
+  .modal-panel,
+  .pro-card {
+    transition: none;
+  }
 }
 
 /* Toast */

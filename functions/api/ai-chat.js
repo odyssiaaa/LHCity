@@ -1455,7 +1455,7 @@ function buildSmartLocalFallback(message, siteData) {
   const q = String(message || '').toLowerCase();
   const srv = (siteData && siteData.server) || {
     name: 'LogHorizon City',
-    ip: '38.46.204.69',
+    ip: '82.25.36.26',
     port: 7035,
     discordUrl: 'https://discord.gg/GHypKuzwf',
   };
@@ -1525,7 +1525,7 @@ async function loadLatestSiteData(request, env, fallbackData = null) {
 function buildPublicSystemPrompt(publicSiteData, userPlatform = '') {
   const srv = (publicSiteData && publicSiteData.server) || {
     name: 'LogHorizon City',
-    ip: '38.46.204.69',
+    ip: '82.25.36.26',
     port: 7035,
     discordUrl: 'https://discord.gg/GHypKuzwf',
   };
@@ -1716,7 +1716,7 @@ function computeDetailedChanges(oldData, newData) {
   return changes;
 }
 
-export async function handleAiRequest(request, env, { forcedMode = null } = {}) {
+async function runAiRequest(request, env, { forcedMode = null } = {}) {
   let body;
   try {
     body = await request.json();
@@ -2298,6 +2298,18 @@ Ringkasan CMS tepercaya: ${JSON.stringify(compactSummary)}`;
     modelUsed: 'rule-based-v1',
     providerBadge: 'LogHorizon AI (Local)',
   });
+}
+
+export async function handleAiRequest(request, env, { forcedMode = null } = {}) {
+  try {
+    return await runAiRequest(request, env, { forcedMode });
+  } catch (err) {
+    console.error('[ai-chat] Unhandled error:', err);
+    return jsonResponse(
+      { success: false, message: 'Terjadi kesalahan internal pada layanan AI. Silakan coba lagi.' },
+      500
+    );
+  }
 }
 
 export async function onRequestPost({ request, env }) {

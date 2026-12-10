@@ -1,7 +1,7 @@
 {
   "server": {
     "name": "LogHorizon City",
-    "ip": "38.46.204.69",
+    "ip": "82.25.36.26",
     "port": 7035,
     "discordUrl": "https://discord.gg/GHypKuzwf",
     "heroVideoActive": true,
@@ -51,7 +51,7 @@
       "step": "04",
       "icon": "connect",
       "title": "Connect melalui SA-MP Launcher",
-      "description": "Buka SA-MP Launcher di Android atau klien SA-MP 0.3.DL di PC, masukkan IP server 38.46.204.69:7035 dengan nama akun UCP-mu, lalu klik Connect untuk masuk ke kota."
+      "description": "Buka SA-MP Launcher di Android atau klien SA-MP 0.3.DL di PC, masukkan IP server 82.25.36.26:7035 dengan nama akun UCP-mu, lalu klik Connect untuk masuk ke kota."
     },
     {
       "step": "05",
@@ -194,7 +194,7 @@
   "faq": [
     {
       "question": "Bagaimana cara bermain LogHorizon City di HP Android?",
-      "answer": "Unduh aplikasi SA-MP Launcher resmi dari Play Store atau tautan di Discord kami, unduh data cache Lite/Full melalui launcher, lalu tambahkan IP 38.46.204.69:7035 pada tab Favorites."
+      "answer": "Unduh aplikasi SA-MP Launcher resmi dari Play Store atau tautan di Discord kami, unduh data cache Lite/Full melalui launcher, lalu tambahkan IP 82.25.36.26:7035 pada tab Favorites."
     },
     {
       "question": "Kenapa suara pemain lain tidak terdengar (Voice Chat)?",

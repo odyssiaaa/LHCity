@@ -67,7 +67,7 @@
   ];
 
   const EMBEDDED_DATA = {
-    server: { name: 'LogHorizon City', ip: '38.46.204.69', port: 7035, discordUrl: 'https://discord.gg/GHypKuzwf', heroVideoActive: true, heroVideoUrl: './assets/bg-hero.mp4' },
+    server: { name: 'LogHorizon City', ip: '82.25.36.26', port: 7035, discordUrl: 'https://discord.gg/GHypKuzwf', heroVideoActive: true, heroVideoUrl: './assets/bg-hero.mp4' },
     announcement: { active: true, text: '🔥 SELAMAT DATANG DI LOGHORIZON CITY! Pemain baru dapat langsung mengklaim Starterpack Gratis di Bandara!', link: '#cara-main' },
     popupAnnouncement: { active: false, badge: 'PENGUMUMAN PENTING', title: '', message: '', ctaText: '', ctaUrl: '', version: 1 },
     downloads: { pcClientUrl: 'https://sa-mp.mp/', androidLauncherUrl: 'https://play.google.com/store/apps/details?id=ru.unisamp_mobile.launcher', voicePluginUrl: 'https://github.com/CyberMor/sampvoice/releases' },
@@ -75,7 +75,7 @@
       { step: '01', title: 'Wajib Gabung Discord Resmi', description: 'Bergabung ke server Discord resmi LogHorizon City.', ctaLabel: 'Gabung Discord', ctaUrl: 'https://discord.gg/GHypKuzwf' },
       { step: '02', title: 'Verifikasi Akun Discord', description: 'Lakukan verifikasi akun di channel verifikasi Discord.' },
       { step: '03', title: 'Daftar Akun UCP', description: 'Buat akun UCP lewat bot Discord untuk mendapat PIN.' },
-      { step: '04', title: 'Buka SA-MP & Connect', description: 'Masukkan IP 38.46.204.69:7035 di PC atau Android.' },
+      { step: '04', title: 'Buka SA-MP & Connect', description: 'Masukkan IP 82.25.36.26:7035 di PC atau Android.' },
       { step: '05', title: 'Klaim Starterpack Bandara', description: 'Buat karakter IC dan klaim Starterpack Gratis di Bandara.' },
     ],
     vehicles: RAW_VEHICLES.map(([id, name, category, description, price, maxSlot, modelId]) => ({
@@ -245,6 +245,7 @@
         loginPromptTimer = null;
       }
       $('discord-login-prompt-modal')?.classList.remove('open');
+      syncBodyModalLock();
       $('discord-profile-wrapper')?.classList.remove('hidden');
       $('mobile-drawer-profile')?.classList.remove('hidden');
       if ($('discord-nav-avatar')) $('discord-nav-avatar').src = safeMediaUrl(u.avatarUrl, './assets/logo-fallback.svg');
@@ -385,19 +386,31 @@
     }
   }
 
+  function syncBodyModalLock() {
+    const hasOpenModal = ['order-modal', 'server-announcement-modal', 'user-profile-modal', 'gallery-lightbox-modal', 'discord-login-prompt-modal']
+      .some((id) => $(id)?.classList.contains('open'));
+    const mobileMenuOpen = $('mobile-menu')?.classList.contains('translate-x-0');
+    document.body.classList.toggle('modal-open', Boolean(hasOpenModal || mobileMenuOpen));
+  }
+
   async function openProfileModal() {
     const modal = $('user-profile-modal');
     if (!modal || !userSession?.discordUser?.id) return;
     $('discord-nav-dropdown')?.classList.add('hidden');
     modal.classList.add('open');
     modal.setAttribute('aria-hidden', 'false');
+    syncBodyModalLock();
     await loadUserProfile();
   }
 
   function initProfileModal() {
     const modal = $('user-profile-modal');
     if (!modal) return;
-    const closeProf = () => { modal.classList.remove('open'); modal.setAttribute('aria-hidden', 'true'); };
+    const closeProf = () => {
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden', 'true');
+      syncBodyModalLock();
+    };
     $('close-profile-modal-btn')?.addEventListener('click', closeProf);
     modal.addEventListener('click', (e) => { if (e.target === modal) closeProf(); });
 
@@ -487,15 +500,15 @@
       requestAnimationFrame(() => {
         drawer.classList.remove('translate-x-full');
         drawer.classList.add('translate-x-0');
+        syncBodyModalLock();
       });
-      document.body.style.overflow = 'hidden';
     };
     const closeDrawer = () => {
       if (!drawer) return;
       drawer.classList.add('translate-x-full');
       drawer.classList.remove('translate-x-0');
       drawer.setAttribute('aria-hidden', 'true');
-      document.body.style.overflow = '';
+      syncBodyModalLock();
       setTimeout(() => {
         if (drawer.classList.contains('translate-x-full')) {
           drawer.classList.add('hidden');
@@ -508,8 +521,9 @@
     $('mobile-menu-close')?.addEventListener('click', closeDrawer);
     drawer?.querySelectorAll('a').forEach((a) => a.addEventListener('click', closeDrawer));
 
-    $('copy-ip-btn')?.addEventListener('click', () => copyText($('copy-ip-btn')?.getAttribute('data-ip') || '38.46.204.69:7035', 'IP Server berhasil disalin!'));
-    $('navbar-ip-pill')?.addEventListener('click', () => copyText($('navbar-ip-pill')?.getAttribute('data-ip') || '38.46.204.69:7035', 'IP Server berhasil disalin!'));
+    $('copy-ip-btn')?.addEventListener('click', () => copyText($('copy-ip-btn')?.getAttribute('data-ip') || '82.25.36.26:7035', 'IP Server berhasil disalin!'));
+    $('navbar-ip-pill')?.addEventListener('click', () => copyText($('navbar-ip-pill')?.getAttribute('data-ip') || '82.25.36.26:7035', 'IP Server berhasil disalin!'));
+    $('mobile-copy-ip-btn')?.addEventListener('click', () => copyText($('mobile-copy-ip-btn')?.getAttribute('data-ip') || '82.25.36.26:7035', 'IP Server berhasil disalin!'));
   }
 
   function initHeroVideo() {
@@ -532,13 +546,22 @@
 
   async function checkServerStatus() {
     const lbl = $('status-label'), ply = $('status-players'), png = $('status-ping'), gm = $('status-gamemode'), dot = $('status-dot'), ring = $('status-ping-ring');
-    const ipPort = `${siteData.server?.ip || '38.46.204.69'}:${siteData.server?.port || 7035}`;
+    const ipPort = `${siteData.server?.ip || '82.25.36.26'}:${siteData.server?.port || 7035}`;
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 9000);
     try {
       const res = await fetch(`/api/server-status?t=${Date.now()}`, { cache: 'no-store', signal: ctrl.signal });
       clearTimeout(timer);
       const data = await res.json();
+      if (data?.online === false) {
+        if (gm) gm.textContent = `${data.gamemode || 'N:RP V0.1.5'} • ${data.language || 'Indonesia'}`;
+        if (lbl) { lbl.textContent = `Server Offline / Restart • ${ipPort}`; lbl.className = 'font-semibold text-rose-400 tracking-wider'; }
+        if (ply) ply.textContent = `0 / ${data.maxPlayers ?? 100} Pemain`;
+        if (png) png.textContent = 'Offline';
+        if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500';
+        if (ring) ring.className = 'hidden';
+        return;
+      }
       if (data?.online) {
         const hostTitle = data.hostname || 'LOGHORIZON CITY Roleplay';
         const modeTxt = `${data.gamemode || 'N:RP V0.1.5'} • ${data.language || 'Indonesia'}`;
@@ -652,18 +675,21 @@
       if ($('character-name')) $('character-name').value = userProfile?.ic_name || '';
       $('order-modal').classList.add('open');
       $('order-modal').setAttribute('aria-hidden', 'false');
+      syncBodyModalLock();
     }));
   }
 
   function renderAllSections() {
-    const srv = siteData.server || {}, ipPort = `${srv.ip || '38.46.204.69'}:${srv.port || 7035}`, dUrl = safeLinkUrl(srv.discordUrl, '#');
+    const srv = siteData.server || {}, ipPort = `${srv.ip || '82.25.36.26'}:${srv.port || 7035}`, dUrl = safeLinkUrl(srv.discordUrl, '#');
     if ($('nav-server-name')) $('nav-server-name').textContent = (srv.name || 'LogHorizon City').toUpperCase();
     if ($('navbar-ip-pill')) $('navbar-ip-pill').setAttribute('data-ip', ipPort);
     if ($('navbar-ip-text')) $('navbar-ip-text').textContent = ipPort;
     if ($('copy-ip-btn')) $('copy-ip-btn').setAttribute('data-ip', ipPort);
+    if ($('mobile-copy-ip-btn')) $('mobile-copy-ip-btn').setAttribute('data-ip', ipPort);
     if ($('hero-ip-text')) $('hero-ip-text').textContent = ipPort;
-    const safeIpPort = /^[a-z0-9.-]+:\d{1,5}$/i.test(ipPort) ? ipPort : '38.46.204.69:7035';
+    const safeIpPort = /^[a-z0-9.-]+:\d{1,5}$/i.test(ipPort) ? ipPort : '82.25.36.26:7035';
     if ($('direct-connect-btn')) $('direct-connect-btn').setAttribute('href', `samp://${safeIpPort}`);
+    if ($('mobile-direct-connect-btn')) $('mobile-direct-connect-btn').setAttribute('href', `samp://${safeIpPort}`);
     document.querySelectorAll('.discord-link').forEach((el) => el.setAttribute('href', dUrl));
 
     const ann = siteData.announcement;
@@ -752,6 +778,7 @@
           if ($('gallery-lightbox-caption')) $('gallery-lightbox-caption').textContent = item.caption || '';
           modal.classList.add('open');
           modal.setAttribute('aria-hidden', 'false');
+          syncBodyModalLock();
         });
       });
     }
@@ -1054,7 +1081,7 @@
               .map(
                 (m) => `
               <div class="pro-card rounded-2xl p-6 text-center flex flex-col items-center justify-center border border-amber-400/35 bg-gradient-to-b from-amber-500/10 via-[#121218] to-[#0d0d12] shadow-[0_0_28px_rgba(245,158,11,0.08)]">
-                ${avCircle(m, 'w-16 h-16', 'border-amber-400/75')}
+                ${avCircle(m, 'w-16 h-16 avatar-frame-founder', 'border-amber-400/80')}
                 <span class="mt-3.5 inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-400/40">FOUNDER LOGHORIZON CITY</span>
                 <h3 class="font-bold text-base text-white mt-2.5">${escapeHtml(m.name)}</h3>
               </div>`
@@ -1174,7 +1201,7 @@
         crown: '👑',
         rankLabel: 'RANK #1 • EMAS',
         rankBadge: 'bg-amber-400/20 text-amber-300 border-amber-400/40',
-        avatarRing: 'border-amber-400 bg-amber-500/20 text-amber-200 w-20 h-20 text-2xl',
+        avatarRing: 'border-amber-400 bg-amber-500/20 text-amber-200 w-20 h-20 text-2xl avatar-frame-sultan',
         amountClass: 'text-amber-300',
       },
       2: {
@@ -1183,7 +1210,7 @@
         crown: '🥈',
         rankLabel: 'RANK #2 • PERAK',
         rankBadge: 'bg-slate-300/15 text-slate-200 border-slate-300/30',
-        avatarRing: 'border-slate-300/70 bg-slate-400/15 text-slate-100 w-16 h-16 text-xl',
+        avatarRing: 'border-slate-300/70 bg-slate-400/15 text-slate-100 w-16 h-16 text-xl avatar-frame-silver',
         amountClass: 'text-slate-200',
       },
       3: {
@@ -1192,7 +1219,7 @@
         crown: '🥉',
         rankLabel: 'RANK #3 • PERUNGGU',
         rankBadge: 'bg-orange-500/15 text-orange-300 border-orange-400/30',
-        avatarRing: 'border-orange-400/70 bg-orange-500/15 text-orange-200 w-16 h-16 text-xl',
+        avatarRing: 'border-orange-400/70 bg-orange-500/15 text-orange-200 w-16 h-16 text-xl avatar-frame-bronze',
         amountClass: 'text-orange-300',
       },
     };
@@ -1304,11 +1331,16 @@
     const closeGalleryLightbox = () => {
       $('gallery-lightbox-modal')?.classList.remove('open');
       $('gallery-lightbox-modal')?.setAttribute('aria-hidden', 'true');
+      syncBodyModalLock();
     };
     $('close-gallery-lightbox-btn')?.addEventListener('click', closeGalleryLightbox);
     $('gallery-lightbox-modal')?.addEventListener('click', (e) => { if (e.target === $('gallery-lightbox-modal')) closeGalleryLightbox(); });
 
-    const closeOrd = () => { $('order-modal')?.classList.remove('open'); $('order-modal')?.setAttribute('aria-hidden', 'true'); };
+    const closeOrd = () => {
+      $('order-modal')?.classList.remove('open');
+      $('order-modal')?.setAttribute('aria-hidden', 'true');
+      syncBodyModalLock();
+    };
     $('close-modal-btn')?.addEventListener('click', closeOrd);
     $('order-modal')?.addEventListener('click', (e) => { if (e.target === $('order-modal')) closeOrd(); });
     $('discord-order-form')?.addEventListener('submit', async (e) => {
@@ -1558,11 +1590,13 @@
     const closeTemp = () => {
       modal.classList.remove('open');
       modal.setAttribute('aria-hidden', 'true');
+      syncBodyModalLock();
       try { sessionStorage.setItem('lh_session_closed_popup_v', modal.dataset.versionKey || ''); } catch {}
     };
     const closeForeverForVersion = () => {
       modal.classList.remove('open');
       modal.setAttribute('aria-hidden', 'true');
+      syncBodyModalLock();
       try { localStorage.setItem('lh_dismissed_popup_v', modal.dataset.versionKey || ''); } catch {}
     };
     if (!modal.dataset.bound) {
@@ -1593,6 +1627,7 @@
 
     modal.classList.add('open');
     modal.setAttribute('aria-hidden', 'false');
+    syncBodyModalLock();
   }
 
   function maybeShowPopupAnnouncement() {
@@ -1630,6 +1665,7 @@
           m.setAttribute('aria-hidden', 'true');
         }
       });
+      syncBodyModalLock();
       const aiWin = $('ai-chat-window');
       if (aiWin && !aiWin.classList.contains('hidden')) aiWin.classList.add('hidden');
       const mobMenu = $('mobile-menu');
