@@ -145,9 +145,10 @@
 
   async function loadBugReports() {
     try {
-      const res = await fetch(`/api/bug-reports?scope=all&t=${Date.now()}`, { credentials: 'include', cache: 'no-store' });
-      if (!res.ok) throw new Error('Gagal memuat laporan bug');
-      const data = await res.json();
+      const { res, data } = Shared.safeApiFetch
+        ? await Shared.safeApiFetch(`/api/bug-reports?scope=all&t=${Date.now()}`, { credentials: 'include', cache: 'no-store' })
+        : await fetch(`/api/bug-reports?scope=all&t=${Date.now()}`, { credentials: 'include', cache: 'no-store' }).then(async (r) => ({ res: r, data: await r.json().catch(() => ({})) }));
+      if (!res.ok) throw new Error(data?.message || 'Gagal memuat laporan bug');
       helperReports = Array.isArray(data?.reports) ? data.reports : [];
       const sum = data?.summary || {};
       const activeTotal = (Number(sum.open) || 0) + (Number(sum.inProgress) || 0) + (Number(sum.escalated) || 0);
@@ -322,14 +323,20 @@
   async function mutateBugStatus(payloadBody, successMsg) {
     if (!activeReportId) return;
     try {
-      const res = await fetch('/api/bug-reports', {
-        method: 'PUT',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: activeReportId, ...payloadBody }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json?.success) throw new Error(json?.message || 'Gagal memperbarui tiket.');
+      const { res, data: json } = Shared.safeApiFetch
+        ? await Shared.safeApiFetch('/api/bug-reports', {
+            method: 'PUT',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: activeReportId, ...payloadBody }),
+          })
+        : await fetch('/api/bug-reports', {
+            method: 'PUT',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: activeReportId, ...payloadBody }),
+          }).then(async (r) => ({ res: r, data: await r.json().catch(() => ({})) }));
+      if (!res.ok || !json?.success) throw new Error(json?.message || json?.error || 'Gagal memperbarui tiket.');
       showToast(successMsg || json.message || 'Tiket diperbarui.');
       await loadBugReports();
     } catch (err) {
@@ -367,14 +374,20 @@
     if (msg.length < 2) return;
     if (btn) btn.disabled = true;
     try {
-      const res = await fetch('/api/bug-reports', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'reply', report_id: activeReportId, message: msg, attachment_url: att }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (!res.ok || !json?.success) throw new Error(json?.message || 'Gagal mengirim balasan.');
+      const { res, data: json } = Shared.safeApiFetch
+        ? await Shared.safeApiFetch('/api/bug-reports', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'reply', report_id: activeReportId, message: msg, attachment_url: att }),
+          })
+        : await fetch('/api/bug-reports', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'reply', report_id: activeReportId, message: msg, attachment_url: att }),
+          }).then(async (r) => ({ res: r, data: await r.json().catch(() => ({})) }));
+      if (!res.ok || !json?.success) throw new Error(json?.message || json?.error || 'Gagal mengirim balasan.');
       if (inp) inp.value = '';
       if (replyUploader) replyUploader.clear();
       showToast('Balasan berhasil dikirim.');

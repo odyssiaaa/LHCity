@@ -2580,7 +2580,13 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
       mutatedExternalTable = true;
       let discordNote = '';
       if (operation.postToDiscord !== false) {
-        const dRes = await sendServerUpdateToDiscord(env, created, updatedData?.globalSettings || {});
+        let dRes = { sent: false, error: 'Discord tidak dijalankan' };
+        try {
+          dRes = await sendServerUpdateToDiscord(env, created, updatedData?.globalSettings || {});
+        } catch (dErr) {
+          console.error('[ai-chat] sendServerUpdateToDiscord error:', dErr?.message || dErr);
+          dRes = { sent: false, error: dErr?.message || 'Timeout / Discord error' };
+        }
         discordNote = dRes.sent
           ? ` & diumumkan ke Discord #${dRes.channelId}`
           : ` (Catatan tersimpan; kirim Discord gagal: ${dRes.error || 'cek bot token'})`;
@@ -3870,7 +3876,7 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
   }
 
   const rawMessage = String((body && body.message) || '');
-  const message = rawMessage.replace(/[\u0000-\u001F\u007F]/g, ' ').trim();
+  const message = rawMessage.replace(/[\u0000-\u001F\u007F]/g, ' ').trim().slice(0, 4000);
   const mode = forcedMode || (body && body.mode === 'admin' ? 'admin' : 'public');
   const copilotStage = String(body?.copilotMode || body?.stage || '').toLowerCase() === 'execute' ? 'execute' : 'preview';
 
@@ -4005,22 +4011,31 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
       const knowledgeUpdated = cmsOps.some((op) => ['add_ai_knowledge', 'delete_ai_knowledge'].includes(op?.action));
       const vouchersUpdated = cmsOps.some((op) => ['upsert_voucher', 'delete_voucher'].includes(op?.action));
       const replyText = String(body?.summary || executedActions.map((a) => a.message).join('; ') || 'Perubahan berhasil dieksekusi ke Database D1.');
-      await recordAdminAuditLog(env.DB, {
-        actorDiscordId: actorProfile?.discordId || adminUserId,
-        actorName: actorProfile?.username || 'Admin',
-        actorRole: requesterIsFounder ? 'Founder' : (actorProfile?.staffRole || 'Admin'),
-        actionType: 'AI_COPILOT_EXEC',
-        target: executedActions.map((a) => a.action).join(',').slice(0, 120) || 'COPILOT',
-        summary: replyText,
-        source: 'ai_copilot',
-      });
-      const logId = await logAiChat(env.DB, {
-        roleType: 'admin',
-        userId: adminUserId,
-        prompt: `[ACC EXECUTE] ${replyText}`,
-        response: replyText,
-        providerUsed: 'D1ActionExecutor:Approved',
-      });
+      try {
+        await recordAdminAuditLog(env.DB, {
+          actorDiscordId: actorProfile?.discordId || adminUserId,
+          actorName: actorProfile?.username || 'Admin',
+          actorRole: requesterIsFounder ? 'Founder' : (actorProfile?.staffRole || 'Admin'),
+          actionType: 'AI_COPILOT_EXEC',
+          target: executedActions.map((a) => a.action).join(',').slice(0, 120) || 'COPILOT',
+          summary: replyText,
+          source: 'ai_copilot',
+        });
+      } catch (logErr) {
+        console.error('[ai-chat] Audit log failed:', logErr?.message || logErr);
+      }
+      let logId = null;
+      try {
+        logId = await logAiChat(env.DB, {
+          roleType: 'admin',
+          userId: adminUserId,
+          prompt: `[ACC EXECUTE] ${replyText}`.slice(0, 1000),
+          response: replyText,
+          providerUsed: 'D1ActionExecutor:Approved',
+        });
+      } catch (chatLogErr) {
+        console.warn('[ai-chat] logAiChat skipped:', chatLogErr?.message || chatLogErr);
+      }
 
       return jsonResponse({
         success: true,
@@ -4201,7 +4216,7 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
         criminalRules: (siteData.rules?.criminalRules || []).length,
         rpGlossary: (siteData.rules?.rpGlossary || []).length,
       },
-      donationHistory: (siteData.donationHistory || []).slice(0, 40).map((h) => `${h.ic_name} (@${h.username || '-'}): ${h.item_name} Rp${h.amount} [${h.month_key}]`),
+      donationHistory: (siteData.donationHistory || []).slice(0, 20).map((h) => `${h.ic_name} (@${h.username || '-'}): ${h.item_name} Rp${h.amount} [${h.month_key}]`),
       ...(financeContext ? { finance: financeContext } : {}),
       learnedMemory: knowledgeRows.map((k) => `#${k.id} [${k.category}] ${k.topic}: ${k.content}`),
     };
@@ -4252,14 +4267,14 @@ Toleransi bahasa santai dan typo ringan. Ringkasan CMS tepercaya: ${JSON.stringi
     const clientHistory = Array.isArray(body?.historyMessages)
       ? body.historyMessages
           .filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant'))
-          .slice(-15)
-          .map((m) => ({ role: m.role, content: m.content.slice(0, 1500) }))
+          .slice(-8)
+          .map((m) => ({ role: m.role, content: m.content.slice(0, 800) }))
       : [];
     const historyMessages = clientHistory.length > 0
       ? clientHistory
-      : recentLogs.flatMap((l) => [
-          { role: 'user', content: l.prompt },
-          { role: 'assistant', content: l.response },
+      : recentLogs.slice(-4).flatMap((l) => [
+          { role: 'user', content: String(l.prompt || '').slice(0, 800) },
+          { role: 'assistant', content: String(l.response || '').slice(0, 800) },
         ]);
 
     const actionMessage = normalizeAdminCommandText(message);
@@ -4572,9 +4587,9 @@ Toleransi bahasa santai dan typo ringan. Ringkasan CMS tepercaya: ${JSON.stringi
     );
   }
 
-  const historyMessages = recentLogs.flatMap((l) => [
-    { role: 'user', content: l.prompt },
-    { role: 'assistant', content: l.response },
+  const historyMessages = recentLogs.slice(-4).flatMap((l) => [
+    { role: 'user', content: String(l.prompt || '').slice(0, 800) },
+    { role: 'assistant', content: String(l.response || '').slice(0, 800) },
   ]);
 
   const aiRes = await routeAiRequest({

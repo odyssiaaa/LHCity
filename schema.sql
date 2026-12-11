@@ -57,8 +57,11 @@ CREATE TABLE IF NOT EXISTS bug_reports (
   description TEXT NOT NULL,
   evidence_url TEXT DEFAULT '',
   status TEXT NOT NULL DEFAULT 'OPEN',
+  handled_by_discord_id TEXT DEFAULT '',
   handled_by_name TEXT DEFAULT '',
   handled_by_role TEXT DEFAULT '',
+  handled_by_avatar TEXT DEFAULT '',
+  handled_by_is_founder INTEGER NOT NULL DEFAULT 0,
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now'))
 );
@@ -72,5 +75,160 @@ CREATE TABLE IF NOT EXISTS report_replies (
   is_staff INTEGER NOT NULL DEFAULT 0,
   is_founder INTEGER NOT NULL DEFAULT 0,
   message TEXT NOT NULL,
+  attachment_url TEXT DEFAULT '',
   created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS top_spenders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  nama_ic TEXT NOT NULL,
+  discord_id TEXT DEFAULT '',
+  discord_username TEXT DEFAULT '',
+  total_donasi INTEGER NOT NULL DEFAULT 0,
+  badge_title TEXT DEFAULT '🥉 Bronze Citizen',
+  periode TEXT NOT NULL DEFAULT 'monthly',
+  month_key TEXT DEFAULT '',
+  is_anonymous INTEGER NOT NULL DEFAULT 0,
+  avatar TEXT DEFAULT '',
+  sort_order INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS registered_users (
+  discord_id TEXT PRIMARY KEY,
+  username TEXT NOT NULL,
+  global_name TEXT DEFAULT '',
+  avatar_url TEXT DEFAULT '',
+  custom_avatar_url TEXT DEFAULT '',
+  banner_preset TEXT DEFAULT 'obsidian',
+  avatar_frame TEXT DEFAULT 'default',
+  ucp_name TEXT DEFAULT '',
+  ic_name TEXT DEFAULT '',
+  faction_name TEXT DEFAULT '',
+  platform TEXT DEFAULT 'PC',
+  bio TEXT DEFAULT '',
+  is_anonymous_spender INTEGER NOT NULL DEFAULT 0,
+  show_online_status INTEGER NOT NULL DEFAULT 1,
+  notify_popup INTEGER NOT NULL DEFAULT 1,
+  notify_sound INTEGER NOT NULL DEFAULT 1,
+  compact_mobile_ui INTEGER NOT NULL DEFAULT 0,
+  session_version INTEGER NOT NULL DEFAULT 1,
+  total_donated INTEGER NOT NULL DEFAULT 0,
+  last_login_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS user_sessions (
+  session_id TEXT PRIMARY KEY,
+  discord_id TEXT NOT NULL,
+  user_agent TEXT DEFAULT '',
+  device_label TEXT DEFAULT '',
+  browser_label TEXT DEFAULT '',
+  ip_hint TEXT DEFAULT '',
+  created_at TEXT DEFAULT (datetime('now')),
+  last_active_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS donation_orders (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  discord_id TEXT NOT NULL,
+  discord_username TEXT DEFAULT '',
+  ucp_name TEXT NOT NULL,
+  ic_name TEXT NOT NULL,
+  vehicle_id TEXT DEFAULT '',
+  vehicle_name TEXT NOT NULL,
+  model_id INTEGER DEFAULT 0,
+  price INTEGER NOT NULL DEFAULT 0,
+  voucher_code TEXT NOT NULL DEFAULT '',
+  discount_amount INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'pending',
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS donation_history (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  discord_id TEXT DEFAULT '',
+  username TEXT DEFAULT '',
+  ic_name TEXT NOT NULL,
+  item_name TEXT NOT NULL DEFAULT 'Donasi Paket / Custom',
+  amount INTEGER NOT NULL DEFAULT 0,
+  month_key TEXT NOT NULL DEFAULT '',
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS finance_transactions (
+  id TEXT PRIMARY KEY,
+  type TEXT NOT NULL DEFAULT 'expense',
+  category TEXT NOT NULL DEFAULT 'Operasional Lainnya',
+  title TEXT NOT NULL,
+  amount INTEGER NOT NULL DEFAULT 0,
+  description TEXT DEFAULT '',
+  proof_image TEXT DEFAULT '',
+  status TEXT NOT NULL DEFAULT 'pending',
+  submitted_by_id TEXT DEFAULT '',
+  submitted_by_name TEXT DEFAULT '',
+  approved_by_id TEXT DEFAULT '',
+  approved_by_name TEXT DEFAULT '',
+  month_key TEXT NOT NULL DEFAULT '',
+  created_at TEXT DEFAULT (datetime('now')),
+  approved_at TEXT DEFAULT ''
+);
+
+CREATE TABLE IF NOT EXISTS ai_knowledge_base (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  category TEXT DEFAULT 'general',
+  topic TEXT NOT NULL,
+  content TEXT NOT NULL,
+  source TEXT DEFAULT 'admin',
+  usage_count INTEGER NOT NULL DEFAULT 0,
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS ai_chat_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  role_type TEXT NOT NULL DEFAULT 'public',
+  user_id TEXT DEFAULT 'anonymous',
+  prompt TEXT NOT NULL,
+  response TEXT NOT NULL,
+  provider_used TEXT DEFAULT '',
+  was_helpful INTEGER DEFAULT NULL,
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS uploaded_images (
+  id TEXT PRIMARY KEY,
+  uploader_discord_id TEXT NOT NULL DEFAULT '',
+  mime_type TEXT NOT NULL,
+  data_base64 TEXT NOT NULL,
+  byte_size INTEGER NOT NULL DEFAULT 0,
+  filename TEXT NOT NULL DEFAULT '',
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  actor_discord_id TEXT NOT NULL DEFAULT '',
+  actor_name TEXT NOT NULL DEFAULT 'System',
+  actor_role TEXT NOT NULL DEFAULT 'Admin',
+  action_type TEXT NOT NULL,
+  target TEXT NOT NULL DEFAULT '',
+  summary TEXT NOT NULL,
+  source TEXT NOT NULL DEFAULT 'manual',
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS promo_vouchers (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  code TEXT NOT NULL UNIQUE,
+  label TEXT NOT NULL DEFAULT '',
+  streamer_name TEXT NOT NULL DEFAULT '',
+  discount_type TEXT NOT NULL DEFAULT 'percent',
+  discount_value INTEGER NOT NULL DEFAULT 10,
+  max_uses INTEGER NOT NULL DEFAULT 0,
+  used_count INTEGER NOT NULL DEFAULT 0,
+  is_active INTEGER NOT NULL DEFAULT 1,
+  expires_at TEXT NOT NULL DEFAULT '',
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
 );

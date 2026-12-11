@@ -366,8 +366,11 @@
         handleUnauthorized();
         return;
       }
-      const data = await res.json();
-      if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal menyimpan pengaturan.');
+      const parsed = window.LHShared?.safeParseResponse
+        ? await window.LHShared.safeParseResponse(res)
+        : { data: await res.json().catch(() => ({})) };
+      const data = parsed.data;
+      if (!res.ok || !data?.success) throw new Error(data?.message || data?.error || 'Gagal menyimpan pengaturan.');
       profileData = data.profile;
       unlockedFrames = Array.isArray(data.unlockedFrames) ? data.unlockedFrames : unlockedFrames;
       savedSnapshot = snapshotFromProfile(profileData);

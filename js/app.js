@@ -2229,10 +2229,13 @@
             ...(voucherInputCode ? { voucher_code: voucherInputCode } : {}),
           }),
         });
-        const orderJson = await orderRes.json().catch(() => null);
+        const orderParsed = window.LHShared?.safeParseResponse
+          ? await window.LHShared.safeParseResponse(orderRes)
+          : { data: await orderRes.json().catch(() => null) };
+        const orderJson = orderParsed.data;
         if (!orderRes.ok || !orderJson?.success) {
           if (err) {
-            err.textContent = orderJson?.message || 'Gagal mencatat order donasi. Coba lagi.';
+            err.textContent = orderJson?.message || orderJson?.error || 'Gagal mencatat order donasi. Coba lagi.';
             err.classList.remove('hidden');
           }
           return;
@@ -3081,8 +3084,11 @@
     listEl.innerHTML = '<div class="text-center py-8 text-xs text-zinc-400">Memuat tiket laporan Anda...</div>';
     try {
       const res = await fetch('/api/bug-reports', { credentials: 'include', cache: 'no-store' });
-      const data = await res.json();
-      if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal memuat tiket.');
+      const parsed = window.LHShared?.safeParseResponse
+        ? await window.LHShared.safeParseResponse(res)
+        : { data: await res.json().catch(() => ({})) };
+      const data = parsed.data;
+      if (!res.ok || !data?.success) throw new Error(data?.message || data?.error || 'Gagal memuat tiket.');
       const reports = Array.isArray(data.reports) ? data.reports : [];
       if (reports.length === 0) {
         listEl.innerHTML = '<div class="rounded-xl bg-[#0b0b10] border border-white/10 p-6 text-center text-xs text-zinc-400">Belum ada laporan bug yang dikirim. Gunakan tab <strong class="text-white">Buat Laporan Baru</strong> untuk membuat tiket pertama.</div>';
@@ -3231,8 +3237,11 @@
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({ action: 'reply', report_id: reportId, message: msg, attachment_url: att }),
             });
-            const repJson = await resReply.json();
-            if (!resReply.ok || !repJson?.success) throw new Error(repJson?.message || 'Gagal mengirim balasan.');
+            const repParsed = window.LHShared?.safeParseResponse
+              ? await window.LHShared.safeParseResponse(resReply)
+              : { data: await resReply.json().catch(() => ({})) };
+            const repJson = repParsed.data;
+            if (!resReply.ok || !repJson?.success) throw new Error(repJson?.message || repJson?.error || 'Gagal mengirim balasan.');
             showToast('Balasan terkirim ke tiket.');
             await loadMyBugReports();
           } catch (err) {
@@ -3311,9 +3320,12 @@
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
         });
-        const json = await res.json();
+        const parsed = window.LHShared?.safeParseResponse
+          ? await window.LHShared.safeParseResponse(res)
+          : { data: await res.json().catch(() => ({})) };
+        const json = parsed.data;
         if (!res.ok || !json?.success) {
-          throw new Error(json?.message || 'Gagal mengirim laporan bug.');
+          throw new Error(json?.message || json?.error || 'Gagal mengirim laporan bug.');
         }
         $('bug-title').value = '';
         $('bug-desc').value = '';

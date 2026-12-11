@@ -162,49 +162,66 @@ export async function onRequestPost({ request, env }) {
 
     let prevVehiclesForPromo = [];
     try {
-      const existingSite = await getSiteDataFromDb(env.DB);
-      prevVehiclesForPromo = Array.isArray(existingSite?.vehicles) ? existingSite.vehicles : [];
+      const cfgRow = await env.DB.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('site_data').first();
+      if (cfgRow?.value) {
+        const prevCfg = JSON.parse(cfgRow.value);
+        prevVehiclesForPromo = Array.isArray(prevCfg?.vehicles) ? prevCfg.vehicles : [];
+      }
     } catch {}
 
     const updatedAt = await saveSiteDataToDb(env.DB, siteData);
 
-    // Kirim webhook promo jika ada item Flash Sale yang baru diaktifkan
+    // Kirim webhook promo jika ada item Flash Sale yang baru diaktifkan (non-blocking)
+    let promoWarning = '';
     try {
       const prevFlashIds = new Set(prevVehiclesForPromo.filter((v) => v?.is_flash_sale).map((v) => String(v.id || v.modelId)));
       const newlyFlashed = (siteData.vehicles || []).filter((v) => v?.is_flash_sale && !prevFlashIds.has(String(v.id || v.modelId)));
       if (newlyFlashed.length > 0 && siteData.globalSettings?.webhookPromo) {
         const firstFlash = newlyFlashed[0];
-        await sendFlashSaleWebhook(env, {
+        const whRes = await sendFlashSaleWebhook(env, {
           target: newlyFlashed.length === 1 ? firstFlash.name : `${newlyFlashed.length} Kendaraan (${firstFlash.category})`,
           discountPercent: Number(firstFlash.discount_percent || 20),
           flashSaleEndAt: firstFlash.flash_sale_end_at || '',
         }, siteData.globalSettings);
+        if (whRes && !whRes.sent && whRes.error) promoWarning = whRes.error;
       }
-    } catch {}
+    } catch (whErr) {
+      console.error('[save-cms] Promo webhook error:', whErr?.message || whErr);
+      promoWarning = whErr?.message || 'Webhook promo gagal';
+    }
 
-    await recordAdminAuditLog(env.DB, {
-      actorDiscordId: tokenPayload.discordId,
-      actorName: tokenPayload.username,
-      actorRole: requesterIsFounder ? 'Founder' : (tokenPayload.role || 'Admin'),
-      actionType: 'CMS_SAVE_PUBLISH',
-      target: 'site_data',
-      summary: `Simpan & Publish konfigurasi website (${siteData.vehicles?.length || 0} kendaraan, ${siteData.staff?.length || 0} tim, ${siteData.factions?.length || 0} fraksi)`,
-      source: 'manual',
-    });
-
-    // Auto-learning: sinkronkan FAQ & pengumuman ke ai_knowledge_base
     try {
-      if (Array.isArray(siteData.faq)) {
-        for (const f of siteData.faq.slice(0, 12)) {
+      await recordAdminAuditLog(env.DB, {
+        actorDiscordId: tokenPayload.discordId,
+        actorName: tokenPayload.username,
+        actorRole: requesterIsFounder ? 'Founder' : (tokenPayload.role || 'Admin'),
+        actionType: 'CMS_SAVE_PUBLISH',
+        target: 'site_data',
+        summary: `Simpan & Publish konfigurasi website (${siteData.vehicles?.length || 0} kendaraan, ${siteData.staff?.length || 0} tim, ${siteData.factions?.length || 0} fraksi)`,
+        source: 'manual',
+      });
+    } catch (logErr) {
+      console.error('[save-cms] Audit log failed:', logErr?.message || logErr);
+    }
+
+    // Auto-learning: sinkronkan FAQ & pengumuman ke ai_knowledge_base dalam batch ringan
+    try {
+      const kbStmts = [];
+      const nowIso = new Date().toISOString();
+      if (Array.isArray(siteData.faq) && siteData.faq.length > 0) {
+        kbStmts.push(env.DB.prepare("DELETE FROM ai_knowledge_base WHERE category = 'faq_sync' AND source = 'cms_sync'"));
+        for (const f of siteData.faq.slice(0, 8)) {
           if (f && f.question && f.answer) {
-            await saveKnowledgeEntry(env.DB, {
-              category: 'faq_sync',
-              topic: f.question,
-              content: f.answer,
-              source: 'cms_sync',
-            });
+            kbStmts.push(
+              env.DB
+                .prepare("INSERT INTO ai_knowledge_base (category, topic, content, source, usage_count, updated_at) VALUES ('faq_sync', ?, ?, 'cms_sync', 1, ?)")
+                .bind(String(f.question).trim().slice(0, 140), String(f.answer).trim().slice(0, 1500), nowIso)
+            );
           }
         }
+      }
+      if (kbStmts.length > 0 && typeof env.DB.batch === 'function') {
+        await env.DB.batch(kbStmts);
       }
       if (siteData.announcement?.active && siteData.announcement?.text) {
         await saveKnowledgeEntry(env.DB, {
@@ -214,21 +231,24 @@ export async function onRequestPost({ request, env }) {
           source: 'cms_sync',
         });
       }
-    } catch {
-      // Abaikan error auto-learning agar save CMS tidak terganggu
+    } catch (aiErr) {
+      console.warn('[save-cms] Auto-learning skipped:', aiErr?.message || aiErr);
     }
 
     return jsonResponse({
       success: true,
       message: 'Berhasil tersimpan ke Database D1 & langsung Live!',
+      ...(promoWarning ? { warning: promoWarning } : {}),
       storage: 'cloudflare-d1',
       _updatedAt: updatedAt,
     });
   } catch (err) {
+    console.error('[save-cms] Fatal error:', err);
     return jsonResponse(
       {
         success: false,
-        message: `Kesalahan server saat menyimpan ke D1: ${err.message}`,
+        error: err?.message || 'Internal Server Error',
+        message: `Kesalahan server saat menyimpan ke D1: ${err?.message || 'unknown error'}`,
       },
       500
     );

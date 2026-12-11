@@ -22,6 +22,33 @@
     resolveCanonicalStaffRole,
   } = window.LHShared;
 
+  async function safeParseResponse(res) {
+    if (window.LHShared?.safeParseResponse) {
+      return window.LHShared.safeParseResponse(res);
+    }
+    const rawText = await res.text();
+    const cleaned = String(rawText || '').trim();
+    try {
+      return { ok: res.ok, status: res.status, isHtml: false, data: JSON.parse(cleaned) };
+    } catch {
+      return {
+        ok: false,
+        status: res.status,
+        isHtml: /^</.test(cleaned),
+        data: { success: false, message: `Server sedang sibuk atau gangguan sementara (HTTP ${res.status}).` },
+      };
+    }
+  }
+
+  async function safeApiFetch(url, options = {}) {
+    if (window.LHShared?.safeApiFetch) {
+      return window.LHShared.safeApiFetch(url, options);
+    }
+    const res = await fetch(url, { credentials: 'include', ...options });
+    const parsed = await safeParseResponse(res);
+    return { res, ok: res.ok && !parsed.isHtml, status: res.status, isHtml: parsed.isHtml, data: parsed.data };
+  }
+
   function normalizeStaffList(list) {
     return (Array.isArray(list) ? list : []).filter(Boolean).map((item) => {
       const canonical = resolveCanonicalStaffRole(item.role, item.division);
@@ -3299,20 +3326,12 @@
       const payloadToSave = JSON.parse(JSON.stringify(cmsData));
       delete payloadToSave._updatedAt;
 
-      const res = await fetch('/api/save-cms', {
+      const { res, data: result, isHtml } = await safeApiFetch('/api/save-cms', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ data: payloadToSave }),
       });
-
-      const rawText = await res.text();
-      let result = null;
-      try {
-        result = JSON.parse(rawText);
-      } catch {
-        result = null;
-      }
 
       if (res.status === 401) {
         clearSession();
@@ -3320,8 +3339,8 @@
         throw new Error((result && result.message) || 'Sesi berakhir. Silakan login ulang.');
       }
 
-      if (!res.ok || !result || !result.success) {
-        throw new Error((result && result.message) || `Gagal menyimpan data CMS (HTTP ${res.status}).`);
+      if (isHtml || !res.ok || !result || !result.success) {
+        throw new Error((result && (result.message || result.error)) || `Gagal menyimpan data CMS (HTTP ${res.status}).`);
       }
 
       setDirty(false);
@@ -3567,7 +3586,7 @@
         if (cancelBtn) cancelBtn.disabled = true;
 
         try {
-          const res = await fetch('/api/ai-copilot', {
+          const { res, data: result, isHtml } = await safeApiFetch('/api/ai-copilot', {
             method: 'POST',
             credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
@@ -3586,9 +3605,8 @@
             window.location.replace('/?unauthorized=1');
             return;
           }
-          const result = await res.json();
-          if (!res.ok || !result?.success || !result?.actionExecuted) {
-            throw new Error(result?.message || `Gagal mengeksekusi draft ke D1 (HTTP ${res.status}).`);
+          if (isHtml || !res.ok || !result?.success || !result?.actionExecuted) {
+            throw new Error(result?.message || result?.error || `Gagal mengeksekusi draft ke D1 (HTTP ${res.status}).`);
           }
           entry.draftStatus = 'executed';
           entry.executedActions = Array.isArray(result.executedActions) ? result.executedActions : [];
@@ -4171,7 +4189,10 @@
       if (aiPreview) aiPreview.classList.add('hidden');
 
       try {
-        const res = await fetch('/api/ai-copilot', {
+        const compactHistory = aiChatHistory
+          .slice(-8)
+          .map((m) => ({ role: m.role, content: String(m.content || '').slice(0, 800) }));
+        const { res, data: result, isHtml } = await safeApiFetch('/api/ai-copilot', {
           method: 'POST',
           credentials: 'include',
           headers: { 'Content-Type': 'application/json' },
@@ -4179,18 +4200,13 @@
             message: command,
             mode: 'admin',
             copilotMode: 'preview',
-            historyMessages: aiChatHistory.slice(-15),
+            historyMessages: compactHistory,
             activeDraft,
           }),
         });
 
-        const rawBody = await res.text();
-        let result = null;
-        try {
-          const cleaned = rawBody.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
-          result = JSON.parse(cleaned);
-        } catch {
-          throw new Error(`Respons server tidak valid (HTTP ${res.status}): ${rawBody.slice(0, 140)}`);
+        if (isHtml || !result) {
+          throw new Error((result && (result.message || result.error)) || `Server Copilot sementara tidak tersedia (HTTP ${res.status}). Silakan coba lagi.`);
         }
 
         if (res.status === 401) {
@@ -4212,7 +4228,7 @@
         if (result.reply) {
           aiChatHistory.push({ role: 'user', content: command });
           aiChatHistory.push({ role: 'assistant', content: String(result.reply) });
-          if (aiChatHistory.length > 15) aiChatHistory.splice(0, aiChatHistory.length - 15);
+          if (aiChatHistory.length > 10) aiChatHistory.splice(0, aiChatHistory.length - 10);
         }
 
         if (result.draftAction && result.draftAction.pendingPayload?.operations?.length) {
@@ -5093,12 +5109,11 @@
 
   async function loadServerUpdates() {
     try {
-      const res = await fetch(`/api/server-updates?limit=100&t=${Date.now()}`, {
+      const { res, data } = await safeApiFetch(`/api/server-updates?limit=100&t=${Date.now()}`, {
         credentials: 'include',
         cache: 'no-store',
       });
       if (!res.ok) return;
-      const data = await res.json();
       if (data?.success && Array.isArray(data.items)) {
         adminChangelogs = data.items;
         const navBadge = document.getElementById('nav-count-changelogs');
@@ -5139,30 +5154,30 @@
         const pts = Array.isArray(item.highlights) ? item.highlights : [];
         return `
           <tr class="border-b border-white/[0.06] hover:bg-white/[0.02] transition-colors">
-            <td class="py-3 px-3 align-top whitespace-nowrap">
+            <td class="py-3 px-2.5 align-top whitespace-nowrap">
               <div class="font-mono text-xs font-bold text-white">${escapeHtml(item.version)}</div>
               <div class="text-[10px] font-mono text-zinc-500 mt-0.5 tabular-nums">${escapeHtml(formatDateShortId(item.created_at))}</div>
             </td>
-            <td class="py-3 px-3 align-top">
+            <td class="py-3 px-2.5 align-top min-w-0 break-words">
               <div class="flex flex-wrap items-center gap-1.5 mb-1">
                 <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase ${badgeCls}">${escapeHtml(item.category)}</span>
                 ${item.is_pinned ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold uppercase text-amber-200">Pinned</span>' : ''}
               </div>
-              <div class="font-bold text-sm text-white">${escapeHtml(item.title)}</div>
-              ${pts.length ? `<ul class="mt-1 space-y-0.5 text-xs text-zinc-400">${pts.slice(0, 3).map((p) => `<li class="flex items-start gap-1.5"><span class="text-indigo-400">•</span><span>${escapeHtml(p)}</span></li>`).join('')}${pts.length > 3 ? `<li class="text-[10px] text-zinc-500">+${pts.length - 3} poin lainnya</li>` : ''}</ul>` : ''}
+              <div class="font-bold text-sm text-white break-words">${escapeHtml(item.title)}</div>
+              ${pts.length ? `<ul class="mt-1 space-y-0.5 text-xs text-zinc-400">${pts.slice(0, 3).map((p) => `<li class="flex items-start gap-1.5"><span class="text-indigo-400 shrink-0">•</span><span class="min-w-0 break-words">${escapeHtml(p)}</span></li>`).join('')}${pts.length > 3 ? `<li class="text-[10px] text-zinc-500">+${pts.length - 3} poin lainnya</li>` : ''}</ul>` : ''}
             </td>
-            <td class="py-3 px-3 align-top text-right whitespace-nowrap">
-              <div class="inline-flex items-center gap-1.5">
-                <button type="button" data-cl-discord="${item.id}" class="cl-discord-btn px-2.5 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-400/35 text-xs font-semibold text-indigo-200 cursor-pointer" title="Kirim ulang embed ke channel Discord">
+            <td class="py-3 px-2 align-top w-[136px] text-right">
+              <div class="flex flex-wrap justify-end gap-1.5">
+                <button type="button" data-cl-discord="${item.id}" class="cl-discord-btn px-2 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-400/35 text-[11px] font-semibold text-indigo-200 cursor-pointer" title="Kirim ulang embed ke channel Discord">
                   Discord
                 </button>
-                <button type="button" data-cl-pin="${item.id}" class="cl-pin-btn px-2.5 py-1.5 rounded-lg ${item.is_pinned ? 'bg-amber-500/20 border-amber-400/40 text-amber-200' : 'bg-white/5 border-white/15 text-zinc-300 hover:text-white'} border text-xs font-semibold cursor-pointer">
+                <button type="button" data-cl-pin="${item.id}" class="cl-pin-btn px-2 py-1 rounded-lg ${item.is_pinned ? 'bg-amber-500/20 border-amber-400/40 text-amber-200' : 'bg-white/5 border-white/15 text-zinc-300 hover:text-white'} border text-[11px] font-semibold cursor-pointer">
                   ${item.is_pinned ? 'Lepas' : 'Pin'}
                 </button>
-                <button type="button" data-cl-edit="${item.id}" class="cl-edit-btn px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/35 text-xs font-semibold text-indigo-200 cursor-pointer">
+                <button type="button" data-cl-edit="${item.id}" class="cl-edit-btn px-2 py-1 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/35 text-[11px] font-semibold text-indigo-200 cursor-pointer">
                   Edit
                 </button>
-                <button type="button" data-cl-del="${item.id}" class="cl-del-btn px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 text-xs font-semibold text-rose-300 cursor-pointer">
+                <button type="button" data-cl-del="${item.id}" class="cl-del-btn px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 text-[11px] font-semibold text-rose-300 cursor-pointer">
                   Hapus
                 </button>
               </div>
@@ -5228,14 +5243,13 @@
         btn.disabled = true;
         btn.textContent = 'Mengirim...';
         try {
-          const res = await fetch('/api/server-updates', {
+          const { res, data: result } = await safeApiFetch('/api/server-updates', {
             method: 'POST',
             credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ action: 'resend_discord', id }),
           });
-          const result = await res.json();
-          if (!res.ok || !result?.success) throw new Error(result?.message || 'Gagal mengirim pengumuman ke Discord.');
+          if (!res.ok || !result?.success) throw new Error(result?.message || result?.error || 'Gagal mengirim pengumuman ke Discord.');
           showToast(result.message || 'Terkirim ke Discord!');
           loadAuditLogs().catch(() => {});
         } catch (err) {
@@ -5254,14 +5268,13 @@
         if (!item) return;
         btn.disabled = true;
         try {
-          const res = await fetch('/api/server-updates', {
+          const { res, data: result } = await safeApiFetch('/api/server-updates', {
             method: 'PUT',
             credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ id, is_pinned: !item.is_pinned }),
           });
-          const result = await res.json();
-          if (!res.ok || !result?.success) throw new Error(result?.message || 'Gagal memperbarui status pin.');
+          if (!res.ok || !result?.success) throw new Error(result?.message || result?.error || 'Gagal memperbarui status pin.');
           adminChangelogs = Array.isArray(result.items) ? result.items : adminChangelogs;
           renderChangelogsAdmin();
           broadcastSiteSync();
@@ -5300,12 +5313,11 @@
         if (!confirm(`Hapus catatan pembaruan "${item.version} — ${item.title}"?`)) return;
         btn.disabled = true;
         try {
-          const res = await fetch(`/api/server-updates?id=${id}`, {
+          const { res, data: result } = await safeApiFetch(`/api/server-updates?id=${id}`, {
             method: 'DELETE',
             credentials: 'include',
           });
-          const result = await res.json();
-          if (!res.ok || !result?.success) throw new Error(result?.message || 'Gagal menghapus catatan.');
+          if (!res.ok || !result?.success) throw new Error(result?.message || result?.error || 'Gagal menghapus catatan.');
           adminChangelogs = Array.isArray(result.items) ? result.items : adminChangelogs.filter((c) => Number(c.id) !== id);
           const navBadge = document.getElementById('nav-count-changelogs');
           if (navBadge) navBadge.textContent = String(adminChangelogs.length);
@@ -5354,7 +5366,7 @@
       submitBtn.textContent = editId ? 'Menyimpan...' : 'Mempublikasikan...';
     }
     try {
-      const res = await fetch('/api/server-updates', {
+      const { res, data: result } = await safeApiFetch('/api/server-updates', {
         method: editId > 0 ? 'PUT' : 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
@@ -5367,8 +5379,7 @@
           is_pinned,
         }),
       });
-      const result = await res.json();
-      if (!res.ok || !result?.success) throw new Error(result?.message || 'Gagal menyimpan catatan pembaruan.');
+      if (!res.ok || !result?.success) throw new Error(result?.message || result?.error || 'Gagal menyimpan catatan pembaruan.');
       if (Array.isArray(result.items)) adminChangelogs = result.items;
       const navBadge = document.getElementById('nav-count-changelogs');
       if (navBadge) navBadge.textContent = String(adminChangelogs.length);
@@ -5645,14 +5656,13 @@
   async function updateSelectedBugStatus(nextStatus) {
     if (!activeBugReportId) return;
     try {
-      const res = await fetch('/api/bug-reports', {
+      const { res, data: json } = await safeApiFetch('/api/bug-reports', {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: activeBugReportId, status: nextStatus }),
       });
-      const json = await res.json();
-      if (!res.ok || !json?.success) throw new Error(json?.message || 'Gagal memperbarui status.');
+      if (!res.ok || !json?.success) throw new Error(json?.message || json?.error || 'Gagal memperbarui status.');
       showToast(`Status tiket diperbarui: ${nextStatus}`);
       await loadBugReports();
     } catch (err) {
@@ -5663,14 +5673,13 @@
   async function claimSelectedBugReport() {
     if (!activeBugReportId) return;
     try {
-      const res = await fetch('/api/bug-reports', {
+      const { res, data: json } = await safeApiFetch('/api/bug-reports', {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: activeBugReportId, action: 'claim' }),
       });
-      const json = await res.json();
-      if (!res.ok || !json?.success) throw new Error(json?.message || 'Gagal mengambil kasus.');
+      if (!res.ok || !json?.success) throw new Error(json?.message || json?.error || 'Gagal mengambil kasus.');
       showToast(json.message || 'Anda sekarang menangani kasus ini.');
       await loadBugReports();
     } catch (err) {
@@ -5704,14 +5713,13 @@
     if (msg.length < 2) return;
     if (btn) btn.disabled = true;
     try {
-      const res = await fetch('/api/bug-reports', {
+      const { res, data: json } = await safeApiFetch('/api/bug-reports', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ action: 'reply', report_id: activeBugReportId, message: msg, attachment_url: att }),
       });
-      const json = await res.json();
-      if (!res.ok || !json?.success) throw new Error(json?.message || 'Gagal mengirim balasan.');
+      if (!res.ok || !json?.success) throw new Error(json?.message || json?.error || 'Gagal mengirim balasan.');
       if (inp) inp.value = '';
       document.getElementById('admin-bug-reply-uploader')?._lhUploader?.clear();
       showToast('Balasan resmi terkirim ke tiket!');
@@ -5731,9 +5739,8 @@
 
   async function loadVouchers() {
     try {
-      const res = await fetch(`/api/vouchers?scope=admin&t=${Date.now()}`, { credentials: 'include', cache: 'no-store' });
+      const { res, data } = await safeApiFetch(`/api/vouchers?scope=admin&t=${Date.now()}`, { credentials: 'include', cache: 'no-store' });
       if (!res.ok) return;
-      const data = await res.json();
       if (data?.success && Array.isArray(data.vouchers)) {
         adminVouchers = data.vouchers;
         renderVouchersAdmin();
@@ -5781,14 +5788,13 @@
         if (!item) return;
         btn.disabled = true;
         try {
-          const res = await fetch('/api/vouchers', {
+          const { res, data } = await safeApiFetch('/api/vouchers', {
             method: 'PUT',
             credentials: 'include',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ ...item, is_active: !item.is_active }),
           });
-          const data = await res.json();
-          if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal memperbarui voucher.');
+          if (!res.ok || !data?.success) throw new Error(data?.message || data?.error || 'Gagal memperbarui voucher.');
           if (Array.isArray(data.vouchers)) adminVouchers = data.vouchers;
           renderVouchersAdmin();
           loadAuditLogs().catch(() => {});
@@ -5807,9 +5813,8 @@
         if (!id || !confirm('Hapus kode voucher ini?')) return;
         btn.disabled = true;
         try {
-          const res = await fetch(`/api/vouchers?id=${id}`, { method: 'DELETE', credentials: 'include' });
-          const data = await res.json();
-          if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal menghapus voucher.');
+          const { res, data } = await safeApiFetch(`/api/vouchers?id=${id}`, { method: 'DELETE', credentials: 'include' });
+          if (!res.ok || !data?.success) throw new Error(data?.message || data?.error || 'Gagal menghapus voucher.');
           if (Array.isArray(data.vouchers)) adminVouchers = data.vouchers;
           renderVouchersAdmin();
           loadAuditLogs().catch(() => {});
@@ -5837,14 +5842,13 @@
     if (!payload.code) return;
     if (submitBtn) submitBtn.disabled = true;
     try {
-      const res = await fetch('/api/vouchers', {
+      const { res, data } = await safeApiFetch('/api/vouchers', {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      const data = await res.json();
-      if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal menyimpan voucher.');
+      if (!res.ok || !data?.success) throw new Error(data?.message || data?.error || 'Gagal menyimpan voucher.');
       if (Array.isArray(data.vouchers)) adminVouchers = data.vouchers;
       document.getElementById('voucher-form')?.reset();
       if (document.getElementById('voucher-value-input')) document.getElementById('voucher-value-input').value = '15';
@@ -5863,9 +5867,8 @@
     try {
       const params = new URLSearchParams({ limit: '80', t: String(Date.now()) });
       if (srcFilter) params.set('source', srcFilter);
-      const res = await fetch(`/api/admin/audit-logs?${params.toString()}`, { credentials: 'include', cache: 'no-store' });
+      const { res, data } = await safeApiFetch(`/api/admin/audit-logs?${params.toString()}`, { credentials: 'include', cache: 'no-store' });
       if (!res.ok) return;
-      const data = await res.json();
       if (data?.success && Array.isArray(data.logs)) {
         adminAuditLogs = data.logs;
         renderAuditLogs();

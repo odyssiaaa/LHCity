@@ -75,11 +75,40 @@ export async function onRequest({ request, env, next }) {
       if (!isPanelPage && method !== 'GET' && limited(`write:${auth.payload.discordId}:${ip}`, 60, 60000)) {
         return jsonResponse({ success: false, message: 'Batas permintaan tercapai. Coba lagi sebentar.' }, 429, { 'Retry-After': '60' });
       }
-      if (!isPanelPage) return next(withCookieAuth(request, auth.token));
+      if (!isPanelPage) {
+        const apiRes = await next(withCookieAuth(request, auth.token));
+        if (path.startsWith('/api/') && !path.startsWith('/api/media') && apiRes && !apiRes.ok) {
+          const ct = String(apiRes.headers.get('Content-Type') || '').toLowerCase();
+          if (!ct.includes('application/json')) {
+            return jsonResponse(
+              {
+                success: false,
+                error: `HTTP ${apiRes.status}`,
+                message: `Layanan server sementara tidak tersedia (HTTP ${apiRes.status}). Silakan coba lagi.`,
+              },
+              apiRes.status >= 400 ? apiRes.status : 503
+            );
+          }
+        }
+        return apiRes;
+      }
     }
 
     // Remove historic hard-coded IDs from legacy bundles; UI authorization comes from /api/auth/me.
     const response = await next();
+    if (path.startsWith('/api/') && !path.startsWith('/api/media') && response && !response.ok) {
+      const ct = String(response.headers.get('Content-Type') || '').toLowerCase();
+      if (!ct.includes('application/json')) {
+        return jsonResponse(
+          {
+            success: false,
+            error: `HTTP ${response.status}`,
+            message: `Layanan API sementara tidak tersedia (HTTP ${response.status}). Silakan coba lagi.`,
+          },
+          response.status >= 400 ? response.status : 503
+        );
+      }
+    }
     if ((path === '/js/app.js' || path === '/js/admin.js') && response.ok) {
       let source = await response.text();
       for (const id of ['706661230835925042', '567958892399689758', '855444922958479400']) source = source.replaceAll(id, '');
@@ -90,7 +119,14 @@ export async function onRequest({ request, env, next }) {
   } catch (err) {
     console.error('[middleware] Unhandled error:', err);
     if (path.startsWith('/api/')) {
-      return jsonResponse({ success: false, message: 'Terjadi kesalahan internal server.' }, 500);
+      return jsonResponse(
+        {
+          success: false,
+          error: err?.message || 'Internal Server Error',
+          message: err?.message || 'Terjadi kesalahan internal server.',
+        },
+        500
+      );
     }
     throw err;
   }

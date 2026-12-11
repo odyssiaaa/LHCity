@@ -547,6 +547,64 @@
     return `<svg viewBox="0 0 24 24" class="founder-crown-anim ${sizeClass} shrink-0" fill="currentColor" aria-hidden="true"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm0 2h14v2a1 1 0 01-1 1H6a1 1 0 01-1-1v-2z"/></svg>`;
   }
 
+  async function safeParseResponse(res) {
+    const rawText = await res.text();
+    const cleaned = String(rawText || '').replace(/^\uFEFF/, '').trim();
+    if (!cleaned) {
+      return {
+        ok: res.ok,
+        status: res.status,
+        isHtml: false,
+        data: res.ok
+          ? { success: true }
+          : { success: false, error: `HTTP ${res.status}`, message: `Server tidak mengembalikan data (HTTP ${res.status}).` },
+      };
+    }
+    const looksHtml = /^<(?:!doctype|html|head|body|title|h1|div|p)\b/i.test(cleaned);
+    if (!looksHtml) {
+      try {
+        const jsonText = cleaned.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/i, '').trim();
+        const parsed = JSON.parse(jsonText);
+        return {
+          ok: res.ok,
+          status: res.status,
+          isHtml: false,
+          data: parsed,
+        };
+      } catch {
+        // Fall through to clean human-readable error message
+      }
+    }
+    const friendlyMsg = res.status === 503 || res.status === 502 || res.status === 504
+      ? `Layanan server sementara sibuk atau timeout (HTTP ${res.status}). Silakan coba lagi beberapa detik.`
+      : `Respons server tidak valid (HTTP ${res.status}). Silakan coba muat ulang halaman.`;
+    return {
+      ok: false,
+      status: res.status,
+      isHtml: looksHtml,
+      data: {
+        success: false,
+        error: `HTTP ${res.status}`,
+        message: friendlyMsg,
+      },
+    };
+  }
+
+  async function safeApiFetch(url, options = {}) {
+    const res = await fetch(url, {
+      credentials: options.credentials || 'include',
+      ...options,
+    });
+    const parsed = await safeParseResponse(res);
+    return {
+      res,
+      ok: res.ok && !parsed.isHtml,
+      status: res.status,
+      isHtml: parsed.isHtml,
+      data: parsed.data,
+    };
+  }
+
   const FOUNDER_BADGE_HTML =
     '<span class="founder-badge-pill inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider shrink-0">👑 FOUNDER / OWNER</span>';
 
@@ -571,5 +629,7 @@
     uploadCompressedImage,
     renderHandlerBadgeHtml,
     mountImageUploader,
+    safeParseResponse,
+    safeApiFetch,
   };
 })();

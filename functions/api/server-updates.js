@@ -102,16 +102,26 @@ export async function onRequestPost({ request, env }) {
       if (!targetItem) {
         return jsonResponse({ success: false, message: 'Catatan pembaruan tidak ditemukan.' }, 404);
       }
-      const discordStatus = await sendServerUpdateToDiscord(env, targetItem, siteData?.globalSettings || {});
-      await recordAdminAuditLog(env.DB, {
-        actorDiscordId: auth.payload?.discordId,
-        actorName: auth.payload?.username,
-        actorRole: auth.payload?.role || 'Admin',
-        actionType: 'DISCORD_RESEND_UPDATE',
-        target: `changelog:#${targetItem.id}`,
-        summary: `Kirim ulang Update "${targetItem.version} — ${targetItem.title}" ke Discord (${discordStatus.sent ? `Terkirim via ${discordStatus.via}` : `Gagal: ${discordStatus.error || 'tidak aktif'}`})`,
-        source: 'manual',
-      });
+      let discordStatus = { sent: false, via: 'none', error: 'Discord tidak dijalankan' };
+      try {
+        discordStatus = await sendServerUpdateToDiscord(env, targetItem, siteData?.globalSettings || {});
+      } catch (dErr) {
+        console.error('[server-updates] Resend Discord error:', dErr?.message || dErr);
+        discordStatus = { sent: false, via: 'none', error: dErr?.message || 'Gagal menghubungi Discord API.' };
+      }
+      try {
+        await recordAdminAuditLog(env.DB, {
+          actorDiscordId: auth.payload?.discordId,
+          actorName: auth.payload?.username,
+          actorRole: auth.payload?.role || 'Admin',
+          actionType: 'DISCORD_RESEND_UPDATE',
+          target: `changelog:#${targetItem.id}`,
+          summary: `Kirim ulang Update "${targetItem.version} — ${targetItem.title}" ke Discord (${discordStatus.sent ? `Terkirim via ${discordStatus.via}` : `Gagal: ${discordStatus.error || 'tidak aktif'}`})`,
+          source: 'manual',
+        });
+      } catch (logErr) {
+        console.error('[server-updates] Audit log failed:', logErr?.message || logErr);
+      }
       return jsonResponse({
         success: discordStatus.sent,
         message: discordStatus.sent
@@ -124,28 +134,40 @@ export async function onRequestPost({ request, env }) {
     const item = await createServerUpdate(env.DB, body);
     const items = await getServerUpdatesFromDb(env.DB, { limit: 100 });
     const shouldPostDiscord = body?.postToDiscord !== false && body?.post_to_discord !== false;
-    const discordStatus = shouldPostDiscord
-      ? await sendServerUpdateToDiscord(env, item, siteData?.globalSettings || {})
-      : { sent: false, skipped: true };
+    let discordStatus = { sent: false, skipped: true };
+    if (shouldPostDiscord) {
+      try {
+        discordStatus = await sendServerUpdateToDiscord(env, item, siteData?.globalSettings || {});
+      } catch (dErr) {
+        console.error('[server-updates] Post Discord error:', dErr?.message || dErr);
+        discordStatus = { sent: false, via: 'none', error: dErr?.message || 'Timeout / Discord API error' };
+      }
+    }
 
-    await recordAdminAuditLog(env.DB, {
-      actorDiscordId: auth.payload?.discordId,
-      actorName: auth.payload?.username,
-      actorRole: auth.payload?.role || 'Admin',
-      actionType: 'CHANGELOG_CREATE',
-      target: `changelog:#${item.id}`,
-      summary: `Buat Update "${item.version} — ${item.title}"${discordStatus.sent ? ` + Discord #${discordStatus.channelId}` : shouldPostDiscord ? ` (Discord gagal: ${discordStatus.error || '-'})` : ''}`,
-      source: 'manual',
-    });
+    try {
+      await recordAdminAuditLog(env.DB, {
+        actorDiscordId: auth.payload?.discordId,
+        actorName: auth.payload?.username,
+        actorRole: auth.payload?.role || 'Admin',
+        actionType: 'CHANGELOG_CREATE',
+        target: `changelog:#${item.id}`,
+        summary: `Buat Update "${item.version} — ${item.title}"${discordStatus.sent ? ` + Discord #${discordStatus.channelId}` : shouldPostDiscord ? ` (Discord gagal: ${discordStatus.error || '-'})` : ''}`,
+        source: 'manual',
+      });
+    } catch (logErr) {
+      console.error('[server-updates] Audit log failed:', logErr?.message || logErr);
+    }
 
+    const discordFailed = shouldPostDiscord && !discordStatus.sent;
     return jsonResponse(
       {
         success: true,
         message: discordStatus.sent
           ? 'Catatan pembaruan disimpan ke D1 dan diumumkan ke Discord!'
-          : shouldPostDiscord
+          : discordFailed
             ? `Catatan tersimpan di website, namun Discord gagal: ${discordStatus.error || 'cek token/channel'}`
             : 'Catatan pembaruan berhasil dipublikasikan.',
+        ...(discordFailed ? { warning: discordStatus.error || 'Notifikasi Discord tidak terkirim.' } : {}),
         item,
         items,
         discordStatus,
@@ -181,15 +203,19 @@ export async function onRequestPut({ request, env }) {
   try {
     const item = await updateServerUpdate(env.DB, body?.id, body);
     const items = await getServerUpdatesFromDb(env.DB, { limit: 100 });
-    await recordAdminAuditLog(env.DB, {
-      actorDiscordId: auth.payload?.discordId,
-      actorName: auth.payload?.username,
-      actorRole: auth.payload?.role || 'Admin',
-      actionType: 'CHANGELOG_UPDATE',
-      target: `changelog:#${item.id}`,
-      summary: `Perbarui Update "${item.version} — ${item.title}"`,
-      source: 'manual',
-    });
+    try {
+      await recordAdminAuditLog(env.DB, {
+        actorDiscordId: auth.payload?.discordId,
+        actorName: auth.payload?.username,
+        actorRole: auth.payload?.role || 'Admin',
+        actionType: 'CHANGELOG_UPDATE',
+        target: `changelog:#${item.id}`,
+        summary: `Perbarui Update "${item.version} — ${item.title}"`,
+        source: 'manual',
+      });
+    } catch (logErr) {
+      console.error('[server-updates] Audit log failed:', logErr?.message || logErr);
+    }
     return jsonResponse({
       success: true,
       message: 'Catatan pembaruan berhasil diperbarui.',
@@ -199,7 +225,7 @@ export async function onRequestPut({ request, env }) {
   } catch (err) {
     const msg = err?.message || 'Gagal memperbarui catatan pembaruan.';
     const status = /tidak ditemukan/i.test(msg) ? 404 : 400;
-    return jsonResponse({ success: false, message: msg }, status);
+    return jsonResponse({ success: false, error: msg, message: msg }, status);
   }
 }
 
@@ -231,15 +257,19 @@ export async function onRequestDelete({ request, env }) {
   try {
     await deleteServerUpdate(env.DB, id);
     const items = await getServerUpdatesFromDb(env.DB, { limit: 100 });
-    await recordAdminAuditLog(env.DB, {
-      actorDiscordId: auth.payload?.discordId,
-      actorName: auth.payload?.username,
-      actorRole: auth.payload?.role || 'Admin',
-      actionType: 'CHANGELOG_DELETE',
-      target: `changelog:#${id}`,
-      summary: `Menghapus catatan pembaruan #${id}`,
-      source: 'manual',
-    });
+    try {
+      await recordAdminAuditLog(env.DB, {
+        actorDiscordId: auth.payload?.discordId,
+        actorName: auth.payload?.username,
+        actorRole: auth.payload?.role || 'Admin',
+        actionType: 'CHANGELOG_DELETE',
+        target: `changelog:#${id}`,
+        summary: `Menghapus catatan pembaruan #${id}`,
+        source: 'manual',
+      });
+    } catch (logErr) {
+      console.error('[server-updates] Audit log failed:', logErr?.message || logErr);
+    }
     return jsonResponse({
       success: true,
       message: 'Catatan pembaruan berhasil dihapus.',
@@ -248,6 +278,6 @@ export async function onRequestDelete({ request, env }) {
   } catch (err) {
     const msg = err?.message || 'Gagal menghapus catatan pembaruan.';
     const status = /tidak ditemukan/i.test(msg) ? 404 : 400;
-    return jsonResponse({ success: false, message: msg }, status);
+    return jsonResponse({ success: false, error: msg, message: msg }, status);
   }
 }

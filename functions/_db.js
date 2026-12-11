@@ -638,35 +638,169 @@ async function syncOfficialVehicleCatalog(db, siteData, updatedAt) {
   return syncedAt;
 }
 
+const _ensuredDbs = new WeakMap();
+
 export async function ensureTables(db) {
-  await db
-    .prepare(
-      "CREATE TABLE IF NOT EXISTS site_config (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT DEFAULT (datetime('now')))"
-    )
-    .run();
-  await ensureVehicleTableSchema(db);
-  await db
-    .prepare(
+  if (!db) return;
+  if (_ensuredDbs.has(db)) {
+    return _ensuredDbs.get(db);
+  }
+  const runPromise = _runEnsureTables(db).catch((err) => {
+    _ensuredDbs.delete(db);
+    throw err;
+  });
+  _ensuredDbs.set(db, runPromise);
+  return runPromise;
+}
+
+async function _runEnsureTables(db) {
+  const ddlStatements = [
+    db.prepare("CREATE TABLE IF NOT EXISTS site_config (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TEXT DEFAULT (datetime('now')))"),
+    db.prepare(
       `CREATE TABLE IF NOT EXISTS verification_settings (
         guild_id TEXT PRIMARY KEY,
         config_json TEXT NOT NULL,
         message_id TEXT NOT NULL DEFAULT '',
         updated_at TEXT NOT NULL
       )`
-    )
-    .run();
+    ),
+    db.prepare("CREATE TABLE IF NOT EXISTS discord_users (id TEXT PRIMARY KEY, username TEXT NOT NULL, avatar TEXT, role TEXT DEFAULT 'member', last_login TEXT DEFAULT (datetime('now')))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS top_spenders (id INTEGER PRIMARY KEY AUTOINCREMENT, nama_ic TEXT NOT NULL, discord_id TEXT DEFAULT '', discord_username TEXT DEFAULT '', total_donasi INTEGER NOT NULL DEFAULT 0, badge_title TEXT DEFAULT '🥉 Bronze Citizen', periode TEXT NOT NULL DEFAULT 'monthly', month_key TEXT DEFAULT '', is_anonymous INTEGER NOT NULL DEFAULT 0, avatar TEXT DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS registered_users (discord_id TEXT PRIMARY KEY, username TEXT NOT NULL, global_name TEXT DEFAULT '', avatar_url TEXT DEFAULT '', custom_avatar_url TEXT DEFAULT '', banner_preset TEXT DEFAULT 'obsidian', avatar_frame TEXT DEFAULT 'default', ucp_name TEXT DEFAULT '', ic_name TEXT DEFAULT '', faction_name TEXT DEFAULT '', platform TEXT DEFAULT 'PC', bio TEXT DEFAULT '', is_anonymous_spender INTEGER NOT NULL DEFAULT 0, show_online_status INTEGER NOT NULL DEFAULT 1, notify_popup INTEGER NOT NULL DEFAULT 1, notify_sound INTEGER NOT NULL DEFAULT 1, compact_mobile_ui INTEGER NOT NULL DEFAULT 0, session_version INTEGER NOT NULL DEFAULT 1, total_donated INTEGER NOT NULL DEFAULT 0, last_login_at TEXT DEFAULT (datetime('now')))"),
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS user_sessions (
+        session_id TEXT PRIMARY KEY,
+        discord_id TEXT NOT NULL,
+        user_agent TEXT DEFAULT '',
+        device_label TEXT DEFAULT '',
+        browser_label TEXT DEFAULT '',
+        ip_hint TEXT DEFAULT '',
+        created_at TEXT DEFAULT (datetime('now')),
+        last_active_at TEXT DEFAULT (datetime('now'))
+      )`
+    ),
+    db.prepare("CREATE TABLE IF NOT EXISTS donation_orders (id INTEGER PRIMARY KEY AUTOINCREMENT, discord_id TEXT NOT NULL, discord_username TEXT DEFAULT '', ucp_name TEXT NOT NULL, ic_name TEXT NOT NULL, vehicle_id TEXT DEFAULT '', vehicle_name TEXT NOT NULL, model_id INTEGER DEFAULT 0, price INTEGER NOT NULL DEFAULT 0, voucher_code TEXT NOT NULL DEFAULT '', discount_amount INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS donation_history (id INTEGER PRIMARY KEY AUTOINCREMENT, discord_id TEXT DEFAULT '', username TEXT DEFAULT '', ic_name TEXT NOT NULL, item_name TEXT NOT NULL DEFAULT 'Donasi Paket / Custom', amount INTEGER NOT NULL DEFAULT 0, month_key TEXT NOT NULL DEFAULT '', created_at TEXT DEFAULT (datetime('now')))"),
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS finance_transactions (
+        id TEXT PRIMARY KEY,
+        type TEXT NOT NULL DEFAULT 'expense',
+        category TEXT NOT NULL DEFAULT 'Operasional Lainnya',
+        title TEXT NOT NULL,
+        amount INTEGER NOT NULL DEFAULT 0,
+        description TEXT DEFAULT '',
+        proof_image TEXT DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'pending',
+        submitted_by_id TEXT DEFAULT '',
+        submitted_by_name TEXT DEFAULT '',
+        approved_by_id TEXT DEFAULT '',
+        approved_by_name TEXT DEFAULT '',
+        month_key TEXT NOT NULL DEFAULT '',
+        created_at TEXT DEFAULT (datetime('now')),
+        approved_at TEXT DEFAULT ''
+      )`
+    ),
+    db.prepare("CREATE TABLE IF NOT EXISTS ai_knowledge_base (id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT DEFAULT 'general', topic TEXT NOT NULL, content TEXT NOT NULL, source TEXT DEFAULT 'admin', usage_count INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT (datetime('now')))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS ai_chat_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, role_type TEXT NOT NULL DEFAULT 'public', user_id TEXT DEFAULT 'anonymous', prompt TEXT NOT NULL, response TEXT NOT NULL, provider_used TEXT DEFAULT '', was_helpful INTEGER DEFAULT NULL, created_at TEXT DEFAULT (datetime('now')))"),
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS server_updates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        version TEXT NOT NULL,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'Server & Gameplay',
+        highlights TEXT NOT NULL DEFAULT '[]',
+        is_pinned INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT DEFAULT (datetime('now'))
+      )`
+    ),
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS bug_reports (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ticket_code TEXT NOT NULL UNIQUE,
+        user_discord_id TEXT NOT NULL,
+        user_discord_name TEXT NOT NULL DEFAULT '',
+        ucp_name TEXT DEFAULT '',
+        character_name TEXT DEFAULT '',
+        category TEXT NOT NULL DEFAULT 'Bug In-Game / Server',
+        priority TEXT NOT NULL DEFAULT 'Normal',
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        evidence_url TEXT DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'OPEN',
+        handled_by_discord_id TEXT DEFAULT '',
+        handled_by_name TEXT DEFAULT '',
+        handled_by_role TEXT DEFAULT '',
+        handled_by_avatar TEXT DEFAULT '',
+        handled_by_is_founder INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now'))
+      )`
+    ),
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS report_replies (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        report_id INTEGER NOT NULL,
+        sender_discord_id TEXT NOT NULL DEFAULT '',
+        sender_name TEXT NOT NULL DEFAULT '',
+        sender_role TEXT NOT NULL DEFAULT 'Warga',
+        is_staff INTEGER NOT NULL DEFAULT 0,
+        is_founder INTEGER NOT NULL DEFAULT 0,
+        message TEXT NOT NULL,
+        attachment_url TEXT DEFAULT '',
+        created_at TEXT DEFAULT (datetime('now'))
+      )`
+    ),
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS uploaded_images (
+        id TEXT PRIMARY KEY,
+        uploader_discord_id TEXT NOT NULL DEFAULT '',
+        mime_type TEXT NOT NULL,
+        data_base64 TEXT NOT NULL,
+        byte_size INTEGER NOT NULL DEFAULT 0,
+        filename TEXT NOT NULL DEFAULT '',
+        created_at TEXT DEFAULT (datetime('now'))
+      )`
+    ),
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS admin_audit_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        actor_discord_id TEXT NOT NULL DEFAULT '',
+        actor_name TEXT NOT NULL DEFAULT 'System',
+        actor_role TEXT NOT NULL DEFAULT 'Admin',
+        action_type TEXT NOT NULL,
+        target TEXT NOT NULL DEFAULT '',
+        summary TEXT NOT NULL,
+        source TEXT NOT NULL DEFAULT 'manual',
+        created_at TEXT DEFAULT (datetime('now'))
+      )`
+    ),
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS promo_vouchers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT NOT NULL UNIQUE,
+        label TEXT NOT NULL DEFAULT '',
+        streamer_name TEXT NOT NULL DEFAULT '',
+        discount_type TEXT NOT NULL DEFAULT 'percent',
+        discount_value INTEGER NOT NULL DEFAULT 10,
+        max_uses INTEGER NOT NULL DEFAULT 0,
+        used_count INTEGER NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        expires_at TEXT NOT NULL DEFAULT '',
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now'))
+      )`
+    ),
+  ];
 
-  await db
-    .prepare(
-      "CREATE TABLE IF NOT EXISTS discord_users (id TEXT PRIMARY KEY, username TEXT NOT NULL, avatar TEXT, role TEXT DEFAULT 'member', last_login TEXT DEFAULT (datetime('now')))"
-    )
-    .run();
+  if (typeof db.batch === 'function') {
+    await db.batch(ddlStatements);
+  } else {
+    for (const stmt of ddlStatements) {
+      await stmt.run();
+    }
+  }
 
-  await db
-    .prepare(
-      "CREATE TABLE IF NOT EXISTS top_spenders (id INTEGER PRIMARY KEY AUTOINCREMENT, nama_ic TEXT NOT NULL, discord_id TEXT DEFAULT '', discord_username TEXT DEFAULT '', total_donasi INTEGER NOT NULL DEFAULT 0, badge_title TEXT DEFAULT '🥉 Bronze Citizen', periode TEXT NOT NULL DEFAULT 'monthly', month_key TEXT DEFAULT '', is_anonymous INTEGER NOT NULL DEFAULT 0, avatar TEXT DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"
-    )
-    .run();
+  await ensureVehicleTableSchema(db);
 
   try {
     const { results: tsCols } = await db.prepare('PRAGMA table_info(top_spenders)').all();
@@ -684,12 +818,6 @@ export async function ensureTables(db) {
   } catch (err) {
     console.warn('[D1 top_spenders migration warning]:', err?.message || err);
   }
-
-  await db
-    .prepare(
-      "CREATE TABLE IF NOT EXISTS registered_users (discord_id TEXT PRIMARY KEY, username TEXT NOT NULL, global_name TEXT DEFAULT '', avatar_url TEXT DEFAULT '', custom_avatar_url TEXT DEFAULT '', banner_preset TEXT DEFAULT 'obsidian', avatar_frame TEXT DEFAULT 'default', ucp_name TEXT DEFAULT '', ic_name TEXT DEFAULT '', faction_name TEXT DEFAULT '', platform TEXT DEFAULT 'PC', bio TEXT DEFAULT '', is_anonymous_spender INTEGER NOT NULL DEFAULT 0, show_online_status INTEGER NOT NULL DEFAULT 1, notify_popup INTEGER NOT NULL DEFAULT 1, notify_sound INTEGER NOT NULL DEFAULT 1, compact_mobile_ui INTEGER NOT NULL DEFAULT 0, session_version INTEGER NOT NULL DEFAULT 1, total_donated INTEGER NOT NULL DEFAULT 0, last_login_at TEXT DEFAULT (datetime('now')))"
-    )
-    .run();
 
   try {
     const { results: ruCols } = await db.prepare('PRAGMA table_info(registered_users)').all();
@@ -720,107 +848,6 @@ export async function ensureTables(db) {
     console.warn('[D1 registered_users migration warning]:', err?.message || err);
   }
 
-  await db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS user_sessions (
-        session_id TEXT PRIMARY KEY,
-        discord_id TEXT NOT NULL,
-        user_agent TEXT DEFAULT '',
-        device_label TEXT DEFAULT '',
-        browser_label TEXT DEFAULT '',
-        ip_hint TEXT DEFAULT '',
-        created_at TEXT DEFAULT (datetime('now')),
-        last_active_at TEXT DEFAULT (datetime('now'))
-      )`
-    )
-    .run();
-
-  await db
-    .prepare(
-      "CREATE TABLE IF NOT EXISTS donation_orders (id INTEGER PRIMARY KEY AUTOINCREMENT, discord_id TEXT NOT NULL, discord_username TEXT DEFAULT '', ucp_name TEXT NOT NULL, ic_name TEXT NOT NULL, vehicle_id TEXT DEFAULT '', vehicle_name TEXT NOT NULL, model_id INTEGER DEFAULT 0, price INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"
-    )
-    .run();
-
-  await db
-    .prepare(
-      "CREATE TABLE IF NOT EXISTS donation_history (id INTEGER PRIMARY KEY AUTOINCREMENT, discord_id TEXT DEFAULT '', username TEXT DEFAULT '', ic_name TEXT NOT NULL, item_name TEXT NOT NULL DEFAULT 'Donasi Paket / Custom', amount INTEGER NOT NULL DEFAULT 0, month_key TEXT NOT NULL DEFAULT '', created_at TEXT DEFAULT (datetime('now')))"
-    )
-    .run();
-
-  await db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS finance_transactions (
-        id TEXT PRIMARY KEY,
-        type TEXT NOT NULL DEFAULT 'expense',
-        category TEXT NOT NULL DEFAULT 'Operasional Lainnya',
-        title TEXT NOT NULL,
-        amount INTEGER NOT NULL DEFAULT 0,
-        description TEXT DEFAULT '',
-        proof_image TEXT DEFAULT '',
-        status TEXT NOT NULL DEFAULT 'pending',
-        submitted_by_id TEXT DEFAULT '',
-        submitted_by_name TEXT DEFAULT '',
-        approved_by_id TEXT DEFAULT '',
-        approved_by_name TEXT DEFAULT '',
-        month_key TEXT NOT NULL DEFAULT '',
-        created_at TEXT DEFAULT (datetime('now')),
-        approved_at TEXT DEFAULT ''
-      )`
-    )
-    .run();
-
-  await db
-    .prepare(
-      "CREATE TABLE IF NOT EXISTS ai_knowledge_base (id INTEGER PRIMARY KEY AUTOINCREMENT, category TEXT DEFAULT 'general', topic TEXT NOT NULL, content TEXT NOT NULL, source TEXT DEFAULT 'admin', usage_count INTEGER NOT NULL DEFAULT 0, updated_at TEXT DEFAULT (datetime('now')))"
-    )
-    .run();
-
-  await db
-    .prepare(
-      "CREATE TABLE IF NOT EXISTS ai_chat_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, role_type TEXT NOT NULL DEFAULT 'public', user_id TEXT DEFAULT 'anonymous', prompt TEXT NOT NULL, response TEXT NOT NULL, provider_used TEXT DEFAULT '', was_helpful INTEGER DEFAULT NULL, created_at TEXT DEFAULT (datetime('now')))"
-    )
-    .run();
-
-  await db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS server_updates (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        version TEXT NOT NULL,
-        title TEXT NOT NULL,
-        category TEXT NOT NULL DEFAULT 'Server & Gameplay',
-        highlights TEXT NOT NULL DEFAULT '[]',
-        is_pinned INTEGER NOT NULL DEFAULT 0,
-        created_at TEXT DEFAULT (datetime('now'))
-      )`
-    )
-    .run();
-
-  await db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS bug_reports (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        ticket_code TEXT NOT NULL UNIQUE,
-        user_discord_id TEXT NOT NULL,
-        user_discord_name TEXT NOT NULL DEFAULT '',
-        ucp_name TEXT DEFAULT '',
-        character_name TEXT DEFAULT '',
-        category TEXT NOT NULL DEFAULT 'Bug In-Game / Server',
-        priority TEXT NOT NULL DEFAULT 'Normal',
-        title TEXT NOT NULL,
-        description TEXT NOT NULL,
-        evidence_url TEXT DEFAULT '',
-        status TEXT NOT NULL DEFAULT 'OPEN',
-        handled_by_discord_id TEXT DEFAULT '',
-        handled_by_name TEXT DEFAULT '',
-        handled_by_role TEXT DEFAULT '',
-        handled_by_avatar TEXT DEFAULT '',
-        handled_by_is_founder INTEGER NOT NULL DEFAULT 0,
-        created_at TEXT DEFAULT (datetime('now')),
-        updated_at TEXT DEFAULT (datetime('now'))
-      )`
-    )
-    .run();
-
   try {
     const { results: brCols } = await db.prepare('PRAGMA table_info(bug_reports)').all();
     const brNames = new Set((Array.isArray(brCols) ? brCols : []).map((c) => c.name));
@@ -837,23 +864,6 @@ export async function ensureTables(db) {
     console.warn('[D1 bug_reports migration warning]:', err?.message || err);
   }
 
-  await db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS report_replies (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        report_id INTEGER NOT NULL,
-        sender_discord_id TEXT NOT NULL DEFAULT '',
-        sender_name TEXT NOT NULL DEFAULT '',
-        sender_role TEXT NOT NULL DEFAULT 'Warga',
-        is_staff INTEGER NOT NULL DEFAULT 0,
-        is_founder INTEGER NOT NULL DEFAULT 0,
-        message TEXT NOT NULL,
-        attachment_url TEXT DEFAULT '',
-        created_at TEXT DEFAULT (datetime('now'))
-      )`
-    )
-    .run();
-
   try {
     const { results: rrCols } = await db.prepare('PRAGMA table_info(report_replies)').all();
     const rrNames = new Set((Array.isArray(rrCols) ? rrCols : []).map((c) => c.name));
@@ -866,55 +876,6 @@ export async function ensureTables(db) {
   } catch (err) {
     console.warn('[D1 report_replies migration warning]:', err?.message || err);
   }
-
-  await db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS uploaded_images (
-        id TEXT PRIMARY KEY,
-        uploader_discord_id TEXT NOT NULL DEFAULT '',
-        mime_type TEXT NOT NULL,
-        data_base64 TEXT NOT NULL,
-        byte_size INTEGER NOT NULL DEFAULT 0,
-        filename TEXT NOT NULL DEFAULT '',
-        created_at TEXT DEFAULT (datetime('now'))
-      )`
-    )
-    .run();
-
-  await db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS admin_audit_logs (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        actor_discord_id TEXT NOT NULL DEFAULT '',
-        actor_name TEXT NOT NULL DEFAULT 'System',
-        actor_role TEXT NOT NULL DEFAULT 'Admin',
-        action_type TEXT NOT NULL,
-        target TEXT NOT NULL DEFAULT '',
-        summary TEXT NOT NULL,
-        source TEXT NOT NULL DEFAULT 'manual',
-        created_at TEXT DEFAULT (datetime('now'))
-      )`
-    )
-    .run();
-
-  await db
-    .prepare(
-      `CREATE TABLE IF NOT EXISTS promo_vouchers (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        code TEXT NOT NULL UNIQUE,
-        label TEXT NOT NULL DEFAULT '',
-        streamer_name TEXT NOT NULL DEFAULT '',
-        discount_type TEXT NOT NULL DEFAULT 'percent',
-        discount_value INTEGER NOT NULL DEFAULT 10,
-        max_uses INTEGER NOT NULL DEFAULT 0,
-        used_count INTEGER NOT NULL DEFAULT 0,
-        is_active INTEGER NOT NULL DEFAULT 1,
-        expires_at TEXT NOT NULL DEFAULT '',
-        created_at TEXT DEFAULT (datetime('now')),
-        updated_at TEXT DEFAULT (datetime('now'))
-      )`
-    )
-    .run();
 
   try {
     const { results: doCols } = await db.prepare('PRAGMA table_info(donation_orders)').all();
@@ -1723,37 +1684,42 @@ export async function approveDonationOrder(db, orderId, approver = {}) {
 export async function saveTopSpendersToDb(db, spenders = []) {
   await ensureTables(db);
   const nowIso = new Date().toISOString();
-  await db.prepare('DELETE FROM top_spenders').run();
+  const spenderStmts = [db.prepare('DELETE FROM top_spenders')];
 
   for (const raw of Array.isArray(spenders) ? spenders : []) {
     if (!raw || typeof raw !== 'object') continue;
     const s = normalizeTopSpender(raw);
-    await db
-      .prepare(
-        `INSERT INTO top_spenders (nama_ic, discord_id, discord_username, total_donasi, badge_title, periode, month_key, is_anonymous, avatar, sort_order, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-      )
-      .bind(
-        s.nama_ic,
-        s.discord_id,
-        s.discord_username,
-        s.total_donasi,
-        s.badge_title,
-        s.periode,
-        s.month_key,
-        s.is_anonymous ? 1 : 0,
-        s.avatar,
-        s.sort_order,
-        nowIso,
-        nowIso
-      )
-      .run();
+    spenderStmts.push(
+      db
+        .prepare(
+          `INSERT INTO top_spenders (nama_ic, discord_id, discord_username, total_donasi, badge_title, periode, month_key, is_anonymous, avatar, sort_order, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        )
+        .bind(
+          s.nama_ic,
+          s.discord_id,
+          s.discord_username,
+          s.total_donasi,
+          s.badge_title,
+          s.periode,
+          s.month_key,
+          s.is_anonymous ? 1 : 0,
+          s.avatar,
+          s.sort_order,
+          nowIso,
+          nowIso
+        )
+    );
   }
 
-  await db
-    .prepare("INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, '1', ?)")
-    .bind('top_spenders_seeded', nowIso)
-    .run();
+  spenderStmts.push(
+    db.prepare("INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, '1', ?)").bind('top_spenders_seeded', nowIso)
+  );
+  if (typeof db.batch === 'function') {
+    await db.batch(spenderStmts);
+  } else {
+    for (const st of spenderStmts) await st.run();
+  }
   await touchSiteConfigUpdatedAt(db);
 }
 
@@ -2171,23 +2137,28 @@ export async function saveSiteDataToDb(db, siteData) {
   await syncOfficialVehicleCatalog(db, configPayload, nowIso);
   await syncFactionCatalogKnowledge(db, configPayload.factions);
 
-  await db.prepare('DELETE FROM discord_users').run();
-
+  const userStmts = [db.prepare('DELETE FROM discord_users')];
   for (const u of users) {
     if (!u || !u.id) continue;
-    await db
-      .prepare(
-        `INSERT INTO discord_users (id, username, avatar, role, last_login)
-         VALUES (?, ?, ?, ?, ?)`
-      )
-      .bind(
-        String(u.id),
-        String(u.username || 'User'),
-        String(u.avatar || ''),
-        u.role === 'admin' ? 'admin' : 'member',
-        String(u.lastLogin || nowIso)
-      )
-      .run();
+    userStmts.push(
+      db
+        .prepare(
+          `INSERT INTO discord_users (id, username, avatar, role, last_login)
+           VALUES (?, ?, ?, ?, ?)`
+        )
+        .bind(
+          String(u.id),
+          String(u.username || 'User'),
+          String(u.avatar || ''),
+          u.role === 'admin' ? 'admin' : 'member',
+          String(u.lastLogin || nowIso)
+        )
+    );
+  }
+  if (typeof db.batch === 'function') {
+    await db.batch(userStmts);
+  } else {
+    for (const st of userStmts) await st.run();
   }
 
   if (hasTopSpenders) {
