@@ -32,6 +32,7 @@ import {
   getOfficialVehiclePrice,
   getServerUpdatesFromDb,
   getSiteDataFromDb,
+  getVouchersFromDb,
   isUnlimitedVehicleSlot,
   normalizeBugReportPriority,
   normalizeBugReportStatus,
@@ -665,6 +666,39 @@ function applyPatchOperations(baseData, operations) {
         break;
       }
 
+      case 'upsert_gallery': {
+        if (!Array.isArray(next.gallery)) next.gallery = [];
+        const targetId = String(op.id || '').trim();
+        const title = String(op.title || 'Lokasi Kota').trim();
+        const caption = String(op.caption || op.description || '').trim();
+        const image = String(op.image || './assets/gallery-los-santos.jpg').trim();
+        const tag = String(op.tag || '').trim();
+        const idx = next.gallery.findIndex(
+          (g) => (targetId && String(g.id || '') === targetId) || String(g.title || '').toLowerCase() === title.toLowerCase()
+        );
+        const entry = {
+          id: targetId || (idx !== -1 && next.gallery[idx]?.id) || `gal-${Date.now().toString(36)}`,
+          title,
+          caption,
+          ...(tag ? { tag } : {}),
+          image,
+        };
+        if (idx !== -1) next.gallery[idx] = { ...next.gallery[idx], ...entry };
+        else next.gallery.push(entry);
+        break;
+      }
+
+      case 'delete_gallery': {
+        if (Array.isArray(next.gallery)) {
+          const targetId = String(op.id || '').trim();
+          const title = String(op.title || '').toLowerCase().trim();
+          next.gallery = next.gallery.filter(
+            (g) => !((targetId && String(g.id || '') === targetId) || (title && String(g.title || '').toLowerCase().includes(title)))
+          );
+        }
+        break;
+      }
+
       case 'upsert_staff': {
         if (!Array.isArray(next.staff)) next.staff = [];
         const did = String(op.discordId || '').trim();
@@ -673,6 +707,17 @@ function applyPatchOperations(baseData, operations) {
         const division = canonical.division;
         const role = canonical.role;
         const streamUrl = op.streamUrl ? String(op.streamUrl).trim() : '';
+        const normalizedExtraRoles = Array.isArray(op.extraRoles)
+          ? op.extraRoles
+              .map((r) => {
+                const rawRole = typeof r === 'string' ? r : (r?.role || r?.key || '');
+                const rawDiv = typeof r === 'object' ? r?.division : undefined;
+                return resolveCanonicalStaffRole(rawRole, rawDiv);
+              })
+              .filter((c) => c.role && c.role.toLowerCase() !== role.toLowerCase())
+              .filter((c, i, arr) => arr.findIndex((x) => x.role.toLowerCase() === c.role.toLowerCase()) === i)
+              .map((c) => ({ key: c.role, division: c.division, role: c.role }))
+          : null;
         const existingIdx = next.staff.findIndex(
           (s) =>
             (s.division || 'Staff & Helper') === division &&
@@ -683,6 +728,7 @@ function applyPatchOperations(baseData, operations) {
             ...next.staff[existingIdx],
             division,
             role,
+            ...(normalizedExtraRoles !== null ? { extraRoles: normalizedExtraRoles } : {}),
             ...(sname ? { name: sname } : {}),
             ...(did ? { discordId: did } : {}),
             ...(op.avatar && !next.staff[existingIdx].avatar ? { avatar: String(op.avatar) } : {}),
@@ -698,6 +744,7 @@ function applyPatchOperations(baseData, operations) {
             initials,
             division,
             role,
+            ...(normalizedExtraRoles && normalizedExtraRoles.length ? { extraRoles: normalizedExtraRoles } : {}),
             name: fallbackName,
             discordId: did,
             isAdmin: Boolean(op.isAdmin),
@@ -871,15 +918,18 @@ const DIRECT_CMS_ACTIONS = new Set([
   'delete_rule',
   'upsert_faq',
   'delete_faq',
+  'upsert_gallery',
+  'delete_gallery',
   'add_ai_knowledge',
   'delete_ai_knowledge',
   'update_bug_report',
   'reply_bug_report',
+  'bulk_update_bug_reports',
   'upsert_voucher',
   'delete_voucher',
 ]);
 
-function normalizeStructuredActions(parsed) {
+function normalizeStructuredActions(parsed, siteData = null) {
   if (!parsed || typeof parsed !== 'object') return null;
   const rawActions = Array.isArray(parsed.actions) ? parsed.actions : null;
   if (!rawActions?.length) return null;
@@ -892,6 +942,7 @@ function normalizeStructuredActions(parsed) {
     const name = String(raw.displayName || raw.name || raw.nama_ic || '').trim();
     const discordId = String(raw.discordId || raw.discord_id || raw.id || '').trim();
     switch (type) {
+      case 'GLOBAL_SETTINGS_UPDATE':
       case 'UPDATE_GLOBAL_SETTINGS': {
         const dl = raw.downloadLinks && typeof raw.downloadLinks === 'object' ? raw.downloadLinks : {};
         const wb = raw.welcomeBanner && typeof raw.welcomeBanner === 'object' ? raw.welcomeBanner : {};
@@ -918,6 +969,14 @@ function normalizeStructuredActions(parsed) {
         normalized.push(op);
         break;
       }
+      case 'STAFF_DELETE':
+        normalized.push({
+          action: 'remove_staff',
+          ...(discordId ? { discordId } : {}),
+          ...(name ? { name } : {}),
+        });
+        break;
+      case 'STAFF_UPSERT':
       case 'MANAGE_STAFF':
       case 'ADD_OR_UPDATE_STAFF': {
         const mode = String(raw.operation || raw.op || raw.mode || '').toLowerCase();
@@ -931,29 +990,50 @@ function normalizeStructuredActions(parsed) {
         }
         const role = roleText || 'Staff & Helper';
         const canonical = resolveCanonicalStaffRole(role, raw.division);
+        const extraRoles = Array.isArray(raw.extraRoles)
+          ? raw.extraRoles
+              .map((r) => {
+                const rawRole = typeof r === 'string' ? r : (r?.role || r?.key || '');
+                const rawDiv = typeof r === 'object' ? r?.division : undefined;
+                return resolveCanonicalStaffRole(rawRole, rawDiv);
+              })
+              .filter((c) => c.role && c.role.toLowerCase() !== canonical.role.toLowerCase())
+              .filter((c, i, arr) => arr.findIndex((x) => x.role.toLowerCase() === c.role.toLowerCase()) === i)
+              .map((c) => ({ key: c.role, division: c.division, role: c.role }))
+          : undefined;
         normalized.push({
           action: 'upsert_staff',
           ...(discordId ? { discordId } : {}),
           ...(name ? { name } : {}),
           division: canonical.division,
           role: canonical.role,
+          ...(extraRoles && extraRoles.length ? { extraRoles } : {}),
           ...(raw.streamUrl ? { streamUrl: String(raw.streamUrl) } : {}),
         });
         break;
       }
+      case 'VEHICLE_DELETE':
+        normalized.push({ action: 'delete_vehicle', name: String(raw.vehicleName || raw.name || raw.vehicle || '').trim() });
+        break;
+      case 'VEHICLE_UPSERT':
       case 'MANAGE_VEHICLES':
       case 'UPDATE_VEHICLE_SLOT': {
         const mode = String(raw.operation || raw.op || raw.mode || '').toLowerCase();
+        const vehName = String(raw.vehicleName || raw.name || raw.vehicle || '').trim();
+        const existsInCatalog = Array.isArray(siteData?.vehicles) && vehName
+          ? siteData.vehicles.some((v) => String(v?.name || '').toLowerCase() === vehName.toLowerCase())
+          : false;
+        const shouldCreate = mode === 'add' || mode === 'create' || (type === 'VEHICLE_UPSERT' && !mode && !existsInCatalog && (raw.price !== undefined || raw.category));
         if (mode === 'reset_slots' || raw.resetAllSlots) {
           normalized.push({ action: 'reset_all_slots' });
         } else if (mode === 'set_all_price') {
           normalized.push({ action: 'set_all_vehicle_price', price: Number(raw.price) || 0 });
         } else if (mode === 'delete' || mode === 'remove' || raw.remove === true) {
-          normalized.push({ action: 'delete_vehicle', name: String(raw.vehicleName || raw.name || raw.vehicle || '').trim() });
-        } else if (mode === 'add' || mode === 'create') {
+          normalized.push({ action: 'delete_vehicle', name: vehName });
+        } else if (shouldCreate) {
           normalized.push({
             action: 'add_vehicle',
-            name: String(raw.vehicleName || raw.name || raw.vehicle || '').trim(),
+            name: vehName,
             ...(raw.modelId !== undefined ? { modelId: Number(raw.modelId) } : {}),
             ...(raw.category ? { category: String(raw.category).trim() } : {}),
             ...(raw.price !== undefined ? { price: Number(raw.price) } : {}),
@@ -965,7 +1045,7 @@ function normalizeStructuredActions(parsed) {
         } else {
           normalized.push({
             action: 'update_vehicle',
-            name: String(raw.vehicleName || raw.name || raw.vehicle || '').trim(),
+            name: vehName,
             ...(raw.sold !== undefined ? { sold: raw.sold } : raw.slotsSold !== undefined ? { sold: raw.slotsSold } : {}),
             ...(raw.maxSlot !== undefined ? { maxSlot: raw.maxSlot } : raw.maxSlots !== undefined ? { maxSlot: raw.maxSlots } : {}),
             ...(raw.price !== undefined ? { price: raw.price } : {}),
@@ -977,6 +1057,7 @@ function normalizeStructuredActions(parsed) {
         }
         break;
       }
+      case 'VEHICLE_BULK_PROMO':
       case 'MANAGE_DISCOUNT_FLASHSALE':
       case 'SET_FLASH_SALE':
       case 'SET_VEHICLE_DISCOUNT': {
@@ -995,11 +1076,30 @@ function normalizeStructuredActions(parsed) {
         });
         break;
       }
+      case 'BUG_REPORT_ACTION':
       case 'MANAGE_BUG_REPORTS': {
+        const mode = String(raw.operation || raw.op || raw.mode || '').toLowerCase();
         const ticketCode = String(raw.ticketCode || raw.ticket_code || raw.code || raw.id || '').trim();
         const statusVal = raw.status ? normalizeBugReportStatus(raw.status) : '';
         const replyMsg = String(raw.replyMessage || raw.message || '').trim();
-        if (replyMsg && !statusVal) {
+        const assignTo = String(raw.assignTo || raw.handledByName || raw.handlerName || '').trim();
+        if (
+          mode === 'bulk_close' ||
+          mode === 'bulk_update' ||
+          mode === 'bulk' ||
+          raw.bulk === true ||
+          /^(?:all|semua)$/i.test(ticketCode)
+        ) {
+          normalized.push({
+            action: 'bulk_update_bug_reports',
+            status: statusVal || 'RESOLVED',
+            ...(raw.filterStatus ? { filterStatus: normalizeBugReportStatus(raw.filterStatus) } : {}),
+            ...(raw.filterCategory || raw.category ? { filterCategory: String(raw.filterCategory || raw.category).trim() } : {}),
+            ...(replyMsg ? { replyMessage: replyMsg } : {}),
+          });
+          break;
+        }
+        if (replyMsg && !statusVal && !assignTo && !raw.claim) {
           normalized.push({
             action: 'reply_bug_report',
             ticketCode,
@@ -1011,11 +1111,14 @@ function normalizeStructuredActions(parsed) {
             ticketCode,
             ...(statusVal ? { status: statusVal } : {}),
             ...(raw.priority ? { priority: normalizeBugReportPriority(raw.priority) } : {}),
+            ...(assignTo ? { assignTo } : {}),
+            ...(raw.claim ? { claim: true } : {}),
             ...(replyMsg ? { replyMessage: replyMsg } : {}),
           });
         }
         break;
       }
+      case 'TOP_SPENDER_UPSERT':
       case 'MANAGE_TOP_SPENDER':
       case 'ADD_TOP_SPENDER': {
         const mode = String(raw.operation || raw.op || raw.mode || '').toLowerCase();
@@ -1042,6 +1145,7 @@ function normalizeStructuredActions(parsed) {
         }
         break;
       }
+      case 'FACTION_UPDATE':
       case 'MANAGE_FACTIONS':
       case 'TOGGLE_FACTION_RECRUITMENT': {
         const target = String(raw.factionName || raw.name || raw.faction || '').trim();
@@ -1070,6 +1174,7 @@ function normalizeStructuredActions(parsed) {
         }
         break;
       }
+      case 'ANNOUNCEMENT_UPDATE':
       case 'MANAGE_ANNOUNCEMENT':
       case 'UPDATE_ANNOUNCEMENT': {
         const targetBanner = raw.target === 'banner' || raw.isBanner === true;
@@ -1109,9 +1214,42 @@ function normalizeStructuredActions(parsed) {
         }
         break;
       }
+      case 'CONTENT_FAQ_RULES_UPDATE':
       case 'MANAGE_RULES_AND_FAQ': {
         const target = String(raw.target || raw.group || 'faq').trim();
         const mode = String(raw.operation || raw.op || raw.mode || '').toLowerCase();
+        if (/^(?:gallery|galeri)$/i.test(target)) {
+          if (mode === 'delete' || mode === 'remove') {
+            normalized.push({
+              action: 'delete_gallery',
+              ...(raw.id ? { id: String(raw.id).trim() } : {}),
+              title: String(raw.title || raw.name || '').trim(),
+            });
+          } else {
+            normalized.push({
+              action: 'upsert_gallery',
+              ...(raw.id ? { id: String(raw.id).trim() } : {}),
+              title: String(raw.title || raw.name || 'Lokasi Kota').trim(),
+              caption: String(raw.caption || raw.description || '').trim(),
+              ...(raw.tag ? { tag: String(raw.tag).trim() } : {}),
+              ...(raw.image ? { image: String(raw.image).trim() } : {}),
+            });
+          }
+          break;
+        }
+        if (/^(?:knowledge|memory|ai_memory|kb|knowledge_base)$/i.test(target)) {
+          if ((mode === 'delete' || mode === 'remove') && Number(raw.id) > 0) {
+            normalized.push({ action: 'delete_ai_knowledge', id: Number(raw.id) });
+          } else {
+            normalized.push({
+              action: 'add_ai_knowledge',
+              topic: String(raw.topic || raw.title || '').trim(),
+              content: String(raw.content || raw.knowledge || raw.description || raw.answer || '').trim(),
+              category: String(raw.category || 'admin_taught').trim(),
+            });
+          }
+          break;
+        }
         const isFaq = target === 'faq' || Boolean(raw.question || raw.answer);
         if (isFaq) {
           if (mode === 'delete' || mode === 'remove') {
@@ -1139,6 +1277,7 @@ function normalizeStructuredActions(parsed) {
         }
         break;
       }
+      case 'FINANCE_RECORD':
       case 'RECORD_FINANCE_TRANSACTION':
         normalized.push({
           action: 'record_finance_transaction',
@@ -1149,17 +1288,20 @@ function normalizeStructuredActions(parsed) {
           description: String(raw.description || ''),
         });
         break;
+      case 'CHANGELOG_CREATE':
+      case 'CHANGELOG_UPDATE':
+      case 'CHANGELOG_DELETE':
       case 'MANAGE_CHANGELOG':
       case 'CREATE_SERVER_UPDATE':
       case 'UPDATE_CHANGELOG':
       case 'UPDATE_SERVER_UPDATE': {
         const mode = String(raw.operation || raw.op || raw.mode || '').toLowerCase();
         const targetId = Number(raw.id || raw.updateId || 0);
-        if ((mode === 'delete' || mode === 'remove') && Number.isFinite(targetId) && targetId > 0) {
+        if ((type === 'CHANGELOG_DELETE' || mode === 'delete' || mode === 'remove') && Number.isFinite(targetId) && targetId > 0) {
           normalized.push({ action: 'delete_server_update', id: targetId });
           break;
         }
-        const isEdit = (type === 'UPDATE_CHANGELOG' || type === 'UPDATE_SERVER_UPDATE' || mode === 'edit' || mode === 'update' || mode === 'pin') && Number.isFinite(targetId) && targetId > 0;
+        const isEdit = (type === 'CHANGELOG_UPDATE' || type === 'UPDATE_CHANGELOG' || type === 'UPDATE_SERVER_UPDATE' || mode === 'edit' || mode === 'update' || mode === 'pin') && Number.isFinite(targetId) && targetId > 0;
         const highlights = normalizeServerUpdateHighlights(raw.highlights ?? raw.points ?? raw.changes ?? raw.content);
         normalized.push({
           action: isEdit ? 'update_server_update' : 'create_server_update',
@@ -1177,6 +1319,7 @@ function normalizeStructuredActions(parsed) {
         });
         break;
       }
+      case 'VOUCHER_UPSERT':
       case 'MANAGE_VOUCHERS':
       case 'CREATE_VOUCHER': {
         const mode = String(raw.operation || raw.op || raw.mode || '').toLowerCase();
@@ -1257,6 +1400,7 @@ function resolveSingleActionType(op) {
       return 'MANAGE_DISCOUNT_FLASHSALE';
     case 'update_bug_report':
     case 'reply_bug_report':
+    case 'bulk_update_bug_reports':
       return 'MANAGE_BUG_REPORTS';
     case 'add_top_spender_donation':
     case 'upsert_top_spender':
@@ -1278,7 +1422,9 @@ function resolveSingleActionType(op) {
     case 'delete_rule':
     case 'upsert_faq':
     case 'delete_faq':
-      return 'MANAGE_RULES_AND_FAQ';
+    case 'upsert_gallery':
+    case 'delete_gallery':
+      return 'CONTENT_FAQ_RULES_UPDATE';
     case 'record_finance_transaction':
       return 'RECORD_FINANCE_TRANSACTION';
     case 'create_server_update':
@@ -1768,6 +1914,14 @@ export async function buildDraftActionPreview({ db, siteData, operations, env, a
         { label: 'Role', before: existingInStaff?.role || '—', after: canonical.role },
         { label: 'Divisi', before: existingInStaff?.division || '—', after: canonical.division }
       );
+      if (Array.isArray(op.extraRoles) && op.extraRoles.length > 0) {
+        const formatEr = (arr) => arr.map((r) => (typeof r === 'string' ? r : (r?.role || r?.key || ''))).filter(Boolean).join(', ');
+        diffRows.push({
+          label: 'Role Tambahan',
+          before: Array.isArray(existingInStaff?.extraRoles) && existingInStaff.extraRoles.length ? formatEr(existingInStaff.extraRoles) : '—',
+          after: formatEr(op.extraRoles) || '—',
+        });
+      }
       if (op.streamUrl) {
         diffRows.push({ label: 'Link Stream', before: existingInStaff?.streamUrl || '—', after: op.streamUrl });
       }
@@ -2015,6 +2169,46 @@ export async function buildDraftActionPreview({ db, siteData, operations, env, a
         );
         summaryParts.push(`${isFlash ? '⚡ Flash Sale ' : ''}Diskon ${pct}% untuk ${targetLabel} (${matched.length} unit)${durTxt}`);
       }
+    } else if (op.action === 'upsert_gallery' || op.action === 'delete_gallery') {
+      const targetTitle = op.title || op.id || 'Galeri Kota';
+      const existing = (siteData.gallery || []).find(
+        (g) => (op.id && String(g.id || '') === String(op.id)) || String(g.title || '').toLowerCase() === String(targetTitle).toLowerCase()
+      );
+      targetId = `gallery:${existing?.id || targetTitle}`;
+      if (op.action === 'delete_gallery') {
+        diffRows.push({ label: 'Hapus Galeri Kota', before: existing ? `${existing.title}` : targetTitle, after: 'Dihapus dari Galeri Kota' });
+        summaryParts.push(`Hapus Foto Galeri: ${existing?.title || targetTitle}`);
+      } else {
+        diffRows.push(
+          { label: 'Judul Lokasi Galeri', before: existing?.title || 'Lokasi Baru', after: op.title || existing?.title || 'Lokasi Kota' },
+          { label: 'Deskripsi', before: existing?.caption || '—', after: op.caption || existing?.caption || '—' },
+          ...(op.image ? [{ label: 'Foto / Gambar', before: existing?.image || '—', after: op.image }] : [])
+        );
+        summaryParts.push(`${existing ? 'Perbarui' : 'Tambah'} Galeri Kota: ${op.title || existing?.title || 'Lokasi Kota'}`);
+      }
+    } else if (op.action === 'bulk_update_bug_reports') {
+      const nextStatus = normalizeBugReportStatus(op.status || 'RESOLVED');
+      const allTickets = db ? await getBugReportsFromDb(db, { limit: 100 }).catch(() => []) : [];
+      const matching = allTickets.filter((t) => {
+        if (op.filterStatus) {
+          if (t.status !== normalizeBugReportStatus(op.filterStatus)) return false;
+        } else if (t.status === 'RESOLVED' || t.status === 'REJECTED') {
+          return false;
+        }
+        if (op.filterCategory && !String(t.category || '').toLowerCase().includes(String(op.filterCategory).toLowerCase())) {
+          return false;
+        }
+        return true;
+      });
+      if (matching.length === 0) {
+        throw new Error('Tidak ada tiket laporan bug aktif yang cocok untuk diperbarui secara massal.');
+      }
+      targetId = `bug_reports:bulk(${matching.length})`;
+      diffRows.push(
+        { label: 'Target Tiket Massal', before: `${matching.length} tiket (${matching.slice(0, 4).map((t) => t.ticket_code).join(', ')}${matching.length > 4 ? ', ...' : ''})`, after: `Status → ${nextStatus}` },
+        ...(op.replyMessage ? [{ label: 'Pesan Penutup', before: '—', after: op.replyMessage }] : [])
+      );
+      summaryParts.push(`Update Massal ${matching.length} Tiket Bug → ${nextStatus}`);
     } else if (op.action === 'update_bug_report' || op.action === 'reply_bug_report') {
       const ticket = await getBugReportByIdOrCode(db, op.ticketCode || op.id);
       if (!ticket) {
@@ -2035,6 +2229,13 @@ export async function buildDraftActionPreview({ db, siteData, operations, env, a
           { label: 'Tiket Laporan', before: ticket.ticket_code, after: ticket.title },
           { label: 'Status Tiket', before: ticket.status, after: nextStatus }
         );
+        if (op.assignTo || op.claim) {
+          diffRows.push({
+            label: 'Penangan Kasus',
+            before: ticket.handled_by_name || 'Belum diklaim',
+            after: op.assignTo || 'Staff Pengelola (Claim)',
+          });
+        }
         if (op.replyMessage) {
           diffRows.push({ label: 'Catatan Tanggapan', before: '—', after: op.replyMessage });
         }
@@ -2236,11 +2437,43 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
       const targetRef = operation.id || operation.ticketCode;
       const ticket = await getBugReportByIdOrCode(db, targetRef);
       if (!ticket) throw new Error(`Tiket laporan bug "${targetRef}" tidak ditemukan.`);
+      let handlerDiscordId = actorProfile?.discordId || adminUserId;
+      let handlerName = actorProfile?.username || 'Admin';
+      let handlerRole = actorProfile?.staffRole || 'Administrator';
+      let handlerAvatar = actorProfile?.avatar || '';
+      let handlerIsFounder = Boolean(actorProfile?.isFounder);
+      const assignQuery = String(operation.assignTo || operation.handledByName || operation.handlerName || '').trim();
+      if (assignQuery) {
+        const staffList = Array.isArray(updatedData.staff) ? updatedData.staff : [];
+        const matchedStaff = staffList.find(
+          (s) =>
+            (s.discordId && String(s.discordId) === assignQuery) ||
+            String(s.name || '').toLowerCase() === assignQuery.toLowerCase() ||
+            String(s.name || '').toLowerCase().includes(assignQuery.toLowerCase())
+        );
+        if (matchedStaff) {
+          handlerDiscordId = String(matchedStaff.discordId || '');
+          handlerName = String(matchedStaff.name || assignQuery);
+          handlerRole = String(matchedStaff.role || 'Staff & Helper');
+          handlerAvatar = String(matchedStaff.avatar || '');
+          handlerIsFounder = /founder/i.test(handlerRole) || isFounderDiscordId(handlerDiscordId);
+        } else {
+          handlerName = assignQuery;
+          handlerRole = 'Staff Pengelola';
+          handlerDiscordId = '';
+          handlerAvatar = '';
+          handlerIsFounder = false;
+        }
+      }
       const updatedTicket = await updateBugReportStatus(db, ticket.id, {
         status: operation.status,
         priority: operation.priority,
-        handledByName: actorProfile?.username || 'Admin',
-        handledByRole: actorProfile?.staffRole || 'Administrator',
+        handledByDiscordId: handlerDiscordId,
+        handledByName: handlerName,
+        handledByRole: handlerRole,
+        handledByAvatar: handlerAvatar,
+        handledByIsFounder: handlerIsFounder,
+        forceClaim: Boolean(assignQuery || operation.claim),
       });
       if (operation.replyMessage) {
         await addBugReportReply(db, {
@@ -2256,7 +2489,53 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
       mutatedExternalTable = true;
       executedActions.push({
         action: 'MANAGE_BUG_REPORTS',
-        message: `Tiket ${updatedTicket.ticket_code} diperbarui menjadi ${updatedTicket.status}`,
+        message: `Tiket ${updatedTicket.ticket_code} (${updatedTicket.status}${updatedTicket.handled_by_name ? ` • Ditangani ${updatedTicket.handled_by_name}` : ''}) diperbarui`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'bulk_update_bug_reports') {
+      const nextStatus = normalizeBugReportStatus(operation.status || 'RESOLVED');
+      const allTickets = await getBugReportsFromDb(db, { limit: 100 });
+      const matching = allTickets.filter((t) => {
+        if (operation.filterStatus) {
+          if (t.status !== normalizeBugReportStatus(operation.filterStatus)) return false;
+        } else if (t.status === 'RESOLVED' || t.status === 'REJECTED') {
+          return false;
+        }
+        if (operation.filterCategory && !String(t.category || '').toLowerCase().includes(String(operation.filterCategory).toLowerCase())) {
+          return false;
+        }
+        return true;
+      });
+      if (matching.length === 0) {
+        throw new Error('Tidak ada tiket laporan bug yang cocok untuk diperbarui.');
+      }
+      for (const t of matching) {
+        await updateBugReportStatus(db, t.id, {
+          status: nextStatus,
+          handledByDiscordId: actorProfile?.discordId || adminUserId,
+          handledByName: actorProfile?.username || 'Admin',
+          handledByRole: actorProfile?.staffRole || 'Administrator',
+          handledByAvatar: actorProfile?.avatar || '',
+          handledByIsFounder: Boolean(actorProfile?.isFounder),
+        });
+        if (operation.replyMessage) {
+          await addBugReportReply(db, {
+            reportId: t.id,
+            senderDiscordId: actorProfile?.discordId || adminUserId,
+            senderName: actorProfile?.username || 'Admin',
+            senderRole: actorProfile?.staffRole || 'Administrator',
+            isStaff: true,
+            isFounder: Boolean(actorProfile?.isFounder),
+            message: String(operation.replyMessage),
+          });
+        }
+      }
+      mutatedExternalTable = true;
+      executedActions.push({
+        action: 'MANAGE_BUG_REPORTS',
+        message: `${matching.length} tiket laporan bug diperbarui massal menjadi ${nextStatus}`,
       });
       continue;
     }
@@ -2419,6 +2698,19 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
         message: operation.action === 'delete_faq'
           ? `FAQ "${operation.question}" dihapus`
           : `FAQ "${operation.question}" disimpan`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'upsert_gallery' || operation.action === 'delete_gallery') {
+      const result = applyPatchOperations(updatedData, [operation]);
+      updatedData.gallery = result.gallery;
+      changedSections.add('gallery');
+      executedActions.push({
+        action: 'CONTENT_FAQ_RULES_UPDATE',
+        message: operation.action === 'delete_gallery'
+          ? `Foto Galeri "${operation.title || operation.id}" dihapus`
+          : `Galeri Kota "${operation.title || 'Lokasi Kota'}" disimpan`,
       });
       continue;
     }
@@ -3525,11 +3817,11 @@ function parseSingleLocalAdminClause(message, siteData, env, historyMessages = [
 
   // 12. Kode Voucher / Referral Streamer ("buat kode voucher SORA15 diskon 15% untuk streamer Sora")
   if (/\b(?:voucher|kupon|kode\s*promo|kode\s*referral|kode\s*streamer)\b/i.test(lower) && /\b(?:buat|bikin|tambah(?:kan)?|ubah|set|atur|aktif(?:kan)?)\b/i.test(lower)) {
-    const codeMatch = q.match(/(?:voucher|kupon|kode(?:\s*(?:promo|referral|streamer))?)\s+([A-Za-z0-9_-]{3,24})/i);
+    const codeMatch = q.match(/(?:kode\s*(?:voucher|kupon|promo|referral|streamer)|voucher|kupon|kode)\s+([A-Za-z0-9_-]{3,24})/i);
     const pctMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*%/);
     const streamerMatch = q.match(/(?:streamer|milik|untuk\s*streamer)\s+([A-Za-z0-9_ .-]{2,40})/i);
     const fixedMatch = !pctMatch ? lower.match(/(\d+(?:[.,]\d+)*\s*(?:rb|ribu|k|jt|juta)|\d{4,})/i) : null;
-    if (codeMatch && codeMatch[1] && !/^(?:diskon|untuk|yang|baru)$/i.test(codeMatch[1])) {
+    if (codeMatch && codeMatch[1] && !/^(?:diskon|untuk|yang|baru|voucher|kupon)$/i.test(codeMatch[1])) {
       const code = normalizeVoucherCode(codeMatch[1]);
       const isFixed = Boolean(fixedMatch);
       const val = pctMatch
@@ -3557,8 +3849,12 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
   const q = String(message || '').trim();
   if (!q) return null;
 
-  // Split multi-action compound commands carefully only at clause boundaries followed by an explicit action verb
-  const splitRegex = /\s*(?:;|\r?\n|,\s*(?:lalu|terus|kemudian|dan)\s+|\s+(?:lalu|terus|kemudian|sekaligus|serta|dan)\s+(?=(?:ubah|ganti|set|atur|matikan|nonaktifkan|aktifkan|nyalakan|buka|tutup|tambah|hapus|delete|remove|bikin|buat|pin|sematkan|reset|angkat|turunkan|ajari|pelajari|catat)\b))\s*/i;
+  // Split multi-action compound commands cleanly on semicolons, newlines, or comma/conjunction boundaries before action verbs
+  const actionVerbLookahead = '(?=(?:ubah|ganti|set|atur|matikan|nonaktifkan|aktifkan|nyalakan|buka|tutup|tambah|hapus|delete|remove|bikin|buat|pin|sematkan|reset|angkat|turunkan|ajari|pelajari|catat|kasih|pasang|balas|tanggapi)\\b)';
+  const splitRegex = new RegExp(
+    `\\s*(?:;|\\r?\\n|,\\s*(?:(?:lalu|terus|kemudian|dan)\\s+)?${actionVerbLookahead}|\\s+(?:lalu|terus|kemudian|sekaligus|serta|dan)\\s+${actionVerbLookahead})\\s*`,
+    'i'
+  );
   const rawClauses = q.split(splitRegex).map((c) => c.trim()).filter(Boolean);
 
   if (rawClauses.length > 1) {
@@ -3864,7 +4160,328 @@ function computeDetailedChanges(oldData, newData) {
     }
   });
 
+  const oldGal = Array.isArray(oldData.gallery) ? oldData.gallery : [];
+  const newGal = Array.isArray(newData.gallery) ? newData.gallery : [];
+  if (oldGal.length !== newGal.length || JSON.stringify(oldGal) !== JSON.stringify(newGal)) {
+    changes.push(`Galeri Kota: ${oldGal.length} foto → ${newGal.length} foto`);
+  }
+
   return changes;
+}
+
+async function buildLiveDatabaseSnapshot({ db, siteData, financeContext = null, knowledgeRows = [], vouchers = null, bugReports = null }) {
+  const [liveVouchers, liveBugReports] = await Promise.all([
+    Array.isArray(vouchers)
+      ? Promise.resolve(vouchers)
+      : (db ? getVouchersFromDb(db).catch(() => []) : Promise.resolve([])),
+    Array.isArray(bugReports)
+      ? Promise.resolve(bugReports)
+      : (db ? getBugReportsFromDb(db, { limit: 30 }).catch(() => []) : Promise.resolve([])),
+  ]);
+
+  const gs = siteData.globalSettings || {};
+  const srv = siteData.server || {};
+  const dl = gs.downloadLinks || siteData.downloads || {};
+  const wb = gs.welcomeBanner || siteData.announcement || {};
+
+  const bugCounts = {
+    total: liveBugReports.length,
+    open: 0,
+    inProgress: 0,
+    escalated: 0,
+    resolved: 0,
+    rejected: 0,
+  };
+  for (const r of liveBugReports) {
+    if (r.status === 'OPEN') bugCounts.open += 1;
+    else if (r.status === 'IN_PROGRESS') bugCounts.inProgress += 1;
+    else if (r.status === 'ESCALATED_TO_DEV') bugCounts.escalated += 1;
+    else if (r.status === 'RESOLVED') bugCounts.resolved += 1;
+    else if (r.status === 'REJECTED') bugCounts.rejected += 1;
+  }
+
+  return {
+    globalSettings: {
+      serverName: gs.serverName || srv.name || 'LogHorizon City',
+      discordInviteUrl: gs.discordInviteUrl || srv.discordUrl || DEFAULT_DISCORD_INVITE_URL,
+      serverIp: gs.serverIp || (srv.ip ? `${srv.ip}:${srv.port || 7035}` : '82.25.36.26:7035'),
+      serverMode: gs.serverMode || srv.mode || 'N:RP V0.1.5',
+      discordUpdateChannelId: gs.discordUpdateChannelId || '1575522888981946473',
+      heroVideoActive: gs.heroVideoActive !== false,
+      heroVideoUrl: gs.heroVideoUrl || '',
+      downloadLinks: {
+        pcClientUrl: dl.pcClientUrl || '',
+        androidLauncherUrl: dl.androidLauncherUrl || '',
+        voicePluginUrl: dl.voicePluginUrl || '',
+      },
+      welcomeBanner: {
+        active: wb.active !== false,
+        text: wb.text || '',
+        link: wb.link || '',
+      },
+      hasWebhookBugReport: Boolean(gs.webhookBugReport),
+      hasWebhookPromo: Boolean(gs.webhookPromo),
+    },
+    vehicles: (siteData.vehicles || []).map((v) => {
+      const unlimited = isUnlimitedVehicleSlot(v);
+      const pricing = resolveVehicleEffectivePricing(v);
+      const sold = Number(v.sold) || 0;
+      const maxSlot = Number(v.maxSlot) || 0;
+      return {
+        id: v.id || '',
+        modelId: v.modelId ?? null,
+        name: v.name,
+        category: v.category,
+        price: pricing.effectivePrice,
+        originalPrice: pricing.originalPrice,
+        slot: unlimited ? 'Unlimited' : `${sold}/${maxSlot}`,
+        sold,
+        maxSlot,
+        isUnlimited: unlimited,
+        slotAvailable: unlimited || sold < maxSlot,
+        discountPercent: pricing.hasDiscount ? pricing.discountPercent : 0,
+        isFlashSale: Boolean(pricing.isFlashSale),
+        flashSaleEndAt: pricing.flashSaleEndAt || '',
+      };
+    }),
+    factions: (siteData.factions || []).map((f) => ({
+      id: f.id || '',
+      name: f.name,
+      category: f.category || '',
+      status: f.status || 'Open Recruitment',
+    })),
+    badsideStatus: siteData.badsideImport?.status || 'Open Import',
+    announcement: siteData.announcement || {},
+    popupAnnouncement: siteData.popupAnnouncement || {},
+    staff: (siteData.staff || []).map((s) => ({
+      id: s.id || '',
+      discordId: s.discordId || '',
+      name: s.name || '',
+      division: s.division || 'Staff & Helper',
+      role: s.role || 'Staff & Helper',
+      extraRoles: Array.isArray(s.extraRoles)
+        ? s.extraRoles.map((r) => (typeof r === 'string' ? r : (r?.role || r?.key || ''))).filter(Boolean)
+        : [],
+    })),
+    topSpenders: (siteData.topSpenders || []).slice(0, 15).map((s) => ({
+      nama_ic: s.nama_ic,
+      periode: s.periode || 'monthly',
+      total_donasi: Number(s.total_donasi) || 0,
+      badge_title: s.badge_title || '',
+      discord_username: s.discord_username || '',
+    })),
+    changelogs: (siteData.serverUpdates || []).slice(0, 5).map((u) => ({
+      id: u.id,
+      version: u.version,
+      title: u.title,
+      category: u.category,
+      is_pinned: Boolean(u.is_pinned),
+      created_at: u.created_at || '',
+    })),
+    vouchers: liveVouchers.slice(0, 25).map((v) => ({
+      id: v.id,
+      code: v.code,
+      streamer_name: v.streamer_name || '',
+      label: v.label || '',
+      discount_type: v.discount_type,
+      discount_value: v.discount_value,
+      used_count: v.used_count,
+      max_uses: v.max_uses,
+      is_active: Boolean(v.is_active),
+      expires_at: v.expires_at || '',
+    })),
+    bugReports: {
+      counts: bugCounts,
+      activeList: liveBugReports
+        .filter((r) => r.status !== 'RESOLVED' && r.status !== 'REJECTED')
+        .slice(0, 10)
+        .map((r) => ({
+          ticket_code: r.ticket_code,
+          status: r.status,
+          priority: r.priority,
+          category: r.category,
+          title: r.title,
+          handled_by_name: r.handled_by_name || '',
+        })),
+    },
+    gallery: (siteData.gallery || []).slice(0, 20).map((g, idx) => ({
+      id: g.id || `gal-${idx}`,
+      title: g.title || '',
+      tag: g.tag || '',
+      image: g.image || '',
+    })),
+    faqCount: (siteData.faq || []).length,
+    faq: (siteData.faq || []).slice(0, 20).map((f) => f.question),
+    rulesCount: {
+      cityRules: (siteData.rules?.cityRules || []).length,
+      criminalRules: (siteData.rules?.criminalRules || []).length,
+      rpGlossary: (siteData.rules?.rpGlossary || []).length,
+    },
+    ...(financeContext ? { financeKas: financeContext } : {}),
+    learnedMemory: knowledgeRows.map((k) => `#${k.id} [${k.category}] ${k.topic}: ${k.content}`),
+  };
+}
+
+function tryAnalyticalDbQuestion(message, snapshot) {
+  const q = normalizeAdminCommandText(String(message || '').trim());
+  const lower = q.toLowerCase();
+  if (!q) return null;
+
+  const isQuestionOrList =
+    q.endsWith('?') ||
+    /^(?:apa|siapa|berapa|mana|kendaraan\s*apa|mobil\s*apa|fraksi\s*apa|voucher\s*apa|cek|lihat|daftar|list|tampilkan|info|data|rekap)\b/i.test(lower) ||
+    /\b(?:apa\s*aja|apa\s*saja|siapa\s*aja|siapa\s*saja|mana\s*aja|yang\s*masih|yang\s*lagi|saat\s*ini|sekarang)\b/i.test(lower);
+
+  const hasMutationVerb = /\b(?:ubah|ganti|set|atur|tambah|hapus|delete|remove|bikin|buatkan|reset|angkat|turunkan|matikan|nonaktifkan|aktifkan|buka|tutup|kasih\s+(?:diskon|flash)|pasang)\b/i.test(lower);
+  if (!isQuestionOrList || hasMutationVerb) return null;
+
+  // 1. Mobil / kendaraan dengan slot kosong atau tersedia
+  if (
+    /\b(?:mobil|kendaraan|motor|pesawat|kapal|unit)\b/i.test(lower) &&
+    /\b(?:slot(?:nya)?|kosong|tersedia|masih\s*ada|sisa|belum\s*terjual|nol)\b/i.test(lower)
+  ) {
+    const vehicles = Array.isArray(snapshot.vehicles) ? snapshot.vehicles : [];
+    const zeroSold = vehicles.filter((v) => !v.isUnlimited && v.sold === 0);
+    const available = vehicles.filter((v) => v.slotAvailable);
+    const wantsZeroOnly = /\b(?:kosong|nol|belum\s*terjual|0\/)\b/i.test(lower);
+    const list = wantsZeroOnly ? zeroSold : available;
+    const byCat = new Map();
+    for (const v of list) {
+      const cat = v.category || 'Lainnya';
+      if (!byCat.has(cat)) byCat.set(cat, []);
+      byCat.get(cat).push(`${v.name} (${v.slot}, Rp ${Number(v.price).toLocaleString('id-ID')})`);
+    }
+    const sections = [...byCat.entries()].map(
+      ([cat, items]) => `• **${cat}** (${items.length}): ${items.slice(0, 8).join(', ')}${items.length > 8 ? `, +${items.length - 8} lainnya` : ''}`
+    );
+    const reply = list.length > 0
+      ? `Ditemukan **${list.length} kendaraan**${wantsZeroOnly ? ' dengan slot masih 0 terjual' : ' yang masih tersedia slot'} di D1:\n${sections.join('\n')}`
+      : 'Semua slot kendaraan di katalog saat ini sudah terisi penuh.';
+    return { reply, providerUsed: 'D1SnapshotAnalyzer', modelUsed: 'live-d1-vehicles-v1', providerBadge: 'Live D1 Snapshot • Analisis Katalog' };
+  }
+
+  // 2. Daftar staff berdasarkan jabatan (helper, admin, founder, pengurus, streamer)
+  if (
+    /\b(?:siapa|daftar|list|cek|berapa)\b/i.test(lower) &&
+    /\b(?:helper|staff|admin|founder|owner|pengurus|developer|dev|streamer|pengelola)\b/i.test(lower)
+  ) {
+    const staffList = Array.isArray(snapshot.staff) ? snapshot.staff : [];
+    const roleFilter = /\bhelper\b/i.test(lower)
+      ? { label: 'Helper', test: (s) => /helper/i.test(`${s.role} ${s.division} ${(s.extraRoles || []).join(' ')}`) }
+      : /\bfounder|owner\b/i.test(lower)
+        ? { label: 'Founder / Owner', test: (s) => /founder|owner/i.test(`${s.role} ${s.division} ${(s.extraRoles || []).join(' ')}`) }
+        : /\bpengurus\b/i.test(lower)
+          ? { label: 'Pengurus', test: (s) => /pengurus/i.test(`${s.role} ${s.division} ${(s.extraRoles || []).join(' ')}`) }
+          : /\bstreamer\b/i.test(lower)
+            ? { label: 'Official Streamer', test: (s) => /streamer/i.test(`${s.role} ${s.division} ${(s.extraRoles || []).join(' ')}`) }
+            : /\bdev(?:eloper)?\b/i.test(lower)
+              ? { label: 'Developer', test: (s) => /dev/i.test(`${s.role} ${s.division} ${(s.extraRoles || []).join(' ')}`) }
+              : /\badmin\b/i.test(lower)
+                ? { label: 'Admin', test: (s) => /admin/i.test(`${s.role} ${s.division} ${(s.extraRoles || []).join(' ')}`) }
+                : { label: 'Semua Tim Pengelola', test: () => true };
+    const matched = staffList.filter(roleFilter.test);
+    const lines = matched.map(
+      (s) => `• **${s.name}** — ${s.role}${s.extraRoles?.length ? ` (+${s.extraRoles.join(', ')})` : ''} | ID: \`${s.discordId || '-'}\``
+    );
+    const reply = matched.length > 0
+      ? `Daftar **${roleFilter.label}** aktif di D1 saat ini (**${matched.length} orang**):\n${lines.join('\n')}`
+      : `Saat ini belum ada personel dengan jabatan **${roleFilter.label}** di data Tim Pengelola.`;
+    return { reply, providerUsed: 'D1SnapshotAnalyzer', modelUsed: 'live-d1-staff-v1', providerBadge: 'Live D1 Snapshot • Data Staff' };
+  }
+
+  // 3. Voucher / Kode Streamer aktif
+  if (/\b(?:voucher|kupon|kode\s*(?:promo|streamer|referral))\b/i.test(lower)) {
+    const vouchers = (Array.isArray(snapshot.vouchers) ? snapshot.vouchers : []).filter((v) => v.is_active);
+    const lines = vouchers.map(
+      (v) => `• **${v.code}** — ${v.discount_type === 'fixed' ? `Rp ${Number(v.discount_value).toLocaleString('id-ID')}` : `${v.discount_value}%`}${v.streamer_name ? ` (Streamer: ${v.streamer_name})` : ''} | Terpakai ${v.used_count}${v.max_uses > 0 ? `/${v.max_uses}` : 'x'}`
+    );
+    const reply = vouchers.length > 0
+      ? `Ada **${vouchers.length} kode voucher aktif** di D1:\n${lines.join('\n')}`
+      : 'Belum ada kode voucher atau kode referral streamer yang sedang aktif di D1.';
+    return { reply, providerUsed: 'D1SnapshotAnalyzer', modelUsed: 'live-d1-vouchers-v1', providerBadge: 'Live D1 Snapshot • Voucher' };
+  }
+
+  // 4. Kendaraan yang sedang Diskon / Flash Sale
+  if (/\b(?:diskon|flash\s*sale|promo)\b/i.test(lower)) {
+    const promos = (Array.isArray(snapshot.vehicles) ? snapshot.vehicles : []).filter((v) => v.discountPercent > 0 || v.isFlashSale);
+    const lines = promos.map(
+      (v) => `• **${v.name}** (${v.category}): ${v.isFlashSale ? '⚡ Flash Sale ' : ''}Diskon ${v.discountPercent}% → **Rp ${Number(v.price).toLocaleString('id-ID')}** (normal Rp ${Number(v.originalPrice).toLocaleString('id-ID')})`
+    );
+    const reply = promos.length > 0
+      ? `Saat ini ada **${promos.length} kendaraan** dalam promo:\n${lines.slice(0, 12).join('\n')}${promos.length > 12 ? `\n...dan ${promos.length - 12} unit lainnya.` : ''}`
+      : 'Tidak ada kendaraan yang sedang dalam promo diskon atau Flash Sale saat ini.';
+    return { reply, providerUsed: 'D1SnapshotAnalyzer', modelUsed: 'live-d1-promo-v1', providerBadge: 'Live D1 Snapshot • Promo' };
+  }
+
+  // 5. Status 11 Fraksi Whitelist
+  if (/\b(?:fraksi|faction|instansi|bisnis|rekrutmen)\b/i.test(lower)) {
+    const facs = Array.isArray(snapshot.factions) ? snapshot.factions : [];
+    const open = facs.filter((f) => /open/i.test(f.status));
+    const closed = facs.filter((f) => !/open/i.test(f.status));
+    const reply = [
+      `Status **11 Fraksi & Bisnis** D1 (Badside Import: **${snapshot.badsideStatus || 'Open Import'}**):`,
+      `• **Open Recruitment (${open.length})**: ${open.map((f) => f.name).join(', ') || 'Tidak ada'}`,
+      `• **Tutup (${closed.length})**: ${closed.map((f) => f.name).join(', ') || 'Tidak ada'}`,
+    ].join('\n');
+    return { reply, providerUsed: 'D1SnapshotAnalyzer', modelUsed: 'live-d1-factions-v1', providerBadge: 'Live D1 Snapshot • Fraksi' };
+  }
+
+  return null;
+}
+
+function tryUnderspecifiedCommandClarification(message, siteData, activeDraft) {
+  if (activeDraft?.pendingPayload?.operations?.length) return null;
+  const q = normalizeAdminCommandText(String(message || '').trim());
+  const lower = q.toLowerCase();
+  if (!q || /\?$/.test(q)) return null;
+
+  // 1. Tambah mobil/kendaraan baru tanpa menyebut nama atau harga
+  if (
+    /^(?:tolong\s+|coba\s+|minta\s+)?(?:tambah(?:in|kan)?|buat(?:in|kan)?|bikin(?:in)?|input|masukk?an)\s+(?:mobil|kendaraan|motor|pesawat|kapal)(?:\s+baru)?(?:\s+dong|\s+ya|\s+min)?$/i.test(lower)
+  ) {
+    return {
+      reply: 'Siap! Untuk menambahkan kendaraan baru ke katalog, saya butuh **nama kendaraan**, **kategori**, dan **harganya** ya. Jumlah slotnya mau dibikin terbatas atau unlimited?',
+      clarificationSuggestions: [
+        'Tambah kendaraan Sultan RS kategori Super Car harga 250000 slot 2',
+        'Tambah kendaraan Maverick kategori Air Vehicle harga 400000 slot 1',
+      ],
+    };
+  }
+
+  // 2. Buat voucher tanpa kode
+  if (/^(?:tolong\s+|coba\s+)?(?:buat(?:in|kan)?|bikin(?:in)?|tambah(?:in|kan)?)\s+(?:kode\s*)?(?:voucher|kupon|promo\s*streamer)(?:\s+baru)?(?:\s+dong|\s+ya)?$/i.test(lower)) {
+    return {
+      reply: 'Boleh! Sebutkan **kode voucher** yang diinginkan beserta **besaran diskon** (% atau nominal Rp) dan nama streamer jika ini kode referral.',
+      clarificationSuggestions: [
+        'Buat kode voucher STREAMER10 diskon 10% untuk streamer',
+        'Buat kode voucher GAJIAN20 diskon 20% maksimal 50 pemakaian',
+      ],
+    };
+  }
+
+  // 3. Angkat/tambah staff tanpa Discord ID atau nama
+  if (/^(?:tolong\s+|coba\s+)?(?:tambah(?:in|kan)?|angkat|masukk?an|rekrut)\s+(?:staff|helper|admin|moderator|pengurus|streamer)(?:\s+baru)?(?:\s+dong|\s+ya)?$/i.test(lower)) {
+    return {
+      reply: 'Siap! Sebutkan **Discord ID (17-20 digit)** atau **nama lengkap**, serta **jabatan/role** yang ingin diberikan.',
+      clarificationSuggestions: [
+        'Angkat discord id 1578763567396687894 jadi Staff & Helper',
+        'Angkat Budi (Discord ID 123456789012345678) jadi Pengurus',
+      ],
+    };
+  }
+
+  // 4. Tambah donatur/top spender tanpa nama/nominal
+  if (/^(?:tolong\s+|coba\s+)?(?:tambah(?:in|kan)?|catat|input)\s+(?:donatur|top\s*spender|donasi)(?:\s+baru)?(?:\s+dong|\s+ya)?$/i.test(lower)) {
+    return {
+      reply: 'Siap catat ke Hall of Fame! Sebutkan **Nama IC** (atau Discord ID) donatur beserta **nominal donasinya** dan apakah masuk periode **bulan ini** atau **all-time**.',
+      clarificationSuggestions: [
+        'Tambah donatur Budi 500000 bulan ini',
+        'Set top spender Sultan_Rafi 1500000 all time',
+      ],
+    };
+  }
+
+  return null;
 }
 
 async function runAiRequest(request, env, { forcedMode = null } = {}) {
@@ -4007,9 +4624,10 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
 
       const changes = [...financeChanges, ...computeDetailedChanges(siteData, updatedData)];
       const changelogUpdated = cmsOps.some((op) => ['create_server_update', 'update_server_update', 'delete_server_update'].includes(op?.action));
-      const bugReportsUpdated = cmsOps.some((op) => ['update_bug_report', 'reply_bug_report'].includes(op?.action));
+      const bugReportsUpdated = cmsOps.some((op) => ['update_bug_report', 'reply_bug_report', 'bulk_update_bug_reports'].includes(op?.action));
       const knowledgeUpdated = cmsOps.some((op) => ['add_ai_knowledge', 'delete_ai_knowledge'].includes(op?.action));
       const vouchersUpdated = cmsOps.some((op) => ['upsert_voucher', 'delete_voucher'].includes(op?.action));
+      const galleryUpdated = cmsOps.some((op) => ['upsert_gallery', 'delete_gallery'].includes(op?.action));
       const replyText = String(body?.summary || executedActions.map((a) => a.message).join('; ') || 'Perubahan berhasil dieksekusi ke Database D1.');
       try {
         await recordAdminAuditLog(env.DB, {
@@ -4050,6 +4668,7 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
         ...(bugReportsUpdated ? { bugReportsUpdated: true } : {}),
         ...(knowledgeUpdated ? { knowledgeUpdated: true } : {}),
         ...(vouchersUpdated ? { vouchersUpdated: true } : {}),
+        ...(galleryUpdated ? { galleryUpdated: true } : {}),
         ...(taughtKnowledge ? { taughtKnowledge } : {}),
         ...(financeChanges.length > 0 ? { financeRecorded: true } : {}),
         logId,
@@ -4084,9 +4703,12 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
       return jsonResponse({
         success: true,
         mode: 'preview',
+        responseMode: 'ACTION_PREVIEW',
         requiresApproval: true,
         actionExecuted: false,
         reply: replyText,
+        replyMessage: replyText,
+        clarificationSuggestions: [],
         draftAction,
         operations: ops,
         providerUsed: 'D1MemoryPreview',
@@ -4094,31 +4716,39 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
       });
     }
 
-    const [knowledgeRows, recentLogs] = await Promise.all([
+    const [knowledgeRows, recentLogs, liveVouchers, liveBugReports, financeContext] = await Promise.all([
       getRelevantKnowledge(env.DB, message, 6),
-      getRecentChatLogs(env.DB, { roleType: 'admin', userId: adminUserId, limit: 8 }),
+      getRecentChatLogs(env.DB, { roleType: 'admin', userId: adminUserId, limit: 15 }),
+      getVouchersFromDb(env.DB).catch(() => []),
+      getBugReportsFromDb(env.DB, { limit: 30 }).catch(() => []),
+      financePerm.canAccess && env.DB
+        ? Promise.all([
+            getFinanceSummaryFromDb(env.DB, { monthKey: getJakartaMonthKey() }),
+            getFinanceTransactionsFromDb(env.DB, { limit: 10 }),
+          ])
+            .then(([finSummary, finRecent]) => ({
+              netBalance: finSummary.netBalance,
+              monthKey: finSummary.currentMonthKey,
+              monthIncome: finSummary.periodIncome,
+              monthExpense: finSummary.periodExpense,
+              allTimeIncome: finSummary.allTimeIncome,
+              allTimeExpense: finSummary.allTimeExpense,
+              pendingCount: finSummary.pendingCount,
+              categoryBreakdown: finSummary.categoryBreakdown,
+              recentTransactions: finRecent.map((t) => `${t.type === 'income' ? '+' : '-'}Rp${t.amount} [${t.category}] ${t.title} (${t.status})`),
+            }))
+            .catch(() => null)
+        : Promise.resolve(null),
     ]);
 
-    let financeContext = null;
-    if (financePerm.canAccess && env.DB) {
-      try {
-        const [finSummary, finRecent] = await Promise.all([
-          getFinanceSummaryFromDb(env.DB, { monthKey: getJakartaMonthKey() }),
-          getFinanceTransactionsFromDb(env.DB, { limit: 10 }),
-        ]);
-        financeContext = {
-          netBalance: finSummary.netBalance,
-          monthKey: finSummary.currentMonthKey,
-          monthIncome: finSummary.periodIncome,
-          monthExpense: finSummary.periodExpense,
-          allTimeIncome: finSummary.allTimeIncome,
-          allTimeExpense: finSummary.allTimeExpense,
-          pendingCount: finSummary.pendingCount,
-          categoryBreakdown: finSummary.categoryBreakdown,
-          recentTransactions: finRecent.map((t) => `${t.type === 'income' ? '+' : '-'}Rp${t.amount} [${t.category}] ${t.title} (${t.status})`),
-        };
-      } catch {}
-    }
+    const liveSnapshot = await buildLiveDatabaseSnapshot({
+      db: env.DB,
+      siteData,
+      financeContext,
+      knowledgeRows,
+      vouchers: liveVouchers,
+      bugReports: liveBugReports,
+    });
 
     // Instant finance balance/summary query for authorized finance roles
     if (
@@ -4150,7 +4780,12 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
       });
       return jsonResponse({
         success: true,
+        mode: 'preview',
+        responseMode: 'CHAT',
+        requiresApproval: false,
         reply: replyText,
+        replyMessage: replyText,
+        clarificationSuggestions: [],
         conversationOnly: true,
         operations: [],
         logId,
@@ -4166,14 +4801,15 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
       (/\b(?:cek|lihat|daftar|tampilkan|list|status|berapa|pantau)\b.*\b(?:laporan\s*bug|bug\s*report|tiket\s*bug|laporan\s*warga)\b/i.test(message) ||
         /\blaporan\s*bug\s*(?:terbaru|masuk|aktif|open)\b/i.test(message))
     ) {
-      const bugList = await getBugReportsFromDb(env.DB, { limit: 15 });
-      const openCnt = bugList.filter((r) => r.status === 'OPEN').length;
-      const devCnt = bugList.filter((r) => r.status === 'ESCALATED_TO_DEV').length;
+      const bugList = Array.isArray(liveBugReports) ? liveBugReports : [];
+      const openCnt = liveSnapshot.bugReports.counts.open;
+      const inProgCnt = liveSnapshot.bugReports.counts.inProgress;
+      const devCnt = liveSnapshot.bugReports.counts.escalated;
       const lines = bugList.slice(0, 6).map(
-        (r) => `• ${r.ticket_code} [${r.status}] (${r.priority} • ${r.category}): "${r.title}" oleh @${r.user_discord_name || '-'}`
+        (r) => `• ${r.ticket_code} [${r.status}] (${r.priority} • ${r.category}): "${r.title}" oleh @${r.user_discord_name || '-'}${r.handled_by_name ? ` — Ditangani: ${r.handled_by_name}` : ''}`
       );
       const replyText = bugList.length > 0
-        ? `Ringkasan Pusat Laporan Bug D1 (${openCnt} OPEN, ${devCnt} Eskalasi Dev):\n${lines.join('\n')}\n\nKetik contoh: "ubah status tiket ${bugList[0].ticket_code} jadi selesai" atau buka tab Laporan & Bug untuk membalas.`
+        ? `Ringkasan Pusat Laporan Bug D1 (${openCnt} OPEN, ${inProgCnt} Diproses, ${devCnt} Eskalasi Dev):\n${lines.join('\n')}\n\nKetik contoh: "ubah status tiket ${bugList[0].ticket_code} jadi selesai" atau buka tab Laporan & Bug untuk membalas.`
         : 'Saat ini belum ada tiket laporan bug warga yang tercatat di Database D1.';
       const logId = await logAiChat(env.DB, {
         roleType: 'admin',
@@ -4184,7 +4820,12 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
       });
       return jsonResponse({
         success: true,
+        mode: 'preview',
+        responseMode: 'CHAT',
+        requiresApproval: false,
         reply: replyText,
+        replyMessage: replyText,
+        clarificationSuggestions: [],
         conversationOnly: true,
         operations: [],
         logId,
@@ -4194,32 +4835,61 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
       });
     }
 
-    const compactSummary = {
-      globalSettings: siteData.globalSettings || {
-        serverName: siteData.server?.name,
-        discordInviteUrl: siteData.server?.discordUrl,
-        serverIp: siteData.server?.ip ? `${siteData.server.ip}:${siteData.server.port || 7035}` : '82.25.36.26:7035',
-        serverMode: siteData.server?.mode || 'N:RP V0.1.5',
-      },
-      vehicles: (siteData.vehicles || []).map((v) => `${v.name} (${v.category}, Rp${v.price}, ${isUnlimitedVehicleSlot(v) ? 'Unlimited Slot' : `${v.sold}/${v.maxSlot} Slot`})`),
-      factions: (siteData.factions || []).map((f) => `${f.name}: ${f.status}`),
-      badsideStatus: siteData.badsideImport?.status || 'Open Import',
-      announcement: siteData.announcement || {},
-      popupAnnouncement: siteData.popupAnnouncement || {},
-      staff: (siteData.staff || []).map((s) => `${s.name} (${s.division} - ${s.role}, ID:${s.discordId || '-'})`),
-      discordUsers: (siteData.discordUsers || []).map((u) => `${u.username} (ID:${u.id}, role:${u.role})`),
-      topSpenders: (siteData.topSpenders || []).map((s) => `${s.nama_ic} (${s.periode}, Rp${s.total_donasi}, badge:${s.badge_title})`),
-      serverUpdates: (siteData.serverUpdates || []).slice(0, 10).map((u) => `#${u.id} [${u.version}] ${u.title} (${u.category}${u.is_pinned ? ', pinned' : ''})`),
-      faq: (siteData.faq || []).map((f) => f.question),
-      rulesCount: {
-        cityRules: (siteData.rules?.cityRules || []).length,
-        criminalRules: (siteData.rules?.criminalRules || []).length,
-        rpGlossary: (siteData.rules?.rpGlossary || []).length,
-      },
-      donationHistory: (siteData.donationHistory || []).slice(0, 20).map((h) => `${h.ic_name} (@${h.username || '-'}): ${h.item_name} Rp${h.amount} [${h.month_key}]`),
-      ...(financeContext ? { finance: financeContext } : {}),
-      learnedMemory: knowledgeRows.map((k) => `#${k.id} [${k.category}] ${k.topic}: ${k.content}`),
-    };
+    // Analytical read-only questions answered directly from Live D1 Snapshot
+    const analyticalMatch = !activeDraft ? tryAnalyticalDbQuestion(message, liveSnapshot) : null;
+    if (analyticalMatch) {
+      const logId = await logAiChat(env.DB, {
+        roleType: 'admin',
+        userId: adminUserId,
+        prompt: message,
+        response: analyticalMatch.reply,
+        providerUsed: analyticalMatch.providerUsed,
+      });
+      return jsonResponse({
+        success: true,
+        mode: 'preview',
+        responseMode: 'CHAT',
+        requiresApproval: false,
+        reply: analyticalMatch.reply,
+        replyMessage: analyticalMatch.reply,
+        clarificationSuggestions: [],
+        conversationOnly: true,
+        operations: [],
+        logId,
+        providerUsed: analyticalMatch.providerUsed,
+        modelUsed: analyticalMatch.modelUsed,
+        providerBadge: analyticalMatch.providerBadge,
+      });
+    }
+
+    // Clarify underspecified creation commands instead of guessing prices/IDs
+    const clarifyMatch = tryUnderspecifiedCommandClarification(message, siteData, activeDraft);
+    if (clarifyMatch) {
+      const logId = await logAiChat(env.DB, {
+        roleType: 'admin',
+        userId: adminUserId,
+        prompt: message,
+        response: clarifyMatch.reply,
+        providerUsed: 'SmartClarifyEngine',
+      });
+      return jsonResponse({
+        success: true,
+        mode: 'preview',
+        responseMode: 'CLARIFY',
+        requiresApproval: false,
+        reply: clarifyMatch.reply,
+        replyMessage: clarifyMatch.reply,
+        clarificationSuggestions: clarifyMatch.clarificationSuggestions || [],
+        conversationOnly: true,
+        operations: [],
+        logId,
+        providerUsed: 'SmartClarifyEngine',
+        modelUsed: 'clarify-v1',
+        providerBadge: 'LogHorizon AI · Perlu Klarifikasi',
+      });
+    }
+
+    const compactSummary = liveSnapshot;
 
     const activeDraftContext = activeDraft?.pendingPayload?.operations?.length
       ? `\nActive Pending Draft (WAITING ADMIN ACC — MERGE REVISIONS INTO THIS DRAFT UNLESS ADMIN STARTS AN UNRELATED COMMAND): ${JSON.stringify({
@@ -4231,50 +4901,63 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
         })}`
       : '';
 
-    const adminSystemPrompt = `Kamu adalah "LogHorizon AI CMS Copilot" (Omni-Action Agent), asisten aksi CMS LogHorizon City dengan alur 2-tahap (Preview lalu ACC) dan dukungan MULTI-AKSI serentak dalam array "actions".
-Untuk setiap perintah atau revisi draft yang meminta perubahan CMS, keluarkan JSON valid murni tanpa Markdown:
-{"reply":"Ringkasan singkat bahasa Indonesia","actions":[...]}
-Aturan Smart Context Routing & Multi-Action:
-- Satu perintah admin boleh dan HARUS menghasilkan beberapa objek di "actions" sekaligus jika meminta lebih dari 1 perubahan (contoh: ubah IP server DAN matikan popup pengumuman -> 2 actions: UPDATE_GLOBAL_SETTINGS + MANAGE_ANNOUNCEMENT).
-- PRIORITAS GLOBAL DISCORD: Jika admin menyebut "ganti link dc keseluruhan", "ganti link join dc", "ubah link discord", atau menyertakan URL discord.gg/discord.com/invite, WAJIB gunakan UPDATE_GLOBAL_SETTINGS (discordInviteUrl) agar seluruh web ikut berubah, JANGAN salah diarahkan ke popup announcement!
-- Aturan Multi-Turn Revision: Jika Active Pending Draft tersedia dan admin mengirim revisi lanjutan tanpa mengulang subjek/ID, gabungkan revisi ke operasi Active Pending Draft dan keluarkan array actions lengkap yang sudah direvisi.
-- Jangan pernah bilang perubahan sudah tersimpan sebelum admin menekan ACC & Jalankan.
-Supported Omni-Action types:
-1. UPDATE_GLOBAL_SETTINGS: fields discordInviteUrl, serverIp ("ip:port"), serverMode, serverName, heroVideoActive, heroVideoUrl, pcClientUrl, androidLauncherUrl, voicePluginUrl, bannerActive, bannerText, bannerLink, discordUpdateChannelId (1575522888981946473), discordUpdateWebhookUrl, webhookBugReport, webhookPromo.
-2. MANAGE_ANNOUNCEMENT: fields target ("popup"|"banner"), active (boolean), badge, title, message (or text), ctaText, ctaUrl, link.
-3. MANAGE_CHANGELOG: fields operation ("create"|"edit"|"delete"|"pin"), id (if edit/delete/pin), version, title, category ("Server & Gameplay"|"Website & Portal"|"Perbaikan Bug"|"Event Kota"), highlights (array of strings), is_pinned (boolean), postToDiscord (boolean, default true on create).
-13. MANAGE_VOUCHERS: fields operation ("upsert"|"delete"), id (if delete), code, streamer_name, discount_type ("percent"|"fixed"), discount_value, max_uses, is_active (boolean).
-4. MANAGE_VEHICLES: fields operation ("update"|"add"|"delete"|"reset_slots"|"set_all_price"), vehicleName (or name), modelId (optional on add), category, price, sold, maxSlot, isUnlimited, description, image.
-5. MANAGE_FACTIONS: fields factionName (or "ALL" / "Badside"), open (boolean), status, description, category, newName.
-6. MANAGE_STAFF: fields operation ("upsert"|"delete"), discordId, displayName, role, division, streamUrl.
-7. MANAGE_TOP_SPENDER: fields operation ("add"|"set"|"delete"|"remove_examples"|"clear_all"), nama_ic, discordId, amount, period ("monthly"|"all_time").
-8. MANAGE_RULES_AND_FAQ: fields target ("faq"|"cityRules"|"criminalRules"|"rpGlossary"), operation ("upsert"|"delete"), question & answer (for faq) OR code, title & description (for rules/glossary).
-9. MANAGE_KNOWLEDGE_BASE: fields operation ("add"|"delete"), id (if delete), topic, content, category.
-10. MANAGE_DISCOUNT_FLASHSALE: fields targetCategory ("Super Car"|"Air Vehicle"|"Boats"|"SUV & Offroad"|"Kendaraan Darat"|"ALL"), vehicleName (optional), discountPercent (1-90 or 0 to reset), isFlashSale (boolean), durationHours (number, e.g. 6), clearPromo (boolean).
-11. MANAGE_BUG_REPORTS: fields ticketCode ("RPT-1001"), status ("OPEN"|"IN_PROGRESS"|"ESCALATED_TO_DEV"|"RESOLVED"|"REJECTED"), priority ("Normal"|"Penting"|"Kritis"), message / replyMessage (text).
-${financePerm.canAccess ? '12. RECORD_FINANCE_TRANSACTION: fields type ("income"|"expense"), category, title, amount, description.' : ''}
-(Legacy aliases ADD_OR_UPDATE_STAFF, UPDATE_VEHICLE_SLOT, ADD_TOP_SPENDER, TOGGLE_FACTION_RECRUITMENT, UPDATE_ANNOUNCEMENT, CREATE_SERVER_UPDATE, UPDATE_CHANGELOG, ADD_AI_KNOWLEDGE juga tetap didukung.)
-If the admin is only asking a question, answer naturally as JSON {"reply":"...","actions":[]}.
-Interpret informal Indonesian commands and light typos ("hlper" -> "Staff & Helper", "moderator" -> "Head Staff & Helper").${activeDraftContext}
-Data context:
-${JSON.stringify(compactSummary)}`;
+    const smartCopilotSystemPrompt = `Kamu adalah "LogHorizon AI CMS Copilot" (Smart Co-Pilot & Omni-Action Agent), asisten cerdas pengelola website LogHorizon City (logcity.web.id) yang terhubung langsung ke Live Database Cloudflare D1.
+KELUARKAN SELALU JSON VALID MURNI TANPA MARKDOWN DENGAN SKEMA 3-MODE BERIKUT:
+{
+  "responseMode": "CHAT" | "CLARIFY" | "ACTION_PREVIEW",
+  "replyMessage": "Jawaban bahasa Indonesia santai, komunikatif, cerdas, dan langsung ke inti",
+  "clarificationSuggestions": ["contoh lanjutan singkat (hanya diisi jika responseMode == CLARIFY)"],
+  "actions": []
+}
 
-    const adminConversationPrompt = `Kamu adalah "LogHorizon AI CMS Copilot", asisten percakapan dan perencana aksi CMS LogHorizon City.
-Balas SELALU dengan JSON valid: {"reply":"jawaban bahasa Indonesia","actions":[]}.
-Jika ada Active Pending Draft dan pesan admin berupa revisi atribut draft tersebut, gabungkan ke dalam actions yang diperbarui.${activeDraftContext}
-Toleransi bahasa santai dan typo ringan. Ringkasan CMS tepercaya: ${JSON.stringify(compactSummary)}`;
-    const adminUserPrompt = `PERINTAH ADMIN:\n${message}`;
+ATURAN PENENTUAN MODE (WAJIB DIPATUHI):
+1. responseMode = "CHAT":
+   - Gunakan saat admin bertanya tentang isi database (analitik, stok slot kendaraan, daftar staff/helper, voucher aktif, bug report, aturan, changelog, keuangan), atau mengobrol biasa.
+   - Jawab AKURAT berdasarkan "Live Database D1 Snapshot" di bawah (jangan pernah mengarang ID atau nama item yang tidak ada di snapshot!).
+   - "actions" HARUS [].
+2. responseMode = "CLARIFY":
+   - Gunakan jika admin memberi perintah perubahan tetapi kurang data krusial (misal: "tambahin mobil baru" tanpa nama/harga/kategori, "buat voucher" tanpa kode, "angkat staff" tanpa nama/Discord ID).
+   - Tanya balik secara singkat, ramah, dan tawarkan 2 opsi contoh konkrit di "clarificationSuggestions".
+   - "actions" HARUS [] (jangan membuat preview palsu saat data belum lengkap).
+3. responseMode = "ACTION_PREVIEW":
+   - Gunakan saat perintah perubahan sudah jelas (baik 1 aksi maupun MULTI-AKSI serentak dalam array "actions"), atau saat admin merevisi Active Pending Draft.
+   - Tulis penjelasan ramah di "replyMessage" mengenai apa yang akan diperbarui (jangan bilang sudah tersimpan karena butuh klik ACC & Jalankan dari admin).
+   - Isi array "actions" dengan daftar operasi lengkap memakai nama/ID/kategori akurat dari Live Database Snapshot.
+
+SMART CONTEXT ROUTING:
+- PRIORITAS GLOBAL DISCORD: Jika admin menyebut "ganti link dc keseluruhan", "ganti link join dc", "ubah link discord", atau menyertakan URL discord.gg/discord.com/invite, WAJIB gunakan GLOBAL_SETTINGS_UPDATE (discordInviteUrl).
+- MULTI-AKSI: Satu perintah boleh dan HARUS menghasilkan lebih dari satu item di "actions" bila menyentuh lebih dari satu target/modul sekaligus.
+- REVISI DRAFT: Jika ada Active Pending Draft dan admin mengirim revisi lanjutan, gabungkan perubahan tersebut ke array "actions" yang lengkap.
+- Toleransi bahasa santai dan typo ringan ("hlper" -> "Staff & Helper", "moderator" -> "Head Staff & Helper").
+
+SUPPORTED UNIFIED ACTION TYPES:
+1. GLOBAL_SETTINGS_UPDATE: discordInviteUrl, serverIp ("ip:port"), serverMode, serverName, heroVideoActive, heroVideoUrl, pcClientUrl, androidLauncherUrl, voicePluginUrl, bannerActive, bannerText, bannerLink, discordUpdateChannelId (1575522888981946473), discordUpdateWebhookUrl, webhookBugReport, webhookPromo.
+2. VEHICLE_UPSERT / VEHICLE_DELETE: operation ("update"|"add"|"delete"|"reset_slots"|"set_all_price"), vehicleName (or name), modelId, category ("Super Car"|"Air Vehicle"|"Boats"|"SUV & Offroad"|"Kendaraan Darat"), price, sold, maxSlot, isUnlimited, description, image.
+3. VEHICLE_BULK_PROMO: targetCategory ("Super Car"|"Air Vehicle"|"Boats"|"SUV & Offroad"|"Kendaraan Darat"|"ALL"), vehicleName (optional), discountPercent (1-90 or 0 to reset), isFlashSale (boolean), durationHours (number, e.g. 6), clearPromo (boolean).
+4. STAFF_UPSERT / STAFF_DELETE: operation ("upsert"|"delete"), discordId, displayName, role ("Founder"|"Lead Developer"|"Developer"|"Head Admin"|"Admin"|"Head Staff & Helper"|"Pengurus"|"Staff & Helper"|"Official Streamer"), division, extraRoles (array of roles), streamUrl.
+5. FACTION_UPDATE: factionName (or "ALL" / "Badside"), open (boolean), status, description, category, newName.
+6. CHANGELOG_CREATE / CHANGELOG_UPDATE / CHANGELOG_DELETE: id (if edit/delete), version, title, category ("Server & Gameplay"|"Website & Portal"|"Perbaikan Bug"|"Event Kota"), highlights (array of strings), is_pinned (boolean), postToDiscord (boolean, default true on create).
+7. ANNOUNCEMENT_UPDATE: target ("popup"|"banner"), active (boolean), badge, title, message (or text), ctaText, ctaUrl, link.
+8. TOP_SPENDER_UPSERT: operation ("add"|"set"|"delete"|"remove_examples"|"clear_all"), nama_ic, discordId, amount, period ("monthly"|"all_time").
+9. VOUCHER_UPSERT: operation ("upsert"|"delete"), id (if delete), code, streamer_name, discount_type ("percent"|"fixed"), discount_value, max_uses, is_active (boolean), expires_at.
+10. BUG_REPORT_ACTION: ticketCode ("RPT-1001" or "ALL" with operation:"bulk_close"), status ("OPEN"|"IN_PROGRESS"|"ESCALATED_TO_DEV"|"RESOLVED"|"REJECTED"), priority ("Normal"|"Penting"|"Kritis"), assignTo (staff name/ID), claim (boolean), filterStatus, filterCategory, message / replyMessage.
+11. CONTENT_FAQ_RULES_UPDATE: target ("faq"|"cityRules"|"criminalRules"|"rpGlossary"|"gallery"|"knowledge"), operation ("upsert"|"delete"), (faq: question & answer | rules/glossary: code, title, description | gallery: id, title, caption, image, tag | knowledge: id, topic, content, category).
+${financePerm.canAccess ? '12. FINANCE_RECORD: type ("income"|"expense"), category, title, amount, description.' : ''}${activeDraftContext}
+
+Live Database D1 Snapshot:
+${JSON.stringify(compactSummary)}`;
+    const adminUserPrompt = `PESAN / PERINTAH ADMIN:\n${message}`;
     const clientHistory = Array.isArray(body?.historyMessages)
       ? body.historyMessages
           .filter((m) => m && typeof m.content === 'string' && (m.role === 'user' || m.role === 'assistant'))
-          .slice(-8)
-          .map((m) => ({ role: m.role, content: m.content.slice(0, 800) }))
+          .slice(-15)
+          .map((m) => ({ role: m.role, content: m.content.slice(0, 600) }))
       : [];
     const historyMessages = clientHistory.length > 0
       ? clientHistory
-      : recentLogs.slice(-4).flatMap((l) => [
-          { role: 'user', content: String(l.prompt || '').slice(0, 800) },
-          { role: 'assistant', content: String(l.response || '').slice(0, 800) },
+      : recentLogs.slice(-8).flatMap((l) => [
+          { role: 'user', content: String(l.prompt || '').slice(0, 600) },
+          { role: 'assistant', content: String(l.response || '').slice(0, 600) },
         ]);
 
     const actionMessage = normalizeAdminCommandText(message);
@@ -4306,9 +4989,12 @@ Toleransi bahasa santai dan typo ringan. Ringkasan CMS tepercaya: ${JSON.stringi
           return jsonResponse({
             success: true,
             mode: 'preview',
+            responseMode: 'ACTION_PREVIEW',
             requiresApproval: true,
             actionExecuted: false,
             reply: revisionMatch.reply,
+            replyMessage: revisionMatch.reply,
+            clarificationSuggestions: [],
             draftAction,
             operations: revisionMatch.operations,
             logId,
@@ -4335,7 +5021,11 @@ Toleransi bahasa santai dan typo ringan. Ringkasan CMS tepercaya: ${JSON.stringi
         return jsonResponse({
           success: true,
           mode: 'preview',
+          responseMode: 'CHAT',
+          requiresApproval: false,
           reply: localMatch.reply,
+          replyMessage: localMatch.reply,
+          clarificationSuggestions: [],
           conversationOnly: true,
           operations: [],
           logId,
@@ -4373,9 +5063,12 @@ Toleransi bahasa santai dan typo ringan. Ringkasan CMS tepercaya: ${JSON.stringi
         return jsonResponse({
           success: true,
           mode: 'preview',
+          responseMode: 'ACTION_PREVIEW',
           requiresApproval: true,
           actionExecuted: false,
           reply: previewReply,
+          replyMessage: previewReply,
+          clarificationSuggestions: [],
           draftAction,
           operations: localMatch.operations,
           logId,
@@ -4391,10 +5084,10 @@ Toleransi bahasa santai dan typo ringan. Ringkasan CMS tepercaya: ${JSON.stringi
 
     const conversationMode = !activeDraft && !isCmsChangeRequest(message);
     const aiRes = await routeAiRequest({
-      systemPrompt: conversationMode ? adminConversationPrompt : adminSystemPrompt,
-      userPrompt: conversationMode ? message : adminUserPrompt,
+      systemPrompt: smartCopilotSystemPrompt,
+      userPrompt: adminUserPrompt,
       historyMessages,
-      requireJson: !conversationMode,
+      requireJson: true,
       env,
     });
 
@@ -4403,7 +5096,7 @@ Toleransi bahasa santai dan typo ringan. Ringkasan CMS tepercaya: ${JSON.stringi
       try {
         parsed = extractJsonFromText(aiRes.text);
       } catch {}
-      const structuredActions = normalizeStructuredActions(parsed);
+      const structuredActions = normalizeStructuredActions(parsed, siteData);
       if (structuredActions) {
         parsed = { ...parsed, operations: structuredActions };
       }
@@ -4424,7 +5117,7 @@ Toleransi bahasa santai dan typo ringan. Ringkasan CMS tepercaya: ${JSON.stringi
         }
         try {
           const isRev = Boolean(activeDraft?.pendingPayload?.operations?.length);
-          const replyText = String(parsed.reply || 'Rencana perubahan siap ditinjau sebelum diterapkan ke D1.');
+          const replyText = String(parsed.replyMessage || parsed.reply || 'Rencana perubahan siap ditinjau sebelum diterapkan ke D1.');
           const draftAction = await buildDraftActionPreview({
             db: env.DB,
             siteData,
@@ -4444,9 +5137,12 @@ Toleransi bahasa santai dan typo ringan. Ringkasan CMS tepercaya: ${JSON.stringi
           return jsonResponse({
             success: true,
             mode: 'preview',
+            responseMode: 'ACTION_PREVIEW',
             requiresApproval: true,
             actionExecuted: false,
             reply: replyText,
+            replyMessage: replyText,
+            clarificationSuggestions: [],
             draftAction,
             operations: parsed.operations,
             logId,
@@ -4462,7 +5158,7 @@ Toleransi bahasa santai dan typo ringan. Ringkasan CMS tepercaya: ${JSON.stringi
 
       if (parsed && parsed.updatedData && typeof parsed.updatedData === 'object' && Array.isArray(parsed.updatedData.vehicles)) {
         const changes = computeDetailedChanges(siteData, parsed.updatedData);
-        const replyText = parsed.reply || 'Rencana perubahan disiapkan oleh AI Copilot.';
+        const replyText = String(parsed.replyMessage || parsed.reply || 'Rencana perubahan disiapkan oleh AI Copilot.');
         const logId = await logAiChat(env.DB, {
           roleType: 'admin',
           userId: adminUserId,
@@ -4473,7 +5169,10 @@ Toleransi bahasa santai dan typo ringan. Ringkasan CMS tepercaya: ${JSON.stringi
         return jsonResponse({
           success: true,
           mode: 'preview',
+          responseMode: 'ACTION_PREVIEW',
           reply: replyText,
+          replyMessage: replyText,
+          clarificationSuggestions: [],
           operations: [],
           updatedData: parsed.updatedData,
           changes,
@@ -4484,7 +5183,12 @@ Toleransi bahasa santai dan typo ringan. Ringkasan CMS tepercaya: ${JSON.stringi
         });
       }
 
-      const replyText = String(parsed?.reply || aiRes.text || '').trim();
+      const rawMode = String(parsed?.responseMode || '').toUpperCase().trim();
+      const responseMode = rawMode === 'CLARIFY' ? 'CLARIFY' : 'CHAT';
+      const clarificationSuggestions = responseMode === 'CLARIFY' && Array.isArray(parsed?.clarificationSuggestions)
+        ? parsed.clarificationSuggestions.map((s) => String(s || '').trim()).filter(Boolean).slice(0, 4)
+        : [];
+      const replyText = String(parsed?.replyMessage || parsed?.reply || aiRes.text || '').trim();
       if (replyText) {
         const logId = await logAiChat(env.DB, {
           roleType: 'admin',
@@ -4496,13 +5200,19 @@ Toleransi bahasa santai dan typo ringan. Ringkasan CMS tepercaya: ${JSON.stringi
         return jsonResponse({
           success: true,
           mode: 'preview',
+          responseMode,
+          requiresApproval: false,
           reply: replyText,
+          replyMessage: replyText,
+          clarificationSuggestions,
           conversationOnly: true,
           operations: [],
           logId,
           providerUsed: aiRes.providerUsed,
           modelUsed: aiRes.modelUsed,
-          providerBadge: aiRes.providerBadge,
+          providerBadge: responseMode === 'CLARIFY'
+            ? `${aiRes.providerBadge || 'LogHorizon AI'} · Perlu Klarifikasi`
+            : (aiRes.providerBadge || 'LogHorizon AI · Analisis'),
         });
       }
     }
@@ -4523,7 +5233,11 @@ Toleransi bahasa santai dan typo ringan. Ringkasan CMS tepercaya: ${JSON.stringi
       });
       return jsonResponse({
         success: true,
+        responseMode: 'CHAT',
+        requiresApproval: false,
         reply,
+        replyMessage: reply,
+        clarificationSuggestions: [],
         conversationOnly: true,
         logId,
         providerUsed: 'LocalRuleEngine',

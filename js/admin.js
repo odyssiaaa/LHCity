@@ -3458,7 +3458,7 @@
   const aiContextBadge = document.getElementById('ai-copilot-context-badge');
 
   const COPILOT_STORAGE_KEY = 'lh_copilot_state_v1';
-  const DEFAULT_COPILOT_PLACEHOLDER = 'Contoh: Jadiin hlper 1578763567396687894, ubah slot Bullet jadi 2, buka rekrutmen Kepolisian, atau tambah donatur Budi 500000...';
+  const DEFAULT_COPILOT_PLACEHOLDER = 'Tanya isi D1 (misal: mobil apa yang slotnya kosong?) atau beri perintah multi-aksi...';
   let aiChatHistory = [];
   let copilotUiEntries = [];
   let activeDraft = null;
@@ -3672,18 +3672,20 @@
             renderAllTabs();
             setDirty(false);
           }
-          await loadCmsData();
-          loadServerUpdates().catch(() => {});
-          if (result.vouchersUpdated) loadVouchers().catch(() => {});
-          loadAuditLogs().catch(() => {});
-          if (result.bugReportsUpdated) loadBugReports().catch(() => {});
-          if (result.knowledgeUpdated || result.taughtKnowledge) loadAiMemory();
-          if (result.financeRecorded && serverSession?.canAccessFinance) loadFinanceData().catch(() => {});
+          await Promise.allSettled([
+            loadCmsData(),
+            loadServerUpdates(),
+            loadVouchers(),
+            loadBugReports(),
+            loadAuditLogs(),
+            Promise.resolve(loadAiMemory()),
+            serverSession?.canAccessFinance ? loadFinanceData() : Promise.resolve(),
+          ]);
           try { localStorage.setItem('lh_cms_last_published', String(Date.now())); } catch {}
           if (cmsSyncChannel) {
             cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
           }
-          showToast('ACC berhasil! Perubahan diterapkan ke Database D1.');
+          showToast('ACC berhasil! Perubahan diterapkan ke Database D1 & seluruh tab disegarkan.');
         } catch (err) {
           accBtn.disabled = false;
           accBtn.textContent = 'ACC & Jalankan';
@@ -3740,10 +3742,28 @@
     bubble.className = isUser
       ? 'ml-auto max-w-[85%] rounded-xl bg-indigo-600/30 border border-indigo-500/40 px-3.5 py-2.5 text-xs sm:text-sm text-white'
       : 'mr-auto max-w-[95%] rounded-xl bg-black/50 border border-white/10 px-3.5 py-2.5 text-xs sm:text-sm text-gray-200 leading-relaxed';
+    const responseMode = String(meta.responseMode || (entry.draft ? 'ACTION_PREVIEW' : 'CHAT')).toUpperCase();
+    const modePillCfg = responseMode === 'CLARIFY'
+      ? { cls: 'bg-amber-500/15 text-amber-200 border-amber-400/35', label: 'Perlu Klarifikasi' }
+      : responseMode === 'ACTION_PREVIEW'
+        ? { cls: 'bg-indigo-500/20 text-indigo-200 border-indigo-400/35', label: 'Rencana Aksi' }
+        : { cls: 'bg-sky-500/15 text-sky-200 border-sky-400/35', label: 'Analisis & Chat' };
+    const modeBadgeHtml = !isUser
+      ? `<span class="ml-2 px-2 py-0.5 rounded-full text-[9px] font-semibold border ${modePillCfg.cls}">${modePillCfg.label}</span>`
+      : '';
     const badgeHtml =
       !isUser && meta.providerBadge
-        ? `<span class="ml-2 px-2 py-0.5 rounded-full text-[9px] font-semibold bg-fuchsia-500/15 text-fuchsia-200 border border-fuchsia-400/30">${escapeHtml(meta.providerBadge)}</span>`
+        ? `<span class="ml-1.5 px-2 py-0.5 rounded-full text-[9px] font-semibold bg-fuchsia-500/15 text-fuchsia-200 border border-fuchsia-400/30">${escapeHtml(meta.providerBadge)}</span>`
         : '';
+    const suggestions = !isUser && Array.isArray(meta.clarificationSuggestions) ? meta.clarificationSuggestions.filter(Boolean) : [];
+    const clarifyHtml = suggestions.length > 0
+      ? `<div class="mt-2.5 pt-2 border-t border-amber-500/20 space-y-1.5">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300">Pilih Contoh Jawaban Cepat:</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${suggestions.map((sug) => `<button type="button" class="copilot-clarify-chip px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/35 text-[11px] font-semibold text-amber-100 text-left transition-colors cursor-pointer" data-sug="${escapeHtml(sug)}">${escapeHtml(sug)}</button>`).join('')}
+          </div>
+        </div>`
+      : '';
     const feedbackHtml =
       !isUser && meta.logId
         ? `<div class="mt-2 pt-1.5 border-t border-white/10 flex items-center gap-2 text-[10px] text-gray-400">
@@ -3764,7 +3784,20 @@
             .join('')}</div>`
         : '';
     const renderedContent = isUser ? escapeHtml(entry.text) : formatAiMessageHtml(entry.text);
-    bubble.innerHTML = `<div class="text-[10px] font-bold uppercase tracking-wider mb-1 flex flex-wrap items-center ${isUser ? 'text-indigo-300' : 'text-purple-300'}"><span>${isUser ? 'Admin' : 'LogHorizon AI Copilot'}</span>${badgeHtml}</div><div>${renderedContent}</div>${executedActionsHtml}${feedbackHtml}`;
+    bubble.innerHTML = `<div class="text-[10px] font-bold uppercase tracking-wider mb-1 flex flex-wrap items-center ${isUser ? 'text-indigo-300' : 'text-purple-300'}"><span>${isUser ? 'Admin' : 'LogHorizon AI Copilot'}</span>${modeBadgeHtml}${badgeHtml}</div><div>${renderedContent}</div>${clarifyHtml}${executedActionsHtml}${feedbackHtml}`;
+
+    if (!isUser && suggestions.length > 0) {
+      bubble.querySelectorAll('.copilot-clarify-chip').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const val = btn.getAttribute('data-sug') || '';
+          if (aiInput && val) {
+            aiInput.value = val;
+            aiInput.focus();
+            aiInput.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+          }
+        });
+      });
+    }
 
     if (!isUser && entry.draft) {
       const cardEl = buildDraftCardElement(entry);
@@ -4240,8 +4273,8 @@
 
       try {
         const compactHistory = aiChatHistory
-          .slice(-8)
-          .map((m) => ({ role: m.role, content: String(m.content || '').slice(0, 800) }));
+          .slice(-15)
+          .map((m) => ({ role: m.role, content: String(m.content || '').slice(0, 600) }));
         const { res, data: result, isHtml } = await safeApiFetch('/api/ai-copilot', {
           method: 'POST',
           credentials: 'include',
@@ -4266,19 +4299,20 @@
           throw new Error((result && (result.message || result.error)) || 'Sesi admin berakhir.');
         }
 
+        const replyText = String(result?.replyMessage || result?.reply || '').trim();
         const hasCmsResult =
           Boolean(result && result.draftAction) ||
           Boolean(result && result.updatedData) ||
           Boolean(result && Array.isArray(result.operations) && result.operations.length > 0) ||
           Boolean(result && result.taughtKnowledge);
-        if (!res.ok || !result || !result.success || (!hasCmsResult && !result.reply)) {
+        if (!res.ok || !result || !result.success || (!hasCmsResult && !replyText)) {
           throw new Error((result && (result.message || result.error)) || `Gagal memproses perintah AI (HTTP ${res.status}).`);
         }
 
-        if (result.reply) {
+        if (replyText) {
           aiChatHistory.push({ role: 'user', content: command });
-          aiChatHistory.push({ role: 'assistant', content: String(result.reply) });
-          if (aiChatHistory.length > 10) aiChatHistory.splice(0, aiChatHistory.length - 10);
+          aiChatHistory.push({ role: 'assistant', content: replyText });
+          if (aiChatHistory.length > 15) aiChatHistory.splice(0, aiChatHistory.length - 15);
         }
 
         if (result.draftAction && result.draftAction.pendingPayload?.operations?.length) {
@@ -4286,8 +4320,9 @@
           activeDraft = result.draftAction;
           appendAiMessage(
             'assistant',
-            result.reply || 'Rencana perubahan siap diverifikasi.',
+            replyText || 'Rencana perubahan siap diverifikasi.',
             {
+              responseMode: result.responseMode || 'ACTION_PREVIEW',
               providerBadge: result.providerBadge || 'Preview Draf • Menunggu ACC',
               logId: result.logId,
             },
@@ -4301,12 +4336,17 @@
         }
 
         if (result.conversationOnly || !hasCmsResult) {
-          appendAiMessage('assistant', result.reply, {
+          appendAiMessage('assistant', replyText, {
+            responseMode: result.responseMode || 'CHAT',
+            clarificationSuggestions: Array.isArray(result.clarificationSuggestions) ? result.clarificationSuggestions : [],
             providerBadge: result.providerBadge || result.providerUsed || '',
             logId: result.logId,
           });
           aiLog.classList.add('hidden');
           aiInput.value = '';
+          if (result.responseMode === 'CLARIFY') {
+            aiInput.placeholder = 'Lengkapi detail yang diminta atau klik salah satu opsi di atas...';
+          }
           saveCopilotState();
           return;
         }
@@ -4317,11 +4357,12 @@
         }
 
         pendingAiUpdate = {
-          reply: result.reply,
+          reply: replyText,
           updatedData: nextData,
         };
 
-        appendAiMessage('assistant', result.reply, {
+        appendAiMessage('assistant', replyText, {
+          responseMode: result.responseMode || 'ACTION_PREVIEW',
           providerBadge: result.providerBadge || result.providerUsed || '',
           logId: result.logId,
         });
@@ -4353,7 +4394,7 @@
         aiLog.textContent = `❌ ${err.message}`;
       } finally {
         aiSubmit.disabled = false;
-        aiSubmit.textContent = '✨ Kirim Perintah / Revisi AI';
+        aiSubmit.textContent = 'Kirim Perintah / Revisi AI';
       }
     });
   }
