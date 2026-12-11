@@ -14,6 +14,7 @@
     escapeHtml,
     safeMediaUrl,
     formatRupiah,
+    formatDateShortId,
     getJakartaMonthKey,
     formatMonthLabelId,
     calculateSpenderTier,
@@ -62,6 +63,8 @@
 
   let vehicleSearchQuery = '';
   let vehicleCategoryFilter = 'ALL';
+  let adminChangelogs = [];
+  let adminChangelogFilter = 'Semua';
   let pendingAiUpdate = null;
   let isUnsavedDirty = false;
   const cmsSyncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lhcity_cms_sync') : null;
@@ -254,6 +257,7 @@
     dashboardView.style.display = '';
     dashboardView.classList.remove('hidden');
     await loadCmsData();
+    loadServerUpdates().catch(() => {});
     loadAdminServerStatus().catch(() => {});
     setInterval(() => {
       if (!document.hidden) loadAdminServerStatus().catch(() => {});
@@ -352,6 +356,8 @@
           loadFinanceData();
         } else if (target === 'verification') {
           loadVerificationPanel();
+        } else if (target === 'changelogs') {
+          loadServerUpdates();
         }
       }
     });
@@ -2923,6 +2929,7 @@
             setDirty(false);
           }
           await loadCmsData();
+          if (result.changelogUpdated) loadServerUpdates().catch(() => {});
           if (result.taughtKnowledge) loadAiMemory();
           if (result.financeRecorded && serverSession?.canAccessFinance) loadFinanceData().catch(() => {});
           try { localStorage.setItem('lh_cms_last_published', String(Date.now())); } catch {}
@@ -4323,6 +4330,240 @@
     const txModal = document.getElementById('finance-tx-modal');
     if (txModal && !txModal.classList.contains('hidden')) {
       closeFinanceModal();
+    }
+  });
+
+  // =========================================================================
+  // TAB: CATATAN PEMBARUAN KOTA (SERVER CHANGELOG)
+  // =========================================================================
+  function resetChangelogForm() {
+    const editId = document.getElementById('cl-edit-id');
+    const heading = document.getElementById('cl-form-heading');
+    const cancelBtn = document.getElementById('cl-cancel-edit-btn');
+    const submitBtn = document.getElementById('cl-submit-btn');
+    const form = document.getElementById('changelog-form');
+    if (form) form.reset();
+    if (editId) editId.value = '';
+    if (heading) heading.textContent = 'Tambah Catatan Pembaruan';
+    if (cancelBtn) cancelBtn.classList.add('hidden');
+    if (submitBtn) submitBtn.textContent = 'Publikasikan ke Website';
+  }
+
+  function broadcastSiteSync() {
+    try { localStorage.setItem('lh_cms_last_published', String(Date.now())); } catch {}
+    if (cmsSyncChannel) {
+      cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
+    }
+  }
+
+  async function loadServerUpdates() {
+    try {
+      const res = await fetch(`/api/server-updates?limit=100&t=${Date.now()}`, {
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.items)) {
+        adminChangelogs = data.items;
+        const navBadge = document.getElementById('nav-count-changelogs');
+        if (navBadge) navBadge.textContent = String(adminChangelogs.length);
+        renderChangelogsAdmin();
+      }
+    } catch {}
+  }
+
+  function renderChangelogsAdmin() {
+    const listEl = document.getElementById('admin-changelogs-list');
+    const countEl = document.getElementById('admin-cl-count');
+    if (!listEl) return;
+
+    const filtered = adminChangelogFilter === 'Semua'
+      ? adminChangelogs
+      : adminChangelogs.filter((c) => c.category === adminChangelogFilter);
+
+    if (countEl) {
+      countEl.textContent = `${filtered.length} / ${adminChangelogs.length} catatan pembaruan`;
+    }
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="p-8 rounded-xl bg-black/35 border border-white/10 text-center text-xs sm:text-sm text-gray-400">Belum ada catatan pembaruan di kategori ini.</div>';
+      return;
+    }
+
+    const catBadgeMap = {
+      'Server & Gameplay': 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
+      'Website & Portal': 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
+      'Perbaikan Bug': 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+      'Event Kota': 'bg-rose-500/15 text-rose-300 border-rose-500/30',
+    };
+
+    listEl.innerHTML = filtered
+      .map((item) => {
+        const badgeCls = catBadgeMap[item.category] || catBadgeMap['Server & Gameplay'];
+        const pts = Array.isArray(item.highlights) ? item.highlights : [];
+        return `
+          <div class="rounded-xl p-4 bg-black/40 border ${item.is_pinned ? 'border-amber-500/40' : 'border-white/10'} space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/10 font-mono text-[11px] font-bold text-white">${escapeHtml(item.version)}</span>
+                <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase ${badgeCls}">${escapeHtml(item.category)}</span>
+                ${item.is_pinned ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold uppercase text-amber-200">Pinned</span>' : ''}
+              </div>
+              <span class="text-[11px] font-mono text-gray-400">${escapeHtml(formatDateShortId(item.created_at))}</span>
+            </div>
+            <div class="text-sm sm:text-base font-bold text-white">${escapeHtml(item.title)}</div>
+            ${pts.length ? `<ul class="space-y-1 text-xs text-gray-300">${pts.map((p) => `<li class="flex items-start gap-2"><span class="text-indigo-400">•</span><span>${escapeHtml(p)}</span></li>`).join('')}</ul>` : ''}
+            <div class="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2">
+              <button type="button" data-cl-pin="${item.id}" class="cl-pin-btn px-3 py-1.5 rounded-lg ${item.is_pinned ? 'bg-amber-500/20 border-amber-400/40 text-amber-200' : 'bg-white/5 border-white/15 text-gray-300 hover:text-white'} border text-xs font-semibold cursor-pointer">
+                ${item.is_pinned ? 'Lepas Pin' : 'Pin Teratas'}
+              </button>
+              <button type="button" data-cl-edit="${item.id}" class="cl-edit-btn px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/35 text-xs font-semibold text-indigo-200 cursor-pointer">
+                Edit
+              </button>
+              <button type="button" data-cl-del="${item.id}" class="cl-del-btn px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 text-xs font-semibold text-rose-300 cursor-pointer ml-auto">
+                Hapus
+              </button>
+            </div>
+          </div>`;
+      })
+      .join('');
+
+    listEl.querySelectorAll('.cl-pin-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-cl-pin'));
+        const item = adminChangelogs.find((c) => Number(c.id) === id);
+        if (!item) return;
+        btn.disabled = true;
+        try {
+          const res = await fetch('/api/server-updates', {
+            method: 'PUT',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id, is_pinned: !item.is_pinned }),
+          });
+          const result = await res.json();
+          if (!res.ok || !result?.success) throw new Error(result?.message || 'Gagal memperbarui status pin.');
+          adminChangelogs = Array.isArray(result.items) ? result.items : adminChangelogs;
+          renderChangelogsAdmin();
+          broadcastSiteSync();
+          showToast(item.is_pinned ? 'Pin dilepas.' : 'Catatan disematkan di paling atas!');
+        } catch (err) {
+          showToast(err?.message || 'Gagal mengubah pin.', 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+
+    listEl.querySelectorAll('.cl-edit-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.getAttribute('data-cl-edit'));
+        const item = adminChangelogs.find((c) => Number(c.id) === id);
+        if (!item) return;
+        if (document.getElementById('cl-edit-id')) document.getElementById('cl-edit-id').value = String(item.id);
+        if (document.getElementById('cl-version')) document.getElementById('cl-version').value = item.version || '';
+        if (document.getElementById('cl-category')) document.getElementById('cl-category').value = item.category || 'Server & Gameplay';
+        if (document.getElementById('cl-title')) document.getElementById('cl-title').value = item.title || '';
+        if (document.getElementById('cl-highlights')) document.getElementById('cl-highlights').value = (item.highlights || []).join('\n');
+        if (document.getElementById('cl-pinned')) document.getElementById('cl-pinned').checked = Boolean(item.is_pinned);
+        if (document.getElementById('cl-form-heading')) document.getElementById('cl-form-heading').textContent = `Edit Pembaruan #${item.id}`;
+        if (document.getElementById('cl-cancel-edit-btn')) document.getElementById('cl-cancel-edit-btn').classList.remove('hidden');
+        if (document.getElementById('cl-submit-btn')) document.getElementById('cl-submit-btn').textContent = 'Simpan Perubahan';
+        document.getElementById('changelog-form')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      });
+    });
+
+    listEl.querySelectorAll('.cl-del-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-cl-del'));
+        const item = adminChangelogs.find((c) => Number(c.id) === id);
+        if (!item) return;
+        if (!confirm(`Hapus catatan pembaruan "${item.version} — ${item.title}"?`)) return;
+        btn.disabled = true;
+        try {
+          const res = await fetch(`/api/server-updates?id=${id}`, {
+            method: 'DELETE',
+            credentials: 'include',
+          });
+          const result = await res.json();
+          if (!res.ok || !result?.success) throw new Error(result?.message || 'Gagal menghapus catatan.');
+          adminChangelogs = Array.isArray(result.items) ? result.items : adminChangelogs.filter((c) => Number(c.id) !== id);
+          const navBadge = document.getElementById('nav-count-changelogs');
+          if (navBadge) navBadge.textContent = String(adminChangelogs.length);
+          if (Number(document.getElementById('cl-edit-id')?.value) === id) resetChangelogForm();
+          renderChangelogsAdmin();
+          broadcastSiteSync();
+          showToast('Catatan pembaruan dihapus.');
+        } catch (err) {
+          showToast(err?.message || 'Gagal menghapus catatan.', 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
+  document.getElementById('cl-reset-form-btn')?.addEventListener('click', resetChangelogForm);
+  document.getElementById('cl-cancel-edit-btn')?.addEventListener('click', resetChangelogForm);
+  document.getElementById('admin-cl-category-filter')?.addEventListener('change', (e) => {
+    adminChangelogFilter = e.target.value || 'Semua';
+    renderChangelogsAdmin();
+  });
+
+  document.getElementById('changelog-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const editId = Number(document.getElementById('cl-edit-id')?.value || 0);
+    const submitBtn = document.getElementById('cl-submit-btn');
+    const version = document.getElementById('cl-version')?.value?.trim() || '';
+    const category = document.getElementById('cl-category')?.value || 'Server & Gameplay';
+    const title = document.getElementById('cl-title')?.value?.trim() || '';
+    const highlightsRaw = document.getElementById('cl-highlights')?.value || '';
+    const highlights = highlightsRaw
+      .split(/\r?\n/)
+      .map((line) => line.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim())
+      .filter(Boolean);
+    const is_pinned = Boolean(document.getElementById('cl-pinned')?.checked);
+
+    if (!version || !title || highlights.length === 0) {
+      showToast('Versi, judul, dan minimal 1 poin perubahan wajib diisi.', 'error');
+      return;
+    }
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = editId ? 'Menyimpan...' : 'Mempublikasikan...';
+    }
+    try {
+      const res = await fetch('/api/server-updates', {
+        method: editId > 0 ? 'PUT' : 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...(editId > 0 ? { id: editId } : {}),
+          version,
+          title,
+          category,
+          highlights,
+          is_pinned,
+        }),
+      });
+      const result = await res.json();
+      if (!res.ok || !result?.success) throw new Error(result?.message || 'Gagal menyimpan catatan pembaruan.');
+      if (Array.isArray(result.items)) adminChangelogs = result.items;
+      const navBadge = document.getElementById('nav-count-changelogs');
+      if (navBadge) navBadge.textContent = String(adminChangelogs.length);
+      resetChangelogForm();
+      renderChangelogsAdmin();
+      broadcastSiteSync();
+      showToast(result.message || 'Catatan pembaruan dipublikasikan ke website!');
+    } catch (err) {
+      showToast(err?.message || 'Gagal menyimpan catatan pembaruan.', 'error');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = editId > 0 ? 'Simpan Perubahan' : 'Publikasikan ke Website';
+      }
     }
   });
 

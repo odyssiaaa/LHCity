@@ -105,12 +105,37 @@
     return { role: 'Staff & Helper', division: 'Staff & Helper' };
   }
 
+  const SERVER_UPDATE_CATEGORIES = [
+    'Server & Gameplay',
+    'Website & Portal',
+    'Perbaikan Bug',
+    'Event Kota',
+  ];
+
+  function formatDateShortId(isoStr) {
+    if (!isoStr) return '-';
+    try {
+      const date = new Date(isoStr);
+      if (Number.isNaN(date.getTime())) return String(isoStr).slice(0, 10);
+      return new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+      }).format(date);
+    } catch {
+      return String(isoStr).slice(0, 10);
+    }
+  }
+
   window.LHShared = {
     OFFICIAL_STAFF_ROLES,
+    SERVER_UPDATE_CATEGORIES,
     escapeHtml,
     safeMediaUrl,
     safeLinkUrl,
     formatRupiah,
+    formatDateShortId,
     getJakartaMonthKey,
     formatMonthLabelId,
     calculateSpenderTier,

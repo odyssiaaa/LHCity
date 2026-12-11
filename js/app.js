@@ -70,16 +70,70 @@
 
   const EMBEDDED_DATA = {
     server: { name: 'LogHorizon City', ip: '82.25.36.26', port: 7035, discordUrl: 'https://discord.gg/GHypKuzwf', heroVideoActive: true, heroVideoUrl: './assets/bg-hero.mp4' },
-    announcement: { active: true, text: '🔥 SELAMAT DATANG DI LOGHORIZON CITY! Pemain baru dapat langsung mengklaim Starterpack Gratis di Bandara!', link: '#cara-main' },
+    announcement: { active: true, text: '🔥 SELAMAT DATANG DI LOGHORIZON CITY! Pemain baru dapat langsung mengklaim Starterpack Gratis di Bandara!', link: '#update' },
     popupAnnouncement: {
       active: true,
       badge: 'UPDATE KOTA • DESEMBER 2026',
       title: 'Update Portal & Server LogHorizon City (Desember 2026)',
       message: 'Pembaruan besar Portal & Server LogHorizon City telah hadir untuk kenyamanan seluruh warga:\n\n• IP Server Terbaru: Koneksi utama kota resmi menggunakan 82.25.36.26:7035 lengkap dengan pantauan jumlah pemain & ping secara real-time.\n• 11 Instansi & Fraksi Whitelist: Pembaruan daftar lengkap 11 instansi dan bisnis resmi kota yang siap membuka peluang karir warga.\n• Tampilan Baru & Navigasi Lebih Cepat: Desain portal lebih ringan di PC & HP, dilengkapi Pencarian Cepat (Ctrl+K), menu navigasi bawah di layar ponsel, serta Pengaturan Akun Warga yang lebih rapi.\n• Sesi Login Lebih Stabil: Perbaikan sistem masuk akun Discord agar warga tidak perlu login berulang kali saat membuka website.',
-      ctaText: 'Jelajahi 11 Fraksi & Fitur Baru',
-      ctaUrl: '#karir',
-      version: 20261211
+      ctaText: 'Lihat Catatan Pembaruan',
+      ctaUrl: '#update',
+      version: 20261212
     },
+    serverUpdates: [
+      {
+        id: 1,
+        version: 'v0.1.5 • 11 Des 2026',
+        title: 'Pembaruan Besar Portal Warga & Pengaturan Akun',
+        category: 'Website & Portal',
+        highlights: [
+          'Halaman Pengaturan Akun Warga (/settings) baru dengan 4 tab: Profil & Frame Avatar, Identitas UCP/IC, Privasi, dan Kelola Sesi Perangkat.',
+          'Perbaikan sistem login Discord agar sesi bertahan hingga 30 hari tanpa perlu masuk berulang kali.',
+          'Tombol pengumuman kota kini otomatis menutup popup dan mengarahkan langsung ke bagian tujuan dengan scroll mulus.',
+        ],
+        is_pinned: true,
+        created_at: '2026-12-11T12:00:00.000Z',
+      },
+      {
+        id: 2,
+        version: 'v0.1.5 • 10 Des 2026',
+        title: 'Migrasi IP Server Utama 82.25.36.26:7035 & Pantauan Live',
+        category: 'Server & Gameplay',
+        highlights: [
+          'Alamat IP utama kota resmi menggunakan 82.25.36.26:7035 dengan koneksi lebih stabil untuk pemain PC & Android.',
+          'Pantauan jumlah pemain online, ping, dan mode permainan N:RP V0.1.5 tampil real-time di halaman beranda.',
+          'Pembaruan daftar lengkap 11 Instansi & Bisnis Whitelist resmi kota serta jalur Open Import Family & Badside.',
+        ],
+        is_pinned: false,
+        created_at: '2026-12-10T18:00:00.000Z',
+      },
+      {
+        id: 3,
+        version: 'Update 10 Des 2026',
+        title: 'Pencarian Cepat (Ctrl+K) & Navigasi Mobile Lebih Ergonomis',
+        category: 'Website & Portal',
+        highlights: [
+          'Hadir fitur Pencarian Cepat (Ctrl+K) untuk mencari 11 fraksi, katalog kendaraan, salin IP, dan pintasan halaman secara instan.',
+          'Menu navigasi bawah (Bottom Tab Bar) di layar HP agar akses antar bagian lebih nyaman dijangkau jempol.',
+          'Penyederhanaan tata letak halaman utama, modal donasi, dan katalog kendaraan agar lebih ringan di semua perangkat.',
+        ],
+        is_pinned: false,
+        created_at: '2026-12-10T10:00:00.000Z',
+      },
+      {
+        id: 4,
+        version: 'Update 8–9 Des 2026',
+        title: 'Perbaikan Katalog Donasi, Hall of Fame & Info Server',
+        category: 'Perbaikan Bug',
+        highlights: [
+          'Perbaikan sinkronisasi kuota slot kendaraan donasi dan riwayat kontribusi pada Hall of Fame Top Spender.',
+          "Penambahan opsi 'Jangan tampilkan lagi' pada popup pengumuman kota serta tombol lonceng Info Server di navbar.",
+          'Penyempurnaan tampilan struktur Tim Pengelola, Staff & Helper, serta Official Streamer di layar HP maupun Desktop.',
+        ],
+        is_pinned: false,
+        created_at: '2026-12-08T16:00:00.000Z',
+      },
+    ],
     downloads: { pcClientUrl: 'https://sa-mp.mp/', androidLauncherUrl: 'https://play.google.com/store/apps/details?id=ru.unisamp_mobile.launcher', voicePluginUrl: 'https://github.com/CyberMor/sampvoice/releases' },
     joinSteps: [
       { step: '01', icon: 'download', title: 'Download SA-MP / Launcher', description: 'Unduh klien SA-MP 0.3.DL untuk PC atau SA-MP Launcher di Android beserta plugin SA-MP Voice.' },
@@ -170,6 +224,9 @@
   let userProfile = null;
   let activeCategory = 'Semua';
   let activeFactionFilter = 'Semua';
+  let activeUpdateFilter = 'Semua';
+  let archiveUpdateFilter = 'Semua';
+  let archiveUpdateQuery = '';
   let activeSpenderPeriod = 'monthly';
   let showAllVehicles = false;
   const POPULAR_VEHICLE_IDS = new Set(['infernus', 'bullet', 'sultan', 'maverick']);
@@ -184,6 +241,7 @@
     escapeHtml,
     safeMediaUrl,
     safeLinkUrl,
+    formatDateShortId,
     getJakartaMonthKey,
     formatMonthLabelId,
     calculateSpenderTier,
@@ -497,7 +555,7 @@
   }
 
   function syncBodyModalLock() {
-    const hasOpenModal = ['order-modal', 'server-announcement-modal', 'user-profile-modal', 'gallery-lightbox-modal', 'discord-login-prompt-modal', 'command-palette-modal']
+    const hasOpenModal = ['order-modal', 'server-announcement-modal', 'user-profile-modal', 'gallery-lightbox-modal', 'changelog-archive-modal', 'discord-login-prompt-modal', 'command-palette-modal']
       .some((id) => $(id)?.classList.contains('open'));
     const mobileMenuOpen = $('mobile-menu')?.classList.contains('translate-x-0');
     document.body.classList.toggle('modal-open', Boolean(hasOpenModal || mobileMenuOpen));
@@ -588,7 +646,7 @@
   function updateActiveNav(sectionId) {
     const normalized = sectionId === 'hall-of-fame'
       ? 'donasi'
-      : sectionId === 'tentang-rp'
+      : (sectionId === 'tentang-rp' || sectionId === 'update')
         ? 'beranda'
         : sectionId === 'spesifikasi'
           ? 'cara-main'
@@ -980,6 +1038,7 @@
     }
 
     renderRules();
+    renderServerUpdates();
     renderVehicles();
     renderFactions();
 
@@ -1346,6 +1405,136 @@
     safeRun(renderTopSpenders);
   }
 
+  function getSortedServerUpdates() {
+    const list = Array.isArray(siteData.serverUpdates) ? siteData.serverUpdates : [];
+    return [...list].sort((a, b) => {
+      const pinDiff = (b?.is_pinned ? 1 : 0) - (a?.is_pinned ? 1 : 0);
+      if (pinDiff !== 0) return pinDiff;
+      const timeDiff = Date.parse(b?.created_at || 0) - Date.parse(a?.created_at || 0);
+      if (Number.isFinite(timeDiff) && timeDiff !== 0) return timeDiff;
+      return Number(b?.id || 0) - Number(a?.id || 0);
+    });
+  }
+
+  function getUpdateCategoryMeta(category) {
+    switch (category) {
+      case 'Website & Portal':
+        return { label: 'Website & Portal', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30', dot: 'bg-indigo-400' };
+      case 'Perbaikan Bug':
+        return { label: 'Perbaikan Bug', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30', dot: 'bg-amber-400' };
+      case 'Event Kota':
+        return { label: 'Event Kota', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30', dot: 'bg-rose-400' };
+      default:
+        return { label: 'Server & Gameplay', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30', dot: 'bg-emerald-400' };
+    }
+  }
+
+  function buildChangelogCardHtml(item, { timeline = true } = {}) {
+    const cat = getUpdateCategoryMeta(item.category);
+    const pinned = Boolean(item.is_pinned);
+    const highlights = Array.isArray(item.highlights) ? item.highlights : [];
+    const dateStr = formatDateShortId(item.created_at);
+    const surfaceCls = pinned
+      ? 'bg-[#13131b] border-indigo-500/35'
+      : 'bg-[#111114] border-white/10 hover:border-white/20';
+
+    return `
+      <article class="relative rounded-2xl border p-4 sm:p-5 transition-colors ${surfaceCls}">
+        ${timeline ? `<span aria-hidden="true" class="absolute -left-[25px] sm:-left-[33px] top-6 w-2.5 h-2.5 rounded-full ${pinned ? 'bg-indigo-400 ring-4 ring-indigo-500/20' : `${cat.dot} ring-4 ring-[#09090b]`}"></span>` : ''}
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2.5 py-0.5 rounded-md bg-white/[0.06] border border-white/10 font-mono text-[11px] font-bold text-white">${escapeHtml(item.version || 'Update')}</span>
+            <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wider ${cat.cls}">${escapeHtml(cat.label)}</span>
+            ${pinned ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold uppercase tracking-wider text-amber-200">Disematkan</span>' : ''}
+          </div>
+          <time class="text-[11px] font-mono text-zinc-400" datetime="${escapeHtml(item.created_at || '')}">${escapeHtml(dateStr)}</time>
+        </div>
+        <h3 class="font-display text-lg sm:text-xl font-bold text-white leading-snug">${escapeHtml(item.title || '')}</h3>
+        ${highlights.length > 0 ? `
+          <ul class="mt-2.5 space-y-1.5 text-xs sm:text-sm text-zinc-300 leading-relaxed">
+            ${highlights.map((pt) => `
+              <li class="flex items-start gap-2.5">
+                <span class="mt-2 w-1 h-1 rounded-full bg-zinc-400 shrink-0" aria-hidden="true"></span>
+                <span>${escapeHtml(pt)}</span>
+              </li>`).join('')}
+          </ul>` : ''}
+      </article>`;
+  }
+
+  function syncHeroUpdateBadge(sortedUpdates) {
+    const verEl = $('hero-update-badge-version');
+    const lblEl = $('hero-update-badge-label');
+    const latest = sortedUpdates[0];
+    if (!latest) return;
+    if (verEl) verEl.textContent = latest.version || 'N:RP V0.1.5';
+    if (lblEl) lblEl.textContent = latest.title || 'Update Terbaru';
+  }
+
+  function renderServerUpdates() {
+    const timelineEl = $('server-updates-timeline');
+    const emptyEl = $('server-updates-empty');
+    const archiveWrap = $('server-updates-archive-wrap');
+    const archiveBtn = $('open-changelog-archive-btn');
+    const allUpdates = getSortedServerUpdates();
+    syncHeroUpdateBadge(allUpdates);
+    if (!timelineEl) return;
+
+    const filtered = activeUpdateFilter === 'Semua'
+      ? allUpdates
+      : allUpdates.filter((item) => item.category === activeUpdateFilter);
+
+    if (filtered.length === 0) {
+      timelineEl.innerHTML = '';
+      timelineEl.classList.add('hidden');
+      emptyEl?.classList.remove('hidden');
+    } else {
+      timelineEl.classList.remove('hidden');
+      emptyEl?.classList.add('hidden');
+      timelineEl.innerHTML = filtered
+        .slice(0, 3)
+        .map((item) => buildChangelogCardHtml(item, { timeline: true }))
+        .join('');
+    }
+
+    const showArchive = allUpdates.length > 3 || filtered.length > 3;
+    if (archiveWrap && archiveBtn) {
+      archiveWrap.classList.toggle('hidden', !showArchive);
+      archiveBtn.innerHTML = `<span>Lihat Riwayat Lengkap (${allUpdates.length})</span>`;
+    }
+    if ($('changelog-archive-modal')?.classList.contains('open')) {
+      renderChangelogArchive();
+    }
+  }
+
+  function renderChangelogArchive() {
+    const listEl = $('changelog-archive-list');
+    const countEl = $('changelog-archive-count');
+    if (!listEl) return;
+
+    const allUpdates = getSortedServerUpdates();
+    const q = archiveUpdateQuery.trim().toLowerCase();
+    const filtered = allUpdates.filter((item) => {
+      const catMatch = archiveUpdateFilter === 'Semua' || item.category === archiveUpdateFilter;
+      if (!catMatch) return false;
+      if (!q) return true;
+      const hay = `${item.version || ''} ${item.title || ''} ${item.category || ''} ${(item.highlights || []).join(' ')}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    if (countEl) {
+      countEl.textContent = `${filtered.length} dari ${allUpdates.length} Update`;
+    }
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="p-8 rounded-xl bg-[#09090b] border border-white/10 text-center text-xs sm:text-sm text-zinc-400">Tidak ada catatan pembaruan yang cocok dengan filter Anda.</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered
+      .map((item) => buildChangelogCardHtml(item, { timeline: false }))
+      .join('');
+  }
+
   function renderRules() {
     const rules = siteData.rules || {};
     const q = rulesSearchQuery.trim().toLowerCase();
@@ -1585,6 +1774,69 @@
       renderFactions();
     }));
 
+    document.querySelectorAll('.update-filter-btn').forEach((b) => b.addEventListener('click', () => {
+      activeUpdateFilter = b.getAttribute('data-update-filter') || 'Semua';
+      document.querySelectorAll('.update-filter-btn').forEach((x) => { x.classList.remove('active'); x.classList.add('text-zinc-300'); });
+      b.classList.add('active'); b.classList.remove('text-zinc-300');
+      renderServerUpdates();
+    }));
+
+    const syncArchiveFilterButtons = () => {
+      document.querySelectorAll('.archive-update-filter-btn').forEach((x) => {
+        const isAct = (x.getAttribute('data-archive-filter') || 'Semua') === archiveUpdateFilter;
+        x.classList.toggle('active', isAct);
+        x.classList.toggle('text-zinc-300', !isAct);
+      });
+    };
+    const openChangelogArchive = () => {
+      const modal = $('changelog-archive-modal');
+      if (!modal) return;
+      archiveUpdateFilter = activeUpdateFilter;
+      archiveUpdateQuery = '';
+      if ($('changelog-archive-search')) $('changelog-archive-search').value = '';
+      syncArchiveFilterButtons();
+      renderChangelogArchive();
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden', 'false');
+      syncBodyModalLock();
+    };
+    const closeChangelogArchive = () => {
+      const modal = $('changelog-archive-modal');
+      if (!modal) return;
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden', 'true');
+      syncBodyModalLock();
+    };
+    $('open-changelog-archive-btn')?.addEventListener('click', openChangelogArchive);
+    $('close-changelog-archive-btn')?.addEventListener('click', closeChangelogArchive);
+    $('changelog-archive-modal')?.addEventListener('click', (e) => {
+      if (e.target === $('changelog-archive-modal')) closeChangelogArchive();
+    });
+    $('changelog-archive-search')?.addEventListener('input', (e) => {
+      archiveUpdateQuery = e.target.value || '';
+      renderChangelogArchive();
+    });
+    document.querySelectorAll('.archive-update-filter-btn').forEach((b) => b.addEventListener('click', () => {
+      archiveUpdateFilter = b.getAttribute('data-archive-filter') || 'Semua';
+      syncArchiveFilterButtons();
+      renderChangelogArchive();
+    }));
+
+    ['hero-update-badge', 'announcement-link'].forEach((id) => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener('click', (e) => {
+        const href = el.getAttribute('href') || '';
+        const targetId = resolvePopupInternalSectionId(href);
+        if (targetId && $(targetId)) {
+          e.preventDefault();
+          $(targetId).scrollIntoView({ behavior: 'smooth', block: 'start' });
+          updateActiveNav(targetId);
+          try { history.replaceState(null, '', `#${targetId}`); } catch {}
+        }
+      });
+    });
+
     document.querySelectorAll('.spender-period-btn').forEach((b) => b.addEventListener('click', () => {
       activeSpenderPeriod = b.getAttribute('data-spender-period') === 'all_time' ? 'all_time' : 'monthly';
       document.querySelectorAll('.spender-period-btn').forEach((x) => {
@@ -1782,6 +2034,7 @@
       })(),
       divisionHeads: recordsOrDefault(src.divisionHeads, EMBEDDED_DATA.divisionHeads, true),
       topSpenders: recordsOrDefault(src.topSpenders, EMBEDDED_DATA.topSpenders, true),
+      serverUpdates: recordsOrDefault(src.serverUpdates, EMBEDDED_DATA.serverUpdates, fromD1),
     };
   }
 
@@ -1865,6 +2118,9 @@
     if (!hash) return null;
     if (!$(hash) && ['fraksi', 'factions', 'faction', 'instansi'].includes(hash.toLowerCase())) {
       return $('karir') ? 'karir' : null;
+    }
+    if (!$(hash) && ['update', 'updates', 'changelog', 'changelogs', 'pembaruan'].includes(hash.toLowerCase())) {
+      return $('update') ? 'update' : null;
     }
     return $(hash) ? hash : null;
   }
@@ -2055,6 +2311,15 @@
           keywords: 'discord server tiket whitelist komunitas',
           run: () => window.open(dUrl, '_blank', 'noopener,noreferrer'),
         },
+        {
+          id: 'act-update-kota',
+          group: 'Aksi Cepat Warga',
+          title: 'Update Kota (Catatan Pembaruan)',
+          subtitle: 'Lihat changelog terbaru server, portal, bug fix, & event',
+          badge: 'Update',
+          keywords: 'update kota changelog pembaruan patch notes versi terbaru',
+          run: () => scrollToSection('update'),
+        },
       ];
 
       if (siteData.popupAnnouncement?.active && (siteData.popupAnnouncement?.title || siteData.popupAnnouncement?.message)) {
@@ -2083,6 +2348,7 @@
 
       const pages = [
         ['beranda', 'Beranda & Status Server', 'Status live pemain, ping, dan tombol connect', 'beranda home awal status'],
+        ['update', 'Catatan Pembaruan Kota', 'Timeline update server, portal, bug fix, & event', 'update changelog pembaruan patch notes versi'],
         ['cara-main', 'Cara Main & Download Launcher', '4 langkah gabung + download PC & Android', 'cara main download launcher ucp'],
         ['spesifikasi', 'Spesifikasi PC & Android', 'Kebutuhan perangkat untuk bermain SA-MP', 'spec spesifikasi pc android ram'],
         ['peraturan', 'Peraturan Kota & Kamus RP', 'City rules, kriminal, dan istilah RDM/VDM/MG/PG', 'peraturan rules kamus rdm vdm mg pg'],
@@ -2143,6 +2409,19 @@
             }
             scrollToSection('donasi');
           },
+        });
+      }
+
+      for (const u of getSortedServerUpdates().slice(0, 8)) {
+        if (!u?.title) continue;
+        items.push({
+          id: `upd-${u.id || u.version}`,
+          group: 'Update Kota Terbaru',
+          title: `${u.version ? `${u.version} — ` : ''}${u.title}`,
+          subtitle: `${u.category || 'Update'} • ${(u.highlights || [])[0] || ''}`,
+          badge: u.is_pinned ? 'Pinned' : 'Update',
+          keywords: `${u.version || ''} ${u.category || ''} ${(u.highlights || []).join(' ')} update changelog pembaruan`,
+          run: () => scrollToSection('update'),
         });
       }
 
@@ -2358,7 +2637,7 @@
       if ($('server-announcement-modal')?.classList.contains('open')) {
         closePopupAnnouncementModal();
       }
-      ['order-modal', 'user-profile-modal', 'gallery-lightbox-modal'].forEach((id) => {
+      ['order-modal', 'user-profile-modal', 'gallery-lightbox-modal', 'changelog-archive-modal'].forEach((id) => {
         const m = $(id);
         if (m?.classList.contains('open')) {
           m.classList.remove('open');

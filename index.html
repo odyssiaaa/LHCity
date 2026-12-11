@@ -49,7 +49,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="./css/style.css?v=20261211-v9" />
+  <link rel="stylesheet" href="./css/style.css?v=20261211-v13" />
 </head>
 <body class="bg-lh-bg text-zinc-100 antialiased overflow-x-hidden selection:bg-indigo-600/40 selection:text-white">
 
@@ -144,6 +144,12 @@
             </button>
             <div id="discord-nav-dropdown" class="hidden absolute right-0 mt-2.5 w-52 rounded-2xl pro-card bg-[#111116]/95 backdrop-blur-xl p-1.5 shadow-2xl z-50">
               <a
+                href="#update"
+                class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-indigo-200 hover:bg-white/10 hover:text-white"
+              >
+                Update Kota
+              </a>
+              <a
                 href="#peraturan"
                 class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-200 hover:bg-white/10 hover:text-white"
               >
@@ -223,6 +229,10 @@
       <!-- Vertical Navigation Links -->
       <nav class="flex flex-col mt-3" aria-label="Menu Mobile">
         <a href="#beranda" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Beranda</a>
+        <a href="#update" class="mobile-nav-link py-3 text-base font-medium text-indigo-300 hover:text-white border-b border-white/10 flex items-center justify-between gap-2">
+          <span>Update Kota</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 border border-indigo-400/35 text-indigo-200">Terbaru</span>
+        </a>
         <a href="#cara-main" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Cara Main</a>
         <a href="#spesifikasi" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Spesifikasi</a>
         <a href="#peraturan" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Peraturan</a>
@@ -305,7 +315,7 @@
       >
         <span id="hero-mute-label">Unmute Video</span>
       </button>
-      <div class="max-w-3xl mx-auto text-center relative z-10 flex flex-col items-center gap-3 sm:gap-4 px-2 sm:px-4">
+      <div class="max-w-3xl w-full mx-auto text-center relative z-10 flex flex-col items-center gap-3 sm:gap-4 px-2 sm:px-4">
         <div class="flex justify-center">
           <img
             src="./assets/logo.png"
@@ -360,6 +370,18 @@
             <span>Salin IP: <code id="hero-ip-text" class="font-mono text-indigo-300">82.25.36.26:7035</code></span>
           </button>
         </div>
+
+        <a
+          id="hero-update-badge"
+          href="#update"
+          class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 hover:border-indigo-400/40 text-xs font-semibold text-zinc-200 hover:text-white transition-colors max-w-[calc(100vw-2.5rem)] sm:max-w-full overflow-hidden"
+        >
+          <span class="w-1.5 h-1.5 rounded-full bg-indigo-400 shrink-0"></span>
+          <span id="hero-update-badge-version" class="font-mono text-indigo-300 shrink-0">N:RP V0.1.5</span>
+          <span class="text-zinc-500" aria-hidden="true">&bull;</span>
+          <span id="hero-update-badge-label" class="truncate">Update Terbaru</span>
+          <span class="text-indigo-300 shrink-0" aria-hidden="true">&rarr;</span>
+        </a>
       </div>
     </section>
 
@@ -367,7 +389,7 @@
     <div id="announcement-bar">
       <a
         id="announcement-link"
-        href="#cara-main"
+        href="#update"
         class="block bg-indigo-950/70 hover:bg-indigo-900/70 border-y border-indigo-500/30 transition-colors"
       >
         <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center justify-center gap-2 text-center">
@@ -413,6 +435,45 @@
               Setiap warga memulai dari nol—bekerja mengumpulkan uang, membeli kendaraan atau properti, hingga membangun organisasi dan bisnis sendiri.
             </p>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         CATATAN PEMBARUAN KOTA (SERVER CHANGELOG)
+         =================================================================== -->
+    <section id="update" class="scroll-mt-24 py-14 md:py-20 px-4 sm:px-6 lg:px-8 border-t border-white/5">
+      <div class="max-w-5xl mx-auto">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-8">
+          <div>
+            <span class="text-xs font-bold tracking-[0.2em] text-indigo-400 uppercase">Catatan Pembaruan</span>
+            <h2 class="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold text-white mt-1.5">Catatan Pembaruan Kota</h2>
+            <p class="text-zinc-400 mt-1.5 text-sm sm:text-base">Rangkuman update server, portal warga, perbaikan bug, dan agenda event terbaru.</p>
+          </div>
+
+          <div id="update-filter-bar" class="flex flex-wrap gap-2" role="tablist" aria-label="Filter Kategori Pembaruan">
+            <button type="button" class="update-filter-btn active min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold cursor-pointer" data-update-filter="Semua">Semua</button>
+            <button type="button" class="update-filter-btn min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Server & Gameplay">Server</button>
+            <button type="button" class="update-filter-btn min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Website & Portal">Website</button>
+            <button type="button" class="update-filter-btn min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Perbaikan Bug">Bug Fix</button>
+            <button type="button" class="update-filter-btn min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Event Kota">Event</button>
+          </div>
+        </div>
+
+        <div id="server-updates-timeline" class="relative border-l border-white/10 ml-2 sm:ml-3 pl-5 sm:pl-7 space-y-4"></div>
+
+        <div id="server-updates-empty" class="hidden text-center py-10 rounded-2xl bg-[#111114] border border-white/10 text-sm text-zinc-400">
+          Belum ada catatan pembaruan untuk kategori ini.
+        </div>
+
+        <div id="server-updates-archive-wrap" class="hidden mt-6 text-center">
+          <button
+            id="open-changelog-archive-btn"
+            type="button"
+            class="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#111114] hover:bg-white/[0.06] border border-white/10 hover:border-indigo-400/40 text-xs sm:text-sm font-bold text-indigo-200 hover:text-white transition-colors cursor-pointer"
+          >
+            <span>Lihat Riwayat Lengkap</span>
+          </button>
         </div>
       </div>
     </section>
@@ -751,6 +812,7 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-3 sm:gap-5 text-xs text-zinc-400 shrink-0">
+        <a href="#update" class="hover:text-white transition-colors">Update Kota</a>
         <a href="#cara-main" class="hover:text-white transition-colors">Cara Main</a>
         <a href="#karir" class="hover:text-white transition-colors">Fraksi</a>
         <a href="#peraturan" class="hover:text-white transition-colors">Peraturan</a>
@@ -975,6 +1037,43 @@
     </div>
   </div>
 
+  <!-- Modal Arsip Riwayat Pembaruan Kota -->
+  <div id="changelog-archive-modal" role="dialog" aria-modal="true" aria-labelledby="changelog-archive-title" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md" aria-hidden="true">
+    <div class="modal-panel w-full max-w-2xl rounded-2xl bg-[#111116] border border-white/15 p-5 sm:p-6 shadow-2xl relative max-h-[90dvh] flex flex-col gap-4">
+      <button id="close-changelog-archive-btn" type="button" aria-label="Tutup riwayat pembaruan" class="absolute top-4 right-4 p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+
+      <div class="pr-10">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-400">Arsip Changelog</span>
+          <span id="changelog-archive-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/5 border border-white/10 text-zinc-300">0 Update</span>
+        </div>
+        <h3 id="changelog-archive-title" class="font-display text-2xl font-extrabold text-white mt-0.5">Riwayat Pembaruan Kota</h3>
+      </div>
+
+      <div class="space-y-2.5">
+        <input
+          id="changelog-archive-search"
+          type="search"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="Cari versi, judul, atau isi pembaruan..."
+          class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white placeholder-zinc-500"
+        />
+        <div class="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter Arsip Pembaruan">
+          <button type="button" class="archive-update-filter-btn active px-3 py-1.5 rounded-lg border border-white/10 bg-[#18181f] text-[11px] font-semibold cursor-pointer" data-archive-filter="Semua">Semua</button>
+          <button type="button" class="archive-update-filter-btn px-3 py-1.5 rounded-lg border border-white/10 bg-[#18181f] text-[11px] font-semibold text-zinc-300 hover:text-white cursor-pointer" data-archive-filter="Server & Gameplay">Server</button>
+          <button type="button" class="archive-update-filter-btn px-3 py-1.5 rounded-lg border border-white/10 bg-[#18181f] text-[11px] font-semibold text-zinc-300 hover:text-white cursor-pointer" data-archive-filter="Website & Portal">Website</button>
+          <button type="button" class="archive-update-filter-btn px-3 py-1.5 rounded-lg border border-white/10 bg-[#18181f] text-[11px] font-semibold text-zinc-300 hover:text-white cursor-pointer" data-archive-filter="Perbaikan Bug">Bug Fix</button>
+          <button type="button" class="archive-update-filter-btn px-3 py-1.5 rounded-lg border border-white/10 bg-[#18181f] text-[11px] font-semibold text-zinc-300 hover:text-white cursor-pointer" data-archive-filter="Event Kota">Event</button>
+        </div>
+      </div>
+
+      <div id="changelog-archive-list" class="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 space-y-3"></div>
+    </div>
+  </div>
+
   <!-- Back to Top -->
   <button
     id="back-to-top-btn"
@@ -1107,7 +1206,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261211-v12"></script>
-  <script src="./js/app.js?v=20261211-v12"></script>
+  <script src="./js/shared.js?v=20261211-v13"></script>
+  <script src="./js/app.js?v=20261211-v13"></script>
 </body>
 </html>

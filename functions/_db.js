@@ -305,6 +305,7 @@ async function syncOfficialVehicleCatalog(db, siteData, updatedAt) {
   delete configPayload.donationOrders;
   delete configPayload.donationHistory;
   delete configPayload.topSpenders;
+  delete configPayload.serverUpdates;
   delete configPayload._currentMonthKey;
   delete configPayload._updatedAt;
   const serialized = JSON.stringify(configPayload);
@@ -486,6 +487,20 @@ export async function ensureTables(db) {
   await db
     .prepare(
       "CREATE TABLE IF NOT EXISTS ai_chat_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, role_type TEXT NOT NULL DEFAULT 'public', user_id TEXT DEFAULT 'anonymous', prompt TEXT NOT NULL, response TEXT NOT NULL, provider_used TEXT DEFAULT '', was_helpful INTEGER DEFAULT NULL, created_at TEXT DEFAULT (datetime('now')))"
+    )
+    .run();
+
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS server_updates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        version TEXT NOT NULL,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'Server & Gameplay',
+        highlights TEXT NOT NULL DEFAULT '[]',
+        is_pinned INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT DEFAULT (datetime('now'))
+      )`
     )
     .run();
 }
@@ -1206,6 +1221,7 @@ export async function incrementVehicleSoldInDb(db, vehicleMatch = {}) {
     delete configPayload.registeredUsers;
     delete configPayload.donationOrders;
     delete configPayload.topSpenders;
+    delete configPayload.serverUpdates;
     delete configPayload._currentMonthKey;
     delete configPayload._updatedAt;
     await db
@@ -1513,6 +1529,29 @@ export async function ensureSchemaAndSeed(db) {
           .run();
       }
 
+      const changelogLinksMigration = await db
+        .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
+        .bind('changelog_links_migration_v1')
+        .first();
+      if (changelogLinksMigration?.value !== '1') {
+        if (!parsed.announcement || typeof parsed.announcement !== 'object') {
+          parsed.announcement = JSON.parse(JSON.stringify(defaults.announcement || {}));
+        } else if (!parsed.announcement.link || parsed.announcement.link === '#cara-main') {
+          parsed.announcement.link = '#update';
+        }
+        if (parsed.popupAnnouncement && parsed.popupAnnouncement.ctaUrl === '#karir') {
+          parsed.popupAnnouncement.ctaUrl = '#update';
+          parsed.popupAnnouncement.ctaText = 'Lihat Catatan Pembaruan';
+          parsed.popupAnnouncement.version = 20261212;
+        }
+        needsWrite = true;
+        updatedAt = new Date().toISOString();
+        await db
+          .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+          .bind('changelog_links_migration_v1', '1', updatedAt)
+          .run();
+      }
+
       if (needsWrite) {
         const configPayload = { ...parsed };
         delete configPayload.discordUsers;
@@ -1520,6 +1559,7 @@ export async function ensureSchemaAndSeed(db) {
         delete configPayload.donationOrders;
         delete configPayload.donationHistory;
         delete configPayload.topSpenders;
+        delete configPayload.serverUpdates;
         delete configPayload._currentMonthKey;
         delete configPayload._updatedAt;
         updatedAt = new Date().toISOString();
@@ -1551,6 +1591,7 @@ export async function ensureSchemaAndSeed(db) {
   delete configPayload.donationOrders;
   delete configPayload.donationHistory;
   delete configPayload.topSpenders;
+  delete configPayload.serverUpdates;
   delete configPayload._currentMonthKey;
   delete configPayload._updatedAt;
 
@@ -1573,6 +1614,10 @@ export async function ensureSchemaAndSeed(db) {
   await db
     .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
     .bind('popup_announcement_dec2026_v1', '1', nowIso)
+    .run();
+  await db
+    .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+    .bind('changelog_links_migration_v1', '1', nowIso)
     .run();
 
   for (const u of initialUsers) {
@@ -1621,6 +1666,7 @@ export async function getSiteDataFromDb(db) {
     parsed.donationOrders = await getDonationOrdersFromDb(db, { limit: 100 });
     parsed.donationHistory = await getDonationHistoryFromDb(db, { limit: 300 });
     parsed.topSpenders = await getTopSpendersFromDb(db, null, { currentMonthOnly: true });
+    parsed.serverUpdates = await getServerUpdatesFromDb(db, { limit: 50 });
     parsed._currentMonthKey = getJakartaMonthKey();
     parsed._updatedAt = row.updatedAt;
     return parsed;
@@ -1647,6 +1693,7 @@ export async function saveSiteDataToDb(db, siteData) {
   delete configPayload.donationOrders;
   delete configPayload.donationHistory;
   delete configPayload.topSpenders;
+  delete configPayload.serverUpdates;
   delete configPayload._currentMonthKey;
   delete configPayload._updatedAt;
 
@@ -1951,5 +1998,237 @@ export async function deleteFinanceTransaction(db, id) {
   const txId = String(id || '').trim();
   if (!txId) throw new Error('ID transaksi tidak valid.');
   await db.prepare('DELETE FROM finance_transactions WHERE id = ?').bind(txId).run();
+  return true;
+}
+
+export const SERVER_UPDATE_CATEGORIES = [
+  'Server & Gameplay',
+  'Website & Portal',
+  'Perbaikan Bug',
+  'Event Kota',
+];
+
+export function normalizeServerUpdateCategory(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (!s) return 'Server & Gameplay';
+  if (SERVER_UPDATE_CATEGORIES.some((c) => c.toLowerCase() === s)) {
+    return SERVER_UPDATE_CATEGORIES.find((c) => c.toLowerCase() === s);
+  }
+  if (/(website|portal|web|ui|ux|tampilan|navigasi)/i.test(s)) return 'Website & Portal';
+  if (/(bug|fix|perbaikan|error|glitch|crash)/i.test(s)) return 'Perbaikan Bug';
+  if (/(event|acara|lomba|turnamen|kompetisi)/i.test(s)) return 'Event Kota';
+  return 'Server & Gameplay';
+}
+
+export function normalizeServerUpdateHighlights(raw) {
+  let list = [];
+  if (Array.isArray(raw)) {
+    list = raw;
+  } else if (typeof raw === 'string') {
+    const trimmed = raw.trim();
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed);
+        if (Array.isArray(parsed)) list = parsed;
+      } catch {
+        list = trimmed.split(/\r?\n/);
+      }
+    } else {
+      list = trimmed.split(/\r?\n/);
+    }
+  }
+  return list
+    .map((item) =>
+      String(item || '')
+        .replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '')
+        .trim()
+        .slice(0, 280)
+    )
+    .filter(Boolean)
+    .slice(0, 15);
+}
+
+export function normalizeServerUpdate(item = {}) {
+  const version = String(item.version ?? '').trim().slice(0, 60);
+  const title = String(item.title ?? '').trim().slice(0, 160);
+  const category = normalizeServerUpdateCategory(item.category);
+  const highlights = normalizeServerUpdateHighlights(item.highlights);
+  const is_pinned = Boolean(item.is_pinned === true || Number(item.is_pinned) === 1);
+  const created_at = String(item.created_at || new Date().toISOString()).trim();
+  return {
+    ...(item.id !== undefined && item.id !== null && Number.isFinite(Number(item.id))
+      ? { id: Number(item.id) }
+      : {}),
+    version,
+    title,
+    category,
+    highlights,
+    is_pinned,
+    created_at,
+  };
+}
+
+export async function ensureServerUpdatesSeeded(db) {
+  await ensureTables(db);
+  const flag = await db
+    .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
+    .bind('server_updates_seeded_v1')
+    .first();
+  if (flag && flag.value === '1') return;
+
+  const countRow = await db.prepare('SELECT COUNT(*) AS cnt FROM server_updates').first();
+  const count = Number(countRow?.cnt || 0);
+  if (count === 0) {
+    const seedData = getDefaultSiteData();
+    const initialUpdates = Array.isArray(seedData?.serverUpdates) ? seedData.serverUpdates : [];
+    for (const raw of initialUpdates) {
+      const u = normalizeServerUpdate(raw);
+      if (!u.version || !u.title) continue;
+      await db
+        .prepare(
+          `INSERT INTO server_updates (version, title, category, highlights, is_pinned, created_at)
+           VALUES (?, ?, ?, ?, ?, ?)`
+        )
+        .bind(
+          u.version,
+          u.title,
+          u.category,
+          JSON.stringify(u.highlights),
+          u.is_pinned ? 1 : 0,
+          u.created_at || new Date().toISOString()
+        )
+        .run();
+    }
+  }
+
+  await db
+    .prepare("INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, '1', ?)")
+    .bind('server_updates_seeded_v1', new Date().toISOString())
+    .run();
+}
+
+export async function getServerUpdatesFromDb(db, { category = '', limit = 50 } = {}) {
+  await ensureServerUpdatesSeeded(db);
+  const safeLimit = Math.min(200, Math.max(1, Number(limit) || 50));
+  const cleanCat = String(category || '').trim();
+  const hasCatFilter = Boolean(cleanCat && cleanCat.toLowerCase() !== 'semua' && cleanCat.toLowerCase() !== 'all');
+  const normalizedCat = hasCatFilter ? normalizeServerUpdateCategory(cleanCat) : '';
+
+  const query = hasCatFilter
+    ? db
+        .prepare(
+          `SELECT id, version, title, category, highlights, is_pinned, created_at
+           FROM server_updates
+           WHERE category = ?
+           ORDER BY is_pinned DESC, created_at DESC, id DESC
+           LIMIT ?`
+        )
+        .bind(normalizedCat, safeLimit)
+    : db
+        .prepare(
+          `SELECT id, version, title, category, highlights, is_pinned, created_at
+           FROM server_updates
+           ORDER BY is_pinned DESC, created_at DESC, id DESC
+           LIMIT ?`
+        )
+        .bind(safeLimit);
+
+  const { results } = await query.all();
+  return (Array.isArray(results) ? results : []).map((row) => normalizeServerUpdate(row));
+}
+
+export async function createServerUpdate(db, entry = {}) {
+  await ensureServerUpdatesSeeded(db);
+  const normalized = normalizeServerUpdate({
+    ...entry,
+    created_at: entry.created_at || new Date().toISOString(),
+  });
+  if (!normalized.version) throw new Error('Versi atau label tanggal pembaruan wajib diisi.');
+  if (!normalized.title) throw new Error('Judul pembaruan wajib diisi.');
+  if (normalized.highlights.length === 0) throw new Error('Minimal 1 poin perubahan wajib diisi.');
+
+  const res = await db
+    .prepare(
+      `INSERT INTO server_updates (version, title, category, highlights, is_pinned, created_at)
+       VALUES (?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      normalized.version,
+      normalized.title,
+      normalized.category,
+      JSON.stringify(normalized.highlights),
+      normalized.is_pinned ? 1 : 0,
+      normalized.created_at
+    )
+    .run();
+
+  const id = Number(res?.meta?.last_row_id || 0);
+  if (id > 0) {
+    const row = await db
+      .prepare('SELECT id, version, title, category, highlights, is_pinned, created_at FROM server_updates WHERE id = ? LIMIT 1')
+      .bind(id)
+      .first();
+    if (row) return normalizeServerUpdate(row);
+  }
+  return { ...normalized, id };
+}
+
+export async function updateServerUpdate(db, id, patch = {}) {
+  await ensureServerUpdatesSeeded(db);
+  const targetId = Number(id);
+  if (!Number.isFinite(targetId) || targetId <= 0) {
+    throw new Error('ID catatan pembaruan tidak valid.');
+  }
+  const existingRow = await db
+    .prepare('SELECT id, version, title, category, highlights, is_pinned, created_at FROM server_updates WHERE id = ? LIMIT 1')
+    .bind(targetId)
+    .first();
+  if (!existingRow) {
+    throw new Error('Catatan pembaruan tidak ditemukan.');
+  }
+  const existing = normalizeServerUpdate(existingRow);
+  const merged = normalizeServerUpdate({
+    id: targetId,
+    version: patch.version !== undefined ? patch.version : existing.version,
+    title: patch.title !== undefined ? patch.title : existing.title,
+    category: patch.category !== undefined ? patch.category : existing.category,
+    highlights: patch.highlights !== undefined ? patch.highlights : existing.highlights,
+    is_pinned: patch.is_pinned !== undefined ? patch.is_pinned : existing.is_pinned,
+    created_at: existing.created_at,
+  });
+
+  if (!merged.version) throw new Error('Versi atau label tanggal pembaruan wajib diisi.');
+  if (!merged.title) throw new Error('Judul pembaruan wajib diisi.');
+  if (merged.highlights.length === 0) throw new Error('Minimal 1 poin perubahan wajib diisi.');
+
+  await db
+    .prepare(
+      `UPDATE server_updates
+       SET version = ?, title = ?, category = ?, highlights = ?, is_pinned = ?
+       WHERE id = ?`
+    )
+    .bind(
+      merged.version,
+      merged.title,
+      merged.category,
+      JSON.stringify(merged.highlights),
+      merged.is_pinned ? 1 : 0,
+      targetId
+    )
+    .run();
+
+  return merged;
+}
+
+export async function deleteServerUpdate(db, id) {
+  await ensureServerUpdatesSeeded(db);
+  const targetId = Number(id);
+  if (!Number.isFinite(targetId) || targetId <= 0) {
+    throw new Error('ID catatan pembaruan tidak valid.');
+  }
+  const res = await db.prepare('DELETE FROM server_updates WHERE id = ?').bind(targetId).run();
+  if (!res?.meta?.changes) {
+    throw new Error('Catatan pembaruan tidak ditemukan.');
+  }
   return true;
 }

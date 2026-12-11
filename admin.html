@@ -22,7 +22,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="./css/style.css?v=20261211-v10" />
+  <link rel="stylesheet" href="./css/style.css?v=20261211-v13" />
   <style>
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -116,6 +116,14 @@
         <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent text-left text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/[0.04] transition-all cursor-pointer" data-cms-tab="server">
           <svg class="w-4 h-4 text-purple-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"/></svg>
           <span class="truncate">Server &amp; Video Hero</span>
+        </button>
+
+        <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-transparent text-left text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/[0.04] transition-all cursor-pointer" data-cms-tab="changelogs">
+          <span class="flex items-center gap-3 min-w-0">
+            <svg class="w-4 h-4 text-cyan-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+            <span class="truncate">Update Kota</span>
+          </span>
+          <span id="nav-count-changelogs" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-300 shrink-0">0</span>
         </button>
 
         <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent text-left text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/[0.04] transition-all cursor-pointer" data-cms-tab="verification">
@@ -233,6 +241,9 @@
           </button>
           <button type="button" class="cms-tab-btn cms-nav-btn px-3.5 py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-gray-300 whitespace-nowrap cursor-pointer" data-cms-tab="server">
             ⚙️ Server &amp; Video
+          </button>
+          <button type="button" class="cms-tab-btn cms-nav-btn px-3.5 py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-gray-300 whitespace-nowrap cursor-pointer" data-cms-tab="changelogs">
+            📝 Update Kota
           </button>
           <button type="button" class="cms-tab-btn cms-nav-btn px-3.5 py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-gray-300 whitespace-nowrap cursor-pointer" data-cms-tab="verification">
             ✅ Verification
@@ -385,6 +396,9 @@
                 </button>
                 <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-indigo-600/15 hover:bg-indigo-600/30 border border-indigo-500/30 text-xs font-semibold text-indigo-200 transition-colors cursor-pointer" data-cmd="Aktifkan popup pengumuman judul Event Akhir Pekan pesan Jangan lewatkan event balap kota malam ini pukul 20:00 WIB!">
                   Update Popup Announcement
+                </button>
+                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-500/30 text-xs font-semibold text-cyan-200 transition-colors cursor-pointer" data-cmd="Bikin changelog versi v0.1.6 soal perbaikan job mekanik dan penyesuaian gaji trucker">
+                  + Buat Changelog
                 </button>
                 <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-fuchsia-600/15 hover:bg-fuchsia-600/30 border border-fuchsia-500/30 text-xs font-semibold text-fuchsia-200 transition-colors cursor-pointer" data-cmd="Ajari AI bahwa jam restart server rutin adalah pukul 05:00 WIB setiap hari.">
                   Ajari AI
@@ -789,6 +803,91 @@
                 </div>
               </div>
               <div class="text-[11px] text-gray-500">Mention role pada deskripsi tampil sebagai teks embed; bot tidak mengirim ping massal.</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             TAB: CATATAN PEMBARUAN KOTA (SERVER CHANGELOG)
+             =============================================================== -->
+        <section id="cms-tab-changelogs" class="cms-tab-panel hidden space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h1 class="font-display text-2xl sm:text-3xl font-bold text-white">Catatan Pembaruan Kota</h1>
+              <p class="text-xs sm:text-sm text-gray-400 mt-0.5">Kelola timeline changelog yang tampil di bagian <span class="font-mono text-indigo-300">#update</span> halaman utama <span class="text-white font-semibold">logcity.web.id</span> (langsung tersimpan ke D1).</p>
+            </div>
+            <button id="cl-reset-form-btn" type="button" class="min-h-[42px] px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold text-gray-200 cursor-pointer self-start sm:self-auto shrink-0">
+              + Reset / Buat Baru
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            <!-- Form Tambah / Edit Changelog -->
+            <form id="changelog-form" class="xl:col-span-5 cms-card rounded-2xl p-5 sm:p-6 space-y-4 border-cyan-500/25">
+              <input id="cl-edit-id" type="hidden" value="" />
+              <div class="flex items-center justify-between gap-2 pb-3 border-b border-white/10">
+                <h2 id="cl-form-heading" class="font-display text-lg font-bold text-white">Tambah Catatan Pembaruan</h2>
+                <button id="cl-cancel-edit-btn" type="button" class="hidden px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-[11px] font-semibold text-gray-300 cursor-pointer">
+                  Batal Edit
+                </button>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="cl-version" class="block text-xs font-semibold text-gray-300 mb-1.5">Versi / Label Tanggal</label>
+                  <input id="cl-version" type="text" required maxlength="60" placeholder="v0.1.6 atau Update 12 Des 2026" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white" />
+                </div>
+                <div>
+                  <label for="cl-category" class="block text-xs font-semibold text-gray-300 mb-1.5">Kategori</label>
+                  <select id="cl-category" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white bg-[#0d0d14]">
+                    <option value="Server &amp; Gameplay">Server &amp; Gameplay</option>
+                    <option value="Website &amp; Portal">Website &amp; Portal</option>
+                    <option value="Perbaikan Bug">Perbaikan Bug</option>
+                    <option value="Event Kota">Event Kota</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label for="cl-title" class="block text-xs font-semibold text-gray-300 mb-1.5">Judul Pembaruan</label>
+                <input id="cl-title" type="text" required maxlength="160" placeholder="Contoh: Perbaikan Job Mekanik &amp; Penyesuaian Gaji Trucker" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white" />
+              </div>
+
+              <div>
+                <label for="cl-highlights" class="block text-xs font-semibold text-gray-300 mb-1.5">Daftar Poin Perubahan</label>
+                <textarea id="cl-highlights" rows="5" required placeholder="Tulis 1 poin perubahan per baris, misal:&#10;Perbaikan bug animasi servis di bengkel kota&#10;Penyesuaian gaji trucker rute antar kota +15%&#10;Optimasi koneksi voice chat untuk pengguna Android" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm text-white leading-relaxed"></textarea>
+                <p class="text-[11px] text-gray-400 mt-1">Setiap baris akan otomatis menjadi satu poin di timeline publik.</p>
+              </div>
+
+              <label class="flex items-center gap-3 p-3 rounded-xl bg-black/35 border border-white/10 cursor-pointer">
+                <input id="cl-pinned" type="checkbox" class="w-4 h-4 rounded border-white/20 bg-black/50 text-amber-500" />
+                <div>
+                  <div class="text-xs sm:text-sm font-semibold text-white">Sematkan di paling atas (Pin)</div>
+                  <div class="text-[11px] text-gray-400">Menampilkan entri ini sebagai pembaruan utama di posisi teratas.</div>
+                </div>
+              </label>
+
+              <button id="cl-submit-btn" type="submit" class="min-h-[44px] w-full py-2.5 px-5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-sm font-bold shadow-lg shadow-indigo-700/20 transition-all cursor-pointer">
+                Publikasikan ke Website
+              </button>
+            </form>
+
+            <!-- Daftar Riwayat Changelog -->
+            <div class="xl:col-span-7 cms-card rounded-2xl p-5 sm:p-6 space-y-4">
+              <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
+                <div>
+                  <h2 class="font-display text-lg font-bold text-white">Riwayat Pembaruan Tersimpan</h2>
+                  <p id="admin-cl-count" class="text-xs text-gray-400 mt-0.5">0 catatan pembaruan</p>
+                </div>
+                <select id="admin-cl-category-filter" aria-label="Filter kategori changelog" class="cms-input px-3.5 py-2 rounded-xl text-xs font-semibold text-white bg-[#0d0d14]">
+                  <option value="Semua">Semua Kategori</option>
+                  <option value="Server &amp; Gameplay">Server &amp; Gameplay</option>
+                  <option value="Website &amp; Portal">Website &amp; Portal</option>
+                  <option value="Perbaikan Bug">Perbaikan Bug</option>
+                  <option value="Event Kota">Event Kota</option>
+                </select>
+              </div>
+              <div id="admin-changelogs-list" class="space-y-3 max-h-[680px] overflow-y-auto pr-1"></div>
             </div>
           </div>
         </section>
@@ -1425,7 +1524,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261211-v10"></script>
-  <script src="./js/admin.js?v=20261211-v10"></script>
+  <script src="./js/shared.js?v=20261211-v13"></script>
+  <script src="./js/admin.js?v=20261211-v13"></script>
 </body>
 </html>

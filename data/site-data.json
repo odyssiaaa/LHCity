@@ -10,16 +10,16 @@
   "announcement": {
     "active": true,
     "text": "🔥 SELAMAT DATANG DI LOGHORIZON CITY! Pemain baru dapat langsung mengklaim Starterpack Gratis di Bandara!",
-    "link": "#cara-main"
+    "link": "#update"
   },
   "popupAnnouncement": {
     "active": true,
     "badge": "UPDATE KOTA • DESEMBER 2026",
     "title": "Update Portal & Server LogHorizon City (Desember 2026)",
     "message": "Pembaruan besar Portal & Server LogHorizon City telah hadir untuk kenyamanan seluruh warga:\n\n• IP Server Terbaru: Koneksi utama kota resmi menggunakan 82.25.36.26:7035 lengkap dengan pantauan jumlah pemain & ping secara real-time.\n• 11 Instansi & Fraksi Whitelist: Pembaruan daftar lengkap 11 instansi dan bisnis resmi kota yang siap membuka peluang karir warga.\n• Tampilan Baru & Navigasi Lebih Cepat: Desain portal lebih ringan di PC & HP, dilengkapi Pencarian Cepat (Ctrl+K), menu navigasi bawah di layar ponsel, serta Pengaturan Akun Warga yang lebih rapi.\n• Sesi Login Lebih Stabil: Perbaikan sistem masuk akun Discord agar warga tidak perlu login berulang kali saat membuka website.",
-    "ctaText": "Jelajahi 11 Fraksi & Fitur Baru",
-    "ctaUrl": "#karir",
-    "version": 20261211
+    "ctaText": "Lihat Catatan Pembaruan",
+    "ctaUrl": "#update",
+    "version": 20261212
   },
   "downloads": {
     "pcClientUrl": "https://sa-mp.mp/",
@@ -432,6 +432,60 @@
       "periode": "all_time",
       "is_anonymous": true,
       "sort_order": 0
+    }
+  ],
+  "serverUpdates": [
+    {
+      "id": 1,
+      "version": "v0.1.5 • 11 Des 2026",
+      "title": "Pembaruan Besar Portal Warga & Pengaturan Akun",
+      "category": "Website & Portal",
+      "highlights": [
+        "Halaman Pengaturan Akun Warga (/settings) baru dengan 4 tab: Profil & Frame Avatar, Identitas UCP/IC, Privasi, dan Kelola Sesi Perangkat.",
+        "Perbaikan sistem login Discord agar sesi bertahan hingga 30 hari tanpa perlu masuk berulang kali.",
+        "Tombol pengumuman kota kini otomatis menutup popup dan mengarahkan langsung ke bagian tujuan dengan scroll mulus."
+      ],
+      "is_pinned": true,
+      "created_at": "2026-12-11T12:00:00.000Z"
+    },
+    {
+      "id": 2,
+      "version": "v0.1.5 • 10 Des 2026",
+      "title": "Migrasi IP Server Utama 82.25.36.26:7035 & Pantauan Live",
+      "category": "Server & Gameplay",
+      "highlights": [
+        "Alamat IP utama kota resmi menggunakan 82.25.36.26:7035 dengan koneksi lebih stabil untuk pemain PC & Android.",
+        "Pantauan jumlah pemain online, ping, dan mode permainan N:RP V0.1.5 tampil real-time di halaman beranda.",
+        "Pembaruan daftar lengkap 11 Instansi & Bisnis Whitelist resmi kota serta jalur Open Import Family & Badside."
+      ],
+      "is_pinned": false,
+      "created_at": "2026-12-10T18:00:00.000Z"
+    },
+    {
+      "id": 3,
+      "version": "Update 10 Des 2026",
+      "title": "Pencarian Cepat (Ctrl+K) & Navigasi Mobile Lebih Ergonomis",
+      "category": "Website & Portal",
+      "highlights": [
+        "Hadir fitur Pencarian Cepat (Ctrl+K) untuk mencari 11 fraksi, katalog kendaraan, salin IP, dan pintasan halaman secara instan.",
+        "Menu navigasi bawah (Bottom Tab Bar) di layar HP agar akses antar bagian lebih nyaman dijangkau jempol.",
+        "Penyederhanaan tata letak halaman utama, modal donasi, dan katalog kendaraan agar lebih ringan di semua perangkat."
+      ],
+      "is_pinned": false,
+      "created_at": "2026-12-10T10:00:00.000Z"
+    },
+    {
+      "id": 4,
+      "version": "Update 8–9 Des 2026",
+      "title": "Perbaikan Katalog Donasi, Hall of Fame & Info Server",
+      "category": "Perbaikan Bug",
+      "highlights": [
+        "Perbaikan sinkronisasi kuota slot kendaraan donasi dan riwayat kontribusi pada Hall of Fame Top Spender.",
+        "Penambahan opsi 'Jangan tampilkan lagi' pada popup pengumuman kota serta tombol lonceng Info Server di navbar.",
+        "Penyempurnaan tampilan struktur Tim Pengelola, Staff & Helper, serta Official Streamer di layar HP maupun Desktop."
+      ],
+      "is_pinned": false,
+      "created_at": "2026-12-08T16:00:00.000Z"
     }
   ]
 }

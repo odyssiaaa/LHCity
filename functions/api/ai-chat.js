@@ -17,16 +17,21 @@ import {
   calculateSpenderTier,
   accumulateTopSpenderDonation,
   createFinanceTransaction,
+  createServerUpdate,
   getDefaultSiteData,
   getFinanceSummaryFromDb,
   getFinanceTransactionsFromDb,
   getJakartaMonthKey,
   getOfficialVehiclePrice,
+  getServerUpdatesFromDb,
   getSiteDataFromDb,
   isUnlimitedVehicleSlot,
+  normalizeServerUpdateCategory,
+  normalizeServerUpdateHighlights,
   resolveCanonicalStaffRole,
   saveCmsSectionToDb,
   saveSiteDataToDb,
+  updateServerUpdate,
   upsertDiscordUser,
   upsertRegisteredUser,
 } from '../_db.js';
@@ -195,9 +200,9 @@ function isCmsChangeRequest(message) {
   ) {
     return false;
   }
-  return /\b(?:ubah(?:kan|lah)?|mengubah|ganti(?:kan)?|atur|set(?:el)?|jadiin|jadi|angkat|jadikan|promosi(?:kan)?|reset|hapus|tambah(?:kan)?|kurangi|naikkan|turunkan|perbarui|update|edit|delete|remove|add|change|clear|publish|simpan|nonaktifkan|aktifkan|make|kirim|pasang|masukkan|terapkan|buka|tutup|ajari|pelajari|ingat)\b/i.test(
+  return /\b(?:ubah(?:kan|lah)?|mengubah|ganti(?:kan)?|atur|set(?:el)?|jadiin|jadi|angkat|jadikan|promosi(?:kan)?|reset|hapus|tambah(?:kan)?|kurangi|naikkan|turunkan|perbarui|update|edit|delete|remove|add|change|clear|publish|simpan|nonaktifkan|aktifkan|make|kirim|pasang|masukkan|terapkan|buka|tutup|ajari|pelajari|ingat|bikin|buatkan|tulis(?:kan)?|rilis|posting|sematkan|pin)\b/i.test(
     normalized
-  ) || /\bbuat\s+(?:(?:semua|seluruh)\s+)?(?:kendaraan|vehicle|harga|slot|faction|instansi|banner|top spender|staff|pengumuman|popup)\b/i.test(
+  ) || /\b(?:buat\s+(?:(?:semua|seluruh)\s+)?(?:kendaraan|vehicle|harga|slot|faction|instansi|banner|top spender|staff|pengumuman|popup)|changelog|patch\s*notes?|catatan\s*pembaruan|update\s*kota)\b/i.test(
     normalized
   );
 }
@@ -641,6 +646,8 @@ const DIRECT_CMS_ACTIONS = new Set([
   'add_top_spender_donation',
   'upsert_top_spender',
   'add_ai_knowledge',
+  'create_server_update',
+  'update_server_update',
 ]);
 
 function normalizeStructuredActions(parsed) {
@@ -727,6 +734,25 @@ function normalizeStructuredActions(parsed) {
           description: String(raw.description || ''),
         });
         break;
+      case 'CREATE_SERVER_UPDATE':
+      case 'UPDATE_CHANGELOG':
+      case 'UPDATE_SERVER_UPDATE': {
+        const targetId = Number(raw.id || raw.updateId || 0);
+        const isEdit = (type === 'UPDATE_CHANGELOG' || type === 'UPDATE_SERVER_UPDATE') && Number.isFinite(targetId) && targetId > 0;
+        const highlights = normalizeServerUpdateHighlights(raw.highlights ?? raw.points ?? raw.changes ?? raw.content);
+        normalized.push({
+          action: isEdit ? 'update_server_update' : 'create_server_update',
+          ...(isEdit ? { id: targetId } : {}),
+          ...(raw.version !== undefined ? { version: String(raw.version || '').trim() } : {}),
+          ...(raw.title !== undefined ? { title: String(raw.title || '').trim() } : {}),
+          ...(raw.category !== undefined ? { category: normalizeServerUpdateCategory(raw.category) } : {}),
+          ...(highlights.length > 0 ? { highlights } : {}),
+          ...(raw.is_pinned !== undefined || raw.isPinned !== undefined || raw.pinned !== undefined
+            ? { is_pinned: Boolean(raw.is_pinned ?? raw.isPinned ?? raw.pinned) }
+            : {}),
+        });
+        break;
+      }
       default: {
         const legacyAction = String(raw.action || '').trim();
         if (!DIRECT_CMS_ACTIONS.has(legacyAction)) return null;
@@ -786,6 +812,10 @@ function resolveCanonicalActionType(operations = []) {
       return 'ADD_AI_KNOWLEDGE';
     case 'record_finance_transaction':
       return 'RECORD_FINANCE_TRANSACTION';
+    case 'create_server_update':
+      return 'CREATE_SERVER_UPDATE';
+    case 'update_server_update':
+      return 'UPDATE_CHANGELOG';
     default:
       return 'CMS_PATCH';
   }
@@ -997,6 +1027,73 @@ export function tryApplyRevisionToActiveDraft(message, activeDraft, siteData = {
       changed = true;
       updatedNotes.push('Tipe → Pengeluaran');
     }
+  } else if (op.action === 'create_server_update' || op.action === 'update_server_update') {
+    const versionMatch = raw.match(/(?:versi(?:nya)?|version)\s*(?:ubah|ganti|jadi|ke|=)?\s*["']?(v?\d+(?:\.\d+){1,3}|[^,\n"']{2,40})["']?/i);
+    if (versionMatch && versionMatch[1]) {
+      op.version = versionMatch[1].trim();
+      changed = true;
+      updatedNotes.push(`Versi → ${op.version}`);
+    }
+
+    const titleMatch = raw.match(/(?:judul(?:nya)?|title)\s*(?:ubah|ganti|jadi|ke|=)?\s*["']?([^\n"']{3,150})["']?/i);
+    if (titleMatch && titleMatch[1]) {
+      op.title = titleMatch[1].trim();
+      changed = true;
+      updatedNotes.push(`Judul → ${op.title}`);
+    }
+
+    const explicitCat = raw.match(/(?:kategori(?:nya)?|category)\s*(?:ubah|ganti|jadi|ke|=)?\s*["']?([^\n"',]{3,50})["']?/i);
+    if (explicitCat && explicitCat[1]) {
+      op.category = normalizeServerUpdateCategory(explicitCat[1]);
+      changed = true;
+      updatedNotes.push(`Kategori → ${op.category}`);
+    } else if (/\b(?:bug\s*fix|perbaikan\s*bug)\b/i.test(normalized)) {
+      op.category = 'Perbaikan Bug';
+      changed = true;
+      updatedNotes.push(`Kategori → ${op.category}`);
+    } else if (/\b(?:website\s*(?:&|dan)?\s*portal|portal)\b/i.test(normalized)) {
+      op.category = 'Website & Portal';
+      changed = true;
+      updatedNotes.push(`Kategori → ${op.category}`);
+    } else if (/\b(?:event\s*kota)\b/i.test(normalized)) {
+      op.category = 'Event Kota';
+      changed = true;
+      updatedNotes.push(`Kategori → ${op.category}`);
+    } else if (/\b(?:server\s*(?:&|dan)?\s*gameplay)\b/i.test(normalized)) {
+      op.category = 'Server & Gameplay';
+      changed = true;
+      updatedNotes.push(`Kategori → ${op.category}`);
+    }
+
+    if (/\b(?:jangan\s*pin|lepas\s*pin|unpin|hapus\s*pin)\b/i.test(normalized)) {
+      op.is_pinned = false;
+      changed = true;
+      updatedNotes.push('Pin → Tidak');
+    } else if (/\b(?:pin|sematkan|paling\s*atas)\b/i.test(normalized)) {
+      op.is_pinned = true;
+      changed = true;
+      updatedNotes.push('Pin → Disematkan Teratas');
+    }
+
+    const addPointMatch = raw.match(/(?:tambah(?:kan)?\s*(?:poin|highlight|baris|isi))\s*(?:[:=]|tentang|soal)?\s*["']?([^\n"']{4,240})["']?/i);
+    if (addPointMatch && addPointMatch[1]) {
+      const extra = normalizeServerUpdateHighlights([addPointMatch[1]]);
+      if (extra.length > 0) {
+        op.highlights = [...(Array.isArray(op.highlights) ? op.highlights : []), ...extra];
+        changed = true;
+        updatedNotes.push(`+ Poin "${extra[0]}"`);
+      }
+    } else {
+      const replacePointsMatch = raw.match(/(?:poin|highlights?|isi(?:nya)?)\s*(?:ubah|ganti|jadi|ke|=)?\s*[:\-]?\s*([^\n]{5,400})/i);
+      if (replacePointsMatch && replacePointsMatch[1]) {
+        const nextPts = normalizeServerUpdateHighlights(replacePointsMatch[1].split(/\s*(?:;|•|\n|\bdan\b)\s*/i));
+        if (nextPts.length > 0) {
+          op.highlights = nextPts;
+          changed = true;
+          updatedNotes.push('Poin perubahan diperbarui');
+        }
+      }
+    }
   }
 
   if (!changed) return null;
@@ -1152,6 +1249,36 @@ export async function buildDraftActionPreview({ db, siteData, operations, env, a
         { label: 'Pengetahuan', before: '—', after: op.content || '' }
       );
       summaryParts.push(`Tambah Memori AI: "${op.topic || 'Catatan Admin'}"`);
+    } else if (op.action === 'create_server_update' || op.action === 'update_server_update') {
+      const isEdit = op.action === 'update_server_update' && Number(op.id) > 0;
+      const existingUpdate = isEdit
+        ? (siteData.serverUpdates || []).find((u) => Number(u.id) === Number(op.id))
+        : null;
+      const nextVersion = op.version || existingUpdate?.version || 'Update Terbaru';
+      const nextTitle = op.title || existingUpdate?.title || 'Pembaruan Kota';
+      const nextCat = op.category ? normalizeServerUpdateCategory(op.category) : (existingUpdate?.category || 'Server & Gameplay');
+      const nextPin = op.is_pinned !== undefined ? Boolean(op.is_pinned) : Boolean(existingUpdate?.is_pinned);
+      const nextPts = Array.isArray(op.highlights) && op.highlights.length
+        ? op.highlights
+        : (existingUpdate?.highlights || []);
+
+      targetId = isEdit ? `update:#${op.id}` : `update:${nextVersion}`;
+      beforeData.serverUpdate = existingUpdate || null;
+      afterData.serverUpdate = {
+        version: nextVersion,
+        title: nextTitle,
+        category: nextCat,
+        is_pinned: nextPin,
+        highlights: nextPts,
+      };
+      diffRows.push(
+        { label: 'Versi', before: existingUpdate?.version || 'Entri Baru', after: nextVersion },
+        { label: 'Judul', before: existingUpdate?.title || '—', after: nextTitle },
+        { label: 'Kategori', before: existingUpdate?.category || '—', after: nextCat },
+        { label: 'Pin Teratas', before: existingUpdate ? (existingUpdate.is_pinned ? 'Ya' : 'Tidak') : '—', after: nextPin ? 'Disematkan Teratas' : 'Normal' },
+        { label: 'Poin Perubahan', before: existingUpdate?.highlights?.join(' • ') || '—', after: nextPts.map((p) => `• ${p}`).join(' ') || '—' }
+      );
+      summaryParts.push(`${isEdit ? `Edit Changelog #${op.id}` : 'Publikasi Changelog Baru'}: ${nextVersion} — ${nextTitle}`);
     } else if (op.action === 'record_finance_transaction') {
       targetId = `fin:${String(op.title || '').slice(0, 32)}`;
       const isIncome = op.type === 'income';
@@ -1330,13 +1457,17 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
         throw new Error('Isi judul atau pesan popup wajib disebutkan sebelum mengaktifkan pengumuman.');
       }
       if (section === 'popupAnnouncement' && operation.ctaUrl) {
-        let ctaUrl;
-        try {
-          ctaUrl = new URL(String(operation.ctaUrl));
-        } catch {
-          throw new Error('URL tombol pengumuman tidak valid.');
+        const rawCta = String(operation.ctaUrl).trim();
+        const isSafeInternal = /^#[A-Za-z0-9_-]+$/.test(rawCta) || /^\/(?!\/)\S+$/.test(rawCta);
+        if (!isSafeInternal) {
+          let ctaUrl;
+          try {
+            ctaUrl = new URL(rawCta);
+          } catch {
+            throw new Error('URL tombol pengumuman tidak valid.');
+          }
+          if (!['https:', 'http:'].includes(ctaUrl.protocol)) throw new Error('URL tombol pengumuman harus HTTP, HTTPS, atau #section.');
         }
-        if (!['https:', 'http:'].includes(ctaUrl.protocol)) throw new Error('URL tombol pengumuman harus HTTP atau HTTPS.');
       }
       const result = applyPatchOperations(updatedData, [operation]);
       updatedData[section] = result[section];
@@ -1390,6 +1521,37 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
       });
       if (!id) throw new Error('Informasi tidak berhasil disimpan ke Memori AI D1.');
       executedActions.push({ action: 'ADD_AI_KNOWLEDGE', message: `Pengetahuan "${topic}" disimpan ke Memori AI D1` });
+      continue;
+    }
+
+    if (operation.action === 'create_server_update') {
+      const created = await createServerUpdate(db, {
+        version: operation.version,
+        title: operation.title,
+        category: operation.category,
+        highlights: operation.highlights,
+        is_pinned: operation.is_pinned,
+      });
+      executedActions.push({
+        action: 'CREATE_SERVER_UPDATE',
+        message: `Changelog "${created.version} — ${created.title}" dipublikasikan ke #update`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'update_server_update') {
+      const updated = await updateServerUpdate(db, operation.id, {
+        ...(operation.version !== undefined ? { version: operation.version } : {}),
+        ...(operation.title !== undefined ? { title: operation.title } : {}),
+        ...(operation.category !== undefined ? { category: operation.category } : {}),
+        ...(operation.highlights !== undefined ? { highlights: operation.highlights } : {}),
+        ...(operation.is_pinned !== undefined ? { is_pinned: operation.is_pinned } : {}),
+      });
+      executedActions.push({
+        action: 'UPDATE_CHANGELOG',
+        message: `Changelog #${updated.id} (${updated.version} — ${updated.title}) diperbarui`,
+      });
+      continue;
     }
   }
 
@@ -1703,6 +1865,103 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
     }
   }
 
+  // 0b. Catatan Pembaruan Kota (Server Changelog)
+  if (
+    /\b(?:changelog|patch\s*notes?|catatan\s*pembaruan|update\s*kota|riwayat\s*update)\b/i.test(lower) &&
+    !/^(?:apa|lihat|cek|daftar|tampilkan|berapa)\b/i.test(lower)
+  ) {
+    const existingList = Array.isArray(siteData.serverUpdates) ? siteData.serverUpdates : [];
+    const idMatch = q.match(/#(\d+)\b/);
+    const verMatch = q.match(/\b(v\d+(?:\.\d+){1,3})\b/i) || q.match(/\bversi\s+["']?([^\s,;:"']{2,40})["']?/i);
+    const extractedVersion = verMatch ? verMatch[1].trim() : '';
+
+    const matchedExisting = idMatch
+      ? existingList.find((u) => Number(u.id) === Number(idMatch[1]))
+      : (extractedVersion && /\b(?:edit|ubah|revisi|update|pin|sematkan|lepas\s*pin|unpin)\b/i.test(lower))
+        ? existingList.find((u) => String(u.version || '').toLowerCase().includes(extractedVersion.toLowerCase()))
+        : null;
+
+    const wantsUnpin = /\b(?:jangan\s*pin|lepas\s*pin|unpin)\b/i.test(lower);
+    const wantsPin = !wantsUnpin && /\b(?:pin|sematkan|paling\s*atas)\b/i.test(lower);
+
+    const explicitCat = q.match(/(?:kategori(?:nya)?|category)\s*[:=]?\s*["']?([^,\n"']{3,40})["']?/i);
+    let category = 'Server & Gameplay';
+    if (explicitCat && explicitCat[1]) {
+      category = normalizeServerUpdateCategory(explicitCat[1]);
+    } else if (/\b(?:event|acara|lomba|turnamen|kompetisi)\b/i.test(lower)) {
+      category = 'Event Kota';
+    } else if (/\b(?:website|portal|web|navbar|tampilan|halaman|settings|admin)\b/i.test(lower)) {
+      category = 'Website & Portal';
+    } else if (/\b(?:bug|crash|error|glitch|perbaikan)\b/i.test(lower) && !/\b(?:job|gaji|truck|trucker|mekanik|fitur|gameplay|server|map|kendaraan)\b/i.test(lower)) {
+      category = 'Perbaikan Bug';
+    }
+
+    const explicitTitle = q.match(/(?:judul(?:nya)?|title)\s*[:=]?\s*["']?([^\n"']{3,140})["']?(?=\s+(?:poin|isi|kategori|$)|$)/i);
+    const topicMatch = q.match(/(?:soal|tentang|mengenai|berisi|:)\s+(.+)$/i);
+    let bodyText = topicMatch ? topicMatch[1] : q
+      .replace(/^(?:tolong\s+)?(?:bikin(?:kan)?|buat(?:kan)?|tulis(?:kan)?|tambah(?:kan)?|posting|rilis|create)\s+/i, '')
+      .replace(/\b(?:changelog|patch\s*notes?|catatan\s*pembaruan|update\s*kota)\b/gi, '')
+      .replace(/\bversi\s+[^\s,;]+/gi, '')
+      .replace(/\bv\d+(?:\.\d+){1,3}\b/gi, '')
+      .trim();
+    bodyText = bodyText
+      .replace(/\b(?:dan\s+)?(?:pin|sematkan)(?:\s+di\s+paling\s*atas)?\b/gi, '')
+      .replace(/^[,.\s:-]+|[,.\s:-]+$/g, '')
+      .trim();
+
+    const toSentence = (s) => {
+      const clean = String(s || '').trim().replace(/^[,.\s:-]+|[,.\s:-]+$/g, '');
+      if (!clean) return '';
+      return clean.charAt(0).toUpperCase() + clean.slice(1);
+    };
+
+    const rawPoints = bodyText
+      ? bodyText.split(/\r?\n|;|•|\s+(?:dan|serta|,)\s+/i).map(toSentence).filter((p) => p.length >= 3)
+      : [];
+    const highlights = normalizeServerUpdateHighlights(rawPoints.length > 0 ? rawPoints : [bodyText || 'Pembaruan sistem dan kenyamanan warga kota']);
+
+    let defaultDateVersion = 'Update Terbaru';
+    try {
+      const fmtDate = new Intl.DateTimeFormat('id-ID', { timeZone: 'Asia/Jakarta', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date());
+      defaultDateVersion = `Update ${fmtDate}`;
+    } catch {}
+
+    const version = extractedVersion || matchedExisting?.version || defaultDateVersion;
+    const title = explicitTitle
+      ? toSentence(explicitTitle[1])
+      : toSentence(bodyText.split(/\r?\n|;/)[0].slice(0, 110)) || `Pembaruan ${version}`;
+
+    if (matchedExisting) {
+      const op = {
+        action: 'update_server_update',
+        id: matchedExisting.id,
+        ...(extractedVersion ? { version: extractedVersion } : {}),
+        ...(explicitTitle ? { title } : {}),
+        ...(explicitCat ? { category } : {}),
+        ...(rawPoints.length > 0 && topicMatch ? { highlights } : {}),
+        ...(wantsPin ? { is_pinned: true } : wantsUnpin ? { is_pinned: false } : {}),
+      };
+      return {
+        reply: `Draf pembaruan untuk Changelog #${matchedExisting.id} (${matchedExisting.version}) siap ditinjau.`,
+        operations: [op],
+      };
+    }
+
+    return {
+      reply: `Draf Catatan Pembaruan Kota (${version}) siap ditinjau sebelum dipublikasikan ke halaman utama.`,
+      operations: [
+        {
+          action: 'create_server_update',
+          version,
+          title,
+          category,
+          highlights,
+          is_pinned: wantsPin,
+        },
+      ],
+    };
+  }
+
   // 1. Mass update semua harga kendaraan ("buat semua kendaraan jadi 70k", "semua mobil 70 ribu", "harga kendaraan jadi 50000 semua")
   if (/(semua|all|seluruh)/.test(lower) && /(kendaraan|mobil|vehicle|motor)/.test(lower)) {
     const amountMatch = lower.match(/(?:jadi|menjadi|ke|=|rp\.?|mobil|kendaraan)\s*(?:rp\.?\s*)?(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta))?)/i);
@@ -1993,6 +2252,11 @@ function buildPublicSystemPrompt(publicSiteData, userPlatform = '') {
     .map((k) => `- [${k.category}] ${k.topic}: ${k.content}`)
     .join('\n');
 
+  const updatesSummary = (Array.isArray(publicSiteData?.serverUpdates) ? publicSiteData.serverUpdates : [])
+    .slice(0, 4)
+    .map((u) => `- [${u.version}] ${u.title} (${u.category}): ${(u.highlights || []).slice(0, 2).join('; ')}`)
+    .join('\n');
+
   const platformHint =
     userPlatform === 'Android'
       ? '\n- Preferensi perangkat warga: Android Mobile (SA-MP Launcher) — prioritaskan panduan Android jika bertanya cara main/voice.'
@@ -2030,6 +2294,9 @@ ${glossaryRules}
 
 FAQ:
 ${faqSummary}
+
+CATATAN PEMBARUAN KOTA TERBARU (#update):
+${updatesSummary || '- Cek bagian Catatan Pembaruan Kota di halaman utama.'}
 
 MEMORI & PENGETAHUAN TAMBAHAN KOTA (D1 KNOWLEDGE BASE):
 ${learnedSummary || '- Belum ada catatan tambahan.'}`;
@@ -2276,6 +2543,7 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
       }
 
       const changes = [...financeChanges, ...computeDetailedChanges(siteData, updatedData)];
+      const changelogUpdated = cmsOps.some((op) => op?.action === 'create_server_update' || op?.action === 'update_server_update');
       const replyText = String(body?.summary || executedActions.map((a) => a.message).join('; ') || 'Perubahan berhasil dieksekusi ke Database D1.');
       const logId = await logAiChat(env.DB, {
         roleType: 'admin',
@@ -2294,6 +2562,7 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
         executedActions,
         changes,
         updatedData,
+        ...(changelogUpdated ? { changelogUpdated: true } : {}),
         ...(taughtKnowledge ? { taughtKnowledge } : {}),
         ...(financeChanges.length > 0 ? { financeRecorded: true } : {}),
         logId,
@@ -2412,6 +2681,7 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
       staff: (siteData.staff || []).map((s) => `${s.name} (${s.division} - ${s.role}, ID:${s.discordId || '-'})`),
       discordUsers: (siteData.discordUsers || []).map((u) => `${u.username} (ID:${u.id}, role:${u.role})`),
       topSpenders: (siteData.topSpenders || []).map((s) => `${s.nama_ic} (${s.periode}, Rp${s.total_donasi}, badge:${s.badge_title})`),
+      serverUpdates: (siteData.serverUpdates || []).slice(0, 8).map((u) => `#${u.id} [${u.version}] ${u.title} (${u.category}${u.is_pinned ? ', pinned' : ''})`),
       donationHistory: (siteData.donationHistory || []).slice(0, 40).map((h) => `${h.ic_name} (@${h.username || '-'}): ${h.item_name} Rp${h.amount} [${h.month_key}]`),
       ...(financeContext ? { finance: financeContext } : {}),
       learnedMemory: knowledgeRows.map((k) => `[${k.category}] ${k.topic}: ${k.content}`),
@@ -2439,6 +2709,8 @@ Supported action types:
 - ADD_TOP_SPENDER: fields name/nama_ic, discordId (optional), amount, period (monthly/all_time).
 - TOGGLE_FACTION_RECRUITMENT: fields factionName, open (boolean).
 - UPDATE_ANNOUNCEMENT: fields title, message, badge, active, ctaText, ctaUrl.
+- CREATE_SERVER_UPDATE: fields version (e.g. "v0.1.6"), title, category ("Server & Gameplay" | "Website & Portal" | "Perbaikan Bug" | "Event Kota"), highlights (array of concise Indonesian bullet strings), is_pinned (boolean).
+- UPDATE_CHANGELOG: fields id (number from serverUpdates), plus any updated version, title, category, highlights, or is_pinned.
 - ADD_AI_KNOWLEDGE: fields topic and content.
 If the admin is only asking a question, answer naturally as JSON {"reply":"...","actions":[]}.
 If the user requests a finance transaction and they have access, also use RECORD_FINANCE_TRANSACTION with type, category, title, amount, description.
