@@ -71,7 +71,15 @@
   const EMBEDDED_DATA = {
     server: { name: 'LogHorizon City', ip: '82.25.36.26', port: 7035, discordUrl: 'https://discord.gg/GHypKuzwf', heroVideoActive: true, heroVideoUrl: './assets/bg-hero.mp4' },
     announcement: { active: true, text: '🔥 SELAMAT DATANG DI LOGHORIZON CITY! Pemain baru dapat langsung mengklaim Starterpack Gratis di Bandara!', link: '#cara-main' },
-    popupAnnouncement: { active: false, badge: 'PENGUMUMAN PENTING', title: '', message: '', ctaText: '', ctaUrl: '', version: 1 },
+    popupAnnouncement: {
+      active: true,
+      badge: 'UPDATE KOTA • DESEMBER 2026',
+      title: 'Update Portal & Server LogHorizon City (Desember 2026)',
+      message: 'Pembaruan besar Portal & Server LogHorizon City telah hadir untuk kenyamanan seluruh warga:\n\n• IP Server Terbaru: Koneksi utama kota resmi menggunakan 82.25.36.26:7035 lengkap dengan pantauan jumlah pemain & ping secara real-time.\n• 11 Instansi & Fraksi Whitelist: Pembaruan daftar lengkap 11 instansi dan bisnis resmi kota yang siap membuka peluang karir warga.\n• Tampilan Baru & Navigasi Lebih Cepat: Desain portal lebih ringan di PC & HP, dilengkapi Pencarian Cepat (Ctrl+K), menu navigasi bawah di layar ponsel, serta Pengaturan Akun Warga yang lebih rapi.\n• Sesi Login Lebih Stabil: Perbaikan sistem masuk akun Discord agar warga tidak perlu login berulang kali saat membuka website.',
+      ctaText: 'Jelajahi 11 Fraksi & Fitur Baru',
+      ctaUrl: '#karir',
+      version: 20261211
+    },
     downloads: { pcClientUrl: 'https://sa-mp.mp/', androidLauncherUrl: 'https://play.google.com/store/apps/details?id=ru.unisamp_mobile.launcher', voicePluginUrl: 'https://github.com/CyberMor/sampvoice/releases' },
     joinSteps: [
       { step: '01', icon: 'download', title: 'Download SA-MP / Launcher', description: 'Unduh klien SA-MP 0.3.DL untuk PC atau SA-MP Launcher di Android beserta plugin SA-MP Voice.' },

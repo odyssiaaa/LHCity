@@ -1499,6 +1499,19 @@ export async function ensureSchemaAndSeed(db) {
       if (JSON.stringify(parsed.factions) !== prevFactionsJson) {
         needsWrite = true;
       }
+      const dec2026PopupMigration = await db
+        .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
+        .bind('popup_announcement_dec2026_v1')
+        .first();
+      if (dec2026PopupMigration?.value !== '1') {
+        parsed.popupAnnouncement = JSON.parse(JSON.stringify(defaults.popupAnnouncement));
+        needsWrite = true;
+        updatedAt = new Date().toISOString();
+        await db
+          .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+          .bind('popup_announcement_dec2026_v1', '1', updatedAt)
+          .run();
+      }
 
       if (needsWrite) {
         const configPayload = { ...parsed };
@@ -1556,6 +1569,10 @@ export async function ensureSchemaAndSeed(db) {
   await db
     .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
     .bind('factions_11_migration_v1', '1', nowIso)
+    .run();
+  await db
+    .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+    .bind('popup_announcement_dec2026_v1', '1', nowIso)
     .run();
 
   for (const u of initialUsers) {
