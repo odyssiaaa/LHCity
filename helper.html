@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="id" class="dark scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#09090b" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Panel Khusus Helper — LogHorizon City Roleplay</title>
+  <link rel="icon" type="image/png" href="./assets/logo.png" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'],
+            display: ['"Space Grotesk"', 'system-ui', 'sans-serif'],
+          },
+          colors: {
+            obsidian: '#09090b',
+            surface: '#111116',
+          },
+        },
+      },
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      background-color: #09090b;
+      color: #f4f4f5;
+      font-family: 'Plus Jakarta Sans', system-ui, sans-serif;
+    }
+    .helper-card {
+      background: #111116;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .helper-input {
+      background: #0d0d13;
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    .helper-input:focus {
+      outline: none;
+      border-color: rgba(16, 185, 129, 0.7);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+    }
+    .founder-crown-anim {
+      color: #facc15;
+      filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.55));
+    }
+    .founder-text-gold {
+      background: linear-gradient(90deg, #fef08a 0%, #f59e0b 55%, #fde047 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    .founder-badge-pill {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.25), rgba(234, 179, 8, 0.14));
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      color: #fde68a;
+    }
+    .founder-card-surface {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.1), rgba(24, 24, 27, 0.94));
+      border-color: rgba(251, 191, 36, 0.5) !important;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #09090b; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-emerald-500/30 selection:text-white overflow-x-hidden">
+  <!-- Mobile Drawer Backdrop -->
+  <div id="helper-drawer-backdrop" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm lg:hidden"></div>
+
+  <!-- Sidebar Desktop / Slide-over Drawer Mobile -->
+  <aside id="helper-sidebar" class="fixed top-0 left-0 bottom-0 z-50 w-[250px] -translate-x-full lg:translate-x-0 transition-transform duration-200 bg-[#0d0d13] border-r border-white/10 flex flex-col">
+    <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-2">
+      <a href="/" class="flex items-center gap-2.5 min-w-0">
+        <img src="./assets/logo.png" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="LHC" class="w-8 h-8 rounded-lg object-cover border border-white/15 shrink-0" />
+        <div class="min-w-0">
+          <div class="font-display text-sm font-bold text-white truncate">Panel Khusus Helper</div>
+          <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">Operasional Kota</div>
+        </div>
+      </a>
+      <button id="helper-drawer-close" type="button" aria-label="Tutup menu" class="lg:hidden size-8 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-300">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="px-4 py-3 border-b border-white/10">
+      <div id="helper-profile-card" class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white/[0.03] border border-white/10">
+        <img id="helper-avatar" src="./assets/logo-fallback.svg" alt="Avatar" class="w-9 h-9 rounded-full object-cover border border-white/20 shrink-0" />
+        <div class="min-w-0">
+          <div id="helper-name" class="text-xs font-bold text-white truncate">Memuat...</div>
+          <div id="helper-role-badge" class="text-[10px] font-semibold text-emerald-300 truncate">Staff &amp; Helper</div>
+        </div>
+      </div>
+    </div>
+
+    <nav class="flex-1 p-3 space-y-1.5 overflow-y-auto" aria-label="Navigasi Panel Helper">
+      <div class="px-2.5 pt-1 pb-1 text-[10px] font-bold uppercase tracking-widest text-zinc-500">Menu Kerja Helper</div>
+      <button type="button" data-helper-tab="bugs" class="helper-nav-btn w-full min-h-[42px] px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center justify-between gap-2 bg-emerald-500/15 text-emerald-200 border border-emerald-500/35 cursor-pointer">
+        <span class="flex items-center gap-2.5 truncate">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+          <span class="truncate">Laporan &amp; Bug Tracker</span>
+        </span>
+        <span id="helper-bug-active-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-amber-500/20 text-amber-300 border border-amber-400/30">0</span>
+      </button>
+
+      <button type="button" data-helper-tab="verification" class="helper-nav-btn w-full min-h-[42px] px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center gap-2.5 text-zinc-300 hover:bg-white/[0.05] border border-transparent cursor-pointer">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span class="truncate">Verification Panel</span>
+      </button>
+
+      <button type="button" data-helper-tab="faq" class="helper-nav-btn w-full min-h-[42px] px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center gap-2.5 text-zinc-300 hover:bg-white/[0.05] border border-transparent cursor-pointer">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        <span class="truncate">Panduan &amp; FAQ Warga</span>
+      </button>
+    </nav>
+
+    <div class="p-3 border-t border-white/10 space-y-2">
+      <a id="helper-switch-admin-link" href="/admin" class="hidden w-full min-h-[38px] px-3 py-2 rounded-xl bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-xs font-semibold text-indigo-200 flex items-center justify-center gap-2">
+        Buka Full Admin CMS ↗
+      </a>
+      <a href="/" class="w-full min-h-[38px] px-3 py-2 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-semibold text-zinc-300 flex items-center justify-center gap-2">
+        ← Kembali ke Website
+      </a>
+    </div>
+  </aside>
+
+  <!-- Main Workspace -->
+  <div class="lg:pl-[250px] min-h-screen flex flex-col">
+    <!-- Top Sticky Header -->
+    <header class="sticky top-0 z-30 h-14 px-4 lg:px-6 bg-[#09090b]/90 backdrop-blur-md border-b border-white/10 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="helper-drawer-open" type="button" aria-label="Buka menu navigasi" class="lg:hidden size-10 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-zinc-200 shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <div class="min-w-0">
+          <div id="helper-topbar-title" class="font-display text-sm sm:text-base font-bold text-white truncate">Laporan &amp; Bug Tracker</div>
+          <div class="text-[11px] text-zinc-400 hidden sm:block">Panel operasional terisolasi khusus Helper LogHorizon City</div>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 shrink-0">
+        <span class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-semibold text-emerald-300">
+          <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+          Mode Helper Terbatas
+        </span>
+      </div>
+    </header>
+
+    <main class="flex-1 p-4 lg:p-6 space-y-5 max-w-7xl w-full mx-auto">
+      <!-- TAB 1: LAPORAN & BUG TRACKER -->
+      <section id="helper-tab-bugs" class="helper-tab-panel space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="font-display text-xl sm:text-2xl font-bold text-white">Laporan &amp; Bug Tracker Warga</h1>
+            <p class="text-xs text-zinc-400 mt-0.5">Ambil kasus, periksa bukti foto, balas tiket dengan tangkapan layar, atau eskalasikan bug berat ke Dev.</p>
+          </div>
+          <button id="helper-bug-refresh" type="button" class="min-h-[40px] px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-white shrink-0 cursor-pointer">
+            ↻ Muat Ulang Tiket
+          </button>
+        </div>
+
+        <!-- KPI Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="helper-card rounded-2xl p-3.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Tiket Aktif</div>
+            <div id="helper-kpi-active" class="text-xl font-bold text-amber-300 mt-1 tabular-nums">0</div>
+          </div>
+          <div class="helper-card rounded-2xl p-3.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Baru (Open)</div>
+            <div id="helper-kpi-open" class="text-xl font-bold text-emerald-300 mt-1 tabular-nums">0</div>
+          </div>
+          <div class="helper-card rounded-2xl p-3.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Sedang Dicek</div>
+            <div id="helper-kpi-progress" class="text-xl font-bold text-sky-300 mt-1 tabular-nums">0</div>
+          </div>
+          <div class="helper-card rounded-2xl p-3.5">
+            <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Eskalasi Dev</div>
+            <div id="helper-kpi-escalated" class="text-xl font-bold text-purple-300 mt-1 tabular-nums">0</div>
+          </div>
+        </div>
+
+        <!-- Filter Bar -->
+        <div class="helper-card rounded-2xl p-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <input id="helper-bug-search" type="search" placeholder="Cari kode tiket / judul / Discord / IC..." class="helper-input px-3.5 py-2.5 rounded-xl text-xs text-white" />
+          <select id="helper-bug-status-filter" class="helper-input px-3 py-2.5 rounded-xl text-xs font-semibold text-white">
+            <option value="ALL">Semua Status</option>
+            <option value="OPEN">OPEN</option>
+            <option value="IN_PROGRESS">Sedang Dicek</option>
+            <option value="ESCALATED_TO_DEV">Eskalasi ke Dev</option>
+            <option value="RESOLVED">Selesai / Fixed</option>
+            <option value="REJECTED">Ditolak</option>
+          </select>
+          <select id="helper-bug-cat-filter" class="helper-input px-3 py-2.5 rounded-xl text-xs font-semibold text-white">
+            <option value="ALL">Semua Kategori</option>
+            <option value="Bug In-Game / Server">Bug In-Game / Server</option>
+            <option value="Bug Website / Portal">Bug Website / Portal</option>
+            <option value="Kendala Akun / UCP">Kendala Akun / UCP</option>
+          </select>
+        </div>
+
+        <!-- Master-Detail -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+          <div id="helper-bug-list" class="lg:col-span-5 space-y-2.5 max-h-[68vh] overflow-y-auto pr-1">
+            <div class="helper-card rounded-2xl p-6 text-center text-xs text-zinc-400">Memuat daftar tiket...</div>
+          </div>
+
+          <div class="lg:col-span-7 helper-card rounded-2xl p-4 sm:p-5">
+            <div id="helper-bug-empty" class="py-16 text-center space-y-2">
+              <div class="text-sm font-semibold text-zinc-300">Pilih tiket di sebelah kiri</div>
+              <p class="text-xs text-zinc-500">Klik tiket untuk mengambil kasus, memeriksa bukti foto, atau mengirim balasan.</p>
+            </div>
+
+            <div id="helper-bug-detail" class="hidden space-y-4">
+              <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-white/10">
+                <div class="space-y-1.5 min-w-0">
+                  <div class="flex flex-wrap items-center gap-2">
+                    <span id="h-detail-code" class="px-2.5 py-0.5 rounded-md bg-white/[0.06] border border-white/10 font-mono text-xs font-bold text-emerald-200">RPT-0000</span>
+                    <span id="h-detail-priority" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border bg-white/5 text-zinc-300 border-white/10">Normal</span>
+                    <span id="h-detail-category" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-400/30">Kategori</span>
+                  </div>
+                  <h2 id="h-detail-title" class="font-display text-lg sm:text-xl font-bold text-white break-words">Judul Tiket</h2>
+                  <div id="h-detail-reporter" class="text-xs text-zinc-400">Pelapor</div>
+                  <div id="h-detail-handler-wrap" class="pt-1 flex flex-wrap items-center gap-2"></div>
+                </div>
+
+                <div class="flex flex-col sm:items-end gap-2 shrink-0 w-full sm:w-auto">
+                  <button id="h-detail-claim-btn" type="button" class="min-h-[38px] px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/45 text-xs font-bold text-amber-200 transition-colors cursor-pointer">
+                    Ambil / Tangani Kasus Ini
+                  </button>
+                  <div class="flex items-center gap-2">
+                    <select id="h-detail-status-select" class="helper-input px-3 py-2 rounded-xl text-xs font-bold text-white">
+                      <option value="OPEN">OPEN</option>
+                      <option value="IN_PROGRESS">Sedang Dicek</option>
+                      <option value="ESCALATED_TO_DEV">Eskalasi ke Dev</option>
+                      <option value="RESOLVED">Selesai / Fixed</option>
+                      <option value="REJECTED">Ditolak</option>
+                    </select>
+                    <button id="h-detail-status-save" type="button" class="min-h-[38px] px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">Simpan</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="rounded-xl bg-black/35 border border-white/10 p-3.5 space-y-2.5">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Kronologi Laporan</div>
+                <p id="h-detail-desc" class="text-xs sm:text-sm text-zinc-200 whitespace-pre-line leading-relaxed"></p>
+                <div id="h-detail-evidence-wrap" class="hidden pt-2 border-t border-white/10 flex flex-wrap items-center gap-3">
+                  <button id="h-detail-evidence-img-btn" type="button" class="hidden group relative rounded-xl overflow-hidden border border-white/15 bg-zinc-900 cursor-zoom-in">
+                    <img id="h-detail-evidence-thumb" src="" alt="Bukti Laporan" class="h-24 w-auto max-w-[200px] object-cover group-hover:opacity-90 transition-opacity" />
+                    <span class="block text-[10px] font-semibold text-zinc-300 bg-black/70 px-2 py-1 text-center">Klik perbesar foto</span>
+                  </button>
+                  <a id="h-detail-evidence-link" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-semibold text-emerald-300 hover:text-emerald-200 underline">
+                    Buka Link Bukti ↗
+                  </a>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap gap-2">
+                <button type="button" data-h-quick-status="IN_PROGRESS" class="h-quick-status-btn min-h-[34px] px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-[11px] font-bold text-sky-200 cursor-pointer">Sedang Dicek</button>
+                <button type="button" data-h-quick-status="ESCALATED_TO_DEV" class="h-quick-status-btn min-h-[34px] px-3 py-1.5 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/35 text-[11px] font-bold text-purple-200 cursor-pointer">Eskalasi ke Dev</button>
+                <button type="button" data-h-quick-status="RESOLVED" class="h-quick-status-btn min-h-[34px] px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-[11px] font-bold text-emerald-200 cursor-pointer">Selesai / Fixed</button>
+                <button type="button" data-h-quick-status="REJECTED" class="h-quick-status-btn min-h-[34px] px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-[11px] font-bold text-rose-200 cursor-pointer">Tolak</button>
+              </div>
+
+              <div class="space-y-2">
+                <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Thread Diskusi &amp; Tanggapan</div>
+                <div id="helper-bug-replies" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
+              </div>
+
+              <form id="helper-bug-reply-form" class="space-y-2.5 pt-3 border-t border-white/10">
+                <input type="hidden" id="helper-bug-reply-attachment" value="" />
+                <div class="flex flex-col sm:flex-row gap-2">
+                  <input id="helper-bug-reply-input" type="text" required minlength="2" maxlength="2000" placeholder="Tulis balasan resmi ke pelapor (atau paste Ctrl+V screenshot)..." class="helper-input flex-1 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm text-white" />
+                  <button id="helper-bug-reply-submit" type="submit" class="min-h-[42px] px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold shrink-0 cursor-pointer">
+                    Kirim Balasan
+                  </button>
+                </div>
+                <div id="helper-bug-reply-uploader"></div>
+              </form>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: VERIFICATION PANEL (READ-ONLY HELPER VIEW) -->
+      <section id="helper-tab-verification" class="helper-tab-panel hidden space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="font-display text-xl sm:text-2xl font-bold text-white">Verification Panel Warga</h1>
+            <p class="text-xs text-zinc-400 mt-0.5">Referensi pengecekan status verifikasi akun Discord, UCP, dan nama karakter IC warga kota.</p>
+          </div>
+          <button id="helper-verif-refresh" type="button" class="min-h-[40px] px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-white shrink-0 cursor-pointer">
+            ↻ Refresh Data
+          </button>
+        </div>
+
+        <div class="rounded-xl bg-amber-500/10 border border-amber-400/25 px-4 py-3 text-xs text-amber-200">
+          Mode Helper Baca-Saja: Anda dapat mencari &amp; membantu memandu warga terkait UCP/verifikasi. Perubahan status verifikasi dilakukan oleh Admin / Head Staff.
+        </div>
+
+        <div class="helper-card rounded-2xl p-3">
+          <input id="helper-verif-search" type="search" placeholder="Cari username Discord, Discord ID, UCP, atau Nama IC..." class="helper-input w-full px-3.5 py-2.5 rounded-xl text-xs text-white" />
+        </div>
+
+        <div id="helper-verif-list" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="helper-card rounded-2xl p-6 text-center text-xs text-zinc-400 md:col-span-2">Memuat daftar warga...</div>
+        </div>
+      </section>
+
+      <!-- TAB 3: PANDUAN & FAQ WARGA -->
+      <section id="helper-tab-faq" class="helper-tab-panel hidden space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="font-display text-xl sm:text-2xl font-bold text-white">Panduan &amp; FAQ Warga (Referensi Cepat)</h1>
+            <p class="text-xs text-zinc-400 mt-0.5">Klik tombol salin untuk menyalin jawaban resmi kota saat membantu warga di tiket atau Discord.</p>
+          </div>
+          <button id="helper-faq-copy-ip" type="button" class="min-h-[40px] px-4 py-2 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-bold text-emerald-200 shrink-0 cursor-pointer">
+            Salin Info Koneksi Server
+          </button>
+        </div>
+
+        <div class="helper-card rounded-2xl p-3">
+          <input id="helper-faq-search" type="search" placeholder="Cari topik panduan, peraturan, atau pertanyaan warga..." class="helper-input w-full px-3.5 py-2.5 rounded-xl text-xs text-white" />
+        </div>
+
+        <div id="helper-faq-list" class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="helper-card rounded-2xl p-6 text-center text-xs text-zinc-400 md:col-span-2">Memuat panduan &amp; FAQ...</div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Lightbox Preview Foto -->
+  <div id="helper-lightbox" class="hidden fixed inset-0 z-[70] flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm overscroll-contain">
+    <div class="relative max-w-3xl w-full max-h-[90dvh] flex flex-col items-center gap-3">
+      <button id="helper-lightbox-close" type="button" class="self-end px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer">✕ Tutup</button>
+      <img id="helper-lightbox-img" src="" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Lampiran Foto" class="max-h-[80vh] w-auto rounded-2xl border border-white/15 shadow-2xl object-contain" />
+      <div id="helper-lightbox-caption" class="text-xs text-zinc-300 text-center"></div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="helper-toast" class="hidden fixed bottom-5 right-5 z-[80] flex items-center gap-2.5 px-4 py-3 rounded-xl bg-[#111116] border border-white/15 shadow-2xl text-xs font-semibold text-white">
+    <span id="helper-toast-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+    <span id="helper-toast-msg">Berhasil</span>
+  </div>
+
+  <script src="./js/shared.js?v=20261212-v18"></script>
+  <script src="./js/helper.js?v=20261212-v18"></script>
+</body>
+</html>

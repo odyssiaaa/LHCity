@@ -38,7 +38,11 @@ export async function onRequestGet({ request, env }) {
   const isFounder = staffProfile.isFounder;
   const isStaff = staffProfile.isAnyStaff;
   const isAdmin = staffProfile.isCoreAdmin;
-  const canAccessAdminPanel = isAdmin || isStaff;
+  const isHelperOnly = Boolean(staffProfile.isHelperOnly);
+  const panelType = staffProfile.panelType || (isAdmin ? 'admin' : isStaff ? 'helper' : 'none');
+  const panelUrl = isAdmin ? '/admin' : isStaff ? '/helper' : '/';
+  const canAccessAdminPanel = isAdmin;
+  const canAccessHelperPanel = isStaff;
   const canAccessCoreCms = isAdmin;
   const financePerm = await getUserFinancePermission(payload.discordId, env);
   const extraHeaders = {};
@@ -64,7 +68,11 @@ export async function onRequestGet({ request, env }) {
     isAdmin,
     isStaff,
     isFounder,
+    isHelperOnly,
+    panelType,
+    panelUrl,
     canAccessAdminPanel,
+    canAccessHelperPanel,
     canAccessCoreCms,
     staffRole: staffProfile.staffRole,
     staffDivision: staffProfile.staffDivision,

@@ -213,6 +213,7 @@ export const OFFICIAL_STAFF_ROLES = [
   { role: 'Developer', division: 'Developer', color: 'sky' },
   { role: 'Head Admin', division: 'Admin', color: 'purple' },
   { role: 'Admin', division: 'Admin', color: 'purple' },
+  { role: 'Pengurus', division: 'Pengurus', color: 'indigo' },
   { role: 'Head Staff & Helper', division: 'Staff & Helper', color: 'emerald' },
   { role: 'Staff & Helper', division: 'Staff & Helper', color: 'emerald' },
   { role: 'Official Streamer', division: 'Official Streamer', color: 'rose' },
@@ -239,6 +240,9 @@ export function resolveCanonicalStaffRole(rawRole, rawDivision) {
   }
   if (/\b(head|lead|kepala)\b.*\b(staff|helper)\b/.test(r)) {
     return { role: 'Head Staff & Helper', division: 'Staff & Helper' };
+  }
+  if (/\bpengurus\b/.test(r) || /\bpengurus\b/.test(d)) {
+    return { role: 'Pengurus', division: 'Pengurus' };
   }
   if (/\b(streamer|creator|konten)\b/.test(r) || d === 'official streamer' || d === 'streamer') {
     return { role: 'Official Streamer', division: 'Official Streamer' };
@@ -806,13 +810,32 @@ export async function ensureTables(db) {
         description TEXT NOT NULL,
         evidence_url TEXT DEFAULT '',
         status TEXT NOT NULL DEFAULT 'OPEN',
+        handled_by_discord_id TEXT DEFAULT '',
         handled_by_name TEXT DEFAULT '',
         handled_by_role TEXT DEFAULT '',
+        handled_by_avatar TEXT DEFAULT '',
+        handled_by_is_founder INTEGER NOT NULL DEFAULT 0,
         created_at TEXT DEFAULT (datetime('now')),
         updated_at TEXT DEFAULT (datetime('now'))
       )`
     )
     .run();
+
+  try {
+    const { results: brCols } = await db.prepare('PRAGMA table_info(bug_reports)').all();
+    const brNames = new Set((Array.isArray(brCols) ? brCols : []).map((c) => c.name));
+    if (!brNames.has('handled_by_discord_id')) {
+      await db.prepare("ALTER TABLE bug_reports ADD COLUMN handled_by_discord_id TEXT DEFAULT ''").run();
+    }
+    if (!brNames.has('handled_by_avatar')) {
+      await db.prepare("ALTER TABLE bug_reports ADD COLUMN handled_by_avatar TEXT DEFAULT ''").run();
+    }
+    if (!brNames.has('handled_by_is_founder')) {
+      await db.prepare('ALTER TABLE bug_reports ADD COLUMN handled_by_is_founder INTEGER NOT NULL DEFAULT 0').run();
+    }
+  } catch (err) {
+    console.warn('[D1 bug_reports migration warning]:', err?.message || err);
+  }
 
   await db
     .prepare(
@@ -825,6 +848,7 @@ export async function ensureTables(db) {
         is_staff INTEGER NOT NULL DEFAULT 0,
         is_founder INTEGER NOT NULL DEFAULT 0,
         message TEXT NOT NULL,
+        attachment_url TEXT DEFAULT '',
         created_at TEXT DEFAULT (datetime('now'))
       )`
     )
@@ -836,9 +860,26 @@ export async function ensureTables(db) {
     if (!rrNames.has('is_founder')) {
       await db.prepare('ALTER TABLE report_replies ADD COLUMN is_founder INTEGER NOT NULL DEFAULT 0').run();
     }
+    if (!rrNames.has('attachment_url')) {
+      await db.prepare("ALTER TABLE report_replies ADD COLUMN attachment_url TEXT DEFAULT ''").run();
+    }
   } catch (err) {
     console.warn('[D1 report_replies migration warning]:', err?.message || err);
   }
+
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS uploaded_images (
+        id TEXT PRIMARY KEY,
+        uploader_discord_id TEXT NOT NULL DEFAULT '',
+        mime_type TEXT NOT NULL,
+        data_base64 TEXT NOT NULL,
+        byte_size INTEGER NOT NULL DEFAULT 0,
+        filename TEXT NOT NULL DEFAULT '',
+        created_at TEXT DEFAULT (datetime('now'))
+      )`
+    )
+    .run();
 
   await db
     .prepare(
@@ -2726,8 +2767,11 @@ function normalizeBugReportRow(row = {}) {
     description: String(row.description || '').trim(),
     evidence_url: String(row.evidence_url || '').trim(),
     status: normalizeBugReportStatus(row.status),
+    handled_by_discord_id: String(row.handled_by_discord_id || '').trim(),
     handled_by_name: String(row.handled_by_name || '').trim(),
     handled_by_role: String(row.handled_by_role || '').trim(),
+    handled_by_avatar: String(row.handled_by_avatar || '').trim(),
+    handled_by_is_founder: Boolean(row.handled_by_is_founder),
     reply_count: Number(row.reply_count) || 0,
     created_at: String(row.created_at || ''),
     updated_at: String(row.updated_at || row.created_at || ''),
@@ -2745,6 +2789,7 @@ function normalizeReportReplyRow(row = {}) {
     is_staff: Boolean(row.is_staff),
     is_founder: Boolean(row.is_founder),
     message: String(row.message || '').trim(),
+    attachment_url: String(row.attachment_url || '').trim(),
     created_at: String(row.created_at || ''),
   };
 }
@@ -2893,9 +2938,11 @@ export async function addBugReportReply(db, {
   senderDiscordId = '',
   senderName = 'Warga',
   senderRole = 'Warga',
+  senderAvatar = '',
   isStaff = false,
   isFounder = false,
   message = '',
+  attachmentUrl = '',
 }) {
   await ensureTables(db);
   const targetId = Number(reportId);
@@ -2906,7 +2953,11 @@ export async function addBugReportReply(db, {
   if (!cleanMsg) {
     throw new Error('Isi balasan tidak boleh kosong.');
   }
-  const existing = await db.prepare('SELECT id, handled_by_name, handled_by_role FROM bug_reports WHERE id = ? LIMIT 1').bind(targetId).first();
+  const cleanAttachment = String(attachmentUrl || '').trim().slice(0, 400);
+  const existing = await db
+    .prepare('SELECT id, handled_by_name, handled_by_role, handled_by_discord_id FROM bug_reports WHERE id = ? LIMIT 1')
+    .bind(targetId)
+    .first();
   if (!existing) {
     throw new Error('Tiket laporan tidak ditemukan.');
   }
@@ -2914,8 +2965,8 @@ export async function addBugReportReply(db, {
   const nowIso = new Date().toISOString();
   const res = await db
     .prepare(
-      `INSERT INTO report_replies (report_id, sender_discord_id, sender_name, sender_role, is_staff, is_founder, message, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO report_replies (report_id, sender_discord_id, sender_name, sender_role, is_staff, is_founder, message, attachment_url, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       targetId,
@@ -2925,6 +2976,7 @@ export async function addBugReportReply(db, {
       isStaff ? 1 : 0,
       isFounder ? 1 : 0,
       cleanMsg,
+      cleanAttachment,
       nowIso
     )
     .run();
@@ -2932,8 +2984,20 @@ export async function addBugReportReply(db, {
   const shouldAssignHandler = isStaff && !String(existing.handled_by_name || '').trim();
   if (shouldAssignHandler) {
     await db
-      .prepare('UPDATE bug_reports SET updated_at = ?, handled_by_name = ?, handled_by_role = ? WHERE id = ?')
-      .bind(nowIso, String(senderName || '').trim().slice(0, 80), String(senderRole || 'Staff').trim().slice(0, 60), targetId)
+      .prepare(
+        `UPDATE bug_reports
+         SET updated_at = ?, handled_by_discord_id = ?, handled_by_name = ?, handled_by_role = ?, handled_by_avatar = ?, handled_by_is_founder = ?
+         WHERE id = ?`
+      )
+      .bind(
+        nowIso,
+        String(senderDiscordId || '').trim(),
+        String(senderName || '').trim().slice(0, 80),
+        String(senderRole || 'Staff').trim().slice(0, 60),
+        String(senderAvatar || '').trim().slice(0, 400),
+        isFounder ? 1 : 0,
+        targetId
+      )
       .run();
   } else {
     await db.prepare('UPDATE bug_reports SET updated_at = ? WHERE id = ?').bind(nowIso, targetId).run();
@@ -2948,11 +3012,21 @@ export async function addBugReportReply(db, {
     is_staff: isStaff,
     is_founder: isFounder,
     message: cleanMsg,
+    attachment_url: cleanAttachment,
     created_at: nowIso,
   });
 }
 
-export async function updateBugReportStatus(db, reportId, { status, priority, handledByName = '', handledByRole = '' } = {}) {
+export async function updateBugReportStatus(db, reportId, {
+  status,
+  priority,
+  handledByDiscordId = '',
+  handledByName = '',
+  handledByRole = '',
+  handledByAvatar = '',
+  handledByIsFounder = false,
+  forceClaim = false,
+} = {}) {
   await ensureTables(db);
   const targetId = Number(reportId);
   if (!Number.isFinite(targetId) || targetId <= 0) {
@@ -2965,17 +3039,42 @@ export async function updateBugReportStatus(db, reportId, { status, priority, ha
 
   const nextStatus = status !== undefined ? normalizeBugReportStatus(status) : normalizeBugReportStatus(existing.status);
   const nextPriority = priority !== undefined ? normalizeBugReportPriority(priority) : normalizeBugReportPriority(existing.priority);
-  const nextHandlerName = String(handledByName || existing.handled_by_name || '').trim().slice(0, 80);
-  const nextHandlerRole = String(handledByRole || existing.handled_by_role || '').trim().slice(0, 60);
+  const hasExistingHandler = Boolean(String(existing.handled_by_name || '').trim());
+  const shouldSetHandler = (forceClaim || !hasExistingHandler) && Boolean(String(handledByName || '').trim());
+  const nextHandlerDiscordId = shouldSetHandler
+    ? String(handledByDiscordId || '').trim()
+    : String(existing.handled_by_discord_id || '').trim();
+  const nextHandlerName = shouldSetHandler
+    ? String(handledByName || '').trim().slice(0, 80)
+    : String(existing.handled_by_name || '').trim().slice(0, 80);
+  const nextHandlerRole = shouldSetHandler
+    ? String(handledByRole || '').trim().slice(0, 60)
+    : String(existing.handled_by_role || '').trim().slice(0, 60);
+  const nextHandlerAvatar = shouldSetHandler
+    ? String(handledByAvatar || '').trim().slice(0, 400)
+    : String(existing.handled_by_avatar || '').trim().slice(0, 400);
+  const nextHandlerFounder = shouldSetHandler
+    ? (handledByIsFounder ? 1 : 0)
+    : (existing.handled_by_is_founder ? 1 : 0);
   const nowIso = new Date().toISOString();
 
   await db
     .prepare(
       `UPDATE bug_reports
-       SET status = ?, priority = ?, handled_by_name = ?, handled_by_role = ?, updated_at = ?
+       SET status = ?, priority = ?, handled_by_discord_id = ?, handled_by_name = ?, handled_by_role = ?, handled_by_avatar = ?, handled_by_is_founder = ?, updated_at = ?
        WHERE id = ?`
     )
-    .bind(nextStatus, nextPriority, nextHandlerName, nextHandlerRole, nowIso, targetId)
+    .bind(
+      nextStatus,
+      nextPriority,
+      nextHandlerDiscordId,
+      nextHandlerName,
+      nextHandlerRole,
+      nextHandlerAvatar,
+      nextHandlerFounder,
+      nowIso,
+      targetId
+    )
     .run();
 
   return getBugReportByIdOrCode(db, targetId);
@@ -3199,4 +3298,47 @@ export async function deleteVoucher(db, id) {
     throw new Error('Kode voucher tidak ditemukan.');
   }
   return true;
+}
+
+export async function saveUploadedImage(db, {
+  id,
+  uploaderDiscordId = '',
+  mimeType = 'image/webp',
+  dataBase64 = '',
+  byteSize = 0,
+  filename = 'upload.webp',
+}) {
+  await ensureTables(db);
+  const cleanId = String(id || '').trim();
+  if (!/^img_[A-Za-z0-9_-]{6,40}$/.test(cleanId)) {
+    throw new Error('ID media tidak valid.');
+  }
+  const nowIso = new Date().toISOString();
+  await db
+    .prepare(
+      `INSERT INTO uploaded_images (id, uploader_discord_id, mime_type, data_base64, byte_size, filename, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      cleanId,
+      String(uploaderDiscordId || '').trim(),
+      String(mimeType || 'image/webp').trim(),
+      String(dataBase64 || '').trim(),
+      Math.max(0, Number(byteSize) || 0),
+      String(filename || 'upload.webp').trim().slice(0, 120),
+      nowIso
+    )
+    .run();
+  return getUploadedImageById(db, cleanId);
+}
+
+export async function getUploadedImageById(db, id) {
+  await ensureTables(db);
+  const cleanId = String(id || '').trim();
+  if (!/^img_[A-Za-z0-9_-]{6,40}$/.test(cleanId)) return null;
+  const row = await db
+    .prepare('SELECT id, uploader_discord_id, mime_type, data_base64, byte_size, filename, created_at FROM uploaded_images WHERE id = ? LIMIT 1')
+    .bind(cleanId)
+    .first();
+  return row || null;
 }

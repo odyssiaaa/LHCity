@@ -29,6 +29,9 @@ import { sendBugReportWebhook } from '../_discord.js';
 function sanitizeEvidenceUrl(raw) {
   const val = String(raw || '').trim();
   if (!val) return '';
+  if (/^\/api\/media\?id=img_[A-Za-z0-9_-]{6,40}$/.test(val)) {
+    return val;
+  }
   try {
     const u = new URL(val);
     if ((u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password) {
@@ -154,18 +157,35 @@ export async function onRequestPost({ request, env }) {
 
     const isStaffReply = Boolean(staffProfile.isAnyStaff);
     const senderRole = isStaffReply ? staffProfile.staffRole : 'Warga';
+    const attachmentUrl = sanitizeEvidenceUrl(body?.attachment_url);
+    if (attachmentUrl === null) {
+      return jsonResponse({ success: false, message: 'Lampiran gambar balasan harus berupa upload foto atau URL http(s) valid.' }, 400);
+    }
 
     const reply = await addBugReportReply(env.DB, {
       reportId: report.id,
       senderDiscordId: payload.discordId,
       senderName: payload.username,
       senderRole,
+      senderAvatar: payload.avatarUrl || staffProfile.staffAvatar || '',
       isStaff: isStaffReply,
       isFounder: staffProfile.isFounder,
       message,
+      attachmentUrl: attachmentUrl || '',
     });
 
     const updatedReport = await getBugReportByIdOrCode(env.DB, report.id);
+    if (isStaffReply) {
+      await recordAdminAuditLog(env.DB, {
+        actorDiscordId: payload.discordId,
+        actorName: payload.username,
+        actorRole: staffProfile.staffRole,
+        actionType: 'BUG_REPORT_REPLY',
+        target: updatedReport?.ticket_code || `report:#${report.id}`,
+        summary: `Balas tiket ${updatedReport?.ticket_code || report.id}${attachmentUrl ? ' (+ lampiran foto)' : ''}`,
+        source: 'manual',
+      }).catch(() => {});
+    }
     return jsonResponse({
       success: true,
       message: 'Balasan berhasil dikirim.',
@@ -248,24 +268,44 @@ export async function onRequestPut({ request, env }) {
     return jsonResponse({ success: false, message: 'ID tiket laporan tidak valid.' }, 400);
   }
 
+  const isClaimAction = body?.action === 'claim';
+
   try {
+    let nextStatus = body?.status;
+    if (isClaimAction && !nextStatus) {
+      const current = await getBugReportByIdOrCode(env.DB, reportId);
+      if (current?.status === 'OPEN') {
+        nextStatus = 'IN_PROGRESS';
+      }
+    }
+
     const updated = await updateBugReportStatus(env.DB, reportId, {
-      status: body?.status,
+      status: nextStatus,
       priority: body?.priority,
+      handledByDiscordId: auth.payload.discordId,
       handledByName: auth.payload.username,
       handledByRole: auth.staffProfile.staffRole,
+      handledByAvatar: auth.payload.avatarUrl || auth.staffProfile.staffAvatar || '',
+      handledByIsFounder: auth.staffProfile.isFounder,
+      forceClaim: isClaimAction,
     });
 
     const replyMessage = String(body?.replyMessage || body?.note || '').trim();
+    const attachmentUrl = sanitizeEvidenceUrl(body?.attachment_url);
+    if (attachmentUrl === null) {
+      return jsonResponse({ success: false, message: 'Lampiran gambar balasan tidak valid.' }, 400);
+    }
     if (replyMessage) {
       await addBugReportReply(env.DB, {
         reportId: updated.id,
         senderDiscordId: auth.payload.discordId,
         senderName: auth.payload.username,
         senderRole: auth.staffProfile.staffRole,
+        senderAvatar: auth.payload.avatarUrl || auth.staffProfile.staffAvatar || '',
         isStaff: true,
         isFounder: auth.staffProfile.isFounder,
         message: replyMessage,
+        attachmentUrl: attachmentUrl || '',
       });
     }
 
@@ -274,14 +314,18 @@ export async function onRequestPut({ request, env }) {
       actorDiscordId: auth.payload.discordId,
       actorName: auth.payload.username,
       actorRole: auth.staffProfile.staffRole,
-      actionType: 'BUG_REPORT_UPDATE',
+      actionType: isClaimAction ? 'BUG_REPORT_CLAIM' : 'BUG_REPORT_UPDATE',
       target: freshReport.ticket_code,
-      summary: `Update tiket ${freshReport.ticket_code} → status ${freshReport.status}${replyMessage ? ' (+ balasan)' : ''}`,
+      summary: isClaimAction
+        ? `Mengambil / menangani kasus ${freshReport.ticket_code} (${freshReport.status})`
+        : `Update tiket ${freshReport.ticket_code} → status ${freshReport.status}${replyMessage ? ' (+ balasan)' : ''}`,
       source: 'manual',
     });
     return jsonResponse({
       success: true,
-      message: `Tiket ${freshReport.ticket_code} diperbarui menjadi ${freshReport.status}.`,
+      message: isClaimAction
+        ? `Anda sekarang menangani tiket ${freshReport.ticket_code}.`
+        : `Tiket ${freshReport.ticket_code} diperbarui menjadi ${freshReport.status}.`,
       report: freshReport,
     });
   } catch (err) {

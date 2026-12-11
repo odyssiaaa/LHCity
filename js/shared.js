@@ -11,6 +11,7 @@
     { key: 'Developer', division: 'Developer', role: 'Developer', color: 'sky' },
     { key: 'Head Admin', division: 'Admin', role: 'Head Admin', color: 'purple' },
     { key: 'Admin', division: 'Admin', role: 'Admin', color: 'purple' },
+    { key: 'Pengurus', division: 'Pengurus', role: 'Pengurus', color: 'indigo' },
     { key: 'Head Staff & Helper', division: 'Staff & Helper', role: 'Head Staff & Helper', color: 'emerald' },
     { key: 'Staff & Helper', division: 'Staff & Helper', role: 'Staff & Helper', color: 'emerald' },
     { key: 'Official Streamer', division: 'Official Streamer', role: 'Official Streamer', color: 'rose' },
@@ -27,6 +28,12 @@
 
   function safeMediaUrl(value, fallback = './assets/logo-fallback.svg') {
     const url = String(value ?? '').trim();
+    if (/^\/api\/media\?id=img_[A-Za-z0-9_-]{6,40}$/.test(url)) {
+      return url;
+    }
+    if (/^data:image\/(?:webp|jpeg|jpg|png|gif);base64,[A-Za-z0-9+/=]{16,300000}$/i.test(url)) {
+      return url;
+    }
     const localPath = url.split(/[?#]/, 1)[0];
     if (
       /^(?:\/|\.\/)assets\/[A-Za-z0-9._/-]+$/.test(localPath) &&
@@ -37,7 +44,7 @@
     }
     try {
       const parsed = new URL(url);
-      if (parsed.protocol === 'https:' && !parsed.username && !parsed.password) {
+      if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') && !parsed.username && !parsed.password) {
         return parsed.href;
       }
     } catch {}
@@ -100,9 +107,354 @@
     if (/\b(dev|developer)\b/.test(r) || (d === 'developer' && !r)) return { role: 'Developer', division: 'Developer' };
     if (/\b(head|lead|kepala)\b.*\badmin\b/.test(r)) return { role: 'Head Admin', division: 'Admin' };
     if (/\badmin\b/.test(r) || (d === 'admin' && !r)) return { role: 'Admin', division: 'Admin' };
+    if (/\bpengurus\b/.test(r) || /\bpengurus\b/.test(d)) return { role: 'Pengurus', division: 'Pengurus' };
     if (/\b(head|lead|kepala)\b.*\b(staff|helper)\b/.test(r)) return { role: 'Head Staff & Helper', division: 'Staff & Helper' };
     if (/\b(streamer|creator|konten)\b/.test(r) || d === 'official streamer' || d === 'streamer') return { role: 'Official Streamer', division: 'Official Streamer' };
     return { role: 'Staff & Helper', division: 'Staff & Helper' };
+  }
+
+  function isImageUrl(value) {
+    const url = String(value ?? '').trim();
+    if (!url) return false;
+    if (/^\/api\/media\?id=img_[A-Za-z0-9_-]{6,40}$/.test(url)) return true;
+    if (/^data:image\/(?:webp|jpeg|jpg|png|gif);base64,/i.test(url)) return true;
+    if (/^(?:\/|\.\/)assets\/.+\.(?:png|jpe?g|webp|gif|avif|svg)(?:[?#].*)?$/i.test(url)) return true;
+    try {
+      const parsed = new URL(url);
+      if (/\.(?:png|jpe?g|webp|gif|avif|bmp)$/i.test(parsed.pathname)) return true;
+      if (/(?:imgur\.com|discordapp\.net|discordapp\.com|discord\.com)$/i.test(parsed.hostname)) return true;
+    } catch {}
+    return false;
+  }
+
+  function formatBytesCompact(bytes) {
+    const num = Number(bytes) || 0;
+    if (num < 1024) return `${num} B`;
+    if (num < 1024 * 1024) return `${Math.round(num / 1024)} KB`;
+    return `${(num / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  async function compressImageFile(file, { maxDim = 1280, quality = 0.78 } = {}) {
+    if (!file) throw new Error('File gambar tidak ditemukan.');
+    const mime = String(file.type || '').toLowerCase();
+    const looksLikeImg = mime.startsWith('image/') || /\.(?:png|jpe?g|webp|gif)$/i.test(String(file.name || ''));
+    if (!looksLikeImg || mime === 'image/svg+xml') {
+      throw new Error('Pilih file foto berformat PNG, JPG, WebP, atau GIF.');
+    }
+
+    const readViaFileReader = () =>
+      new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ''));
+        reader.onerror = () => reject(new Error('Gagal membaca file gambar.'));
+        reader.readAsDataURL(file);
+      });
+
+    const loadImage = (src) =>
+      new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('File bukan gambar valid atau rusak.'));
+        img.src = src;
+      });
+
+    let objectUrl = '';
+    try {
+      objectUrl = URL.createObjectURL(file);
+      const img = await loadImage(objectUrl);
+      const srcW = Math.max(1, img.naturalWidth || img.width || 1);
+      const srcH = Math.max(1, img.naturalHeight || img.height || 1);
+      const scale = Math.min(1, maxDim / Math.max(srcW, srcH));
+      const targetW = Math.max(1, Math.round(srcW * scale));
+      const targetH = Math.max(1, Math.round(srcH * scale));
+
+      const canvas = document.createElement('canvas');
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        const raw = await readViaFileReader();
+        return { dataUrl: raw, mimeType: mime || 'image/png', width: srcW, height: srcH, byteSize: file.size || 0 };
+      }
+      ctx.drawImage(img, 0, 0, targetW, targetH);
+
+      let outMime = 'image/webp';
+      let dataUrl = canvas.toDataURL('image/webp', quality);
+      if (!dataUrl.startsWith('data:image/webp')) {
+        outMime = 'image/jpeg';
+        dataUrl = canvas.toDataURL('image/jpeg', quality);
+      }
+      const b64 = dataUrl.split(',')[1] || '';
+      const byteSize = Math.floor((b64.length * 3) / 4);
+      return {
+        dataUrl,
+        mimeType: outMime,
+        width: targetW,
+        height: targetH,
+        byteSize,
+      };
+    } finally {
+      if (objectUrl) {
+        try { URL.revokeObjectURL(objectUrl); } catch {}
+      }
+    }
+  }
+
+  async function uploadCompressedImage(file, { maxDim = 1280, quality = 0.78 } = {}) {
+    const compressed = await compressImageFile(file, { maxDim, quality });
+    const res = await fetch('/api/media', {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        dataUrl: compressed.dataUrl,
+        mimeType: compressed.mimeType,
+        filename: String(file.name || 'screenshot.webp').slice(0, 120),
+      }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data?.success || !data?.url) {
+      throw new Error(data?.message || 'Gagal mengunggah gambar (pastikan sudah login Discord).');
+    }
+    return {
+      id: data.id,
+      url: data.url,
+      mimeType: data.mimeType || compressed.mimeType,
+      size: Number(data.size) || compressed.byteSize,
+      width: compressed.width,
+      height: compressed.height,
+      dataUrl: compressed.dataUrl,
+    };
+  }
+
+  function renderHandlerBadgeHtml(reportOrHandler = {}) {
+    const name = String(reportOrHandler?.handled_by_name || reportOrHandler?.name || '').trim();
+    if (!name) {
+      return '<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-zinc-800/80 text-zinc-400 border border-white/10"><span class="w-1.5 h-1.5 rounded-full bg-zinc-500"></span>Menunggu Penanganan Staff</span>';
+    }
+    const role = String(reportOrHandler?.handled_by_role || reportOrHandler?.role || 'Staff').trim();
+    const isFounder = Boolean(reportOrHandler?.handled_by_is_founder) || /\b(founder|owner)\b/i.test(role);
+    const avatarUrl = safeMediaUrl(reportOrHandler?.handled_by_avatar || reportOrHandler?.avatar || '', '');
+    const avatarHtml = avatarUrl
+      ? `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(name)}" class="w-5 h-5 rounded-full object-cover shrink-0 ${isFounder ? 'ring-1 ring-amber-400' : 'ring-1 ring-white/20'}" />`
+      : '';
+    if (isFounder) {
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 border border-amber-400/50 text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.18)]">${avatarHtml}${renderFounderCrownSvg('w-3.5 h-3.5 text-amber-400')}<span class="text-[10px] uppercase tracking-wider font-extrabold text-amber-300">Founder</span><span class="founder-text-gold font-bold">${escapeHtml(name)}</span></span>`;
+    }
+    let roleTone = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+    if (/dev/i.test(role)) roleTone = 'bg-sky-500/15 text-sky-300 border-sky-500/30';
+    else if (/admin/i.test(role)) roleTone = 'bg-purple-500/15 text-purple-300 border-purple-500/30';
+    else if (/pengurus/i.test(role)) roleTone = 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30';
+    return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-zinc-900/90 border border-white/15 text-zinc-200">${avatarHtml}<span class="px-1.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${roleTone}">${escapeHtml(role)}</span><span class="font-semibold text-white">${escapeHtml(name)}</span></span>`;
+  }
+
+  function mountImageUploader(container, opts = {}) {
+    if (!container) return null;
+    if (container._lhUploader && typeof container._lhUploader.destroy === 'function') {
+      container._lhUploader.destroy();
+    }
+    const linkedInput = typeof opts.inputEl === 'string' ? document.querySelector(opts.inputEl) : opts.inputEl || null;
+    const allowPaste = opts.allowPaste !== false;
+    const compact = Boolean(opts.compact);
+    const labelText = String(opts.label || 'Upload Foto (Auto-Kompres WebP)');
+    const hintText = String(
+      opts.hint || (allowPaste ? 'Drag & drop, pilih file, atau Ctrl+V paste screenshot' : 'Drag & drop atau pilih foto (maks 1280px)')
+    );
+    const maxDim = Number(opts.maxDim) || 1280;
+    const quality = Number(opts.quality) || 0.78;
+    const urlFallbackTarget = typeof opts.urlContainerEl === 'string'
+      ? document.querySelector(opts.urlContainerEl)
+      : opts.urlContainerEl || null;
+
+    container.innerHTML = `
+      <div class="lh-uploader-box rounded-xl border border-dashed border-white/15 bg-zinc-950/65 hover:border-amber-400/40 transition-colors ${compact ? 'p-2.5' : 'p-3.5'}">
+        <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" data-uploader-file />
+        <div class="flex items-center gap-3 flex-wrap">
+          <div class="hidden shrink-0 relative" data-uploader-thumb-wrap>
+            <img data-uploader-thumb alt="Preview" class="${compact ? 'w-11 h-11' : 'w-14 h-14'} rounded-lg object-cover border border-white/15 bg-zinc-900 cursor-zoom-in" />
+          </div>
+          <div class="flex-1 min-w-[160px]">
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" data-uploader-pick class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white transition-colors min-h-[34px]">
+                <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5-5m0 0l5 5m-5-5v12"/></svg>
+                <span>${escapeHtml(labelText)}</span>
+              </button>
+              <button type="button" data-uploader-clear class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-xs font-semibold text-red-300 transition-colors min-h-[34px]">Hapus Foto</button>
+              ${urlFallbackTarget ? '<button type="button" data-uploader-toggle-url class="text-[11px] text-zinc-400 hover:text-zinc-200 underline underline-offset-2 ml-auto">Atau tempel URL</button>' : ''}
+            </div>
+            <p data-uploader-status class="text-[11px] text-zinc-400 mt-1.5 leading-snug">${escapeHtml(hintText)}</p>
+          </div>
+        </div>
+      </div>
+    `;
+
+    const boxEl = container.querySelector('.lh-uploader-box');
+    const fileInput = container.querySelector('[data-uploader-file]');
+    const pickBtn = container.querySelector('[data-uploader-pick]');
+    const clearBtn = container.querySelector('[data-uploader-clear]');
+    const toggleUrlBtn = container.querySelector('[data-uploader-toggle-url]');
+    const thumbWrap = container.querySelector('[data-uploader-thumb-wrap]');
+    const thumbImg = container.querySelector('[data-uploader-thumb]');
+    const statusEl = container.querySelector('[data-uploader-status]');
+
+    let currentUrl = linkedInput ? String(linkedInput.value || '').trim() : '';
+
+    const setStatus = (msg, tone = 'muted') => {
+      if (!statusEl) return;
+      statusEl.textContent = msg;
+      statusEl.className = 'text-[11px] mt-1.5 leading-snug ' + (
+        tone === 'error'
+          ? 'text-red-400 font-medium'
+          : tone === 'success'
+            ? 'text-emerald-400 font-medium'
+            : tone === 'busy'
+              ? 'text-amber-300 font-medium'
+              : 'text-zinc-400'
+      );
+    };
+
+    const syncPreview = (url) => {
+      currentUrl = String(url || '').trim();
+      const showImg = isImageUrl(currentUrl);
+      if (thumbWrap && thumbImg) {
+        if (showImg) {
+          thumbImg.src = safeMediaUrl(currentUrl, '');
+          thumbWrap.classList.remove('hidden');
+        } else {
+          thumbImg.removeAttribute('src');
+          thumbWrap.classList.add('hidden');
+        }
+      }
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', !currentUrl);
+      }
+    };
+
+    const emitValue = (url, meta = null) => {
+      const next = String(url || '').trim();
+      if (linkedInput) {
+        linkedInput.value = next;
+        linkedInput.dispatchEvent(new Event('input', { bubbles: true }));
+        linkedInput.dispatchEvent(new Event('change', { bubbles: true }));
+      }
+      syncPreview(next);
+      if (typeof opts.onChange === 'function') {
+        opts.onChange(next, meta);
+      }
+    };
+
+    const handleFile = async (file) => {
+      if (!file) return;
+      pickBtn.disabled = true;
+      setStatus('Mengompres & mengunggah foto ke server...', 'busy');
+      try {
+        const result = await uploadCompressedImage(file, { maxDim, quality });
+        emitValue(result.url, result);
+        setStatus(`Foto terkompresi (${formatBytesCompact(result.size)} • ${result.width}x${result.height}px) siap dikirim.`, 'success');
+      } catch (err) {
+        setStatus(err?.message || 'Gagal memproses foto.', 'error');
+      } finally {
+        pickBtn.disabled = false;
+        if (fileInput) fileInput.value = '';
+      }
+    };
+
+    const onPick = () => fileInput && fileInput.click();
+    const onFileChange = () => {
+      const file = fileInput?.files?.[0];
+      if (file) handleFile(file);
+    };
+    const onClear = () => {
+      emitValue('');
+      setStatus(hintText, 'muted');
+    };
+    const onDragOver = (e) => {
+      e.preventDefault();
+      boxEl.classList.add('border-amber-400', 'bg-amber-500/5');
+    };
+    const onDragLeave = () => {
+      boxEl.classList.remove('border-amber-400', 'bg-amber-500/5');
+    };
+    const onDrop = (e) => {
+      e.preventDefault();
+      boxEl.classList.remove('border-amber-400', 'bg-amber-500/5');
+      const file = e.dataTransfer?.files?.[0];
+      if (file) handleFile(file);
+    };
+    const onPaste = (e) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.kind === 'file' && String(item.type || '').startsWith('image/')) {
+          const blob = item.getAsFile();
+          if (blob) {
+            e.preventDefault();
+            handleFile(blob);
+            break;
+          }
+        }
+      }
+    };
+    const onInputSync = () => syncPreview(linkedInput.value);
+    const onToggleUrl = () => {
+      if (urlFallbackTarget) {
+        urlFallbackTarget.classList.toggle('hidden');
+      }
+    };
+    const onThumbClick = () => {
+      if (currentUrl && typeof opts.onPreview === 'function') {
+        opts.onPreview(currentUrl);
+      } else if (currentUrl && typeof window.openLightboxMedia === 'function') {
+        window.openLightboxMedia(currentUrl, 'Preview Foto');
+      }
+    };
+
+    pickBtn?.addEventListener('click', onPick);
+    fileInput?.addEventListener('change', onFileChange);
+    clearBtn?.addEventListener('click', onClear);
+    toggleUrlBtn?.addEventListener('click', onToggleUrl);
+    thumbImg?.addEventListener('click', onThumbClick);
+    boxEl?.addEventListener('dragover', onDragOver);
+    boxEl?.addEventListener('dragleave', onDragLeave);
+    boxEl?.addEventListener('drop', onDrop);
+    if (linkedInput) linkedInput.addEventListener('input', onInputSync);
+
+    const pasteHost = allowPaste
+      ? (typeof opts.pasteTarget === 'string' ? document.querySelector(opts.pasteTarget) : opts.pasteTarget || container)
+      : null;
+    if (pasteHost) pasteHost.addEventListener('paste', onPaste);
+
+    syncPreview(currentUrl);
+
+    const controller = {
+      setValue(url) {
+        syncPreview(url);
+        if (url && isImageUrl(url)) {
+          setStatus('Foto lampiran aktif. Klik Hapus Foto atau unggah ulang untuk mengganti.', 'muted');
+        } else {
+          setStatus(hintText, 'muted');
+        }
+      },
+      getValue() {
+        return linkedInput ? String(linkedInput.value || '').trim() : currentUrl;
+      },
+      clear: onClear,
+      uploadFile: handleFile,
+      destroy() {
+        pickBtn?.removeEventListener('click', onPick);
+        fileInput?.removeEventListener('change', onFileChange);
+        clearBtn?.removeEventListener('click', onClear);
+        toggleUrlBtn?.removeEventListener('click', onToggleUrl);
+        thumbImg?.removeEventListener('click', onThumbClick);
+        boxEl?.removeEventListener('dragover', onDragOver);
+        boxEl?.removeEventListener('dragleave', onDragLeave);
+        boxEl?.removeEventListener('drop', onDrop);
+        if (linkedInput) linkedInput.removeEventListener('input', onInputSync);
+        if (pasteHost) pasteHost.removeEventListener('paste', onPaste);
+      },
+    };
+    container._lhUploader = controller;
+    return controller;
   }
 
   const SERVER_UPDATE_CATEGORIES = [
@@ -214,5 +566,10 @@
     resolveVehiclePricing,
     formatCountdown,
     renderFounderCrownSvg,
+    isImageUrl,
+    compressImageFile,
+    uploadCompressedImage,
+    renderHandlerBadgeHtml,
+    mountImageUploader,
   };
 })();

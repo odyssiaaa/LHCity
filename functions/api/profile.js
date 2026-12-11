@@ -180,8 +180,17 @@ export async function onRequestPut({ request, env }) {
     return jsonResponse({ success: false, message: 'Nama Karakter (IC) harus berformat Firstname_Lastname (contoh: Budi_Santoso).' }, 400);
   }
   if (rawAvatar !== undefined && rawAvatar !== '') {
-    if (rawAvatar.length > 220000 || !/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(rawAvatar)) {
-      return jsonResponse({ success: false, message: 'Format atau ukuran foto profil tidak valid (maks. PNG/JPEG/WebP terkompresi).' }, 400);
+    const isMediaPath = /^\/api\/media\?id=img_[A-Za-z0-9_-]{6,40}$/.test(rawAvatar);
+    const isDataImg = rawAvatar.length <= 220000 && /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(rawAvatar);
+    let isHttpImg = false;
+    if (!isMediaPath && !isDataImg) {
+      try {
+        const u = new URL(rawAvatar);
+        isHttpImg = (u.protocol === 'https:' || u.protocol === 'http:') && rawAvatar.length <= 400;
+      } catch {}
+    }
+    if (!isMediaPath && !isDataImg && !isHttpImg) {
+      return jsonResponse({ success: false, message: 'Format atau ukuran foto profil tidak valid (maks. WebP/PNG/JPEG terkompresi).' }, 400);
     }
   }
 

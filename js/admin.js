@@ -299,6 +299,10 @@
     }
 
     const canCoreCms = Boolean(session.canAccessCoreCms ?? session.isAdmin);
+    if (!canCoreCms || session.isHelperOnly) {
+      window.location.replace('/helper');
+      return;
+    }
     document.querySelectorAll('.cms-tab-btn').forEach((btn) => {
       const tab = btn.getAttribute('data-cms-tab');
       if (!canCoreCms && tab !== 'bug-reports' && tab !== 'verification') {
@@ -1000,6 +1004,18 @@
     if (descEl) descEl.value = v.description || v.specs || '';
     if (imgEl) imgEl.value = v.image || '';
 
+    const vUpWrap = document.getElementById('v-edit-image-uploader');
+    if (vUpWrap && window.LHShared?.mountImageUploader) {
+      window.LHShared.mountImageUploader(vUpWrap, {
+        inputEl: '#v-edit-image',
+        urlContainerEl: '#v-edit-image-url-wrap',
+        compact: true,
+        allowPaste: true,
+        label: 'Upload Foto Kendaraan',
+        hint: 'Drag & drop / pilih file (auto-kompres WebP) atau paste URL di bawah',
+      });
+    }
+
     modal.classList.remove('hidden');
   }
 
@@ -1517,9 +1533,16 @@
             <label class="block text-[10px] uppercase tracking-wider text-zinc-400 mb-1">Deskripsi Singkat</label>
             <input type="text" data-g-idx="${idx}" data-g-field="caption" value="${escapeHtml(g.caption)}" class="g-input w-full px-3 py-1.5 rounded-lg cms-input text-xs text-white" />
           </div>
-          <div>
-            <label class="block text-[10px] uppercase tracking-wider text-zinc-400 mb-1">URL Foto</label>
-            <input type="url" data-g-idx="${idx}" data-g-field="image" value="${escapeHtml(g.image)}" class="g-input w-full px-3 py-1.5 rounded-lg cms-input text-xs text-white" />
+          <div class="space-y-2">
+            <label class="block text-[10px] uppercase tracking-wider text-zinc-400">Foto Lokasi</label>
+            <div class="flex flex-wrap items-center gap-2">
+              <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/35 text-xs font-semibold text-indigo-200 cursor-pointer min-h-[34px]">
+                <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-g-upload="${idx}" class="g-upload-file hidden" />
+                <span>Upload Foto (Auto-Kompres)</span>
+              </label>
+              <span class="text-[11px] text-zinc-400">atau tempel URL di bawah</span>
+            </div>
+            <input type="text" data-g-idx="${idx}" data-g-field="image" value="${escapeHtml(g.image)}" class="g-input w-full px-3 py-1.5 rounded-lg cms-input text-xs text-white font-mono" />
           </div>
         </div>
       </div>`;
@@ -1553,6 +1576,24 @@
         openGalleryIndices.delete(idx);
         setDirty(true);
         renderGalleryEditor();
+      });
+    });
+
+    container.querySelectorAll('.g-upload-file').forEach((inp) => {
+      inp.addEventListener('change', async () => {
+        const idx = Number(inp.getAttribute('data-g-upload'));
+        const file = inp.files?.[0];
+        if (!file || !cmsData.gallery[idx] || !window.LHShared?.uploadCompressedImage) return;
+        try {
+          showToast('Mengompres & mengunggah foto galeri...');
+          const res = await window.LHShared.uploadCompressedImage(file);
+          cmsData.gallery[idx].image = res.url;
+          setDirty(true);
+          renderGalleryEditor();
+          showToast('Foto galeri berhasil diunggah!');
+        } catch (err) {
+          showToast(err?.message || 'Gagal mengunggah foto galeri.', 'error');
+        }
       });
     });
   }
@@ -1883,8 +1924,12 @@
             : ''
         }
 
-        <!-- Collapsible Manual Avatar URL -->
-        <div>
+        <!-- Upload Avatar Langsung + Collapsible Manual URL -->
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[11px] font-semibold text-zinc-200 cursor-pointer min-h-[32px]">
+            <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" data-s-upload="${idx}" class="s-upload-file hidden" />
+            <span>Upload Foto Profil</span>
+          </label>
           <button
             type="button"
             data-s-toggle-url="${idx}"
@@ -1893,8 +1938,8 @@
             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
             <span>Edit URL Manual</span>
           </button>
-          <div data-s-url-wrap="${idx}" class="s-avatar-url-wrap hidden mt-2">
-            <input type="url" placeholder="https://cdn.discordapp.com/avatars/..." data-s-idx="${idx}" data-s-field="avatar" value="${escapeHtml(s.avatar || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white font-mono" />
+          <div data-s-url-wrap="${idx}" class="s-avatar-url-wrap hidden w-full mt-1">
+            <input type="text" placeholder="https://cdn.discordapp.com/... atau /api/media?id=..." data-s-idx="${idx}" data-s-field="avatar" value="${escapeHtml(s.avatar || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white font-mono" />
           </div>
         </div>
 
@@ -1968,6 +2013,24 @@
       btn.addEventListener('click', () => {
         const did = btn.getAttribute('data-s-sync-id');
         if (did) syncStaffAvatarsByIds([did], btn, btn.innerHTML);
+      });
+    });
+
+    container.querySelectorAll('.s-upload-file').forEach((inp) => {
+      inp.addEventListener('change', async () => {
+        const idx = Number(inp.getAttribute('data-s-upload'));
+        const file = inp.files?.[0];
+        if (!file || !cmsData.staff[idx] || !window.LHShared?.uploadCompressedImage) return;
+        try {
+          showToast('Mengompres & mengunggah avatar staff...');
+          const res = await window.LHShared.uploadCompressedImage(file, { maxDim: 640, quality: 0.82 });
+          cmsData.staff[idx].avatar = res.url;
+          setDirty(true);
+          renderStaffEditor();
+          showToast('Avatar staff berhasil diperbarui!');
+        } catch (err) {
+          showToast(err?.message || 'Gagal mengunggah avatar.', 'error');
+        }
       });
     });
 
@@ -4873,6 +4936,17 @@
   document.getElementById('close-finance-modal-btn')?.addEventListener('click', closeFinanceModal);
   document.getElementById('cancel-finance-modal-btn')?.addEventListener('click', closeFinanceModal);
   document.getElementById('export-finance-csv-btn')?.addEventListener('click', exportFinanceCsv);
+  window.openLightboxMedia = function openAdminMediaLightbox(url, caption = 'Lampiran Foto') {
+    const lb = document.getElementById('finance-proof-lightbox');
+    const img = document.getElementById('finance-lightbox-img');
+    const cap = document.getElementById('finance-lightbox-caption');
+    if (!lb || !img) return;
+    img.src = safeMediaUrl(url);
+    if (cap) cap.textContent = caption;
+    lb.classList.remove('hidden');
+    syncAdminModalLock();
+  };
+
   document.getElementById('close-finance-lightbox-btn')?.addEventListener('click', () => {
     document.getElementById('finance-proof-lightbox')?.classList.add('hidden');
     syncAdminModalLock();
@@ -5388,7 +5462,7 @@
       adminBugReports = Array.isArray(data.reports) ? data.reports : [];
       const sum = data.summary || {};
       const openBadge = document.getElementById('nav-bug-open-count');
-      const activeTotal = (Number(sum.open) || 0) + (Number(sum.escalated) || 0);
+      const activeTotal = (Number(sum.open) || 0) + (Number(sum.inProgress) || 0) + (Number(sum.escalated) || 0);
       if (openBadge) openBadge.textContent = String(activeTotal);
       if (document.getElementById('bug-stat-open')) document.getElementById('bug-stat-open').textContent = String(sum.open || 0);
       if (document.getElementById('bug-stat-progress')) document.getElementById('bug-stat-progress').textContent = String(sum.inProgress || 0);
@@ -5427,6 +5501,9 @@
     listEl.innerHTML = filtered.map((r) => {
       const st = getAdminBugStatusMeta(r.status);
       const selected = Number(activeBugReportId) === Number(r.id);
+      const handlerChip = r.handled_by_name
+        ? `<div class="text-[10px] font-semibold ${r.handled_by_is_founder ? 'text-amber-300' : 'text-emerald-300'} truncate">${r.handled_by_is_founder ? '👑 ' : ''}Ditangani: ${escapeHtml(r.handled_by_name)}</div>`
+        : '<div class="text-[10px] text-zinc-500">Belum diambil</div>';
       return `
         <button type="button" data-bug-id="${r.id}" class="admin-bug-item w-full text-left cms-card rounded-2xl p-3.5 space-y-1.5 transition-colors cursor-pointer ${selected ? 'border-indigo-400/70 bg-indigo-500/10' : 'hover:border-white/25'}">
           <div class="flex flex-wrap items-center justify-between gap-1.5">
@@ -5438,6 +5515,7 @@
             <span class="truncate">@${escapeHtml(r.user_discord_name || '-')} • ${escapeHtml(r.category)}</span>
             <span class="shrink-0 font-mono">${r.reply_count || 0} balasan</span>
           </div>
+          ${handlerChip}
         </button>`;
     }).join('');
 
@@ -5465,18 +5543,62 @@
       document.getElementById('detail-bug-reporter').textContent =
         `Pelapor: @${r.user_discord_name || '-'} | UCP: ${r.ucp_name || '-'} | IC: ${r.character_name || '-'}`;
     }
+    const handlerWrap = document.getElementById('detail-bug-handler-wrap');
+    if (handlerWrap) {
+      const badge = window.LHShared?.renderHandlerBadgeHtml ? window.LHShared.renderHandlerBadgeHtml(r) : escapeHtml(r.handled_by_name || 'Menunggu');
+      handlerWrap.innerHTML = `<span class="text-[11px] font-semibold text-gray-400">Ditangani oleh:</span> ${badge}`;
+    }
+    const claimBtn = document.getElementById('detail-bug-claim-btn');
+    if (claimBtn) {
+      const curSess = getSession();
+      const claimedByMe = Boolean(r.handled_by_discord_id && curSess?.discordId && String(r.handled_by_discord_id) === String(curSess.discordId));
+      claimBtn.disabled = claimedByMe;
+      if (claimedByMe) {
+        claimBtn.textContent = '✓ Anda Sedang Menangani';
+        claimBtn.className = 'px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-emerald-300 text-xs font-bold opacity-85 cursor-default';
+      } else if (r.handled_by_name) {
+        claimBtn.textContent = 'Ambil Alih Kasus Ini';
+        claimBtn.className = 'px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/45 text-amber-200 text-xs font-bold cursor-pointer';
+      } else {
+        claimBtn.textContent = 'Ambil / Tangani Kasus Ini';
+        claimBtn.className = 'px-3.5 py-2 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 text-amber-200 text-xs font-bold cursor-pointer';
+      }
+    }
     if (document.getElementById('detail-bug-status-select')) {
       document.getElementById('detail-bug-status-select').value = r.status || 'OPEN';
     }
     if (document.getElementById('detail-bug-desc')) document.getElementById('detail-bug-desc').textContent = r.description;
 
     const evWrap = document.getElementById('detail-bug-evidence-wrap');
+    const evImgBtn = document.getElementById('detail-bug-evidence-img-btn');
+    const evThumb = document.getElementById('detail-bug-evidence-thumb');
     const evLink = document.getElementById('detail-bug-evidence-link');
     if (r.evidence_url && evWrap && evLink) {
       evLink.href = safeLinkUrl(r.evidence_url, '#');
       evWrap.classList.remove('hidden');
+      const isImg = window.LHShared?.isImageUrl ? window.LHShared.isImageUrl(r.evidence_url) : false;
+      if (isImg && evImgBtn && evThumb) {
+        evThumb.src = safeMediaUrl(r.evidence_url);
+        evImgBtn.classList.remove('hidden');
+        evImgBtn.onclick = () => window.openLightboxMedia(r.evidence_url, `Bukti ${r.ticket_code}`);
+      } else if (evImgBtn) {
+        evImgBtn.classList.add('hidden');
+      }
     } else if (evWrap) {
       evWrap.classList.add('hidden');
+    }
+
+    const replyUpEl = document.getElementById('admin-bug-reply-uploader');
+    if (replyUpEl && !replyUpEl._lhMounted && window.LHShared?.mountImageUploader) {
+      replyUpEl._lhMounted = true;
+      window.LHShared.mountImageUploader(replyUpEl, {
+        inputEl: '#admin-bug-reply-attachment',
+        pasteTarget: '#admin-bug-reply-form',
+        allowPaste: true,
+        compact: true,
+        label: 'Lampirkan Screenshot',
+        hint: 'Opsional: Drag & drop, pilih foto, atau Ctrl+V di kotak balasan',
+      });
     }
 
     const repliesEl = document.getElementById('admin-bug-replies-list');
@@ -5496,6 +5618,9 @@
                 ? `<span class="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/35 text-[9px] font-bold uppercase text-indigo-200">${escapeHtml(rep.sender_role || 'Staff')}</span>`
                 : '<span class="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[9px] font-semibold uppercase text-zinc-400">Warga</span>';
             const crown = isFounderRep && window.LHShared?.renderFounderCrownSvg ? window.LHShared.renderFounderCrownSvg('w-3.5 h-3.5') : '';
+            const attachHtml = rep.attachment_url
+              ? `<div class="mt-2"><button type="button" data-admin-lb="${escapeHtml(rep.attachment_url)}" class="admin-reply-lb inline-block rounded-lg overflow-hidden border border-white/15 bg-black/40 cursor-zoom-in"><img src="${escapeHtml(safeMediaUrl(rep.attachment_url))}" alt="Lampiran" class="h-20 w-auto object-cover" /></button></div>`
+              : '';
             return `
               <div class="rounded-xl p-3 text-xs ${cls}">
                 <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
@@ -5507,9 +5632,13 @@
                   <span class="text-[10px] font-mono text-gray-500">${escapeHtml((rep.created_at || '').slice(0, 16).replace('T', ' '))}</span>
                 </div>
                 <p class="text-gray-200 whitespace-pre-line leading-relaxed">${escapeHtml(rep.message)}</p>
+                ${attachHtml}
               </div>`;
           }).join('')
         : '<div class="text-xs text-gray-500 italic">Belum ada balasan di tiket ini.</div>';
+      repliesEl.querySelectorAll('.admin-reply-lb').forEach((btn) => {
+        btn.addEventListener('click', () => window.openLightboxMedia(btn.getAttribute('data-admin-lb'), `Lampiran Tiket ${r.ticket_code}`));
+      });
     }
   }
 
@@ -5531,6 +5660,25 @@
     }
   }
 
+  async function claimSelectedBugReport() {
+    if (!activeBugReportId) return;
+    try {
+      const res = await fetch('/api/bug-reports', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: activeBugReportId, action: 'claim' }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) throw new Error(json?.message || 'Gagal mengambil kasus.');
+      showToast(json.message || 'Anda sekarang menangani kasus ini.');
+      await loadBugReports();
+    } catch (err) {
+      showToast(err?.message || 'Gagal mengambil kasus.', 'error');
+    }
+  }
+
+  document.getElementById('detail-bug-claim-btn')?.addEventListener('click', claimSelectedBugReport);
   document.getElementById('refresh-bug-reports-btn')?.addEventListener('click', () => loadBugReports());
   document.getElementById('admin-bug-search')?.addEventListener('input', () => renderAdminBugList());
   document.getElementById('admin-bug-status-filter')?.addEventListener('change', () => renderAdminBugList());
@@ -5549,8 +5697,10 @@
     e.preventDefault();
     if (!activeBugReportId) return;
     const inp = document.getElementById('admin-bug-reply-input');
+    const attInp = document.getElementById('admin-bug-reply-attachment');
     const btn = document.getElementById('admin-bug-reply-submit');
     const msg = inp?.value.trim() || '';
+    const att = attInp?.value.trim() || '';
     if (msg.length < 2) return;
     if (btn) btn.disabled = true;
     try {
@@ -5558,11 +5708,12 @@
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'reply', report_id: activeBugReportId, message: msg }),
+        body: JSON.stringify({ action: 'reply', report_id: activeBugReportId, message: msg, attachment_url: att }),
       });
       const json = await res.json();
       if (!res.ok || !json?.success) throw new Error(json?.message || 'Gagal mengirim balasan.');
       if (inp) inp.value = '';
+      document.getElementById('admin-bug-reply-uploader')?._lhUploader?.clear();
       showToast('Balasan resmi terkirim ke tiket!');
       await loadBugReports();
     } catch (err) {

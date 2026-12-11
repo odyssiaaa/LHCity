@@ -419,13 +419,19 @@
         $('mobile-drawer-name').textContent = u.displayName || u.username || 'Warga';
         $('mobile-drawer-name').classList.toggle('founder-name-gold', isFounder);
       }
+      const isAdmin = Boolean(userSession?.canAccessCoreCms ?? userSession?.isAdmin);
+      const isStaff = Boolean(userSession?.isStaff);
+      const canPanel = Boolean(userSession?.canAccessAdminPanel || isAdmin || isStaff);
+      const panelUrl = userSession?.panelUrl || (isAdmin ? '/admin' : '/helper');
       if ($('discord-admin-link')) {
         $('discord-admin-link').classList.toggle('hidden', !canPanel);
-        $('discord-admin-link').textContent = isAdmin ? 'Admin Panel' : 'Panel Staff (Laporan)';
+        $('discord-admin-link').setAttribute('href', panelUrl);
+        $('discord-admin-link').textContent = isAdmin ? 'Admin Panel' : 'Panel Khusus Helper';
       }
       if ($('mobile-discord-admin')) {
         $('mobile-discord-admin').classList.toggle('hidden', !canPanel);
-        $('mobile-discord-admin').textContent = isAdmin ? 'Buka Admin Panel' : 'Buka Panel Staff (Laporan)';
+        $('mobile-discord-admin').setAttribute('href', panelUrl);
+        $('mobile-discord-admin').textContent = isAdmin ? 'Buka Admin Panel' : 'Buka Panel Khusus Helper';
       }
     } else {
       loginEls.forEach((el) => {
@@ -462,8 +468,12 @@
               ...session.user,
               role: session.isFounder ? 'founder' : session.isAdmin ? 'admin' : session.isStaff ? 'staff' : 'member',
             },
-            isAdmin: Boolean(session.isAdmin),
+            isAdmin: Boolean(session.canAccessCoreCms ?? session.isAdmin),
+            canAccessCoreCms: Boolean(session.canAccessCoreCms ?? session.isAdmin),
             isStaff: Boolean(session.isStaff),
+            isHelperOnly: Boolean(session.isHelperOnly),
+            panelType: session.panelType || (session.isAdmin ? 'admin' : session.isStaff ? 'helper' : 'none'),
+            panelUrl: session.panelUrl || (session.isAdmin ? '/admin' : session.isStaff ? '/helper' : '/'),
             canAccessAdminPanel: Boolean(session.canAccessAdminPanel || session.isAdmin || session.isStaff),
             isFounder: Boolean(session.isFounder),
             staffRole: session.staffRole || '',
@@ -3096,6 +3106,9 @@
                   : rep.is_staff
                     ? `<span class="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/35 text-[9px] font-bold uppercase text-indigo-200">${escapeHtml(rep.sender_role || 'Staff')}</span>`
                     : '<span class="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[9px] font-semibold uppercase text-zinc-400">Warga</span>';
+                const attachHtml = rep.attachment_url
+                  ? `<div class="mt-2"><button type="button" data-lb-media="${escapeHtml(rep.attachment_url)}" class="citizen-lb-btn inline-block rounded-lg overflow-hidden border border-white/15 bg-black/50 cursor-zoom-in"><img src="${escapeHtml(safeMediaUrl(rep.attachment_url))}" alt="Lampiran Balasan" class="h-20 w-auto object-cover" /></button></div>`
+                  : '';
                 return `
                   <div class="rounded-xl p-2.5 text-xs ${cardCls}">
                     <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
@@ -3107,12 +3120,21 @@
                       <span class="text-[10px] text-zinc-500 font-mono">${escapeHtml(formatDateShortId(rep.created_at))}</span>
                     </div>
                     <p class="text-zinc-200 whitespace-pre-line leading-relaxed">${escapeHtml(rep.message)}</p>
+                    ${attachHtml}
                   </div>`;
               }).join('')}
             </div>`
           : '<div class="mt-2 text-[11px] text-zinc-500 italic">Menunggu tanggapan awal dari Staff / Helper.</div>';
+        const evidenceHtml = r.evidence_url
+          ? (window.LHShared?.isImageUrl && window.LHShared.isImageUrl(r.evidence_url)
+            ? `<div class="pt-1 flex flex-wrap items-center gap-2"><button type="button" data-lb-media="${escapeHtml(r.evidence_url)}" class="citizen-lb-btn rounded-xl overflow-hidden border border-white/15 bg-zinc-900 cursor-zoom-in inline-flex flex-col"><img src="${escapeHtml(safeMediaUrl(r.evidence_url))}" alt="Bukti" class="h-20 w-auto object-cover" /><span class="text-[10px] text-zinc-300 bg-black/75 px-2 py-0.5">Perbesar Bukti</span></button></div>`
+            : `<div><a href="${escapeHtml(safeLinkUrl(r.evidence_url, '#'))}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold text-indigo-300 hover:text-indigo-200 underline">Lihat Link Bukti ↗</a></div>`)
+          : '';
+        const handlerBadgeHtml = window.LHShared?.renderHandlerBadgeHtml
+          ? `<div class="pt-1 flex flex-wrap items-center gap-1.5"><span class="text-[11px] text-zinc-400 font-medium">Ditangani oleh:</span>${window.LHShared.renderHandlerBadgeHtml(r)}</div>`
+          : (r.handled_by_name ? `<div class="text-[11px] text-emerald-300">Ditangani oleh: <span class="font-semibold">${escapeHtml(r.handled_by_name)}</span></div>` : '');
         return `
-          <div class="rounded-xl bg-[#0b0b10] border border-white/10 p-4 space-y-2">
+          <div class="rounded-xl bg-[#0b0b10] border border-white/10 p-4 space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10 font-mono text-[11px] font-bold text-indigo-200">${escapeHtml(r.ticket_code)}</span>
@@ -3123,22 +3145,83 @@
             </div>
             <h4 class="font-bold text-sm text-white">${escapeHtml(r.title)}</h4>
             <p class="text-xs text-zinc-400 whitespace-pre-line leading-relaxed">${escapeHtml(r.description)}</p>
-            ${r.handled_by_name ? `<div class="text-[11px] text-emerald-300">Ditangani oleh: <span class="font-semibold">${escapeHtml(r.handled_by_name)}</span> (${escapeHtml(r.handled_by_role || 'Staff')})</div>` : ''}
+            ${evidenceHtml}
+            ${handlerBadgeHtml}
             ${repliesHtml}
-            <form class="citizen-bug-reply-form mt-3 flex items-center gap-2" data-report-id="${r.id}">
-              <input type="text" required minlength="2" maxlength="1000" placeholder="Tambah info atau balas di tiket ini..." class="flex-1 px-3 py-2 rounded-xl bg-[#111116] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs text-white" />
-              <button type="submit" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shrink-0 cursor-pointer">Balas</button>
+            <form class="citizen-bug-reply-form mt-3 space-y-2" data-report-id="${r.id}">
+              <input type="hidden" class="citizen-reply-attachment" value="" />
+              <div class="flex flex-wrap items-center gap-2">
+                <input type="text" required minlength="2" maxlength="1000" placeholder="Tambah info, balas, atau Ctrl+V screenshot..." class="citizen-reply-text flex-1 min-w-[180px] px-3 py-2 rounded-xl bg-[#111116] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs text-white" />
+                <label class="min-h-[34px] px-2.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-[11px] font-semibold text-zinc-200 cursor-pointer shrink-0 inline-flex items-center gap-1">
+                  <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="citizen-reply-file hidden" />
+                  <span>Foto</span>
+                </label>
+                <button type="submit" class="min-h-[34px] px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shrink-0 cursor-pointer">Balas</button>
+              </div>
+              <div class="citizen-reply-attach-status hidden text-[11px] text-emerald-300"></div>
             </form>
           </div>`;
       }).join('');
 
+      listEl.querySelectorAll('.citizen-lb-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const url = btn.getAttribute('data-lb-media');
+          if (url && typeof window.openLightboxMedia === 'function') {
+            window.openLightboxMedia(url, 'Bukti Lampiran Laporan');
+          }
+        });
+      });
+
       listEl.querySelectorAll('.citizen-bug-reply-form').forEach((form) => {
+        const fileInp = form.querySelector('.citizen-reply-file');
+        const attInp = form.querySelector('.citizen-reply-attachment');
+        const statusEl = form.querySelector('.citizen-reply-attach-status');
+        const uploadReplyImg = async (file) => {
+          if (!file || !window.LHShared?.uploadCompressedImage) return;
+          if (statusEl) {
+            statusEl.textContent = 'Mengompres & mengunggah lampiran...';
+            statusEl.className = 'citizen-reply-attach-status text-[11px] text-amber-300';
+            statusEl.classList.remove('hidden');
+          }
+          try {
+            const up = await window.LHShared.uploadCompressedImage(file);
+            if (attInp) attInp.value = up.url;
+            if (statusEl) {
+              statusEl.textContent = 'Lampiran foto siap dikirim bersama balasan.';
+              statusEl.className = 'citizen-reply-attach-status text-[11px] text-emerald-300';
+            }
+          } catch (err) {
+            if (statusEl) {
+              statusEl.textContent = err?.message || 'Gagal mengunggah foto.';
+              statusEl.className = 'citizen-reply-attach-status text-[11px] text-rose-300';
+            }
+          }
+        };
+        fileInp?.addEventListener('change', () => {
+          const f = fileInp.files?.[0];
+          if (f) uploadReplyImg(f);
+        });
+        form.addEventListener('paste', (ev) => {
+          const items = ev.clipboardData?.items;
+          if (!items) return;
+          for (const item of items) {
+            if (item.kind === 'file' && String(item.type || '').startsWith('image/')) {
+              const blob = item.getAsFile();
+              if (blob) {
+                ev.preventDefault();
+                uploadReplyImg(blob);
+                break;
+              }
+            }
+          }
+        });
         form.addEventListener('submit', async (ev) => {
           ev.preventDefault();
           const reportId = Number(form.getAttribute('data-report-id'));
-          const inp = form.querySelector('input');
-          const btn = form.querySelector('button');
+          const inp = form.querySelector('.citizen-reply-text');
+          const btn = form.querySelector('button[type="submit"]');
           const msg = inp?.value.trim() || '';
+          const att = attInp?.value.trim() || '';
           if (msg.length < 2) return;
           if (btn) btn.disabled = true;
           try {
@@ -3146,7 +3229,7 @@
               method: 'POST',
               credentials: 'include',
               headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ action: 'reply', report_id: reportId, message: msg }),
+              body: JSON.stringify({ action: 'reply', report_id: reportId, message: msg, attachment_url: att }),
             });
             const repJson = await resReply.json();
             if (!resReply.ok || !repJson?.success) throw new Error(repJson?.message || 'Gagal mengirim balasan.');
@@ -3167,6 +3250,26 @@
   function initBugReportModal() {
     const modal = $('bug-report-modal');
     if (!modal) return;
+    window.openLightboxMedia = function openPublicLightboxMedia(url, title = 'Lampiran Bukti Foto') {
+      const lb = $('gallery-lightbox-modal');
+      if (!lb) return;
+      if ($('gallery-lightbox-img')) $('gallery-lightbox-img').src = safeMediaUrl(url, FALLBACK_IMG);
+      if ($('gallery-lightbox-title')) $('gallery-lightbox-title').textContent = title;
+      if ($('gallery-lightbox-caption')) $('gallery-lightbox-caption').textContent = 'Klik di luar atau tombol X untuk menutup preview';
+      lb.classList.add('open');
+      lb.setAttribute('aria-hidden', 'false');
+      syncBodyModalLock();
+    };
+    const evidenceUploader = window.LHShared?.mountImageUploader
+      ? window.LHShared.mountImageUploader($('bug-evidence-uploader'), {
+          inputEl: '#bug-evidence',
+          urlContainerEl: '#bug-evidence-url-wrap',
+          pasteTarget: '#bug-report-modal',
+          allowPaste: true,
+          label: 'Upload Foto Bukti (Auto-Kompres)',
+          hint: 'Drag & drop, pilih foto, atau tekan Ctrl+V paste screenshot langsung di sini',
+        })
+      : null;
     const closeBug = () => {
       modal.classList.remove('open');
       modal.setAttribute('aria-hidden', 'true');
@@ -3215,6 +3318,7 @@
         $('bug-title').value = '';
         $('bug-desc').value = '';
         $('bug-evidence').value = '';
+        if (evidenceUploader) evidenceUploader.clear();
         showToast(`Tiket ${json.report?.ticket_code || ''} terkirim!`);
         switchBugModalTab('history');
       } catch (err) {

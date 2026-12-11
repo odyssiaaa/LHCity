@@ -25,8 +25,17 @@ export const ADMIN_PANEL_ALLOWED_ROLES = new Set([
   'Developer',
   'Head Admin',
   'Admin',
+  'Pengurus',
   'Head Staff & Helper',
 ]);
+
+function isAdminLevelRoleLabel(roleText, divisionText = '') {
+  const combined = `${String(roleText || '')} ${String(divisionText || '')}`.trim();
+  if (!combined) return false;
+  if (/^(?:Head|Lead)\b/i.test(String(roleText || '').trim())) return true;
+  if (/\b(?:Founder|Owner|Developer|Head Admin|Admin|Pengurus|Head Staff|Kepala)\b/i.test(combined)) return true;
+  return false;
+}
 
 export const FINANCE_APPROVER_ROLES = new Set([
   'Founder',
@@ -52,7 +61,13 @@ function getStaffCanonicalRoles(staffEntry) {
 }
 
 export function hasAdminPanelStaffRole(staffEntry) {
-  return getStaffCanonicalRoles(staffEntry).some((r) => ADMIN_PANEL_ALLOWED_ROLES.has(r));
+  if (!staffEntry || typeof staffEntry !== 'object') return false;
+  if (getStaffCanonicalRoles(staffEntry).some((r) => ADMIN_PANEL_ALLOWED_ROLES.has(r))) return true;
+  if (isAdminLevelRoleLabel(staffEntry.role, staffEntry.division)) return true;
+  if (Array.isArray(staffEntry.extraRoles)) {
+    return staffEntry.extraRoles.some((er) => er && isAdminLevelRoleLabel(er.role || er.key, er.division));
+  }
+  return false;
 }
 
 export async function getUserFinancePermission(id, env = {}) {
@@ -308,14 +323,20 @@ export async function getStaffProfileForDiscordId(id, env = {}) {
   }
 
   const allRoles = matchedStaff.flatMap(getStaffCanonicalRoles);
+  const rawRoleStrings = matchedStaff.map((s) => `${String(s?.role || '')} ${String(s?.division || '')}`.trim());
   const isFounder = isFounderDiscordId(uid, env) || dbRole === 'founder' || allRoles.includes('Founder');
   const isEnvAdmin = getAdminDiscordIds(env).includes(uid);
-  const hasCoreRole = allRoles.some((r) => ADMIN_PANEL_ALLOWED_ROLES.has(r));
+  const hasCoreRole =
+    allRoles.some((r) => ADMIN_PANEL_ALLOWED_ROLES.has(r)) ||
+    rawRoleStrings.some((txt) => isAdminLevelRoleLabel(txt));
   const isCoreAdmin = isFounder || isEnvAdmin || dbRole === 'admin' || hasCoreRole;
   const isAnyStaff = isCoreAdmin || matchedStaff.length > 0;
+  const isHelperOnly = isAnyStaff && !isCoreAdmin;
+  const panelType = isCoreAdmin ? 'admin' : isAnyStaff ? 'helper' : 'none';
 
   let staffRole = 'Warga';
   let staffDivision = '';
+  let staffAvatar = String(matchedStaff[0]?.avatarUrl || matchedStaff[0]?.avatar || '').trim();
   if (isFounder) {
     staffRole = 'Founder / Owner';
     staffDivision = 'Founder';
@@ -331,8 +352,11 @@ export async function getStaffProfileForDiscordId(id, env = {}) {
     isFounder,
     isCoreAdmin,
     isAnyStaff,
+    isHelperOnly,
+    panelType,
     staffRole,
     staffDivision,
+    staffAvatar,
   };
 }
 

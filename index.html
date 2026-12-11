@@ -1130,13 +1130,13 @@
   </div>
 
   <!-- Modal Lightbox Galeri Showcase -->
-  <div id="gallery-lightbox-modal" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/90 backdrop-blur-md" aria-hidden="true">
+  <div id="gallery-lightbox-modal" class="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md" aria-hidden="true">
     <div class="modal-panel w-full max-w-3xl rounded-2xl pro-card bg-[#111116] border-white/15 overflow-y-auto max-h-[90dvh] overscroll-contain shadow-2xl relative">
       <button id="close-gallery-lightbox-btn" type="button" aria-label="Tutup lightbox galeri" class="absolute top-3 right-3 z-10 p-2 rounded-xl bg-black/70 hover:bg-black/90 border border-white/15 text-zinc-200 hover:text-white cursor-pointer">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
       </button>
       <div class="aspect-video w-full bg-[#09090b]">
-        <img id="gallery-lightbox-img" src="./assets/vehicle-placeholder.svg" onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';" alt="Preview Galeri" class="w-full h-full object-cover" />
+        <img id="gallery-lightbox-img" src="./assets/vehicle-placeholder.svg" onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';" alt="Preview Galeri" class="w-full h-full object-contain bg-black" />
       </div>
       <div class="p-5">
         <h3 id="gallery-lightbox-title" class="font-display text-xl font-bold text-white">Galeri Kota</h3>
@@ -1235,30 +1235,33 @@
           </div>
         </div>
 
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
           <div>
-            <label for="bug-ucp" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">Nama Akun UCP</label>
-            <input id="bug-ucp" type="text" placeholder="Opsional jika sudah diisi di profil" class="w-full px-3.5 py-2 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white" />
+            <label for="bug-ucp" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Nama Akun UCP</label>
+            <input id="bug-ucp" type="text" placeholder="Contoh: ShiroeUCP (otomatis terisi jika sudah set)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white" />
           </div>
           <div>
-            <label for="bug-ic" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">Nama Karakter IC</label>
-            <input id="bug-ic" type="text" placeholder="Contoh: Shiroe_Ken" class="w-full px-3.5 py-2 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white" />
+            <label for="bug-ic" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Nama Karakter (IC)</label>
+            <input id="bug-ic" type="text" placeholder="Contoh: Shiroe_Ken" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white" />
           </div>
         </div>
 
         <div>
-          <label for="bug-title" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">Judul Singkat Laporan</label>
+          <label for="bug-title" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Judul Singkat Laporan</label>
           <input id="bug-title" type="text" required minlength="5" maxlength="140" placeholder="Contoh: Kendaraan hilang setelah parkir di garasi" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white" />
         </div>
 
         <div>
-          <label for="bug-desc" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">Deskripsi &amp; Kronologi</label>
+          <label for="bug-desc" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Deskripsi &amp; Kronologi</label>
           <textarea id="bug-desc" rows="3" required minlength="10" maxlength="3000" placeholder="Jelaskan lokasi, waktu kejadian, dan langkah mereproduksi bug..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white"></textarea>
         </div>
 
-        <div>
-          <label for="bug-evidence" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">Link Bukti Screenshot / Video (Opsional)</label>
-          <input id="bug-evidence" type="url" placeholder="https://imgur.com/... atau link Discord CDN / YouTube" class="w-full px-3.5 py-2 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white font-mono" />
+        <div class="space-y-2">
+          <label for="bug-evidence" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300">Bukti Foto / Screenshot (Opsional)</label>
+          <div id="bug-evidence-uploader"></div>
+          <div id="bug-evidence-url-wrap" class="hidden">
+            <input id="bug-evidence" type="text" placeholder="Atau tempel link gambar / video (Imgur / Discord CDN / YouTube)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white font-mono" />
+          </div>
         </div>
 
         <p id="bug-form-error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl p-3"></p>
@@ -1406,7 +1409,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261212-v17"></script>
-  <script src="./js/app.js?v=20261212-v17"></script>
+  <script src="./js/shared.js?v=20261212-v18"></script>
+  <script src="./js/app.js?v=20261212-v18"></script>
 </body>
 </html>

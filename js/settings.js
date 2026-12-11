@@ -407,24 +407,49 @@
       btn.addEventListener('click', () => switchTab(btn.getAttribute('data-settings-tab')));
     });
 
-    $('set-avatar-upload-btn')?.addEventListener('click', () => $('set-avatar-file')?.click());
-    $('set-avatar-file')?.addEventListener('change', async (e) => {
-      const file = e.target.files?.[0];
+    const handleAvatarFile = async (file) => {
       if (!file || !draftState) return;
       try {
-        if (file.size > 5 * 1024 * 1024) throw new Error('Ukuran gambar maksimal 5 MB.');
-        const compressed = await resizeImageToDataUrl(file);
-        draftState.custom_avatar_url = compressed;
+        if (file.size > 10 * 1024 * 1024) throw new Error('Ukuran gambar awal maksimal 10 MB.');
+        showToast('Mengompres & mengunggah foto profil...');
+        let avatarVal = '';
+        if (window.LHShared?.uploadCompressedImage) {
+          try {
+            const uploaded = await window.LHShared.uploadCompressedImage(file, { maxDim: 512, quality: 0.82 });
+            avatarVal = uploaded.url;
+          } catch {
+            avatarVal = await resizeImageToDataUrl(file);
+          }
+        } else {
+          avatarVal = await resizeImageToDataUrl(file);
+        }
+        draftState.custom_avatar_url = avatarVal;
         renderFrameGrid();
         renderLivePreview();
         updateSaveBar();
-        showToast('Preview foto diperbarui. Klik Simpan Perubahan untuk menerapkan.');
+        showToast('Foto profil terkompresi! Klik Simpan Perubahan untuk menerapkan.');
       } catch (err) {
         showToast(err.message || 'Gagal memproses foto.', true);
-      } finally {
-        e.target.value = '';
       }
+    };
+
+    $('set-avatar-upload-btn')?.addEventListener('click', () => $('set-avatar-file')?.click());
+    $('set-avatar-file')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      await handleAvatarFile(file);
+      e.target.value = '';
     });
+    const dropzone = $('set-avatar-dropzone');
+    if (dropzone) {
+      dropzone.addEventListener('dragover', (e) => { e.preventDefault(); dropzone.classList.add('border-indigo-400', 'bg-indigo-500/5'); });
+      dropzone.addEventListener('dragleave', () => { dropzone.classList.remove('border-indigo-400', 'bg-indigo-500/5'); });
+      dropzone.addEventListener('drop', async (e) => {
+        e.preventDefault();
+        dropzone.classList.remove('border-indigo-400', 'bg-indigo-500/5');
+        const file = e.dataTransfer?.files?.[0];
+        if (file) await handleAvatarFile(file);
+      });
+    }
 
     $('set-avatar-reset-btn')?.addEventListener('click', () => {
       if (!draftState) return;

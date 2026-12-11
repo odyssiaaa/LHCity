@@ -40,8 +40,10 @@ export async function onRequest({ request, env, next }) {
       return jsonResponse({ success: false, message: 'Terlalu banyak percobaan autentikasi. Coba lagi sebentar.' }, 429, { 'Retry-After': '60' });
     }
 
-    const isAdminPage = path === '/admin' || path === '/admin.html';
-    const isStaffAllowedRoute = isAdminPage || (path === '/api/admin/verification' && method === 'GET');
+    const isAdminPage = path === '/admin' || path === '/admin.html' || path === '/admin/';
+    const isHelperPage = path === '/helper' || path === '/helper.html' || path === '/helper/';
+    const isPanelPage = isAdminPage || isHelperPage;
+    const isStaffAllowedRoute = isPanelPage || (path === '/api/admin/verification' && method === 'GET');
     let requiresAdmin = isStaffAllowedRoute || adminApi(path, method, url);
     if (path === '/api/ai-chat' && method === 'POST') {
       try { requiresAdmin = (await request.clone().json()).mode === 'admin'; } catch { requiresAdmin = false; }
@@ -52,7 +54,7 @@ export async function onRequest({ request, env, next }) {
 
     if (requiresAdmin) {
       if (!request.headers.get('Cookie')?.split(';').some((part) => part.trim().startsWith('lh_admin_token='))) {
-        return isAdminPage
+        return isPanelPage
           ? Response.redirect(new URL('/?unauthorized=1', request.url), 302)
           : jsonResponse({ success: false, message: 'Sesi Discord diperlukan.' }, 401);
       }
@@ -60,17 +62,20 @@ export async function onRequest({ request, env, next }) {
         ? await verifyStaffRequestSession(request, env)
         : await verifyAdminRequestSession(request, env);
       if (!auth.ok) {
-        return isAdminPage
+        return isPanelPage
           ? Response.redirect(new URL('/?unauthorized=1', request.url), 302)
           : jsonResponse({ success: false, message: auth.message }, auth.status);
       }
-      if (!isAdminPage && method !== 'GET' && (!isAllowedOriginRequest(request) || request.headers.get('Sec-Fetch-Site') === 'cross-site')) {
+      if (isAdminPage && !auth.staffProfile?.isCoreAdmin) {
+        return Response.redirect(new URL('/helper', request.url), 302);
+      }
+      if (!isPanelPage && method !== 'GET' && (!isAllowedOriginRequest(request) || request.headers.get('Sec-Fetch-Site') === 'cross-site')) {
         return jsonResponse({ success: false, message: 'Permintaan CSRF ditolak.' }, 403);
       }
-      if (!isAdminPage && method !== 'GET' && limited(`write:${auth.payload.discordId}:${ip}`, 60, 60000)) {
+      if (!isPanelPage && method !== 'GET' && limited(`write:${auth.payload.discordId}:${ip}`, 60, 60000)) {
         return jsonResponse({ success: false, message: 'Batas permintaan tercapai. Coba lagi sebentar.' }, 429, { 'Retry-After': '60' });
       }
-      if (!isAdminPage) return next(withCookieAuth(request, auth.token));
+      if (!isPanelPage) return next(withCookieAuth(request, auth.token));
     }
 
     // Remove historic hard-coded IDs from legacy bundles; UI authorization comes from /api/auth/me.
