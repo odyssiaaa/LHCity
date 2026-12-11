@@ -64,10 +64,17 @@
 
   let vehicleSearchQuery = '';
   let vehicleCategoryFilter = 'ALL';
+  let staffSearchQuery = '';
+  let staffDivisionFilter = 'ALL';
+  const openFactionIndices = new Set();
+  const openRuleKeys = new Set();
+  const openFaqIndices = new Set();
+  const openGalleryIndices = new Set();
   let adminChangelogs = [];
   let adminChangelogFilter = 'Semua';
   let pendingAiUpdate = null;
   let isUnsavedDirty = false;
+  let unsavedChangeCount = 0;
   const cmsSyncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lhcity_cms_sync') : null;
 
   let toastTimer = null;
@@ -108,24 +115,39 @@
     banner.classList.remove('hidden');
   }
 
-  function setDirty(isDirty) {
-    isUnsavedDirty = Boolean(isDirty);
+  function setDirty(isDirty, resetCount = false) {
+    const nextDirty = Boolean(isDirty);
+    if (!nextDirty || resetCount) {
+      unsavedChangeCount = 0;
+    } else {
+      unsavedChangeCount += 1;
+    }
+    isUnsavedDirty = nextDirty;
     const badge = document.getElementById('save-status-badge');
     const dot = document.getElementById('save-status-dot');
     const text = document.getElementById('save-status-text');
+    const countPill = document.getElementById('unsaved-count-pill');
+    const publishBtn = document.getElementById('publish-btn');
+    if (countPill) {
+      countPill.textContent = String(unsavedChangeCount);
+      countPill.classList.toggle('hidden', !isUnsavedDirty || unsavedChangeCount <= 0);
+    }
+    if (publishBtn) {
+      publishBtn.classList.toggle('ring-2', isUnsavedDirty);
+      publishBtn.classList.toggle('ring-amber-400/60', isUnsavedDirty);
+    }
     if (typeof updateDashboardMetrics === 'function') updateDashboardMetrics();
     if (!badge || !dot || !text) return;
 
     if (isDirty) {
       badge.className =
-        'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-amber-500/15 border border-amber-500/40 text-xs font-semibold text-amber-300';
-      dot.className = 'w-2 h-2 rounded-full bg-amber-400 animate-pulse';
-      text.textContent = 'Belum disimpan (Unsaved)';
+        'hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/40 text-[11px] font-semibold text-amber-300 whitespace-nowrap shrink-0';
+      dot.className = 'size-1.5 rounded-full bg-amber-400 animate-pulse shrink-0';
+      text.textContent = 'Unsaved';
     } else {
-      badge.className =
-        'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-xs font-semibold text-emerald-300';
-      dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-      text.textContent = 'Tersimpan & Live';
+      badge.className = 'hidden';
+      dot.className = 'size-1.5 rounded-full bg-emerald-400 shrink-0';
+      text.textContent = 'Live';
     }
     const bottomBar = document.getElementById('bottom-sticky-save-bar');
     if (bottomBar) {
@@ -286,6 +308,8 @@
     if (!canCoreCms) {
       document.getElementById('publish-btn')?.classList.add('hidden');
       document.getElementById('bottom-publish-btn')?.classList.add('hidden');
+      document.getElementById('admin-kpi-strip')?.classList.add('hidden');
+      document.querySelectorAll('[data-nav-group="konten"], [data-nav-group="ekonomi"]').forEach((grp) => grp.classList.add('hidden'));
       document.getElementById('staff-support-mode-banner')?.classList.remove('hidden');
       const roleSpan = document.getElementById('staff-mode-role-name');
       if (roleSpan) roleSpan.textContent = session.staffRole || 'Staff & Helper';
@@ -324,22 +348,21 @@
       if (!res.ok) return;
       const data = await res.json();
       if (data?.online === false) {
-        if (hdrText) hdrText.textContent = `${data.ip || ipPort} • Offline`;
+        if (hdrText) hdrText.textContent = 'Server Offline';
         if (onlineEl) onlineEl.textContent = `Offline`;
         if (metaEl) metaEl.textContent = `${data.ip || ipPort} • ${data.gamemode || 'N:RP V0.1.5'}`;
       } else if (data?.online && !data.standby) {
         const playersTxt = `${data.players ?? 0} / ${data.maxPlayers ?? 100}`;
-        const pingTxt = `${data.ping ?? 24} ms`;
-        if (hdrText) hdrText.textContent = `${data.ip || ipPort} • ${playersTxt} Pemain (${pingTxt})`;
+        if (hdrText) hdrText.textContent = `Server ${data.players ?? 0}/${data.maxPlayers ?? 100}`;
         if (onlineEl) onlineEl.textContent = playersTxt;
         if (metaEl) metaEl.textContent = `${data.ip || ipPort} • ${data.gamemode || 'N:RP V0.1.5'}`;
       } else {
-        if (hdrText) hdrText.textContent = `${ipPort} • 0 / ${data?.maxPlayers ?? 100} Pemain`;
+        if (hdrText) hdrText.textContent = `Server 0/${data?.maxPlayers ?? 100}`;
         if (onlineEl) onlineEl.textContent = `0 / ${data?.maxPlayers ?? 100}`;
         if (metaEl) metaEl.textContent = `${ipPort} • ${data?.gamemode || 'N:RP V0.1.5'}`;
       }
     } catch {
-      if (hdrText) hdrText.textContent = `${ipPort} • Ready`;
+      if (hdrText) hdrText.textContent = `Server Ready`;
     }
   }
 
@@ -361,9 +384,29 @@
   }
   document.getElementById('admin-mobile-sidebar-btn')?.addEventListener('click', () => toggleAdminMobileSidebar());
   document.getElementById('admin-sidebar-backdrop')?.addEventListener('click', () => toggleAdminMobileSidebar(false));
+  document.getElementById('admin-sidebar-close-btn')?.addEventListener('click', () => toggleAdminMobileSidebar(false));
+
+  const ADMIN_TAB_TITLES = {
+    'ai-copilot': 'AI CMS Copilot',
+    'ai-memory': 'Memori & Pengetahuan AI',
+    'bug-reports': 'Laporan & Bug Tracker',
+    server: 'Server & Video Hero',
+    changelogs: 'Update Kota',
+    factions: 'Karir & Badside',
+    rules: 'Peraturan, Galeri & FAQ',
+    catalog: 'Katalog Kendaraan',
+    'top-spenders': 'Top Spender',
+    finance: 'Keuangan Kas',
+    'discord-users': 'Staff & Role Discord',
+    verification: 'Verification Panel',
+  };
 
   function switchTab(target) {
     toggleAdminMobileSidebar(false);
+    const titleEl = document.getElementById('admin-header-tab-title');
+    if (titleEl && ADMIN_TAB_TITLES[target]) {
+      titleEl.textContent = ADMIN_TAB_TITLES[target];
+    }
     document.querySelectorAll('.cms-tab-btn').forEach((b) => {
       const isMatch = b.getAttribute('data-cms-tab') === target;
       b.classList.toggle('active', isMatch);
@@ -658,21 +701,21 @@
     if (sysMetric) {
       sysMetric.textContent = isConnected ? 'D1 Online' : 'Fallback Mode';
       sysMetric.className = isConnected
-        ? 'font-display text-lg font-extrabold text-emerald-300 mt-1 truncate'
-        : 'font-display text-lg font-extrabold text-amber-300 mt-1 truncate';
+        ? 'text-[11px] font-medium text-emerald-400 mt-0.5 truncate'
+        : 'text-[11px] font-medium text-amber-400 mt-0.5 truncate';
     }
     if (!badge || !dot || !text) return;
 
     if (isConnected) {
       badge.className =
-        'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-xs font-semibold text-emerald-300';
-      dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
-      text.textContent = 'Database D1: Terhubung';
+        'hidden sm:inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-zinc-900 border border-emerald-500/30 text-[11px] font-medium text-emerald-300 tabular-nums whitespace-nowrap shrink-0';
+      dot.className = 'size-2 rounded-full bg-emerald-400 shrink-0';
+      text.textContent = 'D1';
     } else {
       badge.className =
-        'inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-rose-500/15 border border-rose-500/45 text-xs font-semibold text-rose-300';
-      dot.className = 'w-2 h-2 rounded-full bg-rose-400 animate-pulse';
-      text.textContent = 'Database D1: Belum di-bind';
+        'hidden sm:inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-zinc-900 border border-rose-500/40 text-[11px] font-medium text-rose-300 tabular-nums whitespace-nowrap shrink-0';
+      dot.className = 'size-2 rounded-full bg-rose-400 animate-pulse shrink-0';
+      text.textContent = 'D1 Offline';
     }
   }
 
@@ -879,6 +922,147 @@
     if (fmtEl) fmtEl.textContent = formatRupiah(officialPrice);
   }
 
+  function openVehicleEditModal(idx) {
+    const v = (cmsData.vehicles || [])[idx];
+    const modal = document.getElementById('vehicle-edit-modal');
+    if (!v || !modal) return;
+    const idxEl = document.getElementById('v-edit-idx');
+    const headingEl = document.getElementById('v-modal-heading');
+    const subEl = document.getElementById('v-modal-sub');
+    const nameEl = document.getElementById('v-edit-name');
+    const catEl = document.getElementById('v-edit-category');
+    const priceEl = document.getElementById('v-edit-price');
+    const soldEl = document.getElementById('v-edit-sold');
+    const maxSlotEl = document.getElementById('v-edit-maxslot');
+    const discountEl = document.getElementById('v-edit-discount');
+    const flashEl = document.getElementById('v-edit-isflash');
+    const flashEndEl = document.getElementById('v-edit-flashend');
+    const descEl = document.getElementById('v-edit-desc');
+    const imgEl = document.getElementById('v-edit-image');
+
+    const maxSlotVal = v.isUnlimited || v.maxSlot === null || v.maxSlot === undefined || Number(v.maxSlot) <= 0 ? -1 : Number(v.maxSlot);
+    const endLocalVal = (() => {
+      if (!v.flash_sale_end_at) return '';
+      const d = new Date(v.flash_sale_end_at);
+      if (Number.isNaN(d.getTime())) return '';
+      return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+    })();
+
+    if (idxEl) idxEl.value = String(idx);
+    if (headingEl) headingEl.textContent = v.name || 'Edit Kendaraan';
+    if (subEl) subEl.textContent = `Model ID: ${v.modelId || '-'} • ${v.category || '-'}`;
+    if (nameEl) nameEl.value = v.name || '';
+    if (catEl) {
+      catEl.innerHTML = CATEGORIES.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      catEl.value = v.category || CATEGORIES[0];
+    }
+    if (priceEl) priceEl.value = String(Number(v.price) || 0);
+    if (soldEl) soldEl.value = String(Number(v.sold) || 0);
+    if (maxSlotEl) maxSlotEl.value = String(maxSlotVal);
+    if (discountEl) discountEl.value = String(Number(v.discount_percent) || 0);
+    if (flashEl) flashEl.checked = Boolean(v.is_flash_sale);
+    if (flashEndEl) flashEndEl.value = endLocalVal;
+    if (descEl) descEl.value = v.description || v.specs || '';
+    if (imgEl) imgEl.value = v.image || '';
+
+    modal.classList.remove('hidden');
+  }
+
+  function closeVehicleEditModal() {
+    document.getElementById('vehicle-edit-modal')?.classList.add('hidden');
+  }
+
+  document.getElementById('close-vehicle-modal-btn')?.addEventListener('click', closeVehicleEditModal);
+  document.getElementById('cancel-vehicle-modal-btn')?.addEventListener('click', closeVehicleEditModal);
+  document.getElementById('vehicle-edit-modal')?.addEventListener('click', (e) => {
+    if (e.target && e.target.id === 'vehicle-edit-modal') closeVehicleEditModal();
+  });
+
+  document.getElementById('v-edit-clear-promo')?.addEventListener('click', () => {
+    const dEl = document.getElementById('v-edit-discount');
+    const fEl = document.getElementById('v-edit-isflash');
+    const eEl = document.getElementById('v-edit-flashend');
+    if (dEl) dEl.value = '0';
+    if (fEl) fEl.checked = false;
+    if (eEl) eEl.value = '';
+  });
+
+  document.getElementById('vehicle-edit-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const idx = Number(document.getElementById('v-edit-idx')?.value);
+    const item = (cmsData.vehicles || [])[idx];
+    if (!item) return;
+
+    const nextName = String(document.getElementById('v-edit-name')?.value || '').trim();
+    const nextCat = String(document.getElementById('v-edit-category')?.value || item.category || '');
+    const nextPrice = Math.max(0, Math.round(Number(document.getElementById('v-edit-price')?.value) || 0));
+    const rawMax = Number(document.getElementById('v-edit-maxslot')?.value);
+    const nextMaxSlot = Number.isNaN(rawMax) || rawMax <= 0 ? -1 : Math.min(5, Math.max(1, rawMax));
+    const maxAllowed = nextMaxSlot > 0 ? nextMaxSlot : Number.POSITIVE_INFINITY;
+    const nextSold = Math.min(maxAllowed, Math.max(0, Math.round(Number(document.getElementById('v-edit-sold')?.value) || 0)));
+    const nextPct = Math.min(90, Math.max(0, Math.round(Number(document.getElementById('v-edit-discount')?.value) || 0)));
+    const nextFlash = Boolean(document.getElementById('v-edit-isflash')?.checked);
+    const rawDt = String(document.getElementById('v-edit-flashend')?.value || '').trim();
+    const nextDesc = String(document.getElementById('v-edit-desc')?.value || '').trim();
+    const nextImg = String(document.getElementById('v-edit-image')?.value || '').trim();
+
+    if (nextName && nextName !== item.name) {
+      item.name = nextName;
+      item.id = nextName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || item.id;
+    }
+    if (nextCat && nextCat !== item.category) {
+      item.category = nextCat;
+      item._categoryOverridden = true;
+    }
+    if (nextPrice !== Number(item.price || 0)) {
+      item.price = nextPrice;
+      item._priceOverridden = true;
+      if (item.original_price && nextPct > 0) item.original_price = nextPrice;
+    }
+    const prevMax = item.isUnlimited || Number(item.maxSlot) <= 0 ? -1 : Number(item.maxSlot);
+    if (nextMaxSlot !== prevMax) {
+      item.maxSlot = nextMaxSlot;
+      item.isUnlimited = nextMaxSlot <= 0;
+      item._maxSlotOverridden = true;
+    }
+    item.sold = nextSold;
+
+    if (nextPct > 0) {
+      const basePrice = Number(item.price || item.original_price) || 0;
+      item.original_price = basePrice;
+      item.discount_percent = nextPct;
+      item.discount_price = Math.max(1000, Math.round((basePrice * (100 - nextPct)) / 1000) * 1000);
+      item.is_flash_sale = nextFlash;
+      item.flash_sale_end_at = rawDt ? new Date(rawDt).toISOString() : '';
+    } else if (nextFlash) {
+      item.original_price = Number(item.original_price || item.price) || 0;
+      item.is_flash_sale = true;
+      item.flash_sale_end_at = rawDt ? new Date(rawDt).toISOString() : '';
+      delete item.discount_percent;
+      delete item.discount_price;
+    } else {
+      delete item.discount_percent;
+      delete item.discount_price;
+      delete item.is_flash_sale;
+      delete item.flash_sale_end_at;
+      delete item.original_price;
+    }
+
+    if (nextDesc !== String(item.description || item.specs || '').trim()) {
+      item.description = nextDesc;
+      item._descriptionOverridden = true;
+    }
+    if (nextImg && nextImg !== String(item.image || '').trim()) {
+      item.image = nextImg;
+      item._imageOverridden = true;
+    }
+
+    closeVehicleEditModal();
+    renderVehiclesEditor();
+    setDirty(true);
+    showToast(`Perubahan pada ${item.name} diterapkan (klik Simpan & Publish untuk live).`);
+  });
+
   function renderVehiclesEditor() {
     const container = document.getElementById('admin-vehicles-list');
     const countEl = document.getElementById('admin-vehicle-count');
@@ -894,7 +1078,8 @@
         const matchSearch =
           !q ||
           (v.name || '').toLowerCase().includes(q) ||
-          (v.category || '').toLowerCase().includes(q);
+          (v.category || '').toLowerCase().includes(q) ||
+          String(v.modelId || '').toLowerCase().includes(q);
         return matchCat && matchSearch;
       });
 
@@ -904,7 +1089,7 @@
 
     if (filtered.length === 0) {
       container.innerHTML = `
-        <div class="col-span-full cms-card rounded-2xl p-8 text-center text-sm text-gray-400">
+        <div class="col-span-full cms-card rounded-2xl p-8 text-center text-sm text-zinc-400">
           Tidak ada kendaraan yang cocok dengan pencarian atau filter kategori.
         </div>`;
       return;
@@ -917,127 +1102,81 @@
         const pricing = (window.LHShared && typeof window.LHShared.resolveVehiclePricing === 'function')
           ? window.LHShared.resolveVehiclePricing(v)
           : { originalPrice: Number(v.price) || 0, effectivePrice: Number(v.price) || 0, discountPercent: Number(v.discount_percent) || 0, isDiscountActive: false, isFlashSaleActive: false };
-        const endLocalVal = (() => {
-          if (!v.flash_sale_end_at) return '';
-          const d = new Date(v.flash_sale_end_at);
-          if (Number.isNaN(d.getTime())) return '';
-          return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
-        })();
+        const hasPromo = Boolean(pricing.isFlashSaleActive || pricing.isDiscountActive || Number(v.discount_percent) > 0 || v.is_flash_sale);
+
         return `
-      <div class="cms-card rounded-2xl p-4 flex flex-col gap-3.5 ${pricing.isFlashSaleActive ? 'flash-sale-card' : 'hover:border-purple-500/40'} transition-colors">
-        <!-- Card Top: Thumbnail + Title + Badge -->
+      <div class="rounded-xl p-4 bg-zinc-900/70 border ${pricing.isFlashSaleActive ? 'border-amber-400/50' : 'border-white/10 hover:border-white/20'} flex flex-col gap-3 transition-colors">
         <div class="flex items-start gap-3">
           <img
             src="${escapeHtml(safeMediaUrl(v.image))}"
             onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
             alt="${escapeHtml(v.name)}"
-            class="w-16 h-12 rounded-xl object-cover border border-white/10 bg-black/40 shrink-0"
+            class="w-20 h-14 rounded-lg object-cover border border-white/10 bg-black/40 shrink-0"
           />
           <div class="min-w-0 flex-1">
-            <div class="flex items-center justify-between gap-2">
-              <div class="truncate text-xs font-semibold text-purple-300">${escapeHtml(v.category)}</div>
-              <div data-v-badge="${idx}">${getSlotBadgeHtml(sold, maxSlotVal, v.isUnlimited)}</div>
+            <div class="flex items-center justify-between gap-1.5">
+              <span class="text-[11px] font-semibold text-indigo-300 truncate">${escapeHtml(v.category)}</span>
+              <div data-v-badge="${idx}" class="shrink-0">${getSlotBadgeHtml(sold, maxSlotVal, v.isUnlimited)}</div>
             </div>
-            <input
-              type="text"
-              data-v-idx="${idx}"
-              data-v-field="name"
-              readonly
-              value="${escapeHtml(v.name)}"
-              class="v-input mt-1 w-full px-2.5 py-1.5 rounded-lg cms-input text-sm font-bold text-white"
-            />
+            <h4 class="text-sm font-bold text-white truncate mt-0.5">${escapeHtml(v.name)}</h4>
             <div class="mt-1 flex flex-wrap items-center gap-1.5">
-              <span class="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-[10px] font-mono text-zinc-300">ID: ${escapeHtml(v.modelId)}</span>
-              ${pricing.isFlashSaleActive ? `<span class="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-[10px] font-extrabold text-amber-200">⚡ FLASH -${pricing.discountPercent}%</span>` : pricing.isDiscountActive ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-bold text-emerald-200">HEMAT ${pricing.discountPercent}%</span>` : ''}
+              <span class="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/10 text-[10px] font-mono text-zinc-400 tabular-nums">ID ${escapeHtml(v.modelId)}</span>
+              ${pricing.isFlashSaleActive ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[10px] font-bold text-amber-200 tabular-nums">FLASH -${pricing.discountPercent}%</span>` : pricing.isDiscountActive ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold text-emerald-200 tabular-nums">HEMAT ${pricing.discountPercent}%</span>` : ''}
             </div>
           </div>
         </div>
-        <p class="text-xs leading-relaxed text-gray-400">${escapeHtml(v.description || v.specs || '')}</p>
 
-        <!-- Category & Price -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <div>
-            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Kategori</label>
-            <select data-v-idx="${idx}" data-v-field="category" disabled class="v-input w-full px-2.5 py-2 rounded-lg cms-input bg-[#0d0d14] text-xs text-white">
-              ${CATEGORIES.map((c) => `<option value="${c}" ${v.category === c ? 'selected' : ''}>${c}</option>`).join('')}
-            </select>
+        <div class="flex items-center justify-between gap-2 pt-2.5 border-t border-white/[0.07]">
+          <div class="min-w-0">
+            ${
+              pricing.isDiscountActive
+                ? `<div class="text-[10px] text-zinc-500 line-through tabular-nums">${formatRupiah(pricing.originalPrice)}</div>
+                   <div class="text-sm font-bold text-amber-300 tabular-nums">${formatRupiah(pricing.effectivePrice)}</div>`
+                : `<div class="text-sm font-bold text-emerald-300 tabular-nums">${formatRupiah(v.price)}</div>`
+            }
           </div>
-          <div>
-            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Harga (<span data-v-price-fmt="${idx}" class="${pricing.isDiscountActive ? 'text-amber-300 font-bold' : 'text-emerald-300'}">${pricing.isDiscountActive ? formatRupiah(pricing.effectivePrice) : formatRupiah(v.price)}</span>)</label>
-            <input type="number" data-v-idx="${idx}" data-v-field="price" value="${Number(v.price) || 0}" readonly aria-label="Harga resmi berdasarkan kategori dan slot" class="v-input w-full px-2.5 py-2 rounded-lg cms-input text-xs text-white font-mono opacity-75" />
-          </div>
-        </div>
-
-        <!-- Promo & Flash Sale Controls -->
-        <div class="rounded-xl bg-black/30 border border-white/10 p-2.5 space-y-2">
-          <div class="grid grid-cols-2 gap-2 items-center">
-            <div>
-              <label class="block text-[9px] uppercase tracking-wider text-amber-300/90 mb-0.5">Diskon (%)</label>
-              <input type="number" min="0" max="90" data-v-idx="${idx}" data-v-field="discount_percent" value="${Number(v.discount_percent) || 0}" class="v-input w-full px-2 py-1 rounded-lg cms-input text-xs text-white font-mono" />
-            </div>
-            <label class="flex items-center gap-1.5 text-[11px] font-semibold text-amber-200 cursor-pointer pt-3.5">
-              <input type="checkbox" data-v-idx="${idx}" data-v-field="is_flash_sale" ${v.is_flash_sale ? 'checked' : ''} class="v-input w-3.5 h-3.5 accent-amber-500" />
-              <span>⚡ Flash Sale</span>
-            </label>
-          </div>
-          <div>
-            <label class="block text-[9px] uppercase tracking-wider text-gray-400 mb-0.5">Berakhir Flash Sale (WIB / Opsional)</label>
-            <input type="datetime-local" data-v-idx="${idx}" data-v-field="flash_sale_end_at" value="${escapeHtml(endLocalVal)}" class="v-input w-full px-2 py-1 rounded-lg cms-input text-[11px] text-white font-mono" />
-          </div>
-        </div>
-
-        <!-- Quick Slot Controls (- / +) & Max Slot -->
-        <div class="grid grid-cols-2 gap-2.5 items-end">
-          <div>
-            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Slot Terjual</label>
-            <div class="flex items-center rounded-lg overflow-hidden border border-white/15 bg-black/40">
-              <button
-                type="button"
-                data-v-step-idx="${idx}"
-                data-v-step="-1"
-                aria-label="Kurangi slot terjual"
-                class="v-step-btn w-9 h-9 flex items-center justify-center bg-white/[0.04] hover:bg-rose-500/25 text-white font-bold text-base transition-colors cursor-pointer"
-              >−</button>
-              <input
-                type="number"
-                min="0"
-                data-v-idx="${idx}"
-                data-v-field="sold"
-                value="${sold}"
-                class="v-input w-full text-center bg-transparent py-1.5 text-sm font-mono font-bold text-white focus:outline-none"
-              />
-              <button
-                type="button"
-                data-v-step-idx="${idx}"
-                data-v-step="1"
-                aria-label="Tambah slot terjual"
-                class="v-step-btn w-9 h-9 flex items-center justify-center bg-white/[0.04] hover:bg-emerald-500/25 text-white font-bold text-base transition-colors cursor-pointer"
-              >+</button>
-            </div>
-          </div>
-          <div>
-            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Max Slot (-1 = Unlimited)</label>
+          <div class="flex items-center rounded-lg overflow-hidden border border-white/15 bg-black/40 shrink-0">
+            <button
+              type="button"
+              data-v-step-idx="${idx}"
+              data-v-step="-1"
+              aria-label="Kurangi slot terjual"
+              class="v-step-btn w-8 h-8 flex items-center justify-center bg-white/[0.04] hover:bg-rose-500/25 text-white font-bold text-sm transition-colors cursor-pointer"
+            >−</button>
             <input
               type="number"
-              min="-1"
-              max="5"
-              placeholder="-1"
+              min="0"
               data-v-idx="${idx}"
-              data-v-field="maxSlot"
-              readonly
-              value="${maxSlotVal}"
-              class="v-input w-full px-2.5 py-2 rounded-lg cms-input text-xs text-white font-mono"
+              data-v-field="sold"
+              value="${sold}"
+              aria-label="Slot terjual ${escapeHtml(v.name)}"
+              class="v-input w-11 text-center bg-transparent py-1 text-xs font-mono font-bold text-white tabular-nums focus:outline-none"
             />
+            <button
+              type="button"
+              data-v-step-idx="${idx}"
+              data-v-step="1"
+              aria-label="Tambah slot terjual"
+              class="v-step-btn w-8 h-8 flex items-center justify-center bg-white/[0.04] hover:bg-emerald-500/25 text-white font-bold text-sm transition-colors cursor-pointer"
+            >+</button>
           </div>
         </div>
 
-        <!-- Image URL + Delete -->
-        <div class="flex items-end gap-2 pt-1 border-t border-white/5">
-          <div class="flex-1 min-w-0">
-            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">URL Gambar</label>
-            <input type="url" data-v-idx="${idx}" data-v-field="image" readonly value="${escapeHtml(v.image)}" class="v-input w-full px-2.5 py-1.5 rounded-lg cms-input text-[11px] text-gray-200" />
-          </div>
-          <span class="px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-zinc-400 text-xs font-semibold shrink-0">Katalog resmi</span>
+        <div class="flex items-center gap-2 pt-1">
+          <button
+            type="button"
+            data-v-edit="${idx}"
+            class="v-edit-btn flex-1 min-h-[36px] px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-indigo-500/20 border border-white/10 hover:border-indigo-400/40 text-xs font-semibold text-white transition-colors cursor-pointer"
+          >
+            Edit Detail &amp; Promo
+          </button>
+          ${
+            v._isCustom
+              ? `<button type="button" data-v-del="${idx}" class="v-del-btn min-h-[36px] px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 text-xs font-semibold text-rose-300 cursor-pointer">Hapus</button>`
+              : hasPromo
+                ? `<button type="button" data-v-clear-promo="${idx}" class="v-clear-promo-btn min-h-[36px] px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[11px] font-semibold text-amber-200 cursor-pointer">Reset</button>`
+                : ''
+          }
         </div>
       </div>`;
       })
@@ -1049,56 +1188,14 @@
         const field = el.getAttribute('data-v-field');
         const item = cmsData.vehicles[idx];
         if (!item) return;
-
-        if (field === 'price') {
-          item.price = Number(el.value) || 0;
-          const fmtEl = container.querySelector(`[data-v-price-fmt="${idx}"]`);
-          if (fmtEl) fmtEl.textContent = formatRupiah(item.price);
-        } else if (field === 'discount_percent') {
-          const pct = Math.min(90, Math.max(0, Math.round(Number(el.value) || 0)));
-          if (pct > 0) {
-            item.original_price = Number(item.original_price || item.price) || 0;
-            item.discount_percent = pct;
-            item.discount_price = Math.max(1000, Math.round((item.original_price * (100 - pct)) / 1000) * 1000);
-          } else {
-            delete item.discount_percent;
-            delete item.discount_price;
-            if (!item.is_flash_sale) {
-              delete item.original_price;
-              delete item.flash_sale_end_at;
-            }
-          }
-          const nextPr = (window.LHShared?.resolveVehiclePricing) ? window.LHShared.resolveVehiclePricing(item) : { effectivePrice: item.price };
-          const fmtEl = container.querySelector(`[data-v-price-fmt="${idx}"]`);
-          if (fmtEl) fmtEl.textContent = formatRupiah(nextPr.effectivePrice);
-        } else if (field === 'is_flash_sale') {
-          item.is_flash_sale = Boolean(el.checked);
-          if (item.is_flash_sale && !item.original_price) item.original_price = Number(item.price) || 0;
-        } else if (field === 'flash_sale_end_at') {
-          const rawDt = String(el.value || '').trim();
-          item.flash_sale_end_at = rawDt ? new Date(rawDt).toISOString() : '';
-        } else if (field === 'sold') {
+        if (field === 'sold') {
           const maxAllowed = Number(item.maxSlot) > 0 ? Number(item.maxSlot) : Number.POSITIVE_INFINITY;
           item.sold = Math.min(maxAllowed, Math.max(0, Number(el.value) || 0));
           el.value = item.sold;
           const badgeEl = container.querySelector(`[data-v-badge="${idx}"]`);
           if (badgeEl) badgeEl.innerHTML = getSlotBadgeHtml(item.sold, item.maxSlot, item.isUnlimited);
-        } else if (field === 'maxSlot') {
-          const value = Number(el.value);
-          item.maxSlot = el.value.trim() === '' || value <= 0 ? -1 : Math.min(5, Math.max(1, value));
-          item.isUnlimited = item.maxSlot <= 0;
-          el.value = item.maxSlot;
-          syncOfficialVehiclePrice(item, idx, container);
-          const badgeEl = container.querySelector(`[data-v-badge="${idx}"]`);
-          if (badgeEl) badgeEl.innerHTML = getSlotBadgeHtml(item.sold, item.maxSlot, item.isUnlimited);
-        } else {
-          item[field] = el.value;
-          if (field === 'category') syncOfficialVehiclePrice(item, idx, container);
-          if (field === 'name') {
-            item.id = el.value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `veh-${idx}`;
-          }
+          setDirty(true);
         }
-        setDirty(true);
       });
     });
 
@@ -1123,6 +1220,34 @@
       });
     });
 
+    container.querySelectorAll('.v-edit-btn').forEach((btn) => {
+      btn.addEventListener('click', () => openVehicleEditModal(Number(btn.getAttribute('data-v-edit'))));
+    });
+
+    container.querySelectorAll('.v-clear-promo-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-v-clear-promo'));
+        const item = cmsData.vehicles[idx];
+        if (!item) return;
+        delete item.discount_percent;
+        delete item.discount_price;
+        delete item.is_flash_sale;
+        delete item.flash_sale_end_at;
+        delete item.original_price;
+        setDirty(true);
+        renderVehiclesEditor();
+        showToast(`Promo pada ${item.name} direset ke harga normal.`);
+      });
+    });
+
+    container.querySelectorAll('.v-del-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-v-del'));
+        cmsData.vehicles.splice(idx, 1);
+        setDirty(true);
+        renderVehiclesEditor();
+      });
+    });
   }
 
   document.getElementById('admin-vehicle-search')?.addEventListener('input', (e) => {
@@ -1144,39 +1269,64 @@
   }
 
   // =========================================================================
-  // TAB 6: RULES, GALLERY & FAQ
+  // TAB 6: RULES, GALLERY & FAQ (COLLAPSIBLE ACCORDIONS)
   // =========================================================================
   function renderRulesEditor(group, hasCode) {
     const container = document.getElementById(`admin-${group}-list`);
     if (!container) return;
     const list = cmsData.rules[group] || [];
 
+    if (list.length === 0) {
+      container.innerHTML = '<div class="p-4 rounded-xl bg-zinc-900/50 border border-white/10 text-xs text-zinc-400">Belum ada item di bagian ini.</div>';
+      return;
+    }
+
     container.innerHTML = list
-      .map(
-        (item, idx) => `
-      <div class="p-4 rounded-xl bg-black/35 border border-white/10 grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
-        ${
-          hasCode
-            ? `<div class="md:col-span-2">
-                <label class="block text-[11px] text-gray-400 mb-1">Kode</label>
-                <input type="text" data-r-group="${group}" data-r-idx="${idx}" data-r-field="code" value="${escapeHtml(item.code || '')}" class="r-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white font-mono" />
-              </div>`
-            : ''
-        }
-        <div class="${hasCode ? 'md:col-span-4' : 'md:col-span-5'}">
-          <label class="block text-[11px] text-gray-400 mb-1">Judul</label>
-          <input type="text" data-r-group="${group}" data-r-idx="${idx}" data-r-field="title" value="${escapeHtml(item.title)}" class="r-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white" />
+      .map((item, idx) => {
+        const key = `${group}:${idx}`;
+        const isOpen = openRuleKeys.has(key);
+        const codeTag = hasCode && item.code ? `<span class="px-2 py-0.5 rounded bg-indigo-500/15 border border-indigo-500/30 font-mono text-[11px] font-bold text-indigo-300 shrink-0">${escapeHtml(item.code)}</span>` : '';
+        return `
+      <div class="rounded-xl bg-zinc-900/70 border border-white/10 overflow-hidden transition-colors hover:border-white/20">
+        <div class="flex items-center justify-between gap-2 px-4 py-3">
+          <button type="button" data-r-acc="${escapeHtml(key)}" aria-expanded="${isOpen}" class="r-acc-toggle flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer min-h-[36px]">
+            <svg class="w-4 h-4 text-zinc-400 shrink-0 transition-transform ${isOpen ? 'rotate-90 text-indigo-300' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            ${codeTag}
+            <span class="text-sm font-semibold text-white truncate">${escapeHtml(item.title || 'Tanpa Judul')}</span>
+          </button>
+          <button type="button" data-r-group="${group}" data-r-del="${idx}" class="r-del-btn px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-semibold cursor-pointer shrink-0">Hapus</button>
         </div>
-        <div class="${hasCode ? 'md:col-span-5' : 'md:col-span-6'}">
-          <label class="block text-[11px] text-gray-400 mb-1">Deskripsi</label>
-          <textarea rows="2" data-r-group="${group}" data-r-idx="${idx}" data-r-field="description" class="r-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white">${escapeHtml(item.description)}</textarea>
+        <div data-r-body="${escapeHtml(key)}" class="${isOpen ? '' : 'hidden'} px-4 pb-4 pt-3 border-t border-white/10 bg-black/25 grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
+          ${
+            hasCode
+              ? `<div class="md:col-span-3">
+                  <label class="block text-[11px] text-zinc-400 mb-1">Kode</label>
+                  <input type="text" data-r-group="${group}" data-r-idx="${idx}" data-r-field="code" value="${escapeHtml(item.code || '')}" class="r-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white font-mono" />
+                </div>`
+              : ''
+          }
+          <div class="${hasCode ? 'md:col-span-9' : 'md:col-span-12'}">
+            <label class="block text-[11px] text-zinc-400 mb-1">Judul</label>
+            <input type="text" data-r-group="${group}" data-r-idx="${idx}" data-r-field="title" value="${escapeHtml(item.title)}" class="r-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white" />
+          </div>
+          <div class="md:col-span-12">
+            <label class="block text-[11px] text-zinc-400 mb-1">Deskripsi</label>
+            <textarea rows="2" data-r-group="${group}" data-r-idx="${idx}" data-r-field="description" class="r-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white">${escapeHtml(item.description)}</textarea>
+          </div>
         </div>
-        <div class="md:col-span-1 flex justify-end md:pt-5">
-          <button type="button" data-r-group="${group}" data-r-del="${idx}" class="r-del-btn px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-bold cursor-pointer">Hapus</button>
-        </div>
-      </div>`
-      )
+      </div>`;
+      })
       .join('');
+
+    container.querySelectorAll('.r-acc-toggle').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const key = btn.getAttribute('data-r-acc');
+        if (!key) return;
+        if (openRuleKeys.has(key)) openRuleKeys.delete(key);
+        else openRuleKeys.add(key);
+        renderRulesEditor(group, hasCode);
+      });
+    });
 
     container.querySelectorAll('.r-input').forEach((el) => {
       el.addEventListener('input', () => {
@@ -1195,6 +1345,7 @@
         const grp = btn.getAttribute('data-r-group');
         const idx = Number(btn.getAttribute('data-r-del'));
         cmsData.rules[grp].splice(idx, 1);
+        openRuleKeys.delete(`${grp}:${idx}`);
         setDirty(true);
         renderRulesEditor(grp, grp !== 'rpGlossary');
       });
@@ -1210,6 +1361,7 @@
           ? { title: 'Istilah Baru', description: 'Penjelasan istilah RP...' }
           : { code: 'NEW', title: 'Aturan Baru', description: 'Deskripsi aturan...' };
       cmsData.rules[grp].push(newItem);
+      openRuleKeys.add(`${grp}:${cmsData.rules[grp].length - 1}`);
       setDirty(true);
       renderRulesEditor(grp, grp !== 'rpGlossary');
     });
@@ -1218,25 +1370,48 @@
   function renderFaqEditor() {
     const container = document.getElementById('admin-faq-list');
     if (!container) return;
+    const list = cmsData.faq || [];
 
-    container.innerHTML = (cmsData.faq || [])
-      .map(
-        (f, idx) => `
-      <div class="p-4 rounded-xl bg-black/35 border border-white/10 grid grid-cols-1 md:grid-cols-12 gap-3 items-start">
-        <div class="md:col-span-5">
-          <label class="block text-[11px] text-gray-400 mb-1">Pertanyaan</label>
-          <input type="text" data-f-idx="${idx}" data-f-field="question" value="${escapeHtml(f.question)}" class="f-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white" />
+    if (list.length === 0) {
+      container.innerHTML = '<div class="p-4 rounded-xl bg-zinc-900/50 border border-white/10 text-xs text-zinc-400">Belum ada FAQ tersimpan.</div>';
+      return;
+    }
+
+    container.innerHTML = list
+      .map((f, idx) => {
+        const isOpen = openFaqIndices.has(idx);
+        return `
+      <div class="rounded-xl bg-zinc-900/70 border border-white/10 overflow-hidden transition-colors hover:border-white/20">
+        <div class="flex items-center justify-between gap-2 px-4 py-3">
+          <button type="button" data-f-acc="${idx}" aria-expanded="${isOpen}" class="f-acc-toggle flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer min-h-[36px]">
+            <svg class="w-4 h-4 text-zinc-400 shrink-0 transition-transform ${isOpen ? 'rotate-90 text-indigo-300' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            <span class="px-2 py-0.5 rounded bg-white/[0.06] border border-white/10 font-mono text-[10px] font-bold text-zinc-300 shrink-0 tabular-nums">#${idx + 1}</span>
+            <span class="text-sm font-semibold text-white truncate">${escapeHtml(f.question || 'Pertanyaan')}</span>
+          </button>
+          <button type="button" data-f-del="${idx}" class="f-del-btn px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-semibold cursor-pointer shrink-0">Hapus</button>
         </div>
-        <div class="md:col-span-6">
-          <label class="block text-[11px] text-gray-400 mb-1">Jawaban</label>
-          <textarea rows="2" data-f-idx="${idx}" data-f-field="answer" class="f-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white">${escapeHtml(f.answer)}</textarea>
+        <div class="${isOpen ? '' : 'hidden'} px-4 pb-4 pt-3 border-t border-white/10 bg-black/25 space-y-3">
+          <div>
+            <label class="block text-[11px] text-zinc-400 mb-1">Pertanyaan</label>
+            <input type="text" data-f-idx="${idx}" data-f-field="question" value="${escapeHtml(f.question)}" class="f-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white" />
+          </div>
+          <div>
+            <label class="block text-[11px] text-zinc-400 mb-1">Jawaban</label>
+            <textarea rows="2" data-f-idx="${idx}" data-f-field="answer" class="f-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white">${escapeHtml(f.answer)}</textarea>
+          </div>
         </div>
-        <div class="md:col-span-1 flex justify-end md:pt-5">
-          <button type="button" data-f-del="${idx}" class="f-del-btn px-3 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-bold cursor-pointer">Hapus</button>
-        </div>
-      </div>`
-      )
+      </div>`;
+      })
       .join('');
+
+    container.querySelectorAll('.f-acc-toggle').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-f-acc'));
+        if (openFaqIndices.has(idx)) openFaqIndices.delete(idx);
+        else openFaqIndices.add(idx);
+        renderFaqEditor();
+      });
+    });
 
     container.querySelectorAll('.f-input').forEach((el) => {
       el.addEventListener('input', () => {
@@ -1251,7 +1426,9 @@
 
     container.querySelectorAll('.f-del-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        cmsData.faq.splice(Number(btn.getAttribute('data-f-del')), 1);
+        const idx = Number(btn.getAttribute('data-f-del'));
+        cmsData.faq.splice(idx, 1);
+        openFaqIndices.delete(idx);
         setDirty(true);
         renderFaqEditor();
       });
@@ -1260,6 +1437,7 @@
 
   document.getElementById('add-faq-btn')?.addEventListener('click', () => {
     cmsData.faq.push({ question: 'Pertanyaan Baru?', answer: 'Jawaban lengkap di sini...' });
+    openFaqIndices.add(cmsData.faq.length - 1);
     setDirty(true);
     renderFaqEditor();
   });
@@ -1269,34 +1447,58 @@
     if (!container) return;
     const list = Array.isArray(cmsData.gallery) ? cmsData.gallery : [];
 
+    if (list.length === 0) {
+      container.innerHTML = '<div class="p-4 rounded-xl bg-zinc-900/50 border border-white/10 text-xs text-zinc-400">Belum ada foto galeri.</div>';
+      return;
+    }
+
     container.innerHTML = list
-      .map(
-        (g, idx) => `
-      <div class="p-4 rounded-xl bg-black/35 border border-white/10 space-y-3">
-        <div class="flex items-start gap-3">
-          <img
-            src="${escapeHtml(safeMediaUrl(g.image))}"
-            onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
-            alt="${escapeHtml(g.title)}"
-            class="w-16 h-12 rounded-lg object-cover border border-white/10 shrink-0"
-          />
-          <div class="flex-1 min-w-0">
-            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Judul Lokasi</label>
+      .map((g, idx) => {
+        const isOpen = openGalleryIndices.has(idx);
+        return `
+      <div class="rounded-xl bg-zinc-900/70 border border-white/10 overflow-hidden transition-colors hover:border-white/20">
+        <div class="flex items-center justify-between gap-3 px-4 py-3">
+          <button type="button" data-g-acc="${idx}" aria-expanded="${isOpen}" class="g-acc-toggle flex-1 min-w-0 flex items-center gap-3 text-left cursor-pointer min-h-[40px]">
+            <svg class="w-4 h-4 text-zinc-400 shrink-0 transition-transform ${isOpen ? 'rotate-90 text-indigo-300' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            <img
+              src="${escapeHtml(safeMediaUrl(g.image))}"
+              onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+              alt="${escapeHtml(g.title)}"
+              class="w-12 h-9 rounded-lg object-cover border border-white/10 shrink-0"
+            />
+            <div class="min-w-0">
+              <div class="text-sm font-semibold text-white truncate">${escapeHtml(g.title || 'Lokasi Kota')}</div>
+              <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(g.caption || '')}</div>
+            </div>
+          </button>
+          <button type="button" data-g-del="${idx}" class="g-del-btn px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-semibold cursor-pointer shrink-0">Hapus</button>
+        </div>
+        <div class="${isOpen ? '' : 'hidden'} px-4 pb-4 pt-3 border-t border-white/10 bg-black/25 space-y-3">
+          <div>
+            <label class="block text-[10px] uppercase tracking-wider text-zinc-400 mb-1">Judul Lokasi</label>
             <input type="text" data-g-idx="${idx}" data-g-field="title" value="${escapeHtml(g.title)}" class="g-input w-full px-3 py-1.5 rounded-lg cms-input text-sm text-white" />
           </div>
-          <button type="button" data-g-del="${idx}" class="g-del-btn px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-bold cursor-pointer shrink-0">Hapus</button>
+          <div>
+            <label class="block text-[10px] uppercase tracking-wider text-zinc-400 mb-1">Deskripsi Singkat</label>
+            <input type="text" data-g-idx="${idx}" data-g-field="caption" value="${escapeHtml(g.caption)}" class="g-input w-full px-3 py-1.5 rounded-lg cms-input text-xs text-white" />
+          </div>
+          <div>
+            <label class="block text-[10px] uppercase tracking-wider text-zinc-400 mb-1">URL Foto</label>
+            <input type="url" data-g-idx="${idx}" data-g-field="image" value="${escapeHtml(g.image)}" class="g-input w-full px-3 py-1.5 rounded-lg cms-input text-xs text-white" />
+          </div>
         </div>
-        <div>
-          <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Deskripsi Singkat</label>
-          <input type="text" data-g-idx="${idx}" data-g-field="caption" value="${escapeHtml(g.caption)}" class="g-input w-full px-3 py-1.5 rounded-lg cms-input text-xs text-white" />
-        </div>
-        <div>
-          <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">URL Foto</label>
-          <input type="url" data-g-idx="${idx}" data-g-field="image" value="${escapeHtml(g.image)}" class="g-input w-full px-3 py-1.5 rounded-lg cms-input text-xs text-white" />
-        </div>
-      </div>`
-      )
+      </div>`;
+      })
       .join('');
+
+    container.querySelectorAll('.g-acc-toggle').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-g-acc'));
+        if (openGalleryIndices.has(idx)) openGalleryIndices.delete(idx);
+        else openGalleryIndices.add(idx);
+        renderGalleryEditor();
+      });
+    });
 
     container.querySelectorAll('.g-input').forEach((el) => {
       el.addEventListener('input', () => {
@@ -1311,7 +1513,9 @@
 
     container.querySelectorAll('.g-del-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        cmsData.gallery.splice(Number(btn.getAttribute('data-g-del')), 1);
+        const idx = Number(btn.getAttribute('data-g-del'));
+        cmsData.gallery.splice(idx, 1);
+        openGalleryIndices.delete(idx);
         setDirty(true);
         renderGalleryEditor();
       });
@@ -1325,12 +1529,13 @@
       caption: 'Deskripsi singkat suasana kota...',
       image: './assets/gallery-los-santos.jpg',
     });
+    openGalleryIndices.add(cmsData.gallery.length - 1);
     setDirty(true);
     renderGalleryEditor();
   });
 
   // =========================================================================
-  // TAB 4: KARIR FACTION & IMPORT BADSIDE
+  // TAB 4: KARIR FACTION & IMPORT BADSIDE (ACCORDIONS)
   // =========================================================================
   function renderFactionsEditor() {
     const b = cmsData.badsideImport || {};
@@ -1344,42 +1549,59 @@
 
     container.innerHTML = list
       .map((f, idx) => {
-        const isOpen = f.status === 'Open Recruitment';
+        const isOpenStatus = f.status === 'Open Recruitment';
+        const isExpanded = openFactionIndices.has(idx);
         return `
-      <div class="p-4 rounded-xl bg-black/35 border border-white/10 space-y-3">
-        <div class="flex items-start justify-between gap-3">
-          <div class="flex-1 min-w-0">
-            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">${f.icon ? `${escapeHtml(f.icon)} ` : ''}Nama Instansi</label>
-            <input type="text" data-fac-idx="${idx}" data-fac-field="name" value="${escapeHtml(f.name)}" class="fac-input w-full px-3 py-2 rounded-lg cms-input text-sm font-bold text-white" />
-          </div>
-          <div class="shrink-0">
-            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Status</label>
-            <button
-              type="button"
-              data-fac-toggle="${idx}"
-              class="fac-toggle-btn min-h-[38px] px-3.5 py-2 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
-                isOpen
-                  ? 'bg-emerald-500/20 border-emerald-500/45 text-emerald-300 hover:bg-emerald-500/30'
-                  : 'bg-rose-500/20 border-rose-500/45 text-rose-300 hover:bg-rose-500/30'
-              }"
-            >
-              ${isOpen ? '🟢 Open Recruitment' : '🔴 Tutup'}
-            </button>
-          </div>
+      <div class="rounded-xl bg-zinc-900/70 border border-white/10 overflow-hidden transition-colors hover:border-white/20">
+        <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-4 py-3">
+          <button type="button" data-fac-acc="${idx}" aria-expanded="${isExpanded}" class="fac-acc-toggle flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer min-h-[38px]">
+            <svg class="w-4 h-4 text-zinc-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90 text-indigo-300' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+            ${f.icon ? `<span class="text-base shrink-0">${escapeHtml(f.icon)}</span>` : ''}
+            <div class="min-w-0">
+              <div class="text-sm font-bold text-white truncate">${escapeHtml(f.name)}</div>
+              <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(f.category || 'Instansi & Bisnis')}</div>
+            </div>
+          </button>
+          <button
+            type="button"
+            data-fac-toggle="${idx}"
+            class="fac-toggle-btn min-h-[36px] px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer shrink-0 ${
+              isOpenStatus
+                ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300 hover:bg-emerald-500/25'
+                : 'bg-rose-500/15 border-rose-500/40 text-rose-300 hover:bg-rose-500/25'
+            }"
+          >
+            ${isOpenStatus ? 'Open Recruitment' : 'Tutup'}
+          </button>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-          <div class="sm:col-span-2">
-            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Deskripsi</label>
-            <input type="text" data-fac-idx="${idx}" data-fac-field="description" value="${escapeHtml(f.description)}" class="fac-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
+        <div class="${isExpanded ? '' : 'hidden'} px-4 pb-4 pt-3 border-t border-white/10 bg-black/25 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label class="block text-[10px] uppercase tracking-wider text-zinc-400 mb-1">Nama Instansi</label>
+              <input type="text" data-fac-idx="${idx}" data-fac-field="name" value="${escapeHtml(f.name)}" class="fac-input w-full px-3 py-2 rounded-lg cms-input text-sm font-bold text-white" />
+            </div>
+            <div>
+              <label class="block text-[10px] uppercase tracking-wider text-zinc-400 mb-1">Kategori / Bidang</label>
+              <input type="text" data-fac-idx="${idx}" data-fac-field="category" value="${escapeHtml(f.category || 'Instansi & Bisnis')}" class="fac-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
+            </div>
           </div>
           <div>
-            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Kategori / Bidang</label>
-            <input type="text" data-fac-idx="${idx}" data-fac-field="category" value="${escapeHtml(f.category || 'Instansi & Bisnis')}" class="fac-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
+            <label class="block text-[10px] uppercase tracking-wider text-zinc-400 mb-1">Deskripsi</label>
+            <input type="text" data-fac-idx="${idx}" data-fac-field="description" value="${escapeHtml(f.description)}" class="fac-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
           </div>
         </div>
       </div>`;
       })
       .join('');
+
+    container.querySelectorAll('.fac-acc-toggle').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-fac-acc'));
+        if (openFactionIndices.has(idx)) openFactionIndices.delete(idx);
+        else openFactionIndices.add(idx);
+        renderFactionsEditor();
+      });
+    });
 
     container.querySelectorAll('.fac-input').forEach((el) => {
       el.addEventListener('input', () => {
@@ -1405,188 +1627,27 @@
   }
 
   // =========================================================================
-  // TAB 5: STAFF & DISCORD USERS ROLE (MULTI-ROLE + AUTO AVATAR DISCORD)
+  // TAB 5: STAFF & DISCORD USERS ROLE (SPACIOUS CARDS + PILLS + SEARCH)
   // =========================================================================
-  function renderStaffEditor() {
-    const container = document.getElementById('admin-staff-list');
-    if (!container) return;
+  const STAFF_RING_COLORS = {
+    gold: 'ring-2 ring-amber-400/75 border-amber-400/80',
+    purple: 'ring-2 ring-purple-400/70 border-purple-400/75',
+    blue: 'ring-2 ring-sky-400/70 border-sky-400/75',
+    emerald: 'ring-2 ring-emerald-400/70 border-emerald-400/75',
+    rose: 'ring-2 ring-rose-400/70 border-rose-400/75',
+  };
 
-    cmsData.staff = normalizeStaffList(cmsData.staff);
-    const usersMap = new Map((cmsData.discordUsers || []).map((u) => [String(u.id || ''), u]));
-
-    container.innerHTML = (cmsData.staff || [])
-      .map((s, idx) => {
-        const did = String(s.discordId || '').trim();
-        const linkedUser = did ? usersMap.get(did) : null;
-        const resolvedAvatar = s.avatar || linkedUser?.avatar || '';
-        const extraRoles = Array.isArray(s.extraRoles) ? s.extraRoles : [];
-        const hasStreamerRole =
-          s.role === 'Official Streamer' ||
-          extraRoles.some((er) => er && (er.role === 'Official Streamer' || er.key === 'Official Streamer'));
-        const ADMIN_PANEL_ROLES = ['Founder', 'Lead Developer', 'Developer', 'Head Admin', 'Admin', 'Head Staff & Helper'];
-        const hasAdminPanelAccess =
-          ADMIN_PANEL_ROLES.includes(s.role) ||
-          extraRoles.some((er) => er && ADMIN_PANEL_ROLES.includes(er.role || er.key));
-        const accessBadgeHtml = hasAdminPanelAccess
-          ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/35">🔓 Akses Admin Panel: Aktif</span>'
-          : '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-zinc-500/20 text-zinc-300 border border-zinc-400/30">🔒 Hanya Publik Web</span>';
-
-        return `
-      <div class="p-4 sm:p-5 rounded-2xl bg-black/35 border border-white/10 space-y-3.5">
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Personel #${idx + 1}</span>
-          ${accessBadgeHtml}
-        </div>
-        <!-- Baris 1: Avatar Preview + Inisial + Nama + Discord ID + Divisi + Role + Warna + Hapus -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
-          <div>
-            <label class="block text-[11px] text-gray-400 mb-1">Nama Staff &amp; Inisial</label>
-            <div class="flex items-center gap-2">
-              ${
-                resolvedAvatar
-                  ? `<img src="${escapeHtml(safeMediaUrl(resolvedAvatar))}" onerror="this.style.display='none'" alt="${escapeHtml(s.name)}" class="w-9 h-9 rounded-full object-cover border border-indigo-400/50 shrink-0" />`
-                  : `<div class="w-9 h-9 rounded-full bg-indigo-500/15 border border-indigo-400/40 flex items-center justify-center text-xs font-bold text-indigo-300 shrink-0">${escapeHtml(s.initials || 'ST')}</div>`
-              }
-              <input type="text" maxlength="3" data-s-idx="${idx}" data-s-field="initials" value="${escapeHtml(s.initials)}" title="Inisial" class="s-input w-12 px-2 py-2 rounded-lg cms-input text-xs text-white uppercase text-center shrink-0" />
-              <input type="text" placeholder="Nama Staff" data-s-idx="${idx}" data-s-field="name" value="${escapeHtml(s.name)}" class="s-input w-full min-w-0 px-3 py-2 rounded-lg cms-input text-sm text-white" />
-            </div>
-          </div>
-          <div>
-            <label class="block text-[11px] text-gray-400 mb-1">Discord User ID</label>
-            <input type="text" placeholder="123456789012345678" data-s-idx="${idx}" data-s-field="discordId" value="${escapeHtml(s.discordId || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white font-mono" />
-          </div>
-          <div>
-            <label class="block text-[11px] text-gray-400 mb-1">Divisi Utama</label>
-            <select data-s-idx="${idx}" data-s-field="division" class="s-input w-full px-3 py-2 rounded-lg cms-input bg-[#0d0d14] text-sm text-white">
-              ${STAFF_DIVISIONS.map((d) => `<option value="${d}" ${(s.division || 'Staff & Helper') === d ? 'selected' : ''}>${d}</option>`).join('')}
-            </select>
-          </div>
-          <div>
-            <label class="block text-[11px] text-gray-400 mb-1">Role / Jabatan Utama</label>
-            <div class="flex items-center gap-2">
-              <select data-s-idx="${idx}" data-s-field="role" class="s-input s-role-select w-full min-w-0 px-3 py-2 rounded-lg cms-input bg-[#0d0d14] text-sm text-white">
-                ${OFFICIAL_STAFF_ROLES.map((r) => `<option value="${escapeHtml(r.role)}" ${s.role === r.role ? 'selected' : ''}>${escapeHtml(r.role)}</option>`).join('')}
-              </select>
-              <select data-s-idx="${idx}" data-s-field="color" title="Warna Badge" class="s-input w-24 px-2 py-2 rounded-lg cms-input bg-[#0d0d14] text-xs text-white shrink-0">
-                ${STAFF_COLORS.map((c) => `<option value="${c}" ${s.color === c ? 'selected' : ''}>${c}</option>`).join('')}
-              </select>
-              <button type="button" data-s-del="${idx}" title="Hapus Staff" class="s-del-btn px-2.5 py-2 rounded-lg bg-rose-500/15 hover:bg-rose-500/35 border border-rose-500/25 text-rose-300 text-xs font-bold cursor-pointer shrink-0">✕</button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Baris 2: URL Avatar (Lebar) + Link Channel Streamer (Opsional) -->
-        <div class="pt-2.5 border-t border-white/10 grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div class="${hasStreamerRole ? '' : 'md:col-span-2'}">
-            <label class="block text-[11px] text-gray-400 mb-1">URL Avatar Discord (Opsional — terisi otomatis saat Sync Avatar)</label>
-            <input type="url" placeholder="https://cdn.discordapp.com/avatars/..." data-s-idx="${idx}" data-s-field="avatar" value="${escapeHtml(s.avatar || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
-          </div>
-          ${
-            hasStreamerRole
-              ? `<div>
-                  <label class="block text-[11px] font-semibold text-rose-300 mb-1">Link Channel Streamer (YouTube / TikTok / Kick — Opsional)</label>
-                  <input type="url" placeholder="https://www.youtube.com/@namachannel atau https://www.tiktok.com/@username" data-s-idx="${idx}" data-s-field="streamUrl" value="${escapeHtml(s.streamUrl || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
-                </div>`
-              : ''
-          }
-        </div>
-
-        <!-- Baris 3: Multi-Role Checkboxes -->
-        <div class="pt-2.5 border-t border-white/10 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span class="text-[11px] font-semibold text-purple-300">Role Tambahan (Multi-Role):</span>
-          ${OFFICIAL_STAFF_ROLES.map((preset) => {
-            const isSamePrimary = String(s.role || '').toLowerCase() === preset.role.toLowerCase();
-            const isChecked = extraRoles.some(
-              (er) =>
-                er &&
-                ((er.role && er.role.toLowerCase() === preset.role.toLowerCase()) ||
-                  (er.key && er.key === preset.key))
-            );
-            if (isSamePrimary) return '';
-            return `
-              <label class="inline-flex items-center gap-1.5 text-[11px] text-gray-300 cursor-pointer select-none">
-                <input type="checkbox" class="s-extra-role w-3.5 h-3.5 rounded border-white/20 bg-black/40 text-indigo-500" data-s-idx="${idx}" data-role-key="${escapeHtml(preset.key)}" ${isChecked ? 'checked' : ''} />
-                <span>${escapeHtml(preset.key)}</span>
-              </label>`;
-          }).join('')}
-        </div>
-      </div>`;
-      })
-      .join('');
-
-    container.querySelectorAll('.s-input').forEach((el) => {
-      const eventName = el.tagName === 'SELECT' ? 'change' : 'input';
-      el.addEventListener(eventName, () => {
-        const idx = Number(el.getAttribute('data-s-idx'));
-        const field = el.getAttribute('data-s-field');
-        const target = cmsData.staff[idx];
-        if (!target) return;
-        target[field] = el.value;
-        if (field === 'role') {
-          const matched = OFFICIAL_STAFF_ROLES.find((r) => r.role === el.value);
-          if (matched) {
-            target.division = matched.division;
-            if (Array.isArray(target.extraRoles)) {
-              target.extraRoles = target.extraRoles.filter((er) => er.role !== matched.role && er.key !== matched.key);
-            }
-          }
-          setDirty(true);
-          renderStaffEditor();
-          return;
-        }
-        setDirty(true);
-      });
-    });
-
-    container.querySelectorAll('.s-extra-role').forEach((cb) => {
-      cb.addEventListener('change', () => {
-        const idx = Number(cb.getAttribute('data-s-idx'));
-        const key = cb.getAttribute('data-role-key');
-        const preset = OFFICIAL_STAFF_ROLES.find((p) => p.key === key);
-        const target = cmsData.staff[idx];
-        if (!target || !preset) return;
-        if (!Array.isArray(target.extraRoles)) target.extraRoles = [];
-        if (cb.checked) {
-          if (!target.extraRoles.some((er) => er.key === preset.key || er.role === preset.role)) {
-            target.extraRoles.push({ key: preset.key, division: preset.division, role: preset.role });
-          }
-        } else {
-          target.extraRoles = target.extraRoles.filter((er) => er.key !== preset.key && er.role !== preset.role);
-        }
-        setDirty(true);
-        renderStaffEditor();
-      });
-    });
-
-    container.querySelectorAll('.s-del-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        cmsData.staff.splice(Number(btn.getAttribute('data-s-del')), 1);
-        setDirty(true);
-        renderStaffEditor();
-      });
-    });
-  }
-
-  document.getElementById('sync-staff-avatars-btn')?.addEventListener('click', async () => {
-    const session = getSession();
-    const btn = document.getElementById('sync-staff-avatars-btn');
-    const ids = Array.from(
-      new Set([
-        ...(cmsData.staff || []).map((s) => String(s?.discordId || '').trim()),
-        ...(cmsData.divisionHeads || []).map((h) => String(h?.discordId || '').trim()),
-      ])
-    ).filter((id) => /^\d{17,20}$/.test(id));
-
-    if (ids.length === 0) {
-      showToast('Tidak ada Discord User ID valid pada daftar Staff.', 'error');
+  async function syncStaffAvatarsByIds(ids, triggerBtn, idleHtml) {
+    const cleanIds = [...new Set((ids || []).map((id) => String(id || '').trim()).filter((id) => /^\d{15,22}$/.test(id)))];
+    if (!cleanIds.length) {
+      showToast('Tidak ada Discord User ID valid untuk disinkronkan.', 'error');
       return;
     }
-
-    if (btn) {
-      btn.disabled = true;
-      btn.textContent = 'Menyinkronkan...';
+    const session = getSession();
+    if (triggerBtn) {
+      triggerBtn.disabled = true;
+      triggerBtn.textContent = 'Syncing...';
     }
-
     try {
       const res = await fetch('/api/discord-user', {
         method: 'POST',
@@ -1595,7 +1656,7 @@
           'Content-Type': 'application/json',
           ...(session?.token ? { Authorization: `Bearer ${session.token}` } : {}),
         },
-        body: JSON.stringify({ ids }),
+        body: JSON.stringify({ ids: cleanIds }),
       });
       const data = await res.json();
       if (!res.ok || !data.success) {
@@ -1632,11 +1693,298 @@
     } catch (err) {
       showToast(err.message || 'Gagal sinkronisasi avatar Discord.', 'error');
     } finally {
-      if (btn) {
-        btn.disabled = false;
-        btn.textContent = '🔄 Sync Avatar Discord';
+      if (triggerBtn && idleHtml !== undefined) {
+        triggerBtn.disabled = false;
+        triggerBtn.innerHTML = idleHtml;
       }
     }
+  }
+
+  function renderStaffEditor() {
+    const container = document.getElementById('admin-staff-list');
+    const filterCountEl = document.getElementById('admin-staff-filter-count');
+    if (!container) return;
+
+    cmsData.staff = normalizeStaffList(cmsData.staff);
+    const allStaff = cmsData.staff || [];
+    const usersMap = new Map((cmsData.discordUsers || []).map((u) => [String(u.id || ''), u]));
+    const q = staffSearchQuery.trim().toLowerCase();
+
+    const filtered = allStaff
+      .map((s, idx) => ({ s, idx }))
+      .filter(({ s }) => {
+        const matchesDiv = staffDivisionFilter === 'ALL' || (s.division || 'Staff & Helper') === staffDivisionFilter;
+        const matchesQuery =
+          !q ||
+          String(s.name || '').toLowerCase().includes(q) ||
+          String(s.discordId || '').toLowerCase().includes(q) ||
+          String(s.role || '').toLowerCase().includes(q) ||
+          String(s.division || '').toLowerCase().includes(q);
+        return matchesDiv && matchesQuery;
+      });
+
+    if (filterCountEl) {
+      filterCountEl.textContent = `${filtered.length} / ${allStaff.length} personel`;
+    }
+
+    if (filtered.length === 0) {
+      container.innerHTML =
+        '<div class="col-span-full p-8 rounded-xl bg-zinc-900/70 border border-white/10 text-center text-sm text-zinc-400">Tidak ada personel yang cocok dengan pencarian atau filter divisi.</div>';
+      return;
+    }
+
+    const ADMIN_PANEL_ROLES = ['Founder', 'Lead Developer', 'Developer', 'Head Admin', 'Admin', 'Head Staff & Helper'];
+
+    container.innerHTML = filtered
+      .map(({ s, idx }) => {
+        const did = String(s.discordId || '').trim();
+        const linkedUser = did ? usersMap.get(did) : null;
+        const resolvedAvatar = s.avatar || linkedUser?.avatar || '';
+        const extraRoles = Array.isArray(s.extraRoles) ? s.extraRoles : [];
+        const hasStreamerRole =
+          s.role === 'Official Streamer' ||
+          extraRoles.some((er) => er && (er.role === 'Official Streamer' || er.key === 'Official Streamer'));
+        const isFounderRole = String(s.role || '').toLowerCase().includes('founder');
+        const hasAdminPanelAccess =
+          ADMIN_PANEL_ROLES.includes(s.role) ||
+          extraRoles.some((er) => er && ADMIN_PANEL_ROLES.includes(er.role || er.key));
+        const ringClass = isFounderRole
+          ? 'founder-avatar-ring border-amber-400'
+          : (STAFF_RING_COLORS[s.color] || STAFF_RING_COLORS.emerald);
+        const accessBadgeHtml = hasAdminPanelAccess
+          ? '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Akses Admin</span>'
+          : '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-white/[0.05] text-zinc-400 border border-white/10">Publik Web</span>';
+
+        return `
+      <div class="p-5 rounded-xl bg-zinc-900/70 border ${isFounderRole ? 'founder-card-surface border-amber-400/45' : 'border-white/10'} flex flex-col gap-4 min-w-0">
+        <!-- Header Card: Avatar 48px + Nama + Action Icons -->
+        <div class="flex items-start justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="relative shrink-0">
+              ${
+                resolvedAvatar
+                  ? `<img src="${escapeHtml(safeMediaUrl(resolvedAvatar))}" onerror="this.style.display='none'" alt="${escapeHtml(s.name)}" class="size-12 rounded-full object-cover ${ringClass}" />`
+                  : `<div class="size-12 rounded-full bg-zinc-800 ${ringClass} flex items-center justify-center text-sm font-bold text-white">${escapeHtml(s.initials || 'ST')}</div>`
+              }
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="text-sm font-bold truncate ${isFounderRole ? 'founder-name-gradient' : 'text-white'}">${escapeHtml(s.name || 'Staff_Baru')}</span>
+              </div>
+              <div class="mt-1 flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-[10px] font-semibold text-zinc-200">${escapeHtml(s.role || 'Staff & Helper')}</span>
+                ${accessBadgeHtml}
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              data-s-sync-id="${escapeHtml(did)}"
+              title="Sync Avatar Discord"
+              ${did ? '' : 'disabled'}
+              class="s-sync-one-btn size-9 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/30 disabled:opacity-35 disabled:cursor-not-allowed border border-indigo-400/30 text-indigo-300 flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg>
+            </button>
+            <button
+              type="button"
+              data-s-del="${idx}"
+              title="Hapus Personel"
+              class="s-del-btn size-9 rounded-lg bg-rose-500/10 hover:bg-rose-500/25 border border-rose-500/25 text-rose-300 flex items-center justify-center cursor-pointer transition-colors"
+            >
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Form Fields (Lega & Tidak Pernah Terpotong) -->
+        <div class="space-y-3">
+          <div class="grid grid-cols-[68px_1fr] gap-2.5">
+            <div>
+              <label class="block text-[11px] font-medium text-zinc-400 mb-1">Inisial</label>
+              <input type="text" maxlength="3" data-s-idx="${idx}" data-s-field="initials" value="${escapeHtml(s.initials)}" class="s-input w-full px-2 py-2 rounded-lg cms-input text-xs text-white uppercase text-center font-mono" />
+            </div>
+            <div class="min-w-0">
+              <label class="block text-[11px] font-medium text-zinc-400 mb-1">Nama Tampilan</label>
+              <input type="text" placeholder="Nama Staff" data-s-idx="${idx}" data-s-field="name" value="${escapeHtml(s.name)}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-sm text-white" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-[1fr_112px] gap-2.5">
+            <div class="min-w-0">
+              <label class="block text-[11px] font-medium text-zinc-400 mb-1">Discord User ID</label>
+              <input type="text" placeholder="123456789012345678" data-s-idx="${idx}" data-s-field="discordId" value="${escapeHtml(s.discordId || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white font-mono" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-zinc-400 mb-1">Warna</label>
+              <select data-s-idx="${idx}" data-s-field="color" class="s-input w-full px-2.5 py-2 rounded-lg cms-input bg-[#0d0d14] text-xs text-white">
+                ${STAFF_COLORS.map((c) => `<option value="${c}" ${s.color === c ? 'selected' : ''}>${c}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-medium text-zinc-400 mb-1">Divisi Utama</label>
+            <select data-s-idx="${idx}" data-s-field="division" class="s-input w-full px-3 py-2 rounded-lg cms-input bg-[#0d0d14] text-sm text-white">
+              ${STAFF_DIVISIONS.map((d) => `<option value="${d}" ${(s.division || 'Staff & Helper') === d ? 'selected' : ''}>${d}</option>`).join('')}
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-medium text-zinc-400 mb-1">Role / Jabatan</label>
+            <select data-s-idx="${idx}" data-s-field="role" class="s-input s-role-select w-full px-3 py-2 rounded-lg cms-input bg-[#0d0d14] text-sm text-white">
+              ${OFFICIAL_STAFF_ROLES.map((r) => `<option value="${escapeHtml(r.role)}" ${s.role === r.role ? 'selected' : ''}>${escapeHtml(r.role)}</option>`).join('')}
+            </select>
+          </div>
+        </div>
+
+        ${
+          hasStreamerRole
+            ? `<div>
+                <label class="block text-[11px] font-semibold text-rose-300 mb-1">Link Channel Streamer (YouTube / TikTok / Kick)</label>
+                <input type="url" placeholder="https://www.youtube.com/@namachannel" data-s-idx="${idx}" data-s-field="streamUrl" value="${escapeHtml(s.streamUrl || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
+              </div>`
+            : ''
+        }
+
+        <!-- Collapsible Manual Avatar URL -->
+        <div>
+          <button
+            type="button"
+            data-s-toggle-url="${idx}"
+            class="s-toggle-avatar-btn inline-flex items-center gap-1.5 text-[11px] font-semibold text-zinc-400 hover:text-indigo-300 transition-colors cursor-pointer"
+          >
+            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+            <span>Edit URL Manual</span>
+          </button>
+          <div data-s-url-wrap="${idx}" class="s-avatar-url-wrap hidden mt-2">
+            <input type="url" placeholder="https://cdn.discordapp.com/avatars/..." data-s-idx="${idx}" data-s-field="avatar" value="${escapeHtml(s.avatar || '')}" class="s-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white font-mono" />
+          </div>
+        </div>
+
+        <!-- Interactive Multi-Role Pill Toggles -->
+        <div class="pt-3 border-t border-white/10 space-y-2">
+          <div class="text-[11px] font-semibold text-zinc-400">Role Tambahan (Multi-Role)</div>
+          <div class="flex flex-wrap gap-1.5">
+            ${OFFICIAL_STAFF_ROLES.map((preset) => {
+              const isSamePrimary = String(s.role || '').toLowerCase() === preset.role.toLowerCase();
+              if (isSamePrimary) return '';
+              const isChecked = extraRoles.some(
+                (er) =>
+                  er &&
+                  ((er.role && er.role.toLowerCase() === preset.role.toLowerCase()) ||
+                    (er.key && er.key === preset.key))
+              );
+              return `
+                <button
+                  type="button"
+                  data-s-idx="${idx}"
+                  data-role-key="${escapeHtml(preset.key)}"
+                  aria-pressed="${isChecked}"
+                  class="s-extra-role-pill min-h-[32px] px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer ${
+                    isChecked
+                      ? 'bg-indigo-500/25 border-indigo-400/60 text-indigo-200'
+                      : 'bg-white/[0.04] border-white/10 text-zinc-400 hover:text-white hover:border-white/25'
+                  }"
+                >
+                  ${isChecked ? '✓ ' : '+ '}${escapeHtml(preset.key)}
+                </button>`;
+            }).join('')}
+          </div>
+        </div>
+      </div>`;
+      })
+      .join('');
+
+    container.querySelectorAll('.s-input').forEach((el) => {
+      const eventName = el.tagName === 'SELECT' ? 'change' : 'input';
+      el.addEventListener(eventName, () => {
+        const idx = Number(el.getAttribute('data-s-idx'));
+        const field = el.getAttribute('data-s-field');
+        const target = cmsData.staff[idx];
+        if (!target) return;
+        target[field] = el.value;
+        if (field === 'role') {
+          const matched = OFFICIAL_STAFF_ROLES.find((r) => r.role === el.value);
+          if (matched) {
+            target.division = matched.division;
+            if (Array.isArray(target.extraRoles)) {
+              target.extraRoles = target.extraRoles.filter((er) => er.role !== matched.role && er.key !== matched.key);
+            }
+          }
+          setDirty(true);
+          renderStaffEditor();
+          return;
+        }
+        setDirty(true);
+      });
+    });
+
+    container.querySelectorAll('.s-toggle-avatar-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = btn.getAttribute('data-s-toggle-url');
+        const wrap = container.querySelector(`[data-s-url-wrap="${idx}"]`);
+        if (wrap) wrap.classList.toggle('hidden');
+      });
+    });
+
+    container.querySelectorAll('.s-sync-one-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const did = btn.getAttribute('data-s-sync-id');
+        if (did) syncStaffAvatarsByIds([did], btn, btn.innerHTML);
+      });
+    });
+
+    container.querySelectorAll('.s-extra-role-pill').forEach((pill) => {
+      pill.addEventListener('click', () => {
+        const idx = Number(pill.getAttribute('data-s-idx'));
+        const key = pill.getAttribute('data-role-key');
+        const preset = OFFICIAL_STAFF_ROLES.find((p) => p.key === key);
+        const target = cmsData.staff[idx];
+        if (!target || !preset) return;
+        if (!Array.isArray(target.extraRoles)) target.extraRoles = [];
+        const currentlyOn = pill.getAttribute('aria-pressed') === 'true';
+        if (!currentlyOn) {
+          if (!target.extraRoles.some((er) => er.key === preset.key || er.role === preset.role)) {
+            target.extraRoles.push({ key: preset.key, division: preset.division, role: preset.role });
+          }
+        } else {
+          target.extraRoles = target.extraRoles.filter((er) => er.key !== preset.key && er.role !== preset.role);
+        }
+        setDirty(true);
+        renderStaffEditor();
+      });
+    });
+
+    container.querySelectorAll('.s-del-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        cmsData.staff.splice(Number(btn.getAttribute('data-s-del')), 1);
+        setDirty(true);
+        renderStaffEditor();
+      });
+    });
+  }
+
+  document.getElementById('admin-staff-search')?.addEventListener('input', (e) => {
+    staffSearchQuery = e.target.value || '';
+    renderStaffEditor();
+  });
+
+  document.getElementById('admin-staff-division-filter')?.addEventListener('change', (e) => {
+    staffDivisionFilter = e.target.value || 'ALL';
+    renderStaffEditor();
+  });
+
+  document.getElementById('sync-staff-avatars-btn')?.addEventListener('click', async () => {
+    const btn = document.getElementById('sync-staff-avatars-btn');
+    const ids = Array.from(
+      new Set([
+        ...(cmsData.staff || []).map((s) => String(s?.discordId || '').trim()),
+        ...(cmsData.divisionHeads || []).map((h) => String(h?.discordId || '').trim()),
+      ])
+    ).filter((id) => /^\d{17,20}$/.test(id));
+    await syncStaffAvatarsByIds(ids, btn, btn?.innerHTML);
   });
 
   document.getElementById('add-staff-btn')?.addEventListener('click', () => {
@@ -2323,7 +2671,8 @@
       3: 'bg-orange-500/20 text-orange-300 border-orange-400/40',
     };
 
-    listEl.innerHTML = items.map((sp) => {
+    const desktopRowsHtml = items.map((sp) => {
+      const rowKey = `${sp.id ?? sp.rank}`;
       const rClass = rankColors[sp.rank] || 'bg-purple-500/15 text-purple-200 border-purple-500/30';
       const periodBadge = sp.periode === 'all_time'
         ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">All-Time</span>'
@@ -2344,55 +2693,139 @@
                 <div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/5 last:border-b-0 text-xs">
                   <div class="min-w-0">
                     <span class="font-semibold text-white">${escapeHtml(h.item_name)}</span>
-                    <span class="text-[10px] text-gray-400 ml-2">${h.created_at ? new Date(h.created_at).toLocaleString('id-ID') : '-'}</span>
+                    <span class="text-[10px] text-zinc-400 ml-2">${h.created_at ? new Date(h.created_at).toLocaleString('id-ID') : '-'}</span>
                   </div>
-                  <span class="font-bold text-amber-300 shrink-0">${formatRupiah(h.amount)}</span>
+                  <span class="font-bold text-amber-300 shrink-0 tabular-nums">${formatRupiah(h.amount)}</span>
                 </div>`
             )
             .join('')
-        : '<div class="text-xs text-gray-400 py-1">Belum ada catatan transaksi rinci tersimpan.</div>';
+        : '<div class="text-xs text-zinc-400 py-1">Belum ada catatan transaksi rinci tersimpan.</div>';
 
       return `
-        <div class="p-4 rounded-xl bg-black/35 border border-white/10 space-y-3">
-          <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0">
-              <span class="w-9 h-9 rounded-xl border ${rClass} font-display font-extrabold text-xs flex items-center justify-center shrink-0">#${sp.rank}</span>
+        <tr class="border-b border-white/[0.06] hover:bg-white/[0.02] transition-colors">
+          <td class="py-3 px-3 align-top">
+            <span class="w-8 h-8 rounded-lg border ${rClass} font-display font-extrabold text-xs flex items-center justify-center tabular-nums">#${sp.rank}</span>
+          </td>
+          <td class="py-3 px-3 align-top">
+            <div class="flex items-center gap-2.5 min-w-0">
               ${
                 sp.avatar
                   ? `<img src="${escapeHtml(safeMediaUrl(sp.avatar))}" onerror="this.style.display='none'" alt="${escapeHtml(sp.nama_ic || '')}" class="w-9 h-9 rounded-full object-cover border border-amber-400/40 shrink-0" />`
                   : ''
               }
               <div class="min-w-0">
-                <div class="flex flex-wrap items-center gap-2">
-                  <span class="font-bold text-sm text-white truncate">${escapeHtml(sp.nama_ic || '-')}</span>
+                <div class="flex flex-wrap items-center gap-1.5">
+                  <span class="font-bold text-sm text-white">${escapeHtml(sp.nama_ic || '-')}</span>
                   ${periodBadge}
                   ${anonBadge}
                 </div>
-                <div class="text-xs text-gray-400 mt-0.5 flex flex-wrap items-center gap-2">
+                <div class="text-xs text-zinc-400 mt-0.5 flex flex-wrap items-center gap-1.5">
                   <span>${escapeHtml(sp.discord_username ? '@' + String(sp.discord_username).replace(/^@/, '') : 'Tanpa Discord')}</span>
                   <span>•</span>
                   <span class="text-purple-300 font-semibold">${escapeHtml(sp.badge_title || 'Royal Donatur')}</span>
                 </div>
+                <div id="spender-hist-d-${rowKey}" class="hidden mt-2 pt-2 border-t border-white/10 bg-black/35 rounded-lg px-3 py-2">
+                  ${historyAccordionHtml}
+                </div>
               </div>
             </div>
+          </td>
+          <td class="py-3 px-3 align-top text-right whitespace-nowrap">
+            <span class="font-display font-extrabold text-sm text-amber-300 tabular-nums">Rp ${Number(sp.total_donasi || 0).toLocaleString('id-ID')}</span>
+          </td>
+          <td class="py-3 px-3 align-top text-right">
+            <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+              <button type="button" class="spender-history-toggle px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-400/30 text-[11px] font-semibold text-indigo-200 cursor-pointer tabular-nums" data-history-target="spender-hist-d-${rowKey}">Riwayat (${historyItems.length})</button>
+              <button type="button" class="spender-quick-add px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 cursor-pointer tabular-nums" data-id="${sp.id ?? ''}" data-add="50000" title="Tambah Rp 50.000">+50k</button>
+              <button type="button" class="spender-quick-add px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 cursor-pointer tabular-nums" data-id="${sp.id ?? ''}" data-add="100000" title="Tambah Rp 100.000">+100k</button>
+              <button type="button" class="spender-quick-add px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 cursor-pointer tabular-nums" data-id="${sp.id ?? ''}" data-add="125000" title="Tambah Rp 125.000">+125k</button>
+              <button type="button" class="spender-move-up px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-zinc-200 cursor-pointer" data-id="${sp.id ?? ''}" title="Naikkan prioritas">↑</button>
+              <button type="button" class="spender-move-down px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-zinc-200 cursor-pointer" data-id="${sp.id ?? ''}" title="Turunkan prioritas">↓</button>
+              <button type="button" class="spender-edit-btn px-2.5 py-1 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/30 text-xs font-semibold text-indigo-200 cursor-pointer" data-id="${sp.id ?? ''}">Edit</button>
+              <button type="button" class="spender-delete-btn px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/30 text-xs font-semibold text-rose-200 cursor-pointer" data-id="${sp.id ?? ''}">Hapus</button>
+            </div>
+          </td>
+        </tr>`;
+    }).join('');
 
-            <div class="flex flex-wrap items-center gap-1.5 md:ml-auto">
-              <span class="font-display font-extrabold text-sm sm:text-base text-amber-300 mr-1.5">Rp ${Number(sp.total_donasi || 0).toLocaleString('id-ID')}</span>
-              <button type="button" class="spender-history-toggle px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-400/30 text-[11px] font-bold text-indigo-200 cursor-pointer" data-history-target="spender-hist-${sp.id ?? sp.rank}">📜 Lihat Riwayat Pembelian (${historyItems.length})</button>
-              <button type="button" class="spender-quick-add px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 cursor-pointer" data-id="${sp.id ?? ''}" data-add="50000" title="Tambah Rp 50.000">+50k</button>
-              <button type="button" class="spender-quick-add px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 cursor-pointer" data-id="${sp.id ?? ''}" data-add="100000" title="Tambah Rp 100.000">+100k</button>
-              <button type="button" class="spender-quick-add px-2 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 cursor-pointer" data-id="${sp.id ?? ''}" data-add="125000" title="Tambah Rp 125.000">+125k</button>
-              <button type="button" class="spender-move-up px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-gray-200 cursor-pointer" data-id="${sp.id ?? ''}" title="Naikkan prioritas">↑</button>
-              <button type="button" class="spender-move-down px-2.5 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-gray-200 cursor-pointer" data-id="${sp.id ?? ''}" title="Turunkan prioritas">↓</button>
-              <button type="button" class="spender-edit-btn px-3 py-1.5 rounded-lg bg-indigo-500/20 hover:bg-indigo-500/35 border border-indigo-400/30 text-xs font-bold text-indigo-200 cursor-pointer" data-id="${sp.id ?? ''}">Edit</button>
-              <button type="button" class="spender-delete-btn px-3 py-1.5 rounded-lg bg-rose-500/20 hover:bg-rose-500/35 border border-rose-400/30 text-xs font-bold text-rose-200 cursor-pointer" data-id="${sp.id ?? ''}">Hapus</button>
+    const mobileCardsHtml = items.map((sp) => {
+      const rowKey = `${sp.id ?? sp.rank}`;
+      const rClass = rankColors[sp.rank] || 'bg-purple-500/15 text-purple-200 border-purple-500/30';
+      const periodBadge = sp.periode === 'all_time'
+        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 text-indigo-300 border border-indigo-500/30">All-Time</span>'
+        : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">Bulan Ini</span>';
+      const anonBadge = sp.is_anonymous
+        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-zinc-500/20 text-zinc-300 border border-zinc-400/30">Anonymous</span>'
+        : '';
+
+      const historyItems = getHistoryForPerson({
+        discord_id: sp.discord_id || '',
+        username: sp.discord_username || '',
+        ic_name: sp.nama_ic || '',
+      });
+      const historyAccordionHtml = historyItems.length
+        ? historyItems
+            .map(
+              (h) => `
+                <div class="flex items-center justify-between gap-2 py-1.5 border-b border-white/5 last:border-b-0 text-xs">
+                  <div class="min-w-0">
+                    <span class="font-semibold text-white">${escapeHtml(h.item_name)}</span>
+                    <span class="text-[10px] text-zinc-400 block">${h.created_at ? new Date(h.created_at).toLocaleString('id-ID') : '-'}</span>
+                  </div>
+                  <span class="font-bold text-amber-300 shrink-0 tabular-nums">${formatRupiah(h.amount)}</span>
+                </div>`
+            )
+            .join('')
+        : '<div class="text-xs text-zinc-400 py-1">Belum ada catatan transaksi rinci tersimpan.</div>';
+
+      return `
+        <div class="p-4 rounded-xl bg-zinc-900/70 border border-white/10 space-y-3">
+          <div class="flex items-start justify-between gap-3">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-8 h-8 rounded-lg border ${rClass} font-display font-extrabold text-xs flex items-center justify-center shrink-0 tabular-nums">#${sp.rank}</span>
+              ${
+                sp.avatar
+                  ? `<img src="${escapeHtml(safeMediaUrl(sp.avatar))}" onerror="this.style.display='none'" alt="${escapeHtml(sp.nama_ic || '')}" class="w-9 h-9 rounded-full object-cover border border-amber-400/40 shrink-0" />`
+                  : ''
+              }
+              <div class="min-w-0">
+                <div class="font-bold text-sm text-white truncate">${escapeHtml(sp.nama_ic || '-')}</div>
+                <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(sp.discord_username ? '@' + String(sp.discord_username).replace(/^@/, '') : 'Tanpa Discord')}</div>
+              </div>
+            </div>
+            <div class="text-right shrink-0">
+              <div class="font-display font-extrabold text-sm text-amber-300 tabular-nums">Rp ${Number(sp.total_donasi || 0).toLocaleString('id-ID')}</div>
+              <div class="mt-0.5 flex flex-wrap justify-end gap-1">${periodBadge}${anonBadge}</div>
             </div>
           </div>
-          <div id="spender-hist-${sp.id ?? sp.rank}" class="hidden pt-2.5 border-t border-white/10 bg-black/30 rounded-xl px-3.5 py-2.5">
+          <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-white/10">
+            <button type="button" class="spender-history-toggle px-2.5 py-1.5 rounded-lg bg-indigo-500/15 border border-indigo-400/30 text-[11px] font-semibold text-indigo-200 cursor-pointer tabular-nums" data-history-target="spender-hist-m-${rowKey}">Riwayat (${historyItems.length})</button>
+            <button type="button" class="spender-quick-add px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 cursor-pointer tabular-nums" data-id="${sp.id ?? ''}" data-add="50000">+50k</button>
+            <button type="button" class="spender-quick-add px-2.5 py-1.5 rounded-lg bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-bold text-emerald-300 cursor-pointer tabular-nums" data-id="${sp.id ?? ''}" data-add="100000">+100k</button>
+            <button type="button" class="spender-edit-btn px-3 py-1.5 rounded-lg bg-indigo-500/20 border border-indigo-400/30 text-xs font-semibold text-indigo-200 cursor-pointer ml-auto" data-id="${sp.id ?? ''}">Edit</button>
+            <button type="button" class="spender-delete-btn px-3 py-1.5 rounded-lg bg-rose-500/15 border border-rose-400/30 text-xs font-semibold text-rose-200 cursor-pointer" data-id="${sp.id ?? ''}">Hapus</button>
+          </div>
+          <div id="spender-hist-m-${rowKey}" class="hidden pt-2 border-t border-white/10 bg-black/35 rounded-lg px-3 py-2">
             ${historyAccordionHtml}
           </div>
         </div>`;
     }).join('');
+
+    listEl.innerHTML = `
+      <div class="hidden md:block overflow-x-auto rounded-xl border border-white/10 bg-zinc-900/60">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-white/10 bg-white/[0.03] text-[11px] uppercase tracking-wider text-zinc-400">
+              <th class="py-3 px-3 font-semibold w-14">Rank</th>
+              <th class="py-3 px-3 font-semibold">Donatur &amp; Badge</th>
+              <th class="py-3 px-3 font-semibold text-right">Total Donasi</th>
+              <th class="py-3 px-3 font-semibold text-right">Aksi Cepat</th>
+            </tr>
+          </thead>
+          <tbody>${desktopRowsHtml}</tbody>
+        </table>
+      </div>
+      <div class="md:hidden space-y-2.5">${mobileCardsHtml}</div>`;
 
     listEl.querySelectorAll('.spender-history-toggle').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -2965,13 +3398,13 @@
 
     const actionsHtml = status === 'pending'
       ? `<div class="pt-1 flex flex-wrap items-center gap-2">
-          <button type="button" class="copilot-acc-btn min-h-[38px] px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors cursor-pointer">
+          <button type="button" class="copilot-acc-btn min-h-[42px] px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition-colors cursor-pointer">
             ACC &amp; Jalankan
           </button>
-          <button type="button" class="copilot-revise-btn min-h-[38px] px-3.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-400/40 text-indigo-200 text-xs font-semibold transition-colors cursor-pointer">
+          <button type="button" class="copilot-revise-btn min-h-[42px] px-3.5 py-2 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-400/40 text-indigo-200 text-xs font-semibold transition-colors cursor-pointer">
             Revisi via Chat
           </button>
-          <button type="button" class="copilot-cancel-btn min-h-[38px] px-3.5 py-1.5 rounded-lg bg-white/5 hover:bg-rose-500/20 border border-white/15 hover:border-rose-500/40 text-gray-300 hover:text-rose-200 text-xs font-semibold transition-colors cursor-pointer">
+          <button type="button" class="copilot-cancel-btn min-h-[42px] px-3.5 py-2 rounded-lg bg-white/5 hover:bg-rose-500/20 border border-white/15 hover:border-rose-500/40 text-gray-300 hover:text-rose-200 text-xs font-semibold transition-colors cursor-pointer">
             Batal
           </button>
         </div>`
@@ -4162,14 +4595,15 @@
       }
     }
 
-    // Tabel Riwayat Buku Kas
+    // Tabel Riwayat Buku Kas (Desktop Table + Mobile Stacked Cards)
     const tbody = document.getElementById('finance-tx-tbody');
+    const mobileListEl = document.getElementById('finance-tx-mobile-list');
     const txCountEl = document.getElementById('finance-tx-count');
     const txs = Array.isArray(data.transactions) ? data.transactions : [];
     if (txCountEl) txCountEl.textContent = `${txs.length} Transaksi`;
     if (tbody) {
       if (txs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-xs text-gray-500">Belum ada transaksi kas pada periode ini. Klik "+ Catat Transaksi" untuk memulai.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="py-10 text-center text-xs text-zinc-500">Belum ada transaksi kas pada periode ini. Klik "+ Catat Transaksi" untuk memulai.</td></tr>`;
       } else {
         tbody.innerHTML = txs
           .map((tx) => {
@@ -4184,29 +4618,73 @@
                 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300">Ditolak</span>'
                 : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-200">Pending</span>';
             const proofBtn = tx.proof_image
-              ? `<button type="button" data-fin-proof="${escapeHtml(tx.proof_image)}" data-fin-caption="${escapeHtml(tx.title)}" class="fin-proof-trigger px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-semibold text-sky-300 cursor-pointer" title="Lihat Bukti">🖼️</button>`
-              : '<span class="text-[11px] text-gray-600">—</span>';
+              ? `<button type="button" data-fin-proof="${escapeHtml(tx.proof_image)}" data-fin-caption="${escapeHtml(tx.title)}" class="fin-proof-trigger px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 text-[11px] font-semibold text-sky-300 cursor-pointer" title="Lihat Bukti">Bukti</button>`
+              : '<span class="text-[11px] text-zinc-600">—</span>';
             const delBtn = isApprover
-              ? `<button type="button" data-fin-delete="${escapeHtml(tx.id)}" class="fin-delete-btn px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-[11px] font-semibold text-rose-300 cursor-pointer" title="Hapus Transaksi">🗑️</button>`
+              ? `<button type="button" data-fin-delete="${escapeHtml(tx.id)}" class="fin-delete-btn px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-[11px] font-semibold text-rose-300 cursor-pointer" title="Hapus Transaksi">Hapus</button>`
               : '';
             return `
               <tr class="hover:bg-white/[0.02] transition-colors">
-                <td class="py-3 pr-3 text-xs text-gray-400 whitespace-nowrap">${escapeHtml(dateStr)}</td>
+                <td class="py-3 pr-3 text-xs text-zinc-400 whitespace-nowrap">${escapeHtml(dateStr)}</td>
                 <td class="py-3 px-3 min-w-[200px]">
                   <div class="font-semibold text-white">${escapeHtml(tx.title)}</div>
-                  <div class="text-[11px] text-gray-400">${escapeHtml(tx.category)}${tx.description ? ` • ${escapeHtml(tx.description)}` : ''}</div>
+                  <div class="text-[11px] text-zinc-400">${escapeHtml(tx.category)}${tx.description ? ` • ${escapeHtml(tx.description)}` : ''}</div>
                 </td>
-                <td class="py-3 px-3 text-xs text-gray-300">
+                <td class="py-3 px-3 text-xs text-zinc-300">
                   <div>${escapeHtml(tx.submitted_by_name || '-')}</div>
                   ${tx.approved_by_name ? `<div class="text-[10px] text-emerald-400/80">ACC: ${escapeHtml(tx.approved_by_name)}</div>` : ''}
                 </td>
                 <td class="py-3 px-3 whitespace-nowrap">${statusBadge}</td>
-                <td class="py-3 px-3 text-right font-bold whitespace-nowrap ${amtClass}">${prefix}${formatRupiah(tx.amount)}</td>
+                <td class="py-3 px-3 text-right font-bold whitespace-nowrap tabular-nums ${amtClass}">${prefix}${formatRupiah(tx.amount)}</td>
                 <td class="py-3 pl-3 text-right whitespace-nowrap">
                   <div class="inline-flex items-center gap-1.5">${proofBtn}${delBtn}</div>
                 </td>
               </tr>
             `;
+          })
+          .join('');
+      }
+    }
+    if (mobileListEl) {
+      if (txs.length === 0) {
+        mobileListEl.innerHTML = '<div class="p-6 rounded-xl bg-zinc-900/70 border border-white/10 text-center text-xs text-zinc-500">Belum ada transaksi kas pada periode ini.</div>';
+      } else {
+        mobileListEl.innerHTML = txs
+          .map((tx) => {
+            const isIncome = tx.type === 'income';
+            const amtClass = isIncome ? 'text-emerald-300' : 'text-rose-300';
+            const prefix = isIncome ? '+' : '-';
+            const dateStr = tx.created_at ? new Date(tx.created_at).toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
+            const statusBadge =
+              tx.status === 'approved'
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300">Approved</span>'
+                : tx.status === 'rejected'
+                ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300">Ditolak</span>'
+                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-200">Pending</span>';
+            const proofBtn = tx.proof_image
+              ? `<button type="button" data-fin-proof="${escapeHtml(tx.proof_image)}" data-fin-caption="${escapeHtml(tx.title)}" class="fin-proof-trigger px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-sky-300 cursor-pointer">Lihat Bukti</button>`
+              : '';
+            const delBtn = isApprover
+              ? `<button type="button" data-fin-delete="${escapeHtml(tx.id)}" class="fin-delete-btn px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/25 text-[11px] font-semibold text-rose-300 cursor-pointer ml-auto">Hapus</button>`
+              : '';
+            return `
+              <div class="p-4 rounded-xl bg-zinc-900/70 border border-white/10 space-y-2.5">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="min-w-0">
+                    <div class="font-semibold text-sm text-white">${escapeHtml(tx.title)}</div>
+                    <div class="text-[11px] text-zinc-400 mt-0.5">${escapeHtml(tx.category)} • ${escapeHtml(dateStr)}</div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div class="font-bold text-sm tabular-nums ${amtClass}">${prefix}${formatRupiah(tx.amount)}</div>
+                    <div class="mt-0.5">${statusBadge}</div>
+                  </div>
+                </div>
+                ${tx.description ? `<p class="text-xs text-zinc-400">${escapeHtml(tx.description)}</p>` : ''}
+                <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10 text-[11px] text-zinc-400">
+                  <span>Pelapor: <strong class="text-zinc-200">${escapeHtml(tx.submitted_by_name || '-')}</strong></span>
+                  <div class="flex items-center gap-1.5">${proofBtn}${delBtn}</div>
+                </div>
+              </div>`;
           })
           .join('');
       }
@@ -4538,24 +5016,59 @@
       'Event Kota': 'bg-rose-500/15 text-rose-300 border-rose-500/30',
     };
 
-    listEl.innerHTML = filtered
+    const desktopRowsHtml = filtered
       .map((item) => {
         const badgeCls = catBadgeMap[item.category] || catBadgeMap['Server & Gameplay'];
         const pts = Array.isArray(item.highlights) ? item.highlights : [];
         return `
-          <div class="rounded-xl p-4 bg-black/40 border ${item.is_pinned ? 'border-amber-500/40' : 'border-white/10'} space-y-2.5">
+          <tr class="border-b border-white/[0.06] hover:bg-white/[0.02] transition-colors">
+            <td class="py-3 px-3 align-top whitespace-nowrap">
+              <div class="font-mono text-xs font-bold text-white">${escapeHtml(item.version)}</div>
+              <div class="text-[10px] font-mono text-zinc-500 mt-0.5 tabular-nums">${escapeHtml(formatDateShortId(item.created_at))}</div>
+            </td>
+            <td class="py-3 px-3 align-top">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase ${badgeCls}">${escapeHtml(item.category)}</span>
+                ${item.is_pinned ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold uppercase text-amber-200">Pinned</span>' : ''}
+              </div>
+              <div class="font-bold text-sm text-white">${escapeHtml(item.title)}</div>
+              ${pts.length ? `<ul class="mt-1 space-y-0.5 text-xs text-zinc-400">${pts.slice(0, 3).map((p) => `<li class="flex items-start gap-1.5"><span class="text-indigo-400">•</span><span>${escapeHtml(p)}</span></li>`).join('')}${pts.length > 3 ? `<li class="text-[10px] text-zinc-500">+${pts.length - 3} poin lainnya</li>` : ''}</ul>` : ''}
+            </td>
+            <td class="py-3 px-3 align-top text-right whitespace-nowrap">
+              <div class="inline-flex items-center gap-1.5">
+                <button type="button" data-cl-pin="${item.id}" class="cl-pin-btn px-2.5 py-1.5 rounded-lg ${item.is_pinned ? 'bg-amber-500/20 border-amber-400/40 text-amber-200' : 'bg-white/5 border-white/15 text-zinc-300 hover:text-white'} border text-xs font-semibold cursor-pointer">
+                  ${item.is_pinned ? 'Lepas' : 'Pin'}
+                </button>
+                <button type="button" data-cl-edit="${item.id}" class="cl-edit-btn px-2.5 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/35 text-xs font-semibold text-indigo-200 cursor-pointer">
+                  Edit
+                </button>
+                <button type="button" data-cl-del="${item.id}" class="cl-del-btn px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 text-xs font-semibold text-rose-300 cursor-pointer">
+                  Hapus
+                </button>
+              </div>
+            </td>
+          </tr>`;
+      })
+      .join('');
+
+    const mobileCardsHtml = filtered
+      .map((item) => {
+        const badgeCls = catBadgeMap[item.category] || catBadgeMap['Server & Gameplay'];
+        const pts = Array.isArray(item.highlights) ? item.highlights : [];
+        return `
+          <div class="rounded-xl p-4 bg-zinc-900/70 border ${item.is_pinned ? 'border-amber-500/40' : 'border-white/10'} space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="flex flex-wrap items-center gap-1.5">
                 <span class="px-2 py-0.5 rounded-md bg-white/10 border border-white/10 font-mono text-[11px] font-bold text-white">${escapeHtml(item.version)}</span>
                 <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase ${badgeCls}">${escapeHtml(item.category)}</span>
                 ${item.is_pinned ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold uppercase text-amber-200">Pinned</span>' : ''}
               </div>
-              <span class="text-[11px] font-mono text-gray-400">${escapeHtml(formatDateShortId(item.created_at))}</span>
+              <span class="text-[11px] font-mono text-zinc-400 tabular-nums">${escapeHtml(formatDateShortId(item.created_at))}</span>
             </div>
-            <div class="text-sm sm:text-base font-bold text-white">${escapeHtml(item.title)}</div>
-            ${pts.length ? `<ul class="space-y-1 text-xs text-gray-300">${pts.map((p) => `<li class="flex items-start gap-2"><span class="text-indigo-400">•</span><span>${escapeHtml(p)}</span></li>`).join('')}</ul>` : ''}
+            <div class="text-sm font-bold text-white">${escapeHtml(item.title)}</div>
+            ${pts.length ? `<ul class="space-y-1 text-xs text-zinc-300">${pts.map((p) => `<li class="flex items-start gap-2"><span class="text-indigo-400">•</span><span>${escapeHtml(p)}</span></li>`).join('')}</ul>` : ''}
             <div class="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2">
-              <button type="button" data-cl-pin="${item.id}" class="cl-pin-btn px-3 py-1.5 rounded-lg ${item.is_pinned ? 'bg-amber-500/20 border-amber-400/40 text-amber-200' : 'bg-white/5 border-white/15 text-gray-300 hover:text-white'} border text-xs font-semibold cursor-pointer">
+              <button type="button" data-cl-pin="${item.id}" class="cl-pin-btn px-3 py-1.5 rounded-lg ${item.is_pinned ? 'bg-amber-500/20 border-amber-400/40 text-amber-200' : 'bg-white/5 border-white/15 text-zinc-300 hover:text-white'} border text-xs font-semibold cursor-pointer">
                 ${item.is_pinned ? 'Lepas Pin' : 'Pin Teratas'}
               </button>
               <button type="button" data-cl-edit="${item.id}" class="cl-edit-btn px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/35 text-xs font-semibold text-indigo-200 cursor-pointer">
@@ -4568,6 +5081,21 @@
           </div>`;
       })
       .join('');
+
+    listEl.innerHTML = `
+      <div class="hidden md:block overflow-x-auto rounded-xl border border-white/10 bg-zinc-900/60">
+        <table class="w-full text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-white/10 bg-white/[0.03] text-[11px] uppercase tracking-wider text-zinc-400">
+              <th class="py-3 px-3 font-semibold w-32">Versi</th>
+              <th class="py-3 px-3 font-semibold">Judul &amp; Poin Pembaruan</th>
+              <th class="py-3 px-3 font-semibold text-right w-48">Aksi</th>
+            </tr>
+          </thead>
+          <tbody>${desktopRowsHtml}</tbody>
+        </table>
+      </div>
+      <div class="md:hidden space-y-2.5">${mobileCardsHtml}</div>`;
 
     listEl.querySelectorAll('.cl-pin-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
