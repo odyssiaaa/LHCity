@@ -47,6 +47,7 @@
   function safeLinkUrl(value, fallback = '#') {
     const url = String(value ?? '').trim();
     if (/^#[A-Za-z0-9_-]*$/.test(url)) return url;
+    if (/^\/(?!\/)[A-Za-z0-9._~!$&'()*+,;=:@%/?#-]*$/.test(url)) return url;
     try {
       const parsed = new URL(url);
       if (parsed.protocol === 'https:' && !parsed.username && !parsed.password) {

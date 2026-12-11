@@ -178,6 +178,7 @@
   let selectedVehicle = null;
   let lastUpdatedAt = null;
   let loadedFromD1 = false;
+  const sessionClosedPopupVersions = new Set();
 
   const {
     escapeHtml,
@@ -1826,6 +1827,48 @@
     safeRun(maybeShowPopupAnnouncement);
   }
 
+  function closePopupAnnouncementModal({ forever = false } = {}) {
+    const modal = $('server-announcement-modal');
+    if (!modal) return;
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+    syncBodyModalLock();
+    const versionKey = modal.dataset.versionKey || '';
+    if (versionKey) {
+      sessionClosedPopupVersions.add(versionKey);
+      try { sessionStorage.setItem('lh_session_closed_popup_v', versionKey); } catch {}
+      if (forever) {
+        try { localStorage.setItem('lh_dismissed_popup_v', versionKey); } catch {}
+      }
+    }
+  }
+
+  function resolvePopupInternalSectionId(rawHref) {
+    const raw = String(rawHref || '').trim();
+    if (!raw || raw === '#') return null;
+    let hash = '';
+    if (raw.startsWith('#')) {
+      hash = raw.slice(1);
+    } else {
+      try {
+        const parsed = new URL(raw, window.location.origin);
+        const sameOrigin = parsed.origin === window.location.origin;
+        const samePage =
+          parsed.pathname === window.location.pathname ||
+          parsed.pathname === '/' ||
+          parsed.pathname === '/index.html';
+        if (sameOrigin && samePage && parsed.hash.length > 1) {
+          hash = parsed.hash.slice(1);
+        }
+      } catch {}
+    }
+    if (!hash) return null;
+    if (!$(hash) && ['fraksi', 'factions', 'faction', 'instansi'].includes(hash.toLowerCase())) {
+      return $('karir') ? 'karir' : null;
+    }
+    return $(hash) ? hash : null;
+  }
+
   function populateAndBindPopupAnnouncement() {
     const modal = $('server-announcement-modal');
     const infoBtn = $('navbar-info-server-btn');
@@ -1855,7 +1898,7 @@
       if (ctaText && ctaUrl && ctaUrl !== '#') {
         ctaEl.textContent = ctaText;
         ctaEl.href = ctaUrl;
-        if (/^https?:/i.test(ctaUrl)) {
+        if (/^https?:/i.test(ctaUrl) && !resolvePopupInternalSectionId(ctaUrl)) {
           ctaEl.target = '_blank';
           ctaEl.rel = 'noopener noreferrer';
         } else {
@@ -1870,25 +1913,36 @@
 
     const announcementVersionKey = `${popup.version || 1}:${String(popup.title || '').trim()}:${String(popup.message || '').trim()}`;
     modal.dataset.versionKey = announcementVersionKey;
-    const closeTemp = () => {
-      modal.classList.remove('open');
-      modal.setAttribute('aria-hidden', 'true');
-      syncBodyModalLock();
-      try { sessionStorage.setItem('lh_session_closed_popup_v', modal.dataset.versionKey || ''); } catch {}
-    };
-    const closeForeverForVersion = () => {
-      modal.classList.remove('open');
-      modal.setAttribute('aria-hidden', 'true');
-      syncBodyModalLock();
-      try { localStorage.setItem('lh_dismissed_popup_v', modal.dataset.versionKey || ''); } catch {}
-    };
     if (!modal.dataset.bound) {
       modal.dataset.bound = '1';
-      $('close-popup-ann-btn')?.addEventListener('click', closeTemp);
-      $('dismiss-popup-ann-btn')?.addEventListener('click', closeTemp);
-      $('never-show-popup-ann-btn')?.addEventListener('click', closeForeverForVersion);
+      $('close-popup-ann-btn')?.addEventListener('click', () => closePopupAnnouncementModal());
+      $('dismiss-popup-ann-btn')?.addEventListener('click', () => closePopupAnnouncementModal());
+      $('never-show-popup-ann-btn')?.addEventListener('click', () => closePopupAnnouncementModal({ forever: true }));
       modal.addEventListener('click', (e) => {
-        if (e.target === modal) closeTemp();
+        if (e.target === modal) {
+          closePopupAnnouncementModal();
+          return;
+        }
+        const trigger = e.target.closest('a[href], [data-popup-target]');
+        if (!trigger || !modal.contains(trigger)) return;
+        const rawTarget = trigger.getAttribute('data-popup-target') || trigger.getAttribute('href') || '';
+        const sectionId = resolvePopupInternalSectionId(rawTarget);
+        if (sectionId) {
+          e.preventDefault();
+          closePopupAnnouncementModal();
+          requestAnimationFrame(() => {
+            const targetEl = $(sectionId);
+            if (targetEl) {
+              targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              updateActiveNav(sectionId);
+              try { history.replaceState(null, '', `#${sectionId}`); } catch {}
+            }
+          });
+          return;
+        }
+        if (rawTarget && rawTarget !== '#') {
+          closePopupAnnouncementModal();
+        }
       });
     }
     return announcementVersionKey;
@@ -1901,6 +1955,7 @@
 
     if (!manual) {
       if (userProfile && userProfile.notify_popup === false) return;
+      if (sessionClosedPopupVersions.has(versionKey)) return;
       try {
         if (localStorage.getItem('lh_dismissed_popup_v') === versionKey) return;
         if (sessionStorage.getItem('lh_session_closed_popup_v') === versionKey) return;
@@ -2300,7 +2355,10 @@
         $('cmdk-close-btn')?.click();
         return;
       }
-      ['order-modal', 'server-announcement-modal', 'user-profile-modal', 'gallery-lightbox-modal'].forEach((id) => {
+      if ($('server-announcement-modal')?.classList.contains('open')) {
+        closePopupAnnouncementModal();
+      }
+      ['order-modal', 'user-profile-modal', 'gallery-lightbox-modal'].forEach((id) => {
         const m = $(id);
         if (m?.classList.contains('open')) {
           m.classList.remove('open');
