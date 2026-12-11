@@ -1,1 +1,1 @@
-{"version":1,"include":["/admin","/admin.html","/api/*","/js/app.js","/js/admin.js"],"exclude":[]}
+{"version":1,"include":["/admin","/admin.html","/helper","/helper.html","/api/*","/js/app.js","/js/admin.js"],"exclude":[]}

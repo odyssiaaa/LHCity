@@ -1422,7 +1422,6 @@ export function maskIpHint(ip = '') {
 export async function getUserSessionVersion(db, discordId) {
   const uid = String(discordId || '').trim();
   if (!/^\d{17,20}$/.test(uid) || !db) return 1;
-  await ensureTables(db);
   try {
     const row = await db.prepare('SELECT session_version FROM registered_users WHERE discord_id = ? LIMIT 1').bind(uid).first();
     return Math.max(1, Number(row?.session_version) || 1);

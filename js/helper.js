@@ -103,14 +103,49 @@
     });
   });
 
-  async function verifySession() {
+  function setHelperGate(mode, msg = '') {
+    const gate = document.getElementById('helper-auth-gate');
+    const loadEl = document.getElementById('helper-auth-loading');
+    const errEl = document.getElementById('helper-auth-error');
+    const stEl = document.getElementById('helper-auth-status-text');
+    const errMsgEl = document.getElementById('helper-auth-error-msg');
+    if (!gate) return;
+    if (mode === 'hidden') {
+      gate.classList.add('hidden');
+      return;
+    }
+    gate.classList.remove('hidden');
+    if (mode === 'error') {
+      loadEl?.classList.add('hidden');
+      errEl?.classList.remove('hidden');
+      if (errMsgEl && msg) errMsgEl.textContent = msg;
+    } else {
+      errEl?.classList.add('hidden');
+      loadEl?.classList.remove('hidden');
+      if (stEl) stEl.textContent = msg || 'Memverifikasi akses sesi...';
+    }
+  }
+
+  document.getElementById('helper-auth-retry-btn')?.addEventListener('click', () => init());
+
+  async function verifySession(attempt = 0) {
+    setHelperGate('loading', attempt === 0 ? 'Memverifikasi akses sesi...' : `Server sibuk, mencoba ulang (${attempt + 1}/3)...`);
     try {
-      const res = await fetch(`/api/auth/me?t=${Date.now()}`, { credentials: 'include', cache: 'no-store' });
-      if (!res.ok) {
+      const { res, data, isHtml } = Shared.safeApiFetch
+        ? await Shared.safeApiFetch(`/api/auth/me?t=${Date.now()}`, { credentials: 'include', cache: 'no-store' })
+        : await fetch(`/api/auth/me?t=${Date.now()}`, { credentials: 'include', cache: 'no-store' }).then(async (r) => ({ res: r, data: await r.json().catch(() => null), isHtml: false }));
+      if (res.status === 401 || res.status === 403) {
         window.location.replace('/?unauthorized=1');
         return false;
       }
-      const data = await res.json();
+      if (!res.ok || isHtml || !data) {
+        if (attempt < 2) {
+          await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+          return verifySession(attempt + 1);
+        }
+        setHelperGate('error', data?.message || data?.error || `Gagal memverifikasi sesi (HTTP ${res.status}).`);
+        return false;
+      }
       const allowed = Boolean(data?.authenticated && (data?.isStaff || data?.isAdmin));
       if (!allowed) {
         window.location.replace('/?unauthorized=1');
@@ -136,9 +171,14 @@
       if (sessionUser.isFounder) {
         document.getElementById('helper-profile-card')?.classList.add('founder-card-surface');
       }
+      setHelperGate('hidden');
       return true;
-    } catch {
-      window.location.replace('/?unauthorized=1');
+    } catch (err) {
+      if (attempt < 2) {
+        await new Promise((r) => setTimeout(r, 1500 * (attempt + 1)));
+        return verifySession(attempt + 1);
+      }
+      setHelperGate('error', err?.message || 'Koneksi terganggu saat memverifikasi sesi Panel Helper.');
       return false;
     }
   }

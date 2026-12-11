@@ -72,6 +72,38 @@
   </style>
 </head>
 <body class="min-h-screen antialiased selection:bg-emerald-500/30 selection:text-white overflow-x-hidden">
+  <!-- Auth Gate Overlay: Loading Spinner + Retry Card -->
+  <div id="helper-auth-gate" class="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-[#09090b]">
+    <div id="helper-auth-loading" class="w-full max-w-sm rounded-2xl bg-[#111116] border border-white/10 p-6 text-center space-y-4 shadow-2xl">
+      <div class="mx-auto size-14 rounded-2xl bg-emerald-500/10 border border-emerald-400/25 flex items-center justify-center relative">
+        <img src="./assets/logo.png" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="LogHorizon" class="size-9 object-contain" />
+        <span class="absolute -inset-1 rounded-2xl border-2 border-emerald-400/70 border-t-transparent animate-spin"></span>
+      </div>
+      <div class="space-y-1">
+        <div class="font-display text-lg font-bold text-white">Panel Khusus Helper</div>
+        <p id="helper-auth-status-text" class="text-xs text-zinc-400">Memverifikasi akses sesi...</p>
+      </div>
+    </div>
+
+    <div id="helper-auth-error" class="hidden w-full max-w-md rounded-2xl bg-[#111116] border border-rose-500/35 p-6 text-center space-y-4 shadow-2xl">
+      <div class="mx-auto size-12 rounded-2xl bg-rose-500/15 border border-rose-400/30 flex items-center justify-center text-rose-300">
+        <svg class="size-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v4m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+      </div>
+      <div class="space-y-1.5">
+        <h2 class="font-display text-lg font-bold text-white">Gagal Memverifikasi Sesi</h2>
+        <p id="helper-auth-error-msg" class="text-xs sm:text-sm text-zinc-400 leading-relaxed">Server sementara sibuk saat memeriksa akses Panel Helper.</p>
+      </div>
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 pt-2">
+        <button id="helper-auth-retry-btn" type="button" class="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs sm:text-sm font-bold cursor-pointer">
+          Coba Verifikasi Ulang
+        </button>
+        <a href="/" class="min-h-[42px] px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-zinc-200 text-xs sm:text-sm font-semibold inline-flex items-center justify-center">
+          Kembali ke Halaman Utama
+        </a>
+      </div>
+    </div>
+  </div>
+
   <!-- Mobile Drawer Backdrop -->
   <div id="helper-drawer-backdrop" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm lg:hidden"></div>
 
@@ -350,7 +382,7 @@
     <span id="helper-toast-msg">Berhasil</span>
   </div>
 
-  <script src="./js/shared.js?v=20261212-v19"></script>
-  <script src="./js/helper.js?v=20261212-v19"></script>
+  <script src="./js/shared.js?v=20261212-v20"></script>
+  <script src="./js/helper.js?v=20261212-v20"></script>
 </body>
 </html>

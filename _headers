@@ -11,6 +11,12 @@
 /admin
   Cache-Control: no-store, private
 
+/helper.html
+  Cache-Control: no-store, private
+
+/helper
+  Cache-Control: no-store, private
+
 /settings.html
   Cache-Control: no-store, private
 

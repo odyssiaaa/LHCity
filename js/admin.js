@@ -214,9 +214,42 @@
     window.location.reload();
   }
 
+  function setAuthGateState(mode, detailMsg = '') {
+    const gate = document.getElementById('admin-auth-gate');
+    const loadingCard = document.getElementById('auth-gate-loading');
+    const errorCard = document.getElementById('auth-gate-error');
+    const statusText = document.getElementById('auth-gate-status-text');
+    const errMsgEl = document.getElementById('auth-gate-error-msg');
+    if (!gate) return;
+    if (mode === 'hidden') {
+      gate.classList.add('hidden');
+      return;
+    }
+    gate.classList.remove('hidden');
+    if (mode === 'error') {
+      loadingCard?.classList.add('hidden');
+      errorCard?.classList.remove('hidden');
+      if (errMsgEl && detailMsg) errMsgEl.textContent = detailMsg;
+    } else {
+      errorCard?.classList.add('hidden');
+      loadingCard?.classList.remove('hidden');
+      if (statusText) statusText.textContent = detailMsg || 'Memverifikasi akses sesi...';
+    }
+  }
+
+  document.getElementById('auth-gate-retry-btn')?.addEventListener('click', () => {
+    enterDashboard(0);
+  });
+
   async function enterDashboard(attempt = 0) {
+    setAuthGateState(
+      'loading',
+      attempt === 0
+        ? 'Memverifikasi akses sesi...'
+        : `Koneksi server sementara terganggu, mencoba ulang (${attempt + 1}/3)...`
+    );
     try {
-      const response = await fetch('/api/auth/me', {
+      const { res: response, data: session, isHtml } = await safeApiFetch('/api/auth/me', {
         credentials: 'include',
         cache: 'no-store',
       });
@@ -225,17 +258,23 @@
         window.location.replace('/?unauthorized=1');
         return;
       }
-      if (!response.ok) {
+      if (!response.ok || isHtml || !session) {
         console.warn(`[LHC Admin] Temporary auth check failure (HTTP ${response.status}), attempt ${attempt + 1}`);
         if (attempt < 2) {
+          const waitSec = attempt === 0 ? 1.5 : 3;
+          setAuthGateState(
+            'loading',
+            `Server sibuk (HTTP ${response.status}), mencoba ulang dalam ${waitSec} detik (${attempt + 1}/2)...`
+          );
           showToast('Koneksi sementara terganggu, mencoba ulang verifikasi sesi...', 'error');
           setTimeout(() => enterDashboard(attempt + 1), 1500 * (attempt + 1));
           return;
         }
+        const failMsg = session?.message || session?.error || `Server mengembalikan status HTTP ${response.status} saat memverifikasi sesi.`;
+        setAuthGateState('error', failMsg);
         showToast('Gagal memverifikasi sesi dari server. Periksa koneksi Anda lalu muat ulang halaman.', 'error');
         return;
       }
-      const session = await response.json();
       const canPanel = Boolean(session?.canAccessAdminPanel || session?.isAdmin || session?.isStaff);
       const canCore = Boolean(session?.canAccessCoreCms ?? session?.isAdmin);
       if (session?.authenticated && canPanel && session.user?.id) {
@@ -276,10 +315,12 @@
     } catch (error) {
       console.warn('[LHC Admin] Temporary network error verifying server session:', error);
       if (attempt < 2) {
+        setAuthGateState('loading', `Gangguan jaringan, mencoba ulang (${attempt + 1}/2)...`);
         showToast('Koneksi sementara terganggu, mencoba ulang verifikasi sesi...', 'error');
         setTimeout(() => enterDashboard(attempt + 1), 1500 * (attempt + 1));
         return;
       }
+      setAuthGateState('error', error?.message || 'Gagal terhubung ke server untuk memverifikasi sesi. Coba muat ulang halaman.');
       showToast('Gagal terhubung ke server untuk memverifikasi sesi. Coba muat ulang halaman.', 'error');
       return;
     }
@@ -363,6 +404,7 @@
     if (navBtnFinance) navBtnFinance.classList.toggle('hidden', !canCoreCms || !session.canAccessFinance);
     if (navPillFinance) navPillFinance.classList.toggle('hidden', !canCoreCms || !session.canAccessFinance);
 
+    setAuthGateState('hidden');
     dashboardView.style.display = '';
     dashboardView.classList.remove('hidden');
     if (canCoreCms) {
