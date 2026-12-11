@@ -710,7 +710,8 @@
       const res = await fetch(`/api/site-data?t=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok) return;
       const data = await res.json();
-      const invite = safeLinkUrl(data?.globalSettings?.discordInviteUrl || data?.server?.discordUrl, 'https://discord.gg/XkyGGmVaH3');
+      const cfg = window.LHShared?.DEFAULT_GLOBAL_CONFIG || {};
+      const invite = safeLinkUrl(data?.globalSettings?.discordInviteUrl || data?.server?.discordUrl, cfg.discordInviteUrl || 'https://discord.gg/XkyGGmVaH3');
       document.querySelectorAll('.discord-link').forEach((el) => el.setAttribute('href', invite));
     } catch {}
   }

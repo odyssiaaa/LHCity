@@ -553,8 +553,9 @@
 
   document.getElementById('helper-faq-search')?.addEventListener('input', renderFaqReference);
   document.getElementById('helper-faq-copy-ip')?.addEventListener('click', async () => {
-    const ip = siteFaqData.globalSettings?.serverIp || `${siteFaqData.server?.ip || '82.25.36.26'}:${siteFaqData.server?.port || 7035}`;
-    const dc = siteFaqData.globalSettings?.discordInviteUrl || 'https://discord.gg/XkyGGmVaH3';
+    const cfg = Shared.DEFAULT_GLOBAL_CONFIG || {};
+    const ip = siteFaqData.globalSettings?.serverIp || `${siteFaqData.server?.ip || cfg.serverHost || '82.25.36.26'}:${siteFaqData.server?.port || cfg.serverPort || 7035}`;
+    const dc = siteFaqData.globalSettings?.discordInviteUrl || cfg.discordInviteUrl || 'https://discord.gg/XkyGGmVaH3';
     try {
       await navigator.clipboard.writeText(`IP Server LogHorizon City: ${ip}\nDiscord Resmi: ${dc}\nPortal Web: https://logcity.web.id`);
       showToast('Info koneksi & Discord disalin!');

@@ -75,8 +75,16 @@
     });
   }
 
+  const DEFAULT_GLOBAL_CFG = window.LHShared?.DEFAULT_GLOBAL_CONFIG || {};
+
   let cmsData = {
-    server: { name: 'LogHorizon City', ip: '82.25.36.26', port: 7035, mode: 'N:RP V0.1.5', discordUrl: 'https://discord.gg/XkyGGmVaH3' },
+    server: {
+      name: DEFAULT_GLOBAL_CFG.serverName || 'LogHorizon City',
+      ip: DEFAULT_GLOBAL_CFG.serverHost || '82.25.36.26',
+      port: DEFAULT_GLOBAL_CFG.serverPort || 7035,
+      mode: DEFAULT_GLOBAL_CFG.serverMode || 'N:RP V0.1.5',
+      discordUrl: DEFAULT_GLOBAL_CFG.discordInviteUrl || 'https://discord.gg/XkyGGmVaH3',
+    },
     announcement: { active: true, text: '', link: '#cara-main' },
     downloads: { pcClientUrl: '', androidLauncherUrl: '', voicePluginUrl: '' },
     gallery: [],

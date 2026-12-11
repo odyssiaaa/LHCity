@@ -2,6 +2,7 @@
   "globalSettings": {
     "serverName": "LogHorizon City",
     "discordInviteUrl": "https://discord.gg/XkyGGmVaH3",
+    "discordUpdateChannelId": "1575522888981946473",
     "serverIp": "82.25.36.26:7035",
     "serverMode": "N:RP V0.1.5",
     "heroVideoActive": true,

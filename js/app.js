@@ -81,14 +81,15 @@
     ['sabre', 'Sabre', 'Kendaraan Darat', 'Muscle car klasik 2-kursi bertenaga dengan desain retro Amerika yang gagah.', 30000, -1, 475],
   ];
 
-  const DEFAULT_DISCORD_INVITE_URL = 'https://discord.gg/XkyGGmVaH3';
+  const DEFAULT_GLOBAL_CFG = window.LHShared?.DEFAULT_GLOBAL_CONFIG || {};
+  const DEFAULT_DISCORD_INVITE_URL = DEFAULT_GLOBAL_CFG.discordInviteUrl || 'https://discord.gg/XkyGGmVaH3';
 
   const EMBEDDED_DATA = {
     globalSettings: {
-      serverName: 'LogHorizon City',
+      serverName: DEFAULT_GLOBAL_CFG.serverName || 'LogHorizon City',
       discordInviteUrl: DEFAULT_DISCORD_INVITE_URL,
-      serverIp: '82.25.36.26:7035',
-      serverMode: 'N:RP V0.1.5',
+      serverIp: DEFAULT_GLOBAL_CFG.serverIp || '82.25.36.26:7035',
+      serverMode: DEFAULT_GLOBAL_CFG.serverMode || 'N:RP V0.1.5',
       heroVideoActive: true,
       heroVideoUrl: './assets/bg-hero.mp4',
       downloadLinks: {
@@ -729,13 +730,13 @@
   let activeNavSection = 'beranda';
 
   function updateActiveNav(sectionId) {
-    const normalized = sectionId === 'hall-of-fame'
+    const normalized = (sectionId === 'hall-of-fame' || sectionId === 'donasi')
       ? 'donasi'
-      : (sectionId === 'tentang-rp' || sectionId === 'update')
-        ? 'beranda'
-        : sectionId === 'spesifikasi'
+      : (sectionId === 'fraksi' || sectionId === 'karir' || sectionId === 'galeri' || sectionId === 'faq' || sectionId === 'tim')
+        ? 'fraksi'
+        : (sectionId === 'cara-main' || sectionId === 'spesifikasi' || sectionId === 'peraturan')
           ? 'cara-main'
-          : (sectionId || 'beranda');
+          : 'beranda';
     activeNavSection = normalized;
 
     const desktopNav = $('desktop-nav');
@@ -760,7 +761,7 @@
     const mobileDock = $('mobile-bottom-nav');
     if (mobileDock) {
       const mobileTabs = mobileDock.querySelectorAll('[data-mobile-tab]');
-      const mobileMatch = ['beranda', 'karir', 'donasi'].includes(normalized) ? normalized : 'beranda';
+      const mobileMatch = ['beranda', 'cara-main', 'donasi', 'fraksi'].includes(normalized) ? normalized : 'beranda';
       mobileTabs.forEach((tab) => {
         if (tab.getAttribute('data-mobile-tab') === mobileMatch) tab.setAttribute('aria-current', 'page');
         else tab.removeAttribute('aria-current');
@@ -772,6 +773,35 @@
     if ($('current-year')) $('current-year').textContent = String(new Date().getFullYear());
     let lastScrollY = window.scrollY;
     let scrollRaf = 0;
+    const scrollMilestones = [
+      { id: 'beranda', nav: 'beranda' },
+      { id: 'cara-main', nav: 'cara-main' },
+      { id: 'hall-of-fame', nav: 'donasi' },
+      { id: 'donasi', nav: 'donasi' },
+      { id: 'fraksi', nav: 'fraksi' },
+      { id: 'karir', nav: 'fraksi' },
+    ];
+
+    const syncScrollSpy = (y) => {
+      const docEl = document.documentElement;
+      if (docEl && window.innerHeight + y >= docEl.scrollHeight - 40) {
+        if (activeNavSection !== 'fraksi') updateActiveNav('fraksi');
+        return;
+      }
+      const anchorY = y + Math.min(240, Math.round(window.innerHeight * 0.32));
+      let nextNav = 'beranda';
+      for (const m of scrollMilestones) {
+        const el = $(m.id);
+        if (!el) continue;
+        const absTop = el.getBoundingClientRect().top + y;
+        if (absTop <= anchorY) {
+          nextNav = m.nav;
+        }
+      }
+      if (nextNav !== activeNavSection) {
+        updateActiveNav(nextNav);
+      }
+    };
 
     const applyScrollUI = () => {
       scrollRaf = 0;
@@ -790,23 +820,25 @@
 
       const btt = $('back-to-top-btn');
       if (btt) {
-        const show = y >= 400;
+        const show = y >= 650;
         btt.classList.toggle('hidden', !show);
         btt.classList.toggle('flex', show);
         btt.classList.toggle('opacity-0', !show);
         btt.classList.toggle('pointer-events-none', !show);
         btt.classList.toggle('translate-y-3', !show);
       }
+
+      syncScrollSpy(y);
     };
 
     const onScroll = () => {
       if (!scrollRaf) scrollRaf = requestAnimationFrame(applyScrollUI);
     };
+    updateActiveNav('beranda');
     applyScrollUI();
     window.addEventListener('scroll', onScroll, { passive: true });
     $('back-to-top-btn')?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 
-    updateActiveNav('beranda');
     let resizeRaf = 0;
     window.addEventListener('resize', () => {
       if (!resizeRaf) {
@@ -817,26 +849,15 @@
       }
     }, { passive: true });
 
-    if (typeof IntersectionObserver !== 'undefined') {
-      const trackedIds = ['beranda', 'cara-main', 'hall-of-fame', 'donasi', 'karir'];
-      const observer = new IntersectionObserver(
-        (entries) => {
-          const visible = entries
-            .filter((e) => e.isIntersecting)
-            .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
-          if (visible?.target?.id) updateActiveNav(visible.target.id);
-        },
-        { rootMargin: '-28% 0px -55% 0px', threshold: [0.1, 0.35, 0.6] }
-      );
-      trackedIds.forEach((id) => {
-        const el = $(id);
-        if (el) observer.observe(el);
-      });
-    }
-
     document.querySelectorAll('#desktop-nav .nav-link[data-nav-section]').forEach((a) => {
       a.addEventListener('click', () => {
         const sec = a.getAttribute('data-nav-section');
+        if (sec) updateActiveNav(sec);
+      });
+    });
+    document.querySelectorAll('#mobile-bottom-nav a[data-mobile-tab]').forEach((a) => {
+      a.addEventListener('click', () => {
+        const sec = a.getAttribute('data-mobile-tab');
         if (sec) updateActiveNav(sec);
       });
     });
@@ -2746,16 +2767,18 @@
       }
 
       if (userSession?.canAccessAdminPanel || userSession?.isAdmin || userSession?.isStaff) {
+        const isCoreAdminUser = Boolean(userSession?.canAccessCoreCms ?? userSession?.isAdmin);
+        const panelTarget = userSession?.panelUrl || (isCoreAdminUser ? '/admin' : '/helper');
         items.push({
           id: 'act-admin',
           group: 'Aksi Cepat Warga',
-          title: userSession?.isAdmin ? 'Buka Admin Panel CMS' : 'Buka Panel Staff (Laporan Bug)',
-          subtitle: userSession?.isAdmin
+          title: isCoreAdminUser ? 'Buka Admin Panel CMS' : 'Buka Panel Khusus Helper',
+          subtitle: isCoreAdminUser
             ? 'Kelola katalog, 11 fraksi, staff, laporan bug, & AI Copilot'
-            : 'Tanggapi dan kelola tiket laporan bug warga',
-          badge: userSession?.isAdmin ? 'Admin' : 'Staff',
-          keywords: 'admin panel dashboard cms staff copilot bug',
-          run: () => { window.location.href = '/admin'; },
+            : 'Tanggapi tiket laporan bug, cek verifikasi, & panduan warga',
+          badge: isCoreAdminUser ? 'Admin' : 'Helper',
+          keywords: 'admin panel dashboard cms staff helper copilot bug',
+          run: () => { window.location.href = panelTarget; },
         });
       }
 
@@ -2767,7 +2790,7 @@
         ['peraturan', 'Peraturan Kota & Kamus RP', 'City rules, kriminal, dan istilah RDM/VDM/MG/PG', 'peraturan rules kamus rdm vdm mg pg'],
         ['hall-of-fame', 'Leaderboard Top Spender', 'Podium donatur bulanan dan sepanjang masa', 'leaderboard top spender podium sultan'],
         ['donasi', 'Katalog Donasi Kendaraan', 'Daftar 44 kendaraan eksklusif dan slot tersedia', 'donasi katalog mobil motor pesawat kapal'],
-        ['karir', '11 Fraksi & Bisnis Whitelist', 'Daftar instansi resmi & Open Import Badside', 'fraksi faction instansi bisnis badside loker'],
+        ['fraksi', '11 Fraksi & Bisnis Whitelist', 'Daftar instansi resmi & Open Import Badside', 'fraksi faction instansi bisnis badside loker'],
         ['galeri', 'Galeri Suasana Kota', 'Cuplikan distrik utama LogHorizon City', 'galeri foto showcase kota'],
         ['faq', 'Pertanyaan Umum (FAQ)', 'Jawaban cepat seputar voice chat & Android', 'faq tanya jawab voice'],
         ['tim', 'Tim Pengelola & Staff', 'Founder, Developer, Admin, Helper, Streamer', 'tim staff founder developer admin helper'],

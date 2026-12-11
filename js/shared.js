@@ -605,10 +605,21 @@
     };
   }
 
+  const DEFAULT_GLOBAL_CONFIG = Object.freeze({
+    serverName: 'LogHorizon City',
+    serverHost: '82.25.36.26',
+    serverPort: 7035,
+    serverIp: '82.25.36.26:7035',
+    serverMode: 'N:RP V0.1.5',
+    discordInviteUrl: 'https://discord.gg/XkyGGmVaH3',
+    discordUpdateChannelId: '1575522888981946473',
+  });
+
   const FOUNDER_BADGE_HTML =
     '<span class="founder-badge-pill inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider shrink-0">👑 FOUNDER / OWNER</span>';
 
   window.LHShared = {
+    DEFAULT_GLOBAL_CONFIG,
     OFFICIAL_STAFF_ROLES,
     SERVER_UPDATE_CATEGORIES,
     FOUNDER_BADGE_HTML,

@@ -214,7 +214,6 @@ export async function routeAiRequest({
         const data = await res.json();
         const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || '';
         if (res.ok && text.trim()) {
-          console.info(`[AI Router] Served via Gemini/${model}`);
           return {
             ok: true,
             text: text.trim(),
@@ -261,7 +260,6 @@ export async function routeAiRequest({
           requireJson,
           timeoutMs,
         });
-        console.info(`[AI Router] Served via Groq/${model}`);
         return {
           ok: true,
           text,
@@ -292,7 +290,6 @@ export async function routeAiRequest({
         requireJson: false,
         timeoutMs,
       });
-      console.info(`[AI Router] Served via Mistral/${model}`);
       return {
         ok: true,
         text,
@@ -344,7 +341,6 @@ export async function routeAiRequest({
           },
           timeoutMs,
         });
-        console.info(`[AI Router] Served via OpenRouter/${model}`);
         return {
           ok: true,
           text,
@@ -381,7 +377,6 @@ export async function routeAiRequest({
           );
           const text = getWorkersAiText(res);
           if (text) {
-            console.info(`[AI Router] Served via WorkersAI/${model}`);
             return {
               ok: true,
               text,
