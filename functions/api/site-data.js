@@ -79,6 +79,11 @@ export async function onRequestGet({ request, env }) {
     delete responsePayload.registeredUsers;
     delete responsePayload.donationOrders;
     delete responsePayload.donationHistory;
+    if (responsePayload.globalSettings && typeof responsePayload.globalSettings === 'object') {
+      delete responsePayload.globalSettings.discordUpdateWebhookUrl;
+      delete responsePayload.globalSettings.webhookBugReport;
+      delete responsePayload.globalSettings.webhookPromo;
+    }
     if (Array.isArray(responsePayload.topSpenders)) {
       responsePayload.topSpenders = responsePayload.topSpenders.map((s) =>
         s && s.is_anonymous

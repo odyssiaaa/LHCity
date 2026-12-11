@@ -266,6 +266,8 @@
   let searchQuery = '';
   let rulesSearchQuery = '';
   let selectedVehicle = null;
+  let selectedVoucher = null;
+  let isInitialDataLoaded = false;
   let lastUpdatedAt = null;
   let loadedFromD1 = false;
   const sessionClosedPopupVersions = new Set();
@@ -1073,6 +1075,29 @@
     }, 1000);
   }
 
+  function refreshOrderModalPriceDisplay() {
+    const el = $('modal-vehicle-price');
+    if (!el || !selectedVehicle) return;
+    const basePricing = resolveVehPricing(selectedVehicle);
+    const hasVoucher = Boolean(selectedVoucher && selectedVoucher.valid && Number(selectedVoucher.discountAmount) > 0);
+    const finalTotal = hasVoucher ? Number(selectedVoucher.finalPrice ?? basePricing.effectivePrice) : basePricing.effectivePrice;
+
+    if (!basePricing.isDiscountActive && !hasVoucher) {
+      el.textContent = formatRp(finalTotal);
+      return;
+    }
+
+    const badges = [];
+    if (basePricing.isDiscountActive) {
+      badges.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[10px] font-extrabold text-amber-300">${basePricing.isFlashSaleActive ? '⚡ FLASH SALE' : 'PROMO'} -${basePricing.discountPercent}%</span>`);
+    }
+    if (hasVoucher) {
+      badges.push(`<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/40 text-[10px] font-extrabold text-indigo-200">VOUCHER ${escapeHtml(selectedVoucher.code)} (-${formatRp(selectedVoucher.discountAmount)})</span>`);
+    }
+    const strikePrice = hasVoucher ? (basePricing.isDiscountActive ? basePricing.effectivePrice : basePricing.originalPrice) : basePricing.originalPrice;
+    el.innerHTML = `<div class="flex flex-wrap items-center gap-1.5"><span class="text-xs line-through text-zinc-500 font-semibold">${formatRp(strikePrice)}</span>${badges.join('')}</div><div class="text-lg font-extrabold text-amber-300 tabular-nums">${formatRp(finalTotal)}</div>`;
+  }
+
   function renderVehicles() {
     const grid = $('donation-grid'), empty = $('catalog-empty'), toggleWrap = $('catalog-toggle-wrap'), toggleBtn = $('catalog-toggle-btn');
     if (!grid) return;
@@ -1080,6 +1105,7 @@
     const q = searchQuery.trim().toLowerCase();
     const list = (siteData.vehicles || []).filter((v) => (activeCategory === 'Semua' || v.category === activeCategory) && (!q || String(v.name).toLowerCase().includes(q)));
     if (list.length === 0) {
+      if (!isInitialDataLoaded) return;
       grid.innerHTML = '';
       empty?.classList.remove('hidden');
       toggleWrap?.classList.add('hidden');
@@ -1164,18 +1190,17 @@
         await loadUserProfile();
       }
       selectedVehicle = v;
-      const modalPricing = resolveVehPricing(v);
+      selectedVoucher = null;
+      if ($('order-voucher-code')) $('order-voucher-code').value = '';
+      if ($('order-voucher-status')) { $('order-voucher-status').textContent = ''; $('order-voucher-status').classList.add('hidden'); }
+      if ($('clear-voucher-btn')) $('clear-voucher-btn').classList.add('hidden');
       if ($('order-error')) $('order-error').classList.add('hidden');
       if ($('modal-vehicle-name')) $('modal-vehicle-name').textContent = v.name;
       if ($('modal-vehicle-model')) $('modal-vehicle-model').textContent = `ID: ${v.modelId}`;
       if ($('modal-vehicle-image')) $('modal-vehicle-image').src = safeMediaUrl(v.image);
       if ($('modal-vehicle-category')) $('modal-vehicle-category').textContent = v.category;
       if ($('modal-vehicle-description')) $('modal-vehicle-description').textContent = v.description || v.specs || '';
-      if ($('modal-vehicle-price')) {
-        $('modal-vehicle-price').innerHTML = modalPricing.isDiscountActive
-          ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-xs line-through text-zinc-500 font-semibold">${formatRp(modalPricing.originalPrice)}</span><span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[10px] font-extrabold text-amber-300">${modalPricing.isFlashSaleActive ? '⚡ FLASH SALE' : 'PROMO'} -${modalPricing.discountPercent}%</span></div><div class="text-lg font-extrabold text-amber-300">${formatRp(modalPricing.effectivePrice)}</div>`
-          : formatRp(modalPricing.effectivePrice);
-      }
+      refreshOrderModalPriceDisplay();
       if ($('modal-vehicle-slot')) {
         const sold = Number(v.sold) || 0;
         const max = Number(getVehicleMaxSlots(v));
@@ -1730,6 +1755,7 @@
       : allUpdates.filter((item) => item.category === activeUpdateFilter);
 
     if (filtered.length === 0) {
+      if (!isInitialDataLoaded) return;
       timelineEl.innerHTML = '';
       timelineEl.classList.add('hidden');
       emptyEl?.classList.remove('hidden');
@@ -1875,6 +1901,7 @@
       .slice(0, 10);
 
     if (filtered.length === 0) {
+      if (!isInitialDataLoaded) return;
       podiumEl.innerHTML = '';
       podiumEl.classList.add('hidden');
       if (listWrapEl) listWrapEl.classList.add('hidden');
@@ -2119,15 +2146,66 @@
     };
     $('close-modal-btn')?.addEventListener('click', closeOrd);
     $('order-modal')?.addEventListener('click', (e) => { if (e.target === $('order-modal')) closeOrd(); });
+
+    const applyVoucherCheck = async () => {
+      if (!selectedVehicle) return;
+      const codeInput = $('order-voucher-code');
+      const statusEl = $('order-voucher-status');
+      const clearBtn = $('clear-voucher-btn');
+      const applyBtn = $('apply-voucher-btn');
+      const rawCode = String(codeInput?.value || '').trim().toUpperCase();
+      if (!rawCode) {
+        selectedVoucher = null;
+        if (statusEl) { statusEl.textContent = 'Masukkan kode voucher terlebih dahulu.'; statusEl.className = 'mt-1.5 text-[11px] font-medium text-amber-300'; statusEl.classList.remove('hidden'); }
+        refreshOrderModalPriceDisplay();
+        return;
+      }
+      const basePr = resolveVehPricing(selectedVehicle);
+      if (applyBtn) applyBtn.disabled = true;
+      try {
+        const res = await fetch(`/api/vouchers?code=${encodeURIComponent(rawCode)}&price=${basePr.effectivePrice}`, { cache: 'no-store' });
+        const data = await res.json().catch(() => null);
+        if (!res.ok || !data?.valid) {
+          selectedVoucher = null;
+          if (statusEl) { statusEl.textContent = data?.message || 'Kode voucher tidak valid.'; statusEl.className = 'mt-1.5 text-[11px] font-medium text-rose-400'; statusEl.classList.remove('hidden'); }
+          if (clearBtn) clearBtn.classList.add('hidden');
+        } else {
+          selectedVoucher = { ...data, code: data.voucher?.code || rawCode };
+          if (codeInput) codeInput.value = selectedVoucher.code;
+          if (statusEl) { statusEl.textContent = `${data.message} Potongan: -${formatRp(data.discountAmount)}`; statusEl.className = 'mt-1.5 text-[11px] font-semibold text-emerald-300'; statusEl.classList.remove('hidden'); }
+          if (clearBtn) clearBtn.classList.remove('hidden');
+        }
+      } catch {
+        selectedVoucher = null;
+        if (statusEl) { statusEl.textContent = 'Gagal memvalidasi kode voucher.'; statusEl.className = 'mt-1.5 text-[11px] font-medium text-rose-400'; statusEl.classList.remove('hidden'); }
+      } finally {
+        if (applyBtn) applyBtn.disabled = false;
+        refreshOrderModalPriceDisplay();
+      }
+    };
+    $('apply-voucher-btn')?.addEventListener('click', applyVoucherCheck);
+    $('order-voucher-code')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); applyVoucherCheck(); }
+    });
+    $('clear-voucher-btn')?.addEventListener('click', () => {
+      selectedVoucher = null;
+      if ($('order-voucher-code')) $('order-voucher-code').value = '';
+      if ($('order-voucher-status')) $('order-voucher-status').classList.add('hidden');
+      if ($('clear-voucher-btn')) $('clear-voucher-btn').classList.add('hidden');
+      refreshOrderModalPriceDisplay();
+    });
+
     $('discord-order-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
       if (!selectedVehicle) return;
       const ucp = $('ucp-name')?.value.trim() || '', ic = $('character-name')?.value.trim() || '', err = $('order-error');
+      const voucherInputCode = selectedVoucher?.valid ? selectedVoucher.code : ($('order-voucher-code')?.value.trim().toUpperCase() || '');
       if (err) err.classList.add('hidden');
       if (!/^[a-zA-Z0-9_.-]{3,32}$/.test(ucp) || !/^[A-Za-z]+_[A-Za-z]+$/.test(ic)) {
         if (err) { err.textContent = 'Isi Nama UCP (min 3 karakter) & Karakter IC (Firstname_Lastname).'; err.classList.remove('hidden'); }
         return;
       }
+      let serverPricing = null;
       try {
         const orderRes = await fetch('/api/orders', {
           method: 'POST',
@@ -2138,6 +2216,7 @@
             ic_name: ic,
             vehicle_id: selectedVehicle.id,
             model_id: selectedVehicle.modelId,
+            ...(voucherInputCode ? { voucher_code: voucherInputCode } : {}),
           }),
         });
         const orderJson = await orderRes.json().catch(() => null);
@@ -2148,6 +2227,7 @@
           }
           return;
         }
+        serverPricing = orderJson.pricing || null;
       } catch {
         if (err) {
           err.textContent = 'Gagal terhubung ke server untuk mencatat order.';
@@ -2158,11 +2238,25 @@
       await loadUserProfile();
       const dUrl = getGlobalDiscordUrl();
       const orderPricing = resolveVehPricing(selectedVehicle);
-      const priceLine = orderPricing.isDiscountActive
-        ? `Harga Normal: ${formatRp(orderPricing.originalPrice)}\nHarga ${orderPricing.isFlashSaleActive ? '⚡ FLASH SALE' : 'Promo'} (Hemat ${orderPricing.discountPercent}%): ${formatRp(orderPricing.effectivePrice)}`
-        : `Harga: ${formatRp(orderPricing.effectivePrice)}`;
+      const netPrice = Number(serverPricing?.finalPrice ?? (selectedVoucher?.valid ? selectedVoucher.finalPrice : orderPricing.effectivePrice));
+      const vCode = serverPricing?.voucherCode || (selectedVoucher?.valid ? selectedVoucher.code : '');
+      const vDisc = Number(serverPricing?.voucherDiscount ?? (selectedVoucher?.valid ? selectedVoucher.discountAmount : 0));
+      const vStreamer = serverPricing?.voucherStreamer || selectedVoucher?.voucher?.streamer_name || '';
+
+      const priceLines = [];
+      if (orderPricing.isDiscountActive) {
+        priceLines.push(`Harga Normal: ${formatRp(orderPricing.originalPrice)}`);
+        priceLines.push(`Harga ${orderPricing.isFlashSaleActive ? '⚡ FLASH SALE' : 'Promo'} (Hemat ${orderPricing.discountPercent}%): ${formatRp(orderPricing.effectivePrice)}`);
+      } else {
+        priceLines.push(`Harga Katalog: ${formatRp(orderPricing.effectivePrice)}`);
+      }
+      if (vCode && vDisc > 0) {
+        priceLines.push(`Kode Voucher${vStreamer ? ` (Streamer ${vStreamer})` : ''}: ${vCode} (-${formatRp(vDisc)})`);
+        priceLines.push(`Total Akhir: ${formatRp(netPrice)}`);
+      }
+
       await copyText(
-        `=== ORDER DONASI LOGHORIZON CITY ===\nKendaraan: ${selectedVehicle.name} (ID: ${selectedVehicle.modelId} • ${selectedVehicle.category})\n${priceLine}\nUCP: ${ucp} | IC: ${ic}`,
+        `=== ORDER DONASI LOGHORIZON CITY ===\nKendaraan: ${selectedVehicle.name} (ID: ${selectedVehicle.modelId} • ${selectedVehicle.category})\n${priceLines.join('\n')}\nUCP: ${ucp} | IC: ${ic}`,
         'Format order disalin! Membuka Discord...'
       );
       window.open(dUrl, '_blank', 'noopener,noreferrer');
@@ -2361,6 +2455,7 @@
     if (!isLive || force) {
       try { const av = await fetch(`/api/discord-avatars?t=${Date.now()}`, { cache: 'no-store' }); if (av.ok) discordAvatars = (await av.json())?.avatars || {}; } catch {}
     }
+    isInitialDataLoaded = true;
     const nextGs = getGlobalSettings();
     if (nextGs.serverIp !== prevIpPort || nextGs.serverMode !== prevMode) {
       safeRun(() => checkServerStatus());
@@ -3142,7 +3237,7 @@
         document.body.classList.add('compact-mobile');
       }
     } catch {}
-    safeRun(renderAllSections); // Render instan dari EMBEDDED_DATA sebelum fetch selesai
+    safeRun(renderRules);
     safeRun(initAuthUI);
     safeRun(initBugReportModal);
     safeRun(initNavigation);
@@ -3155,6 +3250,12 @@
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) safeRun(() => checkServerStatus());
     });
+    setTimeout(() => {
+      if (!isInitialDataLoaded) {
+        isInitialDataLoaded = true;
+        safeRun(renderAllSections);
+      }
+    }, 1800);
     safeRun(() => loadAndRenderAllData(false, true));
     if (typeof BroadcastChannel !== 'undefined') {
       new BroadcastChannel('lhcity_cms_sync').addEventListener('message', (e) => {

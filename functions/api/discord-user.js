@@ -83,6 +83,10 @@ export async function resolveDiscordProfiles(ids = [], env = {}) {
 }
 
 export async function onRequestGet({ request, env }) {
+  const auth = await verifyAdminRequestSession(request, env);
+  if (!auth.ok) {
+    return jsonResponse({ success: false, message: auth.message }, auth.status);
+  }
   const url = new URL(request.url);
   const id = url.searchParams.get('id') || '';
   const idsParam = url.searchParams.get('ids') || '';

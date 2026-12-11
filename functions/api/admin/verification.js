@@ -1,5 +1,5 @@
-import { jsonResponse, verifyAdminRequestSession } from '../../_auth.js';
-import { getVerificationSettings, saveVerificationSettings } from '../../_db.js';
+import { isAllowedOriginRequest, jsonResponse, verifyAdminRequestSession, verifyStaffRequestSession } from '../../_auth.js';
+import { getVerificationSettings, recordAdminAuditLog, saveVerificationSettings } from '../../_db.js';
 
 const GUILD_ID = '1575522895755743386';
 const ID_PATTERN = /^\d{17,20}$/;
@@ -87,7 +87,9 @@ async function callBot(env, path, payload, method = 'POST') {
   return result;
 }
 
-export async function onRequestGet({ env }) {
+export async function onRequestGet({ request, env }) {
+  const auth = await verifyStaffRequestSession(request, env);
+  if (!auth.ok) return jsonResponse({ success: false, message: auth.message }, auth.status);
   if (!env.DB) return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
   try {
     const saved = await getVerificationSettings(env.DB, GUILD_ID);
@@ -119,6 +121,9 @@ export async function onRequestGet({ env }) {
 }
 
 export async function onRequestPost({ request, env }) {
+  if (!isAllowedOriginRequest(request)) {
+    return jsonResponse({ success: false, message: 'Origin request tidak diizinkan.' }, 403);
+  }
   const auth = await verifyAdminRequestSession(request, env);
   if (!auth.ok) return jsonResponse({ success: false, message: auth.message }, auth.status);
   if (!env.DB) return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
@@ -181,6 +186,15 @@ export async function onRequestPost({ request, env }) {
         message: `Pesan Discord berhasil diterapkan (Message ID: ${messageId}), tetapi D1 gagal menyimpan ID tersebut. Pulihkan D1 lalu hapus pesan ini secara manual sebelum mengirim ulang.`,
       }, 500);
     }
+    await recordAdminAuditLog(env.DB, {
+      actorDiscordId: auth.payload?.discordId,
+      actorName: auth.payload?.username,
+      actorRole: auth.payload?.role || 'Admin',
+      actionType: action === 'send' ? 'VERIFICATION_SEND' : 'VERIFICATION_UPDATE',
+      target: `channel:${config.channelId}`,
+      summary: `${action === 'send' ? 'Mengirim' : 'Memperbarui'} panel verifikasi Discord (Message ID: ${messageId})`,
+      source: 'manual',
+    });
     return jsonResponse({
       success: true,
       message: [

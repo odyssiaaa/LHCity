@@ -405,6 +405,7 @@ textarea:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer,
   .founder-crown-anim {
     animation: none;
   }
@@ -435,4 +436,15 @@ textarea:focus-visible {
   transform: translateY(0);
   opacity: 1;
   pointer-events: auto;
+}
+
+@keyframes lh-shimmer {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+
+.skeleton-shimmer {
+  background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 75%);
+  background-size: 200% 100%;
+  animation: lh-shimmer 1.6s ease-in-out infinite;
 }

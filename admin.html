@@ -133,6 +133,11 @@
             </span>
             <span id="nav-bug-open-count" class="px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-amber-500/20 text-amber-300 shrink-0">0</span>
           </button>
+
+          <button id="nav-btn-audit-logs" type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-white/[0.04] transition-colors cursor-pointer" data-cms-tab="audit-logs">
+            <svg class="size-4 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+            <span class="truncate">Admin Audit Log</span>
+          </button>
         </div>
 
         <!-- Group 2: Konten Kota -->
@@ -540,6 +545,36 @@
             </div>
           </div>
 
+          <!-- Card 2.5: Integrasi Channel Update Kota & Webhook Discord (Founder-Only) -->
+          <div id="gs-discord-integrations-card" class="cms-card rounded-2xl p-5 sm:p-6 space-y-4 border-indigo-500/25">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-display text-xl font-bold text-white">Integrasi Channel &amp; Webhook Discord</h2>
+                <p class="text-xs text-gray-400 mt-0.5">Kirim pengumuman Update Kota otomatis ke Discord dan notifikasi Bug Tracker / Flash Sale. <span class="text-amber-300 font-semibold">(Khusus Founder)</span></p>
+              </div>
+              <span class="px-2.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-[11px] font-mono text-indigo-200">Default #update-server: 1575522888981946473</span>
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <div>
+                <label for="gs-update-channel-id" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Discord Channel ID (#update-server)</label>
+                <input id="gs-update-channel-id" type="text" inputmode="numeric" maxlength="22" placeholder="1575522888981946473" class="cms-input w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm text-white font-mono" />
+                <p class="text-[11px] text-gray-500 mt-1">Menggunakan Discord Bot API dengan DISCORD_BOT_TOKEN server.</p>
+              </div>
+              <div>
+                <label for="gs-update-webhook-url" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Webhook Fallback Update Kota (Opsional)</label>
+                <input id="gs-update-webhook-url" type="url" placeholder="https://discord.com/api/webhooks/..." class="cms-input w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm text-white font-mono" />
+              </div>
+              <div>
+                <label for="gs-webhook-bug" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Webhook Notifikasi Laporan Bug (Opsional)</label>
+                <input id="gs-webhook-bug" type="url" placeholder="https://discord.com/api/webhooks/..." class="cms-input w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm text-white font-mono" />
+              </div>
+              <div>
+                <label for="gs-webhook-promo" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Webhook Notifikasi Flash Sale / Promo (Opsional)</label>
+                <input id="gs-webhook-promo" type="url" placeholder="https://discord.com/api/webhooks/..." class="cms-input w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm text-white font-mono" />
+              </div>
+            </div>
+          </div>
+
           <!-- Card 3: Download Center PC/Android -->
           <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
             <div>
@@ -839,6 +874,14 @@
                 </div>
               </label>
 
+              <label class="flex items-center gap-3 p-3 rounded-xl bg-indigo-500/[0.08] border border-indigo-400/25 cursor-pointer">
+                <input id="cl-post-discord" type="checkbox" checked class="w-4 h-4 rounded border-indigo-400/40 bg-black/50 text-indigo-500" />
+                <div>
+                  <div class="text-xs sm:text-sm font-semibold text-indigo-100">Kirim pengumuman ke Discord (#update-server)</div>
+                  <div class="text-[11px] text-indigo-300/80">Otomatis memposting Rich Embed ke channel Discord 1575522888981946473 saat update baru dibuat.</div>
+                </div>
+              </label>
+
               <button id="cl-submit-btn" type="submit" class="min-h-[44px] w-full py-2.5 px-5 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:from-indigo-500 hover:to-cyan-500 text-white text-sm font-bold shadow-lg shadow-indigo-700/20 transition-all cursor-pointer">
                 Publikasikan ke Website
               </button>
@@ -942,6 +985,46 @@
                 Terapkan Promo
               </button>
             </div>
+          </div>
+
+          <!-- Kode Voucher & Referral Streamer -->
+          <div id="admin-vouchers-card" class="cms-card rounded-2xl p-4 sm:p-5 border-indigo-500/25 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-display text-base sm:text-lg font-bold text-white">Kode Voucher &amp; Referral Streamer</h2>
+                <p class="text-xs text-gray-400">Kelola kode diskon khusus atau referral Official Streamer untuk modal Order Donasi via Discord.</p>
+              </div>
+              <span id="admin-voucher-count" class="text-xs font-mono text-zinc-400 tabular-nums">0 kode</span>
+            </div>
+            <form id="voucher-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
+              <div>
+                <label for="voucher-code-input" class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Kode *</label>
+                <input id="voucher-code-input" type="text" required maxlength="24" placeholder="SORA15" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white font-mono uppercase" />
+              </div>
+              <div>
+                <label for="voucher-streamer-input" class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Nama Streamer (Opsional)</label>
+                <input id="voucher-streamer-input" type="text" maxlength="50" placeholder="SoraLive" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white" />
+              </div>
+              <div>
+                <label for="voucher-type-select" class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Tipe</label>
+                <select id="voucher-type-select" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white bg-[#0d0d14]">
+                  <option value="percent">Persen (%)</option>
+                  <option value="fixed">Nominal (Rp)</option>
+                </select>
+              </div>
+              <div>
+                <label for="voucher-value-input" class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Nilai Potongan *</label>
+                <input id="voucher-value-input" type="number" required min="1" value="15" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white font-mono tabular-nums" />
+              </div>
+              <div>
+                <label for="voucher-max-uses-input" class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Kuota (0 = Unl.)</label>
+                <input id="voucher-max-uses-input" type="number" min="0" value="0" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white font-mono tabular-nums" />
+              </div>
+              <button id="voucher-submit-btn" type="submit" class="h-[38px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer">
+                + Simpan Voucher
+              </button>
+            </form>
+            <div id="admin-vouchers-list" class="space-y-2"></div>
           </div>
 
           <div id="admin-vehicles-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
@@ -1583,6 +1666,49 @@
           </div>
         </section>
 
+        <!-- ===============================================================
+             TAB: ADMIN AUDIT LOG
+             =============================================================== -->
+        <section id="cms-tab-audit-logs" class="cms-tab-panel hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="font-display text-2xl sm:text-3xl font-bold text-white">Admin Activity Audit Log</h1>
+              <p class="text-xs sm:text-sm text-zinc-400 mt-0.5">Rekam jejak otomatis setiap perubahan CMS manual, transaksi, laporan bug, voucher, hingga eksekusi AI CMS Copilot di Cloudflare D1.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2 shrink-0">
+              <select id="audit-log-source-filter" aria-label="Filter sumber aktivitas" class="cms-input px-3 py-2 rounded-xl text-xs font-semibold text-white bg-[#0d0d14]">
+                <option value="">Semua Sumber</option>
+                <option value="manual">Form Manual</option>
+                <option value="ai_copilot">AI CMS Copilot</option>
+              </select>
+              <button id="audit-log-refresh-btn" type="button" class="min-h-[38px] px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold text-zinc-200 cursor-pointer">
+                Refresh Log
+              </button>
+            </div>
+          </div>
+
+          <div class="cms-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between text-xs text-zinc-400">
+              <span id="audit-log-count" class="font-mono tabular-nums">0 aktivitas tercatat</span>
+              <span>Maks. 80 entri terbaru</span>
+            </div>
+            <div class="hidden md:block overflow-x-auto rounded-xl border border-white/10 bg-zinc-900/60">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-white/10 bg-white/[0.03] text-[11px] uppercase tracking-wider text-zinc-400">
+                    <th class="py-2.5 px-3 font-semibold w-40">Waktu</th>
+                    <th class="py-2.5 px-3 font-semibold w-44">Pelaku &amp; Role</th>
+                    <th class="py-2.5 px-3 font-semibold w-36">Aksi</th>
+                    <th class="py-2.5 px-3 font-semibold">Ringkasan Perubahan</th>
+                  </tr>
+                </thead>
+                <tbody id="audit-logs-tbody"></tbody>
+              </table>
+            </div>
+            <div id="audit-logs-mobile-list" class="md:hidden space-y-2.5"></div>
+          </div>
+        </section>
+
       </main>
     </div>
 
@@ -1776,7 +1902,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261212-v16"></script>
-  <script src="./js/admin.js?v=20261212-v16"></script>
+  <script src="./js/shared.js?v=20261212-v17"></script>
+  <script src="./js/admin.js?v=20261212-v17"></script>
 </body>
 </html>

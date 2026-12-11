@@ -20,7 +20,10 @@ import {
   getJakartaMonthKey,
   getSiteDataFromDb,
   getTopSpendersFromDb,
+  incrementVoucherUsage,
+  recordAdminAuditLog,
   resolveVehicleEffectivePricing,
+  validateVoucherCode,
 } from '../_db.js';
 
 export async function onRequestGet({ request, env }) {
@@ -73,6 +76,21 @@ export async function onRequestPost({ request, env }) {
   }
 
   const pricing = resolveVehicleEffectivePricing(vehicle);
+  let finalPrice = pricing.effectivePrice;
+  let appliedVoucher = null;
+  let voucherDiscount = 0;
+
+  const rawVoucher = String(body?.voucher_code || '').trim();
+  if (rawVoucher) {
+    const vCheck = await validateVoucherCode(env.DB, rawVoucher, pricing.effectivePrice);
+    if (!vCheck.valid) {
+      return jsonResponse({ success: false, message: vCheck.message }, 400);
+    }
+    appliedVoucher = vCheck.voucher;
+    voucherDiscount = Number(vCheck.discountAmount || 0);
+    finalPrice = Number(vCheck.finalPrice ?? pricing.effectivePrice);
+  }
+
   const orderId = await createDonationOrder(env.DB, {
     discord_id: payload.discordId,
     discord_username: payload.username,
@@ -81,14 +99,26 @@ export async function onRequestPost({ request, env }) {
     vehicle_id: vehicle.id,
     vehicle_name: vehicle.name,
     model_id: vehicle.modelId,
-    price: pricing.effectivePrice,
+    price: finalPrice,
+    voucher_code: appliedVoucher?.code || '',
+    discount_amount: voucherDiscount,
   });
+
+  if (appliedVoucher?.code) {
+    try { await incrementVoucherUsage(env.DB, appliedVoucher.code); } catch {}
+  }
 
   return jsonResponse({
     success: true,
     message: 'Order dicatat ke antrian konfirmasi admin.',
     orderId,
-    pricing,
+    pricing: {
+      ...pricing,
+      voucherCode: appliedVoucher?.code || '',
+      voucherStreamer: appliedVoucher?.streamer_name || '',
+      voucherDiscount,
+      finalPrice,
+    },
   });
 }
 
@@ -131,6 +161,16 @@ export async function onRequestPut({ request, env }) {
         name: auth.payload?.username || 'Admin',
       });
     }
+
+    await recordAdminAuditLog(env.DB, {
+      actorDiscordId: auth.payload?.discordId,
+      actorName: auth.payload?.username,
+      actorRole: auth.payload?.role || 'Admin',
+      actionType: action === 'reject' ? 'ORDER_REJECT' : 'ORDER_APPROVE',
+      target: `order:#${id}`,
+      summary: `${action === 'reject' ? 'Menolak' : 'Mengonfirmasi (ACC)'} order donasi #${id}`,
+      source: 'manual',
+    });
 
     const [orders, allSpenders, siteData, donationHistory] = await Promise.all([
       getDonationOrdersFromDb(env.DB, { limit: 100 }),

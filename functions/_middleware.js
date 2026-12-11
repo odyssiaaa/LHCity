@@ -1,5 +1,5 @@
 /** Cloudflare Pages middleware: enforce server-side admin access before serving admin assets/APIs. */
-import { clearAdminCookieHeader, extractTokenFromRequest, getAdminDiscordIds, isDiscordAdmin, isAllowedOriginRequest, jsonResponse, verifyAdminRequestSession, verifyTokenPayload } from './_auth.js';
+import { clearAdminCookieHeader, extractTokenFromRequest, getAdminDiscordIds, isDiscordAdmin, isAllowedOriginRequest, jsonResponse, verifyAdminRequestSession, verifyStaffRequestSession, verifyTokenPayload } from './_auth.js';
 
 const buckets = new Map();
 function limited(key, max, windowMs) {
@@ -10,7 +10,7 @@ function limited(key, max, windowMs) {
   return next.count > max;
 }
 const ipOf = (request) => request.headers.get('CF-Connecting-IP') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
-const adminApi = (path, method) =>
+const adminApi = (path, method, url) =>
   (path === '/api/save-cms' && method === 'POST') ||
   (path === '/api/upload-video' && method === 'POST') ||
   (path === '/api/ai-copilot' && method === 'POST') ||
@@ -19,8 +19,12 @@ const adminApi = (path, method) =>
   (path === '/api/top-spenders' && ['POST', 'PUT', 'DELETE'].includes(method)) ||
   (path === '/api/finance' && ['GET', 'POST', 'PUT', 'DELETE'].includes(method)) ||
   (path === '/api/orders' && ['GET', 'PUT', 'DELETE'].includes(method)) ||
+  (path === '/api/server-updates' && ['POST', 'PUT', 'DELETE'].includes(method)) ||
+  (path === '/api/vouchers' && (method !== 'GET' || url.searchParams.get('scope') === 'admin')) ||
+  (path === '/api/discord-user' && ['GET', 'POST'].includes(method)) ||
   (path === '/api/admin/users' && method === 'GET') ||
-  (path === '/api/admin/verification' && ['GET', 'POST'].includes(method));
+  (path === '/api/admin/audit-logs' && method === 'GET') ||
+  (path === '/api/admin/verification' && method === 'POST');
 function withCookieAuth(request, token) {
   const headers = new Headers(request.headers);
   headers.set('Authorization', `Bearer ${token}`);
@@ -37,7 +41,8 @@ export async function onRequest({ request, env, next }) {
     }
 
     const isAdminPage = path === '/admin' || path === '/admin.html';
-    let requiresAdmin = isAdminPage || adminApi(path, method);
+    const isStaffAllowedRoute = isAdminPage || (path === '/api/admin/verification' && method === 'GET');
+    let requiresAdmin = isStaffAllowedRoute || adminApi(path, method, url);
     if (path === '/api/ai-chat' && method === 'POST') {
       try { requiresAdmin = (await request.clone().json()).mode === 'admin'; } catch { requiresAdmin = false; }
     }
@@ -51,7 +56,9 @@ export async function onRequest({ request, env, next }) {
           ? Response.redirect(new URL('/?unauthorized=1', request.url), 302)
           : jsonResponse({ success: false, message: 'Sesi Discord diperlukan.' }, 401);
       }
-      const auth = await verifyAdminRequestSession(request, env);
+      const auth = isStaffAllowedRoute
+        ? await verifyStaffRequestSession(request, env)
+        : await verifyAdminRequestSession(request, env);
       if (!auth.ok) {
         return isAdminPage
           ? Response.redirect(new URL('/?unauthorized=1', request.url), 302)

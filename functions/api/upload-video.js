@@ -4,12 +4,11 @@
  */
 
 import {
-  base64ToUtf8,
-  getAdminDiscordIds,
   isAllowedOriginRequest,
   jsonResponse,
-  verifyTokenPayload,
+  verifyAdminRequestSession,
 } from '../_auth.js';
+import { recordAdminAuditLog } from '../_db.js';
 
 const GITHUB_OWNER = 'odyssiaaa';
 const GITHUB_REPO = 'LHCity';
@@ -98,13 +97,11 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ success: false, message: `Gagal membaca file video: ${err.message}` }, 400);
   }
 
-  const tokenPayload = await verifyTokenPayload(token, env);
-  if (!tokenPayload) {
-    return jsonResponse(
-      { success: false, message: 'Sesi admin tidak valid atau sudah berakhir.' },
-      401
-    );
+  const auth = await verifyAdminRequestSession(request, env, { body: token ? { token } : null });
+  if (!auth.ok) {
+    return jsonResponse({ success: false, message: auth.message }, auth.status);
   }
+  const tokenPayload = auth.payload;
 
   const githubToken = env.GITHUB_TOKEN;
   if (!githubToken) {
@@ -120,43 +117,6 @@ export async function onRequestPost({ request, env }) {
     'User-Agent': 'LogHorizon-City-Video-Upload',
     'Content-Type': 'application/json',
   };
-
-  // Jika login via Discord, verifikasi hak akses admin (env + D1 + fallback GitHub)
-  if (tokenPayload.authType === 'discord') {
-    const uid = String(tokenPayload.discordId || '');
-    let isAllowed = getAdminDiscordIds(env).includes(uid);
-    if (!isAllowed && env.DB) {
-      try {
-        const row = await env.DB
-          .prepare('SELECT role FROM discord_users WHERE id = ? LIMIT 1')
-          .bind(uid)
-          .first();
-        isAllowed = Boolean(row && row.role === 'admin');
-      } catch {
-        isAllowed = false;
-      }
-    }
-    if (!isAllowed) {
-      try {
-        const sdRes = await fetch(
-          `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${SITE_DATA_PATH}?ref=${TARGET_BRANCH}`,
-          { headers: ghHeaders }
-        );
-        if (sdRes.ok) {
-          const sdFile = await sdRes.json();
-          const sdJson = JSON.parse(base64ToUtf8(sdFile.content));
-          isAllowed = Boolean(
-            (sdJson.discordUsers || []).find((u) => String(u.id) === uid && u.role === 'admin')
-          );
-        }
-      } catch {
-        isAllowed = false;
-      }
-    }
-    if (!isAllowed) {
-      return jsonResponse({ success: false, message: 'Akses ditolak. Anda bukan Admin.' }, 403);
-    }
-  }
 
   const videoApiUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${VIDEO_PATH}`;
 
@@ -197,6 +157,16 @@ export async function onRequestPost({ request, env }) {
         putRes.status
       );
     }
+
+    await recordAdminAuditLog(env.DB, {
+      actorDiscordId: tokenPayload.discordId,
+      actorName: tokenPayload.username,
+      actorRole: tokenPayload.role || 'Admin',
+      actionType: 'HERO_VIDEO_UPLOAD',
+      target: VIDEO_PATH,
+      summary: `Mengunggah video background hero baru (${Math.round(byteLength / 1024)} KB)`,
+      source: 'manual',
+    });
 
     return jsonResponse({
       success: true,

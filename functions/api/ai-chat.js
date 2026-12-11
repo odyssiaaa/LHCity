@@ -22,6 +22,7 @@ import {
   createFinanceTransaction,
   createServerUpdate,
   deleteServerUpdate,
+  deleteVoucher,
   getBugReportByIdOrCode,
   getBugReportsFromDb,
   getDefaultSiteData,
@@ -36,7 +37,9 @@ import {
   normalizeBugReportStatus,
   normalizeServerUpdateCategory,
   normalizeServerUpdateHighlights,
+  normalizeVoucherCode,
   parseServerIpPort,
+  recordAdminAuditLog,
   resolveCanonicalStaffRole,
   resolveVehicleEffectivePricing,
   saveCmsSectionToDb,
@@ -47,7 +50,9 @@ import {
   updateServerUpdate,
   upsertDiscordUser,
   upsertRegisteredUser,
+  upsertVoucher,
 } from '../_db.js';
+import { sendFlashSaleWebhook, sendServerUpdateToDiscord } from '../_discord.js';
 import { buildLocalGreetingReply, routeAiRequest } from '../_ai-router.js';
 import {
   deleteKnowledgeById,
@@ -477,6 +482,10 @@ function applyPatchOperations(baseData, operations) {
         if (op.serverMode) next.globalSettings.serverMode = String(op.serverMode).trim();
         if (typeof op.heroVideoActive === 'boolean') next.globalSettings.heroVideoActive = op.heroVideoActive;
         if (op.heroVideoUrl !== undefined) next.globalSettings.heroVideoUrl = String(op.heroVideoUrl).trim();
+        if (op.discordUpdateChannelId !== undefined) next.globalSettings.discordUpdateChannelId = String(op.discordUpdateChannelId).trim();
+        if (op.discordUpdateWebhookUrl !== undefined) next.globalSettings.discordUpdateWebhookUrl = String(op.discordUpdateWebhookUrl).trim();
+        if (op.webhookBugReport !== undefined) next.globalSettings.webhookBugReport = String(op.webhookBugReport).trim();
+        if (op.webhookPromo !== undefined) next.globalSettings.webhookPromo = String(op.webhookPromo).trim();
         if (op.pcClientUrl || op.androidLauncherUrl || op.voicePluginUrl) {
           next.globalSettings.downloadLinks = {
             ...(next.globalSettings.downloadLinks || next.downloads || {}),
@@ -866,6 +875,8 @@ const DIRECT_CMS_ACTIONS = new Set([
   'delete_ai_knowledge',
   'update_bug_report',
   'reply_bug_report',
+  'upsert_voucher',
+  'delete_voucher',
 ]);
 
 function normalizeStructuredActions(parsed) {
@@ -900,6 +911,10 @@ function normalizeStructuredActions(parsed) {
         if (wb.text !== undefined || raw.bannerText !== undefined) op.bannerText = String(wb.text ?? raw.bannerText).trim();
         if (wb.link !== undefined || raw.bannerLink !== undefined) op.bannerLink = String(wb.link ?? raw.bannerLink).trim();
         if (wb.active !== undefined || raw.bannerActive !== undefined) op.bannerActive = Boolean(wb.active ?? raw.bannerActive);
+        if (raw.discordUpdateChannelId !== undefined) op.discordUpdateChannelId = String(raw.discordUpdateChannelId).trim();
+        if (raw.discordUpdateWebhookUrl !== undefined) op.discordUpdateWebhookUrl = String(raw.discordUpdateWebhookUrl).trim();
+        if (raw.webhookBugReport !== undefined) op.webhookBugReport = String(raw.webhookBugReport).trim();
+        if (raw.webhookPromo !== undefined) op.webhookPromo = String(raw.webhookPromo).trim();
         normalized.push(op);
         break;
       }
@@ -1156,6 +1171,31 @@ function normalizeStructuredActions(parsed) {
           ...(raw.is_pinned !== undefined || raw.isPinned !== undefined || raw.pinned !== undefined
             ? { is_pinned: Boolean(raw.is_pinned ?? raw.isPinned ?? raw.pinned) }
             : {}),
+          ...(!isEdit && (raw.postToDiscord !== undefined || raw.post_to_discord !== undefined)
+            ? { postToDiscord: Boolean(raw.postToDiscord ?? raw.post_to_discord) }
+            : {}),
+        });
+        break;
+      }
+      case 'MANAGE_VOUCHERS':
+      case 'CREATE_VOUCHER': {
+        const mode = String(raw.operation || raw.op || raw.mode || '').toLowerCase();
+        const targetId = Number(raw.id || 0);
+        if ((mode === 'delete' || mode === 'remove') && targetId > 0) {
+          normalized.push({ action: 'delete_voucher', id: targetId, code: String(raw.code || '') });
+          break;
+        }
+        normalized.push({
+          action: 'upsert_voucher',
+          ...(targetId > 0 ? { id: targetId } : {}),
+          code: normalizeVoucherCode(raw.code || ''),
+          streamer_name: String(raw.streamer_name || raw.streamerName || '').trim(),
+          label: String(raw.label || '').trim(),
+          discount_type: raw.discount_type === 'fixed' || raw.discountType === 'fixed' ? 'fixed' : 'percent',
+          discount_value: Number(raw.discount_value ?? raw.discountValue ?? raw.discountPercent ?? 10) || 10,
+          max_uses: Number(raw.max_uses ?? raw.maxUses ?? 0) || 0,
+          is_active: raw.is_active === false || raw.isActive === false ? false : true,
+          expires_at: String(raw.expires_at || raw.expiresAt || '').trim(),
         });
         break;
       }
@@ -1246,6 +1286,9 @@ function resolveSingleActionType(op) {
     case 'update_server_update':
     case 'delete_server_update':
       return 'MANAGE_CHANGELOG';
+    case 'upsert_voucher':
+    case 'delete_voucher':
+      return 'MANAGE_VOUCHERS';
     default:
       return 'CMS_PATCH';
   }
@@ -1660,6 +1703,18 @@ export async function buildDraftActionPreview({ db, siteData, operations, env, a
         diffRows.push({ label: 'Voice Plugin', before: curDl.voicePluginUrl || '—', after: op.voicePluginUrl });
         summaryParts.push('Update Link Voice Plugin');
       }
+      if (op.discordUpdateChannelId !== undefined) {
+        diffRows.push({ label: 'Channel Discord Update', before: curGlobal.discordUpdateChannelId || '1575522888981946473', after: op.discordUpdateChannelId });
+        summaryParts.push(`Channel Update → ${op.discordUpdateChannelId}`);
+      }
+      if (op.webhookBugReport !== undefined) {
+        diffRows.push({ label: 'Webhook Bug Report', before: curGlobal.webhookBugReport ? 'Terpasang' : 'Kosong', after: op.webhookBugReport ? 'Diperbarui' : 'Dikosongkan' });
+        summaryParts.push('Perbarui Webhook Bug Report');
+      }
+      if (op.webhookPromo !== undefined) {
+        diffRows.push({ label: 'Webhook Promo', before: curGlobal.webhookPromo ? 'Terpasang' : 'Kosong', after: op.webhookPromo ? 'Diperbarui' : 'Dikosongkan' });
+        summaryParts.push('Perbarui Webhook Promo');
+      }
       if (op.bannerText !== undefined || typeof op.bannerActive === 'boolean' || op.bannerLink !== undefined) {
         diffRows.push({
           label: 'Banner Selamat Datang',
@@ -1830,6 +1885,7 @@ export async function buildDraftActionPreview({ db, siteData, operations, env, a
         { label: 'Judul', before: existingUpdate?.title || '—', after: nextTitle },
         { label: 'Kategori', before: existingUpdate?.category || '—', after: nextCat },
         { label: 'Pin Teratas', before: existingUpdate ? (existingUpdate.is_pinned ? 'Ya' : 'Tidak') : '—', after: nextPin ? 'Disematkan Teratas' : 'Normal' },
+        ...(isEdit ? [] : [{ label: 'Siarkan ke Discord', before: '—', after: op.postToDiscord === false ? 'Tidak (Hanya Website)' : `Ya (#${siteData.globalSettings?.discordUpdateChannelId || '1575522888981946473'})` }]),
         { label: 'Poin Perubahan', before: existingUpdate?.highlights?.join(' • ') || '—', after: nextPts.map((p) => `• ${p}`).join(' ') || '—' }
       );
       summaryParts.push(`${isEdit ? `Edit Changelog #${op.id}` : 'Publikasi Changelog Baru'}: ${nextVersion} — ${nextTitle}`);
@@ -1984,6 +2040,23 @@ export async function buildDraftActionPreview({ db, siteData, operations, env, a
         }
         summaryParts.push(`Ubah Status ${ticket.ticket_code} → ${nextStatus}`);
       }
+    } else if (op.action === 'upsert_voucher') {
+      const valText = op.discount_type === 'fixed'
+        ? `Rp ${Number(op.discount_value || 0).toLocaleString('id-ID')}`
+        : `${Number(op.discount_value || 10)}%`;
+      targetId = `voucher:${op.code}`;
+      diffRows.push(
+        { label: 'Kode Voucher', before: 'D1 Voucher', after: op.code || '-' },
+        { label: 'Potongan', before: '—', after: valText }
+      );
+      if (op.streamer_name) {
+        diffRows.push({ label: 'Streamer Referral', before: '—', after: op.streamer_name });
+      }
+      summaryParts.push(`Simpan Voucher ${op.code} (${valText})`);
+    } else if (op.action === 'delete_voucher') {
+      targetId = `voucher:#${op.id}`;
+      diffRows.push({ label: 'Hapus Voucher', before: op.code || `#${op.id}`, after: 'Dihapus permanen' });
+      summaryParts.push(`Hapus Voucher #${op.id}`);
     } else if (op.action === 'delete_ai_knowledge') {
       targetId = `kb:#${op.id}`;
       diffRows.push({ label: 'Hapus Memori AI', before: `Entri #${op.id}`, after: 'Dihapus dari Memori AI D1' });
@@ -2042,6 +2115,14 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
     }
 
     if (operation.action === 'update_global_settings') {
+      const touchesDiscordIntegration =
+        operation.discordUpdateChannelId !== undefined ||
+        operation.discordUpdateWebhookUrl !== undefined ||
+        operation.webhookBugReport !== undefined ||
+        operation.webhookPromo !== undefined;
+      if (touchesDiscordIntegration && !requesterIsFounder) {
+        throw new Error('Hanya Founder / Owner yang dapat mengubah Channel ID atau Webhook Discord.');
+      }
       updatedData = applyPatchOperations(updatedData, [operation]);
       updatedData._preferGlobalSettings = true;
       needsFullSiteSave = true;
@@ -2051,6 +2132,8 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
       if (operation.serverIp) parts.push(`IP: ${gs.serverIp}`);
       if (operation.serverMode) parts.push(`Mode: ${gs.serverMode}`);
       if (operation.serverName) parts.push(`Portal: ${gs.serverName}`);
+      if (operation.discordUpdateChannelId) parts.push(`Channel Update: #${gs.discordUpdateChannelId}`);
+      if (operation.webhookBugReport !== undefined || operation.webhookPromo !== undefined || operation.discordUpdateWebhookUrl !== undefined) parts.push('Webhook Discord diperbarui');
       if (operation.pcClientUrl || operation.androidLauncherUrl || operation.voicePluginUrl) parts.push('Link Download diperbarui');
       if (operation.heroVideoUrl !== undefined || typeof operation.heroVideoActive === 'boolean') parts.push('Video Hero diperbarui');
       if (operation.bannerText !== undefined || typeof operation.bannerActive === 'boolean') parts.push('Banner Selamat Datang diperbarui');
@@ -2084,6 +2167,9 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
     }
 
     if (operation.action === 'upsert_staff') {
+      if (!requesterIsFounder) {
+        throw new Error('Hanya Owner / Founder yang dapat menambah atau mengubah anggota Staff & Role Discord.');
+      }
       const discordId = String(operation.discordId || '').trim();
       if (discordId && !/^\d{17,20}$/.test(discordId)) throw new Error('Discord ID harus berisi 17–20 digit.');
       if (!discordId && !String(operation.name || '').trim()) throw new Error('Sebutkan nama atau Discord ID untuk menambahkan staff.');
@@ -2124,6 +2210,19 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
       updatedData = applyPatchOperations(updatedData, [operation]);
       needsFullSiteSave = true;
       const label = operation.vehicleName || operation.targetCategory || 'Katalog';
+      const isFlash = Boolean(operation.isFlashSale) && !operation.clearPromo && Number(operation.discountPercent) !== 0;
+      if (isFlash && updatedData.globalSettings?.webhookPromo) {
+        const endIso = Number(operation.durationHours) > 0
+          ? new Date(Date.now() + Number(operation.durationHours) * 3600 * 1000).toISOString()
+          : '';
+        try {
+          await sendFlashSaleWebhook(env, {
+            target: label,
+            discountPercent: Number(operation.discountPercent) || 20,
+            flashSaleEndAt: endIso,
+          }, updatedData.globalSettings);
+        } catch {}
+      }
       executedActions.push({
         action: 'MANAGE_DISCOUNT_FLASHSALE',
         message: operation.clearPromo || Number(operation.discountPercent) === 0
@@ -2276,6 +2375,9 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
     }
 
     if (operation.action === 'remove_staff') {
+      if (!requesterIsFounder) {
+        throw new Error('Hanya Owner / Founder yang dapat menghapus anggota Tim Pengelola.');
+      }
       const did = String(operation.discordId || '').trim();
       const sname = String(operation.name || '').trim().toLowerCase();
       const targetStaff = (updatedData.staff || []).find(
@@ -2476,9 +2578,36 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
         is_pinned: operation.is_pinned,
       });
       mutatedExternalTable = true;
+      let discordNote = '';
+      if (operation.postToDiscord !== false) {
+        const dRes = await sendServerUpdateToDiscord(env, created, updatedData?.globalSettings || {});
+        discordNote = dRes.sent
+          ? ` & diumumkan ke Discord #${dRes.channelId}`
+          : ` (Catatan tersimpan; kirim Discord gagal: ${dRes.error || 'cek bot token'})`;
+      }
       executedActions.push({
         action: 'CREATE_SERVER_UPDATE',
-        message: `Changelog "${created.version} — ${created.title}" dipublikasikan ke #update`,
+        message: `Changelog "${created.version} — ${created.title}" dipublikasikan ke #update${discordNote}`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'upsert_voucher') {
+      const savedVoucher = await upsertVoucher(db, operation);
+      mutatedExternalTable = true;
+      executedActions.push({
+        action: 'MANAGE_VOUCHERS',
+        message: `Kode Voucher ${savedVoucher.code} (${savedVoucher.discount_type === 'fixed' ? `Rp ${savedVoucher.discount_value.toLocaleString('id-ID')}` : `${savedVoucher.discount_value}%`}) disimpan ke D1`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'delete_voucher') {
+      await deleteVoucher(db, operation.id);
+      mutatedExternalTable = true;
+      executedActions.push({
+        action: 'MANAGE_VOUCHERS',
+        message: `Kode Voucher #${operation.id} dihapus dari D1`,
       });
       continue;
     }
@@ -2987,8 +3116,9 @@ function parseSingleLocalAdminClause(message, siteData, env, historyMessages = [
       };
     }
 
+    const skipDiscord = /\b(?:jangan|tidak|tanpa)\s+(?:kirim|post|announce|siarkan)\s+(?:ke\s+)?(?:discord|dc)\b/i.test(lower);
     return {
-      reply: `Draf Catatan Pembaruan Kota (${version}) siap ditinjau sebelum dipublikasikan ke halaman utama.`,
+      reply: `Draf Catatan Pembaruan Kota (${version}) siap ditinjau sebelum dipublikasikan ke halaman utama${skipDiscord ? '' : ' & Discord'}.`,
       operations: [
         {
           action: 'create_server_update',
@@ -2997,6 +3127,7 @@ function parseSingleLocalAdminClause(message, siteData, env, historyMessages = [
           category,
           highlights,
           is_pinned: wantsPin,
+          postToDiscord: !skipDiscord,
         },
       ],
     };
@@ -3287,7 +3418,7 @@ function parseSingleLocalAdminClause(message, siteData, env, historyMessages = [
   // 10. Promo, Diskon & Flash Sale Katalog Donasi
   if (
     /\b(?:flash\s*sale|diskon|discount|promo|potongan\s*harga)\b/i.test(lower) &&
-    !/\b(?:pengumuman|changelog|faq)\b/i.test(lower)
+    !/\b(?:pengumuman|changelog|faq|voucher|kupon|kode\s*(?:promo|referral|streamer))\b/i.test(lower)
   ) {
     if (/\b(?:matikan|hapus|reset|hentikan|akhiri|nonaktif(?:kan)?)\b/i.test(lower)) {
       const targetCat = resolveVehicleCategoryAlias(q) || 'ALL';
@@ -3381,6 +3512,33 @@ function parseSingleLocalAdminClause(message, siteData, env, historyMessages = [
           action: 'reply_bug_report',
           ticketCode,
           message: replyTextMatch[1].trim(),
+        }],
+      };
+    }
+  }
+
+  // 12. Kode Voucher / Referral Streamer ("buat kode voucher SORA15 diskon 15% untuk streamer Sora")
+  if (/\b(?:voucher|kupon|kode\s*promo|kode\s*referral|kode\s*streamer)\b/i.test(lower) && /\b(?:buat|bikin|tambah(?:kan)?|ubah|set|atur|aktif(?:kan)?)\b/i.test(lower)) {
+    const codeMatch = q.match(/(?:voucher|kupon|kode(?:\s*(?:promo|referral|streamer))?)\s+([A-Za-z0-9_-]{3,24})/i);
+    const pctMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*%/);
+    const streamerMatch = q.match(/(?:streamer|milik|untuk\s*streamer)\s+([A-Za-z0-9_ .-]{2,40})/i);
+    const fixedMatch = !pctMatch ? lower.match(/(\d+(?:[.,]\d+)*\s*(?:rb|ribu|k|jt|juta)|\d{4,})/i) : null;
+    if (codeMatch && codeMatch[1] && !/^(?:diskon|untuk|yang|baru)$/i.test(codeMatch[1])) {
+      const code = normalizeVoucherCode(codeMatch[1]);
+      const isFixed = Boolean(fixedMatch);
+      const val = pctMatch
+        ? Math.min(80, Math.max(1, Number(pctMatch[1]) || 10))
+        : (isFixed ? (parseRupiahAmount(fixedMatch[1]) || 10000) : 10);
+      const streamerName = streamerMatch ? streamerMatch[1].trim() : '';
+      return {
+        reply: `Draf Kode Voucher ${code} (${isFixed ? `Rp ${val.toLocaleString('id-ID')}` : `${val}%`}) siap ditinjau.`,
+        operations: [{
+          action: 'upsert_voucher',
+          code,
+          discount_type: isFixed ? 'fixed' : 'percent',
+          discount_value: val,
+          streamer_name: streamerName,
+          is_active: true,
         }],
       };
     }
@@ -3845,7 +4003,17 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
       const changelogUpdated = cmsOps.some((op) => ['create_server_update', 'update_server_update', 'delete_server_update'].includes(op?.action));
       const bugReportsUpdated = cmsOps.some((op) => ['update_bug_report', 'reply_bug_report'].includes(op?.action));
       const knowledgeUpdated = cmsOps.some((op) => ['add_ai_knowledge', 'delete_ai_knowledge'].includes(op?.action));
+      const vouchersUpdated = cmsOps.some((op) => ['upsert_voucher', 'delete_voucher'].includes(op?.action));
       const replyText = String(body?.summary || executedActions.map((a) => a.message).join('; ') || 'Perubahan berhasil dieksekusi ke Database D1.');
+      await recordAdminAuditLog(env.DB, {
+        actorDiscordId: actorProfile?.discordId || adminUserId,
+        actorName: actorProfile?.username || 'Admin',
+        actorRole: requesterIsFounder ? 'Founder' : (actorProfile?.staffRole || 'Admin'),
+        actionType: 'AI_COPILOT_EXEC',
+        target: executedActions.map((a) => a.action).join(',').slice(0, 120) || 'COPILOT',
+        summary: replyText,
+        source: 'ai_copilot',
+      });
       const logId = await logAiChat(env.DB, {
         roleType: 'admin',
         userId: adminUserId,
@@ -3866,6 +4034,7 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
         ...(changelogUpdated ? { changelogUpdated: true } : {}),
         ...(bugReportsUpdated ? { bugReportsUpdated: true } : {}),
         ...(knowledgeUpdated ? { knowledgeUpdated: true } : {}),
+        ...(vouchersUpdated ? { vouchersUpdated: true } : {}),
         ...(taughtKnowledge ? { taughtKnowledge } : {}),
         ...(financeChanges.length > 0 ? { financeRecorded: true } : {}),
         logId,
@@ -4056,9 +4225,10 @@ Aturan Smart Context Routing & Multi-Action:
 - Aturan Multi-Turn Revision: Jika Active Pending Draft tersedia dan admin mengirim revisi lanjutan tanpa mengulang subjek/ID, gabungkan revisi ke operasi Active Pending Draft dan keluarkan array actions lengkap yang sudah direvisi.
 - Jangan pernah bilang perubahan sudah tersimpan sebelum admin menekan ACC & Jalankan.
 Supported Omni-Action types:
-1. UPDATE_GLOBAL_SETTINGS: fields discordInviteUrl, serverIp ("ip:port"), serverMode, serverName, heroVideoActive, heroVideoUrl, pcClientUrl, androidLauncherUrl, voicePluginUrl, bannerActive, bannerText, bannerLink.
+1. UPDATE_GLOBAL_SETTINGS: fields discordInviteUrl, serverIp ("ip:port"), serverMode, serverName, heroVideoActive, heroVideoUrl, pcClientUrl, androidLauncherUrl, voicePluginUrl, bannerActive, bannerText, bannerLink, discordUpdateChannelId (1575522888981946473), discordUpdateWebhookUrl, webhookBugReport, webhookPromo.
 2. MANAGE_ANNOUNCEMENT: fields target ("popup"|"banner"), active (boolean), badge, title, message (or text), ctaText, ctaUrl, link.
-3. MANAGE_CHANGELOG: fields operation ("create"|"edit"|"delete"|"pin"), id (if edit/delete/pin), version, title, category ("Server & Gameplay"|"Website & Portal"|"Perbaikan Bug"|"Event Kota"), highlights (array of strings), is_pinned (boolean).
+3. MANAGE_CHANGELOG: fields operation ("create"|"edit"|"delete"|"pin"), id (if edit/delete/pin), version, title, category ("Server & Gameplay"|"Website & Portal"|"Perbaikan Bug"|"Event Kota"), highlights (array of strings), is_pinned (boolean), postToDiscord (boolean, default true on create).
+13. MANAGE_VOUCHERS: fields operation ("upsert"|"delete"), id (if delete), code, streamer_name, discount_type ("percent"|"fixed"), discount_value, max_uses, is_active (boolean).
 4. MANAGE_VEHICLES: fields operation ("update"|"add"|"delete"|"reset_slots"|"set_all_price"), vehicleName (or name), modelId (optional on add), category, price, sold, maxSlot, isUnlimited, description, image.
 5. MANAGE_FACTIONS: fields factionName (or "ALL" / "Badside"), open (boolean), status, description, category, newName.
 6. MANAGE_STAFF: fields operation ("upsert"|"delete"), discordId, displayName, role, division, streamUrl.

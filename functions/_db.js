@@ -40,6 +40,12 @@ export function syncGlobalSettings(siteData, { preferGlobal = false, previousSer
   const srv = siteData.server && typeof siteData.server === 'object' ? siteData.server : {};
   const dl = siteData.downloads && typeof siteData.downloads === 'object' ? siteData.downloads : {};
   const ann = siteData.announcement && typeof siteData.announcement === 'object' ? siteData.announcement : {};
+  const cleanChannelId = /^\d{17,20}$/.test(String(existingGlobal.discordUpdateChannelId || '').trim())
+    ? String(existingGlobal.discordUpdateChannelId).trim()
+    : '1575522888981946473';
+  const discordUpdateWebhookUrl = String(existingGlobal.discordUpdateWebhookUrl || '').trim();
+  const webhookBugReport = String(existingGlobal.webhookBugReport || '').trim();
+  const webhookPromo = String(existingGlobal.webhookPromo || '').trim();
 
   const serverIpFromSrv = srv.ip ? `${srv.ip}:${srv.port || 7035}` : '';
   const resolvedIp = parseServerIpPort(
@@ -98,6 +104,10 @@ export function syncGlobalSettings(siteData, { preferGlobal = false, previousSer
     heroVideoUrl,
     downloadLinks,
     welcomeBanner,
+    discordUpdateChannelId: cleanChannelId,
+    discordUpdateWebhookUrl,
+    webhookBugReport,
+    webhookPromo,
   };
   siteData.server = {
     ...srv,
@@ -829,6 +839,54 @@ export async function ensureTables(db) {
   } catch (err) {
     console.warn('[D1 report_replies migration warning]:', err?.message || err);
   }
+
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS admin_audit_logs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        actor_discord_id TEXT NOT NULL DEFAULT '',
+        actor_name TEXT NOT NULL DEFAULT 'System',
+        actor_role TEXT NOT NULL DEFAULT 'Admin',
+        action_type TEXT NOT NULL,
+        target TEXT NOT NULL DEFAULT '',
+        summary TEXT NOT NULL,
+        source TEXT NOT NULL DEFAULT 'manual',
+        created_at TEXT DEFAULT (datetime('now'))
+      )`
+    )
+    .run();
+
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS promo_vouchers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        code TEXT NOT NULL UNIQUE,
+        label TEXT NOT NULL DEFAULT '',
+        streamer_name TEXT NOT NULL DEFAULT '',
+        discount_type TEXT NOT NULL DEFAULT 'percent',
+        discount_value INTEGER NOT NULL DEFAULT 10,
+        max_uses INTEGER NOT NULL DEFAULT 0,
+        used_count INTEGER NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
+        expires_at TEXT NOT NULL DEFAULT '',
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now'))
+      )`
+    )
+    .run();
+
+  try {
+    const { results: doCols } = await db.prepare('PRAGMA table_info(donation_orders)').all();
+    const doNames = new Set((Array.isArray(doCols) ? doCols : []).map((c) => c.name));
+    if (!doNames.has('voucher_code')) {
+      await db.prepare("ALTER TABLE donation_orders ADD COLUMN voucher_code TEXT NOT NULL DEFAULT ''").run();
+    }
+    if (!doNames.has('discount_amount')) {
+      await db.prepare('ALTER TABLE donation_orders ADD COLUMN discount_amount INTEGER NOT NULL DEFAULT 0').run();
+    }
+  } catch (err) {
+    console.warn('[D1 donation_orders migration warning]:', err?.message || err);
+  }
 }
 
 export async function getVerificationSettings(db, guildId) {
@@ -1467,13 +1525,15 @@ export async function createDonationOrder(db, order = {}) {
   const vehicleName = String(order.vehicle_name || '').trim();
   const modelId = Number(order.model_id || 0) || 0;
   const price = Math.max(0, Math.round(Number(order.price || 0) || 0));
+  const voucherCode = String(order.voucher_code || '').trim().toUpperCase().slice(0, 24);
+  const discountAmount = Math.max(0, Math.round(Number(order.discount_amount || 0) || 0));
 
   const res = await db
     .prepare(
-      `INSERT INTO donation_orders (discord_id, discord_username, ucp_name, ic_name, vehicle_id, vehicle_name, model_id, price, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`
+      `INSERT INTO donation_orders (discord_id, discord_username, ucp_name, ic_name, vehicle_id, vehicle_name, model_id, price, voucher_code, discount_amount, status, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`
     )
-    .bind(discordId, discordUsername, ucpName, icName, vehicleId, vehicleName, modelId, price, nowIso, nowIso)
+    .bind(discordId, discordUsername, ucpName, icName, vehicleId, vehicleName, modelId, price, voucherCode, discountAmount, nowIso, nowIso)
     .run();
 
   // Auto-isi ucp_name / ic_name pada registered_users jika masih kosong
@@ -2931,6 +2991,212 @@ export async function deleteBugReport(db, reportId) {
   const res = await db.prepare('DELETE FROM bug_reports WHERE id = ?').bind(targetId).run();
   if (!res?.meta?.changes) {
     throw new Error('Tiket laporan tidak ditemukan.');
+  }
+  return true;
+}
+
+// =========================================================================
+// ADMIN AUDIT LOGS
+// =========================================================================
+export async function recordAdminAuditLog(db, entry = {}) {
+  if (!db) return null;
+  try {
+    await ensureTables(db);
+    const nowIso = new Date().toISOString();
+    const res = await db
+      .prepare(
+        `INSERT INTO admin_audit_logs (actor_discord_id, actor_name, actor_role, action_type, target, summary, source, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        String(entry.actorDiscordId || '').trim().slice(0, 32),
+        String(entry.actorName || 'Admin').trim().slice(0, 80),
+        String(entry.actorRole || 'Admin').trim().slice(0, 60),
+        String(entry.actionType || 'CMS_UPDATE').trim().slice(0, 64),
+        String(entry.target || '').trim().slice(0, 120),
+        String(entry.summary || '-').trim().slice(0, 500),
+        entry.source === 'ai_copilot' ? 'ai_copilot' : 'manual',
+        nowIso
+      )
+      .run();
+    return res?.meta?.last_row_id || null;
+  } catch (err) {
+    console.warn('[AuditLog] Failed to record entry:', err?.message || err);
+    return null;
+  }
+}
+
+export async function getAdminAuditLogsFromDb(db, { limit = 80, source = '', actionType = '' } = {}) {
+  await ensureTables(db);
+  const safeLimit = Math.min(200, Math.max(1, Number(limit) || 80));
+  const filters = [];
+  const binds = [];
+  if (source === 'manual' || source === 'ai_copilot') {
+    filters.push('source = ?');
+    binds.push(source);
+  }
+  if (actionType && String(actionType).trim()) {
+    filters.push('action_type = ?');
+    binds.push(String(actionType).trim());
+  }
+  const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
+  const { results } = await db
+    .prepare(
+      `SELECT id, actor_discord_id, actor_name, actor_role, action_type, target, summary, source, created_at
+       FROM admin_audit_logs ${where} ORDER BY id DESC LIMIT ?`
+    )
+    .bind(...binds, safeLimit)
+    .all();
+  return Array.isArray(results) ? results : [];
+}
+
+// =========================================================================
+// PROMO VOUCHERS & STREAMER REFERRAL CODES
+// =========================================================================
+export function normalizeVoucherCode(raw) {
+  return String(raw || '').trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '').slice(0, 24);
+}
+
+export function normalizeVoucherRow(row) {
+  if (!row || typeof row !== 'object') return null;
+  return {
+    id: Number(row.id) || 0,
+    code: normalizeVoucherCode(row.code),
+    label: String(row.label || '').trim(),
+    streamer_name: String(row.streamer_name || '').trim(),
+    discount_type: row.discount_type === 'fixed' ? 'fixed' : 'percent',
+    discount_value: Math.max(1, Math.round(Number(row.discount_value) || 0)),
+    max_uses: Math.max(0, Math.round(Number(row.max_uses) || 0)),
+    used_count: Math.max(0, Math.round(Number(row.used_count) || 0)),
+    is_active: Boolean(Number(row.is_active) === 1 || row.is_active === true),
+    expires_at: String(row.expires_at || '').trim(),
+    created_at: String(row.created_at || ''),
+    updated_at: String(row.updated_at || ''),
+  };
+}
+
+export async function getVouchersFromDb(db, { onlyActive = false } = {}) {
+  await ensureTables(db);
+  const where = onlyActive ? 'WHERE is_active = 1' : '';
+  const { results } = await db
+    .prepare(`SELECT * FROM promo_vouchers ${where} ORDER BY is_active DESC, id DESC LIMIT 100`)
+    .all();
+  return (Array.isArray(results) ? results : []).map(normalizeVoucherRow).filter(Boolean);
+}
+
+export async function validateVoucherCode(db, rawCode, basePrice = 0) {
+  await ensureTables(db);
+  const code = normalizeVoucherCode(rawCode);
+  if (!code || code.length < 3) {
+    return { valid: false, message: 'Kode voucher minimal 3 karakter.' };
+  }
+  const row = await db.prepare('SELECT * FROM promo_vouchers WHERE UPPER(code) = ? LIMIT 1').bind(code).first();
+  const voucher = normalizeVoucherRow(row);
+  if (!voucher) {
+    return { valid: false, message: `Kode voucher "${code}" tidak ditemukan.` };
+  }
+  if (!voucher.is_active) {
+    return { valid: false, message: `Kode voucher "${code}" sedang nonaktif.` };
+  }
+  if (voucher.expires_at) {
+    const expMs = Date.parse(voucher.expires_at);
+    if (Number.isFinite(expMs) && expMs <= Date.now()) {
+      return { valid: false, message: `Kode voucher "${code}" sudah kedaluwarsa.` };
+    }
+  }
+  if (voucher.max_uses > 0 && voucher.used_count >= voucher.max_uses) {
+    return { valid: false, message: `Kuota pemakaian kode "${code}" sudah habis.` };
+  }
+
+  const price = Math.max(0, Math.round(Number(basePrice) || 0));
+  let discountAmount = 0;
+  if (price > 0) {
+    if (voucher.discount_type === 'fixed') {
+      discountAmount = Math.min(Math.max(0, price - 1000), voucher.discount_value);
+    } else {
+      const pct = Math.min(80, Math.max(1, voucher.discount_value));
+      const rawDiscount = Math.round((price * pct) / 100000) * 1000 || Math.round((price * pct) / 100);
+      discountAmount = Math.min(Math.max(0, price - 1000), rawDiscount);
+    }
+  }
+  const finalPrice = Math.max(0, price - discountAmount);
+
+  return {
+    valid: true,
+    message: voucher.streamer_name
+      ? `Kode Streamer ${voucher.streamer_name} (${voucher.code}) aktif!`
+      : `Kode voucher ${voucher.code} diterapkan!`,
+    voucher,
+    discountAmount,
+    finalPrice,
+  };
+}
+
+export async function upsertVoucher(db, input = {}) {
+  await ensureTables(db);
+  const code = normalizeVoucherCode(input.code);
+  if (code.length < 3) {
+    throw new Error('Kode voucher wajib diisi (minimal 3 karakter huruf/angka).');
+  }
+  const discountType = input.discount_type === 'fixed' ? 'fixed' : 'percent';
+  const rawVal = Math.round(Number(input.discount_value) || 0);
+  const discountValue = discountType === 'percent' ? Math.min(80, Math.max(1, rawVal || 10)) : Math.min(5000000, Math.max(1000, rawVal || 10000));
+  const maxUses = Math.max(0, Math.round(Number(input.max_uses) || 0));
+  const isActive = input.is_active === false || input.is_active === 0 ? 0 : 1;
+  const label = String(input.label || (input.streamer_name ? `Kode Referral ${input.streamer_name}` : `Promo ${code}`)).trim().slice(0, 80);
+  const streamerName = String(input.streamer_name || '').trim().slice(0, 60);
+  const expiresAt = String(input.expires_at || '').trim().slice(0, 40);
+  const nowIso = new Date().toISOString();
+
+  const existingById = Number(input.id) > 0
+    ? await db.prepare('SELECT id FROM promo_vouchers WHERE id = ? LIMIT 1').bind(Number(input.id)).first()
+    : null;
+  const existingByCode = existingById || await db.prepare('SELECT id FROM promo_vouchers WHERE UPPER(code) = ? LIMIT 1').bind(code).first();
+
+  if (existingByCode?.id) {
+    await db
+      .prepare(
+        `UPDATE promo_vouchers
+         SET code = ?, label = ?, streamer_name = ?, discount_type = ?, discount_value = ?, max_uses = ?, is_active = ?, expires_at = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .bind(code, label, streamerName, discountType, discountValue, maxUses, isActive, expiresAt, nowIso, existingByCode.id)
+      .run();
+    const row = await db.prepare('SELECT * FROM promo_vouchers WHERE id = ? LIMIT 1').bind(existingByCode.id).first();
+    return normalizeVoucherRow(row);
+  }
+
+  const res = await db
+    .prepare(
+      `INSERT INTO promo_vouchers (code, label, streamer_name, discount_type, discount_value, max_uses, used_count, is_active, expires_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
+    )
+    .bind(code, label, streamerName, discountType, discountValue, maxUses, isActive, expiresAt, nowIso, nowIso)
+    .run();
+  const row = await db.prepare('SELECT * FROM promo_vouchers WHERE id = ? LIMIT 1').bind(res?.meta?.last_row_id).first();
+  return normalizeVoucherRow(row);
+}
+
+export async function incrementVoucherUsage(db, rawCode) {
+  await ensureTables(db);
+  const code = normalizeVoucherCode(rawCode);
+  if (!code) return false;
+  await db
+    .prepare('UPDATE promo_vouchers SET used_count = used_count + 1, updated_at = ? WHERE UPPER(code) = ?')
+    .bind(new Date().toISOString(), code)
+    .run();
+  return true;
+}
+
+export async function deleteVoucher(db, id) {
+  await ensureTables(db);
+  const targetId = Number(id);
+  if (!Number.isFinite(targetId) || targetId <= 0) {
+    throw new Error('ID voucher tidak valid.');
+  }
+  const res = await db.prepare('DELETE FROM promo_vouchers WHERE id = ?').bind(targetId).run();
+  if (!res?.meta?.changes) {
+    throw new Error('Kode voucher tidak ditemukan.');
   }
   return true;
 }

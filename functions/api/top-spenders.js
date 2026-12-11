@@ -19,6 +19,7 @@ import {
   getTopSpendersFromDb,
   incrementVehicleSoldInDb,
   normalizeTopSpender,
+  recordAdminAuditLog,
   recordDonationHistory,
 } from '../_db.js';
 
@@ -169,6 +170,16 @@ export async function onRequestPost({ request, env }) {
     } catch {}
   }
 
+  await recordAdminAuditLog(env.DB, {
+    actorDiscordId: auth.payload?.discordId,
+    actorName: auth.payload?.username,
+    actorRole: auth.payload?.role || 'Admin',
+    actionType: 'TOP_SPENDER_ADD',
+    target: item.nama_ic,
+    summary: `Tambah/akumulasi Top Spender ${item.nama_ic} sebesar Rp ${Number(item.total_donasi || 0).toLocaleString('id-ID')} (${item.periode})`,
+    source: 'manual',
+  });
+
   const [allItems, donationHistory] = await Promise.all([
     getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true }),
     getDonationHistoryFromDb(env.DB, { limit: 300 }),
@@ -293,7 +304,17 @@ export async function onRequestPut({ request, env }) {
       });
     } catch {}
 
-    const [allItems, donationHistory] = await Promise.all([
+    await recordAdminAuditLog(env.DB, {
+      actorDiscordId: auth.payload?.discordId,
+      actorName: auth.payload?.username,
+      actorRole: auth.payload?.role || 'Admin',
+      actionType: 'TOP_SPENDER_QUICK_ADD',
+      target: existing.nama_ic,
+      summary: `Tambah cepat Top Spender ${existing.nama_ic} sebesar +Rp ${Math.round(addAmount).toLocaleString('id-ID')} (${existing.periode})`,
+      source: 'manual',
+    });
+
+  const [allItems, donationHistory] = await Promise.all([
       getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true }),
       getDonationHistoryFromDb(env.DB, { limit: 300 }),
     ]);
@@ -347,23 +368,36 @@ export async function onRequestPut({ request, env }) {
     } catch {}
   }
 
-  if (item.total_donasi > 0 && body?.mode !== 'set') {
-    try {
-      await createFinanceTransaction(env.DB, {
-        type: 'income',
-        category: 'Donasi & VIP',
-        title: `Donasi ${body?.vehicle_name || body?.item_name || 'Paket'} — ${item.nama_ic}`,
-        amount: item.total_donasi,
-        description: `Auto-catat dari Top Spender CMS (${item.periode === 'all_time' ? 'All-Time' : 'Bulanan'})`,
-        status: 'approved',
-        submitted_by_id: auth.payload?.discordId || 'system',
-        submitted_by_name: auth.payload?.username || 'Admin Top Spender',
-        approved_by_id: auth.payload?.discordId || 'system',
-        approved_by_name: auth.payload?.username || 'Auto-ACC Top Spender',
-        month_key: getJakartaMonthKey(),
-      });
-    } catch {}
+  if (merged.total_donasi > 0 && body?.mode !== 'set' && Number(merged.total_donasi) !== Number(existing.total_donasi)) {
+    const diff = Math.max(0, Number(merged.total_donasi) - Number(existing.total_donasi));
+    if (diff > 0) {
+      try {
+        await createFinanceTransaction(env.DB, {
+          type: 'income',
+          category: 'Donasi & VIP',
+          title: `Donasi ${body?.vehicle_name || body?.item_name || 'Paket'} — ${merged.nama_ic}`,
+          amount: diff,
+          description: `Auto-catat dari Top Spender CMS (${merged.periode === 'all_time' ? 'All-Time' : 'Bulanan'})`,
+          status: 'approved',
+          submitted_by_id: auth.payload?.discordId || 'system',
+          submitted_by_name: auth.payload?.username || 'Admin Top Spender',
+          approved_by_id: auth.payload?.discordId || 'system',
+          approved_by_name: auth.payload?.username || 'Auto-ACC Top Spender',
+          month_key: getJakartaMonthKey(),
+        });
+      } catch {}
+    }
   }
+
+  await recordAdminAuditLog(env.DB, {
+    actorDiscordId: auth.payload?.discordId,
+    actorName: auth.payload?.username,
+    actorRole: auth.payload?.role || 'Admin',
+    actionType: 'TOP_SPENDER_UPDATE',
+    target: merged.nama_ic,
+    summary: `Edit Top Spender ${merged.nama_ic} (Rp ${Number(merged.total_donasi || 0).toLocaleString('id-ID')})`,
+    source: 'manual',
+  });
 
   const allItems = await getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true });
   return jsonResponse({
@@ -406,6 +440,15 @@ export async function onRequestDelete({ request, env }) {
 
   await ensureTables(env.DB);
   await env.DB.prepare('DELETE FROM top_spenders WHERE id = ?').bind(id).run();
+  await recordAdminAuditLog(env.DB, {
+    actorDiscordId: auth.payload?.discordId,
+    actorName: auth.payload?.username,
+    actorRole: auth.payload?.role || 'Admin',
+    actionType: 'TOP_SPENDER_DELETE',
+    target: `spender:#${id}`,
+    summary: `Menghapus entri Top Spender #${id}`,
+    source: 'manual',
+  });
 
   const allItems = await getTopSpendersFromDb(env.DB);
   return jsonResponse({

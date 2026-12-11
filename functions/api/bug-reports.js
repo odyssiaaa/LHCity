@@ -18,9 +18,13 @@ import {
   deleteBugReport,
   getBugReportByIdOrCode,
   getBugReportsFromDb,
+  getDefaultSiteData,
   getRegisteredUserById,
+  getSiteDataFromDb,
+  recordAdminAuditLog,
   updateBugReportStatus,
 } from '../_db.js';
+import { sendBugReportWebhook } from '../_discord.js';
 
 function sanitizeEvidenceUrl(raw) {
   const val = String(raw || '').trim();
@@ -205,6 +209,13 @@ export async function onRequestPost({ request, env }) {
     evidence_url: evidenceUrl,
   });
 
+  try {
+    const siteData = (await getSiteDataFromDb(env.DB).catch(() => null)) || getDefaultSiteData();
+    if (siteData?.globalSettings?.webhookBugReport) {
+      await sendBugReportWebhook(env, report, siteData.globalSettings);
+    }
+  } catch {}
+
   return jsonResponse({
     success: true,
     message: `Laporan ${report.ticket_code} berhasil dibuat dan masuk antrean Staff.`,
@@ -259,6 +270,15 @@ export async function onRequestPut({ request, env }) {
     }
 
     const freshReport = await getBugReportByIdOrCode(env.DB, updated.id);
+    await recordAdminAuditLog(env.DB, {
+      actorDiscordId: auth.payload.discordId,
+      actorName: auth.payload.username,
+      actorRole: auth.staffProfile.staffRole,
+      actionType: 'BUG_REPORT_UPDATE',
+      target: freshReport.ticket_code,
+      summary: `Update tiket ${freshReport.ticket_code} → status ${freshReport.status}${replyMessage ? ' (+ balasan)' : ''}`,
+      source: 'manual',
+    });
     return jsonResponse({
       success: true,
       message: `Tiket ${freshReport.ticket_code} diperbarui menjadi ${freshReport.status}.`,
@@ -295,6 +315,15 @@ export async function onRequestDelete({ request, env }) {
 
   try {
     await deleteBugReport(env.DB, reportId);
+    await recordAdminAuditLog(env.DB, {
+      actorDiscordId: auth.payload?.discordId,
+      actorName: auth.payload?.username,
+      actorRole: auth.payload?.role || 'Admin',
+      actionType: 'BUG_REPORT_DELETE',
+      target: `report:#${reportId}`,
+      summary: `Hapus tiket laporan bug #${reportId}`,
+      source: 'manual',
+    });
     return jsonResponse({ success: true, message: 'Tiket laporan berhasil dihapus.' });
   } catch (err) {
     return jsonResponse({ success: false, message: err?.message || 'Gagal menghapus tiket.' }, 404);

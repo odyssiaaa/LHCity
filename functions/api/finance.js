@@ -20,6 +20,7 @@ import {
   getFinanceSummaryFromDb,
   getFinanceTransactionsFromDb,
   getJakartaMonthKey,
+  recordAdminAuditLog,
   reviewFinanceTransaction,
 } from '../_db.js';
 
@@ -148,6 +149,16 @@ export async function onRequestPost({ request, env }) {
       month_key: body?.month_key || getJakartaMonthKey(),
     });
 
+    await recordAdminAuditLog(env.DB, {
+      actorDiscordId: auth.payload?.discordId,
+      actorName: auth.payload?.username,
+      actorRole: perm.roleLabel || 'Admin',
+      actionType: 'FINANCE_CREATE',
+      target: `${body?.type === 'income' ? 'income' : 'expense'}:${category}`,
+      summary: `${body?.type === 'income' ? '+' : '-'}Rp ${Math.round(Number(body?.amount) || 0).toLocaleString('id-ID')} (${body?.title || category}) — status ${status}`,
+      source: 'manual',
+    });
+
     const payload = await buildFinancePayload(env.DB, String(body?.monthFilter || ''), perm);
     return jsonResponse({
       ...payload,
@@ -193,6 +204,15 @@ export async function onRequestPut({ request, env }) {
       discordId: gate.auth.payload.discordId,
       name: reviewerName,
     });
+    await recordAdminAuditLog(env.DB, {
+      actorDiscordId: gate.auth.payload.discordId,
+      actorName: gate.auth.payload.username,
+      actorRole: gate.perm.roleLabel || 'Developer',
+      actionType: action === 'reject' ? 'FINANCE_REJECT' : 'FINANCE_APPROVE',
+      target: `tx:${id}`,
+      summary: `${action === 'reject' ? 'Menolak' : 'Menyetujui (ACC)'} transaksi kas ${id}`,
+      source: 'manual',
+    });
     const payload = await buildFinancePayload(env.DB, String(body?.monthFilter || ''), gate.perm);
     return jsonResponse({
       ...payload,
@@ -231,6 +251,15 @@ export async function onRequestDelete({ request, env }) {
 
   try {
     await deleteFinanceTransaction(env.DB, id);
+    await recordAdminAuditLog(env.DB, {
+      actorDiscordId: gate.auth.payload.discordId,
+      actorName: gate.auth.payload.username,
+      actorRole: gate.perm.roleLabel || 'Developer',
+      actionType: 'FINANCE_DELETE',
+      target: `tx:${id}`,
+      summary: `Menghapus permanen transaksi kas ${id}`,
+      source: 'manual',
+    });
     const payload = await buildFinancePayload(env.DB, monthFilter, gate.perm);
     return jsonResponse({
       ...payload,

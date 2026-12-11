@@ -10,7 +10,8 @@ import {
   jsonResponse,
   verifyAdminRequestSession,
 } from '../_auth.js';
-import { ensureTables, normalizeVehicleCatalog, saveSiteDataToDb, syncGlobalSettings } from '../_db.js';
+import { ensureTables, getSiteDataFromDb, normalizeVehicleCatalog, recordAdminAuditLog, resolveCanonicalStaffRole, saveSiteDataToDb, syncGlobalSettings } from '../_db.js';
+import { sendFlashSaleWebhook } from '../_discord.js';
 import { saveKnowledgeEntry } from '../_ai-memory.js';
 import { resolveDiscordProfiles } from './discord-user.js';
 
@@ -96,18 +97,36 @@ export async function onRequestPost({ request, env }) {
       // Pastikan tabel discord_users tetap utuh milik D1
       siteData.discordUsers = currentDbUsers;
 
-      const currentConfig = await env.DB
-        .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
-        .bind('site_data')
-        .first();
-      const currentStaff = currentConfig?.value ? JSON.parse(currentConfig.value).staff : [];
-      const staffIds = (list) => (Array.isArray(list) ? list : [])
-        .map((staff) => String(staff?.discordId || staff?.discord_id || staff?.id || '').trim())
-        .filter((id) => /^\d{17,20}$/.test(id))
+      const currentSiteData = await getSiteDataFromDb(env.DB);
+      const currentStaff = Array.isArray(currentSiteData?.staff) ? currentSiteData.staff : [];
+      const staffAccessSignatures = (list) => (Array.isArray(list) ? list : [])
+        .map((staff) => {
+          const did = String(staff?.discordId || staff?.discord_id || staff?.id || '').trim();
+          const canonical = resolveCanonicalStaffRole(staff?.role, staff?.division);
+          const extraKeys = (Array.isArray(staff?.extraRoles) ? staff.extraRoles : [])
+            .map((er) => resolveCanonicalStaffRole(er?.role || er?.key, er?.division).role)
+            .sort()
+            .join(',');
+          return `${did}|${canonical.role}|${canonical.division}|${extraKeys}`;
+        })
         .sort();
-      if (JSON.stringify(staffIds(siteData.staff)) !== JSON.stringify(staffIds(currentStaff))) {
+      if (JSON.stringify(staffAccessSignatures(siteData.staff)) !== JSON.stringify(staffAccessSignatures(currentStaff))) {
         return jsonResponse(
-          { success: false, message: 'Hanya Founder yang dapat mengubah daftar akses Staff.' },
+          { success: false, message: 'Hanya Founder yang dapat mengubah daftar atau role akses Staff.' },
+          403
+        );
+      }
+
+      const prevGs = currentSiteData?.globalSettings || {};
+      const nextGs = siteData.globalSettings || {};
+      const discordConfigChanged =
+        String(prevGs.discordUpdateChannelId || '1575522888981946473') !== String(nextGs.discordUpdateChannelId || '1575522888981946473') ||
+        String(prevGs.discordUpdateWebhookUrl || '') !== String(nextGs.discordUpdateWebhookUrl || '') ||
+        String(prevGs.webhookBugReport || '') !== String(nextGs.webhookBugReport || '') ||
+        String(prevGs.webhookPromo || '') !== String(nextGs.webhookPromo || '');
+      if (discordConfigChanged) {
+        return jsonResponse(
+          { success: false, message: 'Hanya Founder yang dapat mengubah konfigurasi Channel & Webhook Discord.' },
           403
         );
       }
@@ -141,7 +160,37 @@ export async function onRequestPost({ request, env }) {
       }
     }
 
+    let prevVehiclesForPromo = [];
+    try {
+      const existingSite = await getSiteDataFromDb(env.DB);
+      prevVehiclesForPromo = Array.isArray(existingSite?.vehicles) ? existingSite.vehicles : [];
+    } catch {}
+
     const updatedAt = await saveSiteDataToDb(env.DB, siteData);
+
+    // Kirim webhook promo jika ada item Flash Sale yang baru diaktifkan
+    try {
+      const prevFlashIds = new Set(prevVehiclesForPromo.filter((v) => v?.is_flash_sale).map((v) => String(v.id || v.modelId)));
+      const newlyFlashed = (siteData.vehicles || []).filter((v) => v?.is_flash_sale && !prevFlashIds.has(String(v.id || v.modelId)));
+      if (newlyFlashed.length > 0 && siteData.globalSettings?.webhookPromo) {
+        const firstFlash = newlyFlashed[0];
+        await sendFlashSaleWebhook(env, {
+          target: newlyFlashed.length === 1 ? firstFlash.name : `${newlyFlashed.length} Kendaraan (${firstFlash.category})`,
+          discountPercent: Number(firstFlash.discount_percent || 20),
+          flashSaleEndAt: firstFlash.flash_sale_end_at || '',
+        }, siteData.globalSettings);
+      }
+    } catch {}
+
+    await recordAdminAuditLog(env.DB, {
+      actorDiscordId: tokenPayload.discordId,
+      actorName: tokenPayload.username,
+      actorRole: requesterIsFounder ? 'Founder' : (tokenPayload.role || 'Admin'),
+      actionType: 'CMS_SAVE_PUBLISH',
+      target: 'site_data',
+      summary: `Simpan & Publish konfigurasi website (${siteData.vehicles?.length || 0} kendaraan, ${siteData.staff?.length || 0} tim, ${siteData.factions?.length || 0} fraksi)`,
+      source: 'manual',
+    });
 
     // Auto-learning: sinkronkan FAQ & pengumuman ke ai_knowledge_base
     try {

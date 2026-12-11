@@ -301,7 +301,7 @@
     const canCoreCms = Boolean(session.canAccessCoreCms ?? session.isAdmin);
     document.querySelectorAll('.cms-tab-btn').forEach((btn) => {
       const tab = btn.getAttribute('data-cms-tab');
-      if (!canCoreCms && tab !== 'bug-reports') {
+      if (!canCoreCms && tab !== 'bug-reports' && tab !== 'verification') {
         btn.classList.add('hidden');
       }
     });
@@ -309,10 +309,22 @@
       document.getElementById('publish-btn')?.classList.add('hidden');
       document.getElementById('bottom-publish-btn')?.classList.add('hidden');
       document.getElementById('admin-kpi-strip')?.classList.add('hidden');
-      document.querySelectorAll('[data-nav-group="konten"], [data-nav-group="ekonomi"]').forEach((grp) => grp.classList.add('hidden'));
+      document.querySelectorAll('[data-nav-group="konten"]').forEach((grp) => grp.classList.add('hidden'));
+      document.querySelectorAll('[data-nav-group="ekonomi"] > button').forEach((btn) => {
+        if (btn.getAttribute('data-cms-tab') !== 'verification') btn.classList.add('hidden');
+      });
+      document.querySelectorAll('[data-nav-group="ekonomi"] > div').forEach((lbl) => lbl.classList.add('hidden'));
+      document.getElementById('verification-send-btn')?.classList.add('hidden');
+      document.getElementById('verification-update-btn')?.classList.add('hidden');
       document.getElementById('staff-support-mode-banner')?.classList.remove('hidden');
       const roleSpan = document.getElementById('staff-mode-role-name');
       if (roleSpan) roleSpan.textContent = session.staffRole || 'Staff & Helper';
+    }
+    if (!session.isFounder) {
+      document.querySelectorAll('#gs-discord-integrations-card input').forEach((inp) => {
+        inp.disabled = true;
+        inp.classList.add('opacity-60', 'cursor-not-allowed');
+      });
     }
 
     const navBtnFinance = document.getElementById('nav-btn-finance');
@@ -325,6 +337,8 @@
     if (canCoreCms) {
       await loadCmsData();
       loadServerUpdates().catch(() => {});
+      loadVouchers().catch(() => {});
+      loadAuditLogs().catch(() => {});
       if (session.canAccessFinance) {
         loadFinanceData().catch(() => {});
       }
@@ -390,6 +404,7 @@
     'ai-copilot': 'AI CMS Copilot',
     'ai-memory': 'Memori & Pengetahuan AI',
     'bug-reports': 'Laporan & Bug Tracker',
+    'audit-logs': 'Admin Activity Audit Log',
     server: 'Server & Video Hero',
     changelogs: 'Update Kota',
     factions: 'Karir & Badside',
@@ -448,6 +463,10 @@
           loadVerificationPanel();
         } else if (target === 'changelogs') {
           loadServerUpdates();
+        } else if (target === 'catalog') {
+          loadVouchers();
+        } else if (target === 'audit-logs') {
+          loadAuditLogs();
         } else if (target === 'bug-reports') {
           loadBugReports();
         }
@@ -832,6 +851,18 @@
     document.getElementById('dl-pc-url').value = cmsData.downloads?.pcClientUrl || '';
     document.getElementById('dl-android-url').value = cmsData.downloads?.androidLauncherUrl || '';
     document.getElementById('dl-voice-url').value = cmsData.downloads?.voicePluginUrl || '';
+    if (document.getElementById('gs-update-channel-id')) {
+      document.getElementById('gs-update-channel-id').value = cmsData.globalSettings?.discordUpdateChannelId || '1575522888981946473';
+    }
+    if (document.getElementById('gs-update-webhook-url')) {
+      document.getElementById('gs-update-webhook-url').value = cmsData.globalSettings?.discordUpdateWebhookUrl || '';
+    }
+    if (document.getElementById('gs-webhook-bug')) {
+      document.getElementById('gs-webhook-bug').value = cmsData.globalSettings?.webhookBugReport || '';
+    }
+    if (document.getElementById('gs-webhook-promo')) {
+      document.getElementById('gs-webhook-promo').value = cmsData.globalSettings?.webhookPromo || '';
+    }
 
     renderVehiclesEditor();
     renderRulesEditor('cityRules', true);
@@ -870,6 +901,10 @@
     'dl-pc-url',
     'dl-android-url',
     'dl-voice-url',
+    'gs-update-channel-id',
+    'gs-update-webhook-url',
+    'gs-webhook-bug',
+    'gs-webhook-promo',
     'badside-status',
     'badside-title',
     'badside-desc',
@@ -3154,6 +3189,12 @@
         serverMode: serverModeVal,
         heroVideoActive: heroVideoActiveVal,
         heroVideoUrl: heroVideoUrlVal,
+        ...(session.isFounder ? {
+          discordUpdateChannelId: document.getElementById('gs-update-channel-id')?.value.trim() || '1575522888981946473',
+          discordUpdateWebhookUrl: document.getElementById('gs-update-webhook-url')?.value.trim() || '',
+          webhookBugReport: document.getElementById('gs-webhook-bug')?.value.trim() || '',
+          webhookPromo: document.getElementById('gs-webhook-promo')?.value.trim() || '',
+        } : {}),
       };
       cmsData.announcement = {
         active: Boolean(document.getElementById('ann-active').checked),
@@ -3502,6 +3543,8 @@
           }
           await loadCmsData();
           loadServerUpdates().catch(() => {});
+          if (result.vouchersUpdated) loadVouchers().catch(() => {});
+          loadAuditLogs().catch(() => {});
           if (result.bugReportsUpdated) loadBugReports().catch(() => {});
           if (result.knowledgeUpdated || result.taughtKnowledge) loadAiMemory();
           if (result.financeRecorded && serverSession?.canAccessFinance) loadFinanceData().catch(() => {});
@@ -5036,6 +5079,9 @@
             </td>
             <td class="py-3 px-3 align-top text-right whitespace-nowrap">
               <div class="inline-flex items-center gap-1.5">
+                <button type="button" data-cl-discord="${item.id}" class="cl-discord-btn px-2.5 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-400/35 text-xs font-semibold text-indigo-200 cursor-pointer" title="Kirim ulang embed ke channel Discord">
+                  Discord
+                </button>
                 <button type="button" data-cl-pin="${item.id}" class="cl-pin-btn px-2.5 py-1.5 rounded-lg ${item.is_pinned ? 'bg-amber-500/20 border-amber-400/40 text-amber-200' : 'bg-white/5 border-white/15 text-zinc-300 hover:text-white'} border text-xs font-semibold cursor-pointer">
                   ${item.is_pinned ? 'Lepas' : 'Pin'}
                 </button>
@@ -5068,6 +5114,9 @@
             <div class="text-sm font-bold text-white">${escapeHtml(item.title)}</div>
             ${pts.length ? `<ul class="space-y-1 text-xs text-zinc-300">${pts.map((p) => `<li class="flex items-start gap-2"><span class="text-indigo-400">•</span><span>${escapeHtml(p)}</span></li>`).join('')}</ul>` : ''}
             <div class="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2">
+              <button type="button" data-cl-discord="${item.id}" class="cl-discord-btn px-3 py-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/30 border border-indigo-400/35 text-xs font-semibold text-indigo-200 cursor-pointer">
+                Kirim ke Discord
+              </button>
               <button type="button" data-cl-pin="${item.id}" class="cl-pin-btn px-3 py-1.5 rounded-lg ${item.is_pinned ? 'bg-amber-500/20 border-amber-400/40 text-amber-200' : 'bg-white/5 border-white/15 text-zinc-300 hover:text-white'} border text-xs font-semibold cursor-pointer">
                 ${item.is_pinned ? 'Lepas Pin' : 'Pin Teratas'}
               </button>
@@ -5096,6 +5145,33 @@
         </table>
       </div>
       <div class="md:hidden space-y-2.5">${mobileCardsHtml}</div>`;
+
+    listEl.querySelectorAll('.cl-discord-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-cl-discord'));
+        if (!id) return;
+        const origText = btn.textContent;
+        btn.disabled = true;
+        btn.textContent = 'Mengirim...';
+        try {
+          const res = await fetch('/api/server-updates', {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'resend_discord', id }),
+          });
+          const result = await res.json();
+          if (!res.ok || !result?.success) throw new Error(result?.message || 'Gagal mengirim pengumuman ke Discord.');
+          showToast(result.message || 'Terkirim ke Discord!');
+          loadAuditLogs().catch(() => {});
+        } catch (err) {
+          showToast(err?.message || 'Gagal mengirim pengumuman ke Discord.', 'error');
+        } finally {
+          btn.disabled = false;
+          btn.textContent = origText;
+        }
+      });
+    });
 
     listEl.querySelectorAll('.cl-pin-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -5192,6 +5268,7 @@
       .map((line) => line.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim())
       .filter(Boolean);
     const is_pinned = Boolean(document.getElementById('cl-pinned')?.checked);
+    const postToDiscord = Boolean(document.getElementById('cl-post-discord')?.checked);
 
     if (!version || !title || highlights.length === 0) {
       showToast('Versi, judul, dan minimal 1 poin perubahan wajib diisi.', 'error');
@@ -5208,7 +5285,7 @@
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          ...(editId > 0 ? { id: editId } : {}),
+          ...(editId > 0 ? { id: editId } : { postToDiscord }),
           version,
           title,
           category,
@@ -5224,7 +5301,12 @@
       resetChangelogForm();
       renderChangelogsAdmin();
       broadcastSiteSync();
-      showToast(result.message || 'Catatan pembaruan dipublikasikan ke website!');
+      loadAuditLogs().catch(() => {});
+      if (result.discordStatus && !result.discordStatus.sent && !result.discordStatus.skipped) {
+        showToast(result.message || 'Catatan tersimpan di website, namun pengiriman Discord gagal.', 'error');
+      } else {
+        showToast(result.message || 'Catatan pembaruan dipublikasikan ke website!');
+      }
     } catch (err) {
       showToast(err?.message || 'Gagal menyimpan catatan pembaruan.', 'error');
     } finally {
@@ -5489,6 +5571,219 @@
       if (btn) btn.disabled = false;
     }
   });
+
+  // =========================================================================
+  // KODE VOUCHER / REFERRAL STREAMER & ADMIN AUDIT LOG
+  // =========================================================================
+  let adminVouchers = [];
+  let adminAuditLogs = [];
+
+  async function loadVouchers() {
+    try {
+      const res = await fetch(`/api/vouchers?scope=admin&t=${Date.now()}`, { credentials: 'include', cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.vouchers)) {
+        adminVouchers = data.vouchers;
+        renderVouchersAdmin();
+      }
+    } catch {}
+  }
+
+  function renderVouchersAdmin() {
+    const listEl = document.getElementById('admin-vouchers-list');
+    const countEl = document.getElementById('admin-voucher-count');
+    if (countEl) countEl.textContent = `${adminVouchers.length} kode`;
+    if (!listEl) return;
+
+    if (adminVouchers.length === 0) {
+      listEl.innerHTML = '<div class="text-xs text-zinc-500 py-2">Belum ada kode voucher atau kode referral streamer.</div>';
+      return;
+    }
+
+    listEl.innerHTML = adminVouchers.map((v) => {
+      const valTxt = v.discount_type === 'fixed' ? formatRupiah(v.discount_value) : `${v.discount_value}%`;
+      const quotaTxt = v.max_uses > 0 ? `${v.used_count}/${v.max_uses} dipakai` : `${v.used_count} dipakai (Unl.)`;
+      return `
+        <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-black/30 border border-white/10">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <span class="px-2.5 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/35 font-mono text-xs font-bold text-indigo-200">${escapeHtml(v.code)}</span>
+            <span class="text-xs font-bold text-emerald-300 tabular-nums">-${escapeHtml(valTxt)}</span>
+            ${v.streamer_name ? `<span class="px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-400/30 text-[10px] font-semibold text-rose-200">Streamer: ${escapeHtml(v.streamer_name)}</span>` : ''}
+            <span class="text-[11px] text-zinc-400 tabular-nums">${escapeHtml(quotaTxt)}</span>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" data-vch-toggle="${v.id}" class="vch-toggle-btn px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${v.is_active ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300' : 'bg-zinc-800 border-white/15 text-zinc-400'}">
+              ${v.is_active ? 'Aktif' : 'Nonaktif'}
+            </button>
+            <button type="button" data-vch-del="${v.id}" class="vch-del-btn px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/25 text-[11px] font-semibold text-rose-300 cursor-pointer">
+              Hapus
+            </button>
+          </div>
+        </div>`;
+    }).join('');
+
+    listEl.querySelectorAll('.vch-toggle-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-vch-toggle'));
+        const item = adminVouchers.find((x) => Number(x.id) === id);
+        if (!item) return;
+        btn.disabled = true;
+        try {
+          const res = await fetch('/api/vouchers', {
+            method: 'PUT',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...item, is_active: !item.is_active }),
+          });
+          const data = await res.json();
+          if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal memperbarui voucher.');
+          if (Array.isArray(data.vouchers)) adminVouchers = data.vouchers;
+          renderVouchersAdmin();
+          loadAuditLogs().catch(() => {});
+          showToast(data.message || 'Status voucher diperbarui.');
+        } catch (err) {
+          showToast(err?.message || 'Gagal memperbarui voucher.', 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+
+    listEl.querySelectorAll('.vch-del-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-vch-del'));
+        if (!id || !confirm('Hapus kode voucher ini?')) return;
+        btn.disabled = true;
+        try {
+          const res = await fetch(`/api/vouchers?id=${id}`, { method: 'DELETE', credentials: 'include' });
+          const data = await res.json();
+          if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal menghapus voucher.');
+          if (Array.isArray(data.vouchers)) adminVouchers = data.vouchers;
+          renderVouchersAdmin();
+          loadAuditLogs().catch(() => {});
+          showToast('Kode voucher dihapus.');
+        } catch (err) {
+          showToast(err?.message || 'Gagal menghapus voucher.', 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
+  document.getElementById('voucher-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const submitBtn = document.getElementById('voucher-submit-btn');
+    const payload = {
+      code: document.getElementById('voucher-code-input')?.value?.trim() || '',
+      streamer_name: document.getElementById('voucher-streamer-input')?.value?.trim() || '',
+      discount_type: document.getElementById('voucher-type-select')?.value === 'fixed' ? 'fixed' : 'percent',
+      discount_value: Number(document.getElementById('voucher-value-input')?.value || 10),
+      max_uses: Number(document.getElementById('voucher-max-uses-input')?.value || 0),
+      is_active: true,
+    };
+    if (!payload.code) return;
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const res = await fetch('/api/vouchers', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal menyimpan voucher.');
+      if (Array.isArray(data.vouchers)) adminVouchers = data.vouchers;
+      document.getElementById('voucher-form')?.reset();
+      if (document.getElementById('voucher-value-input')) document.getElementById('voucher-value-input').value = '15';
+      renderVouchersAdmin();
+      loadAuditLogs().catch(() => {});
+      showToast(data.message || 'Kode voucher berhasil disimpan.');
+    } catch (err) {
+      showToast(err?.message || 'Gagal menyimpan kode voucher.', 'error');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+
+  async function loadAuditLogs() {
+    const srcFilter = document.getElementById('audit-log-source-filter')?.value || '';
+    try {
+      const params = new URLSearchParams({ limit: '80', t: String(Date.now()) });
+      if (srcFilter) params.set('source', srcFilter);
+      const res = await fetch(`/api/admin/audit-logs?${params.toString()}`, { credentials: 'include', cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.success && Array.isArray(data.logs)) {
+        adminAuditLogs = data.logs;
+        renderAuditLogs();
+      }
+    } catch {}
+  }
+
+  function renderAuditLogs() {
+    const tbody = document.getElementById('audit-logs-tbody');
+    const mobileEl = document.getElementById('audit-logs-mobile-list');
+    const countEl = document.getElementById('audit-log-count');
+    if (countEl) countEl.textContent = `${adminAuditLogs.length} aktivitas tercatat`;
+    if (!tbody && !mobileEl) return;
+
+    if (adminAuditLogs.length === 0) {
+      if (tbody) tbody.innerHTML = '<tr><td colspan="4" class="py-8 text-center text-xs text-zinc-500">Belum ada aktivitas admin yang tercatat.</td></tr>';
+      if (mobileEl) mobileEl.innerHTML = '<div class="p-6 rounded-xl bg-zinc-900/70 border border-white/10 text-center text-xs text-zinc-500">Belum ada aktivitas admin yang tercatat.</div>';
+      return;
+    }
+
+    const fmtTime = (iso) => {
+      if (!iso) return '-';
+      try {
+        return new Date(iso).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
+      } catch {
+        return String(iso).slice(0, 16);
+      }
+    };
+
+    if (tbody) {
+      tbody.innerHTML = adminAuditLogs.map((log) => {
+        const isCopilot = log.source === 'ai_copilot';
+        return `
+          <tr class="border-b border-white/[0.06] hover:bg-white/[0.02] transition-colors">
+            <td class="py-2.5 px-3 font-mono text-[11px] text-zinc-400 whitespace-nowrap tabular-nums">${escapeHtml(fmtTime(log.created_at))}</td>
+            <td class="py-2.5 px-3">
+              <div class="font-semibold text-white">${escapeHtml(log.actor_name || 'Admin')}</div>
+              <div class="text-[10px] text-zinc-400">${escapeHtml(log.actor_role || 'Admin')}</div>
+            </td>
+            <td class="py-2.5 px-3 whitespace-nowrap">
+              <span class="px-2 py-0.5 rounded-md border font-mono text-[10px] font-bold ${isCopilot ? 'bg-purple-500/15 border-purple-400/35 text-purple-200' : 'bg-white/[0.06] border-white/15 text-zinc-200'}">
+                ${escapeHtml(log.action_type || 'CMS')}
+              </span>
+            </td>
+            <td class="py-2.5 px-3 text-zinc-200">${escapeHtml(log.summary || '-')}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    if (mobileEl) {
+      mobileEl.innerHTML = adminAuditLogs.map((log) => {
+        const isCopilot = log.source === 'ai_copilot';
+        return `
+          <div class="p-3.5 rounded-xl bg-zinc-900/70 border border-white/10 space-y-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="px-2 py-0.5 rounded border font-mono text-[10px] font-bold ${isCopilot ? 'bg-purple-500/15 border-purple-400/35 text-purple-200' : 'bg-white/[0.06] border-white/15 text-zinc-200'}">
+                ${escapeHtml(log.action_type || 'CMS')}
+              </span>
+              <span class="font-mono text-[10px] text-zinc-500 tabular-nums">${escapeHtml(fmtTime(log.created_at))}</span>
+            </div>
+            <div class="text-xs text-zinc-200 leading-relaxed">${escapeHtml(log.summary || '-')}</div>
+            <div class="text-[11px] text-zinc-400">Oleh: <strong class="text-white">${escapeHtml(log.actor_name || 'Admin')}</strong> (${escapeHtml(log.actor_role || 'Admin')})</div>
+          </div>`;
+      }).join('');
+    }
+  }
+
+  document.getElementById('audit-log-source-filter')?.addEventListener('change', () => loadAuditLogs());
+  document.getElementById('audit-log-refresh-btn')?.addEventListener('click', () => loadAuditLogs());
 
   enterDashboard();
 })();
