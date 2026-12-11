@@ -20,6 +20,7 @@ import {
   getJakartaMonthKey,
   getSiteDataFromDb,
   getTopSpendersFromDb,
+  resolveVehicleEffectivePricing,
 } from '../_db.js';
 
 export async function onRequestGet({ request, env }) {
@@ -71,6 +72,7 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ success: false, message: 'Kendaraan tidak ditemukan di katalog.' }, 404);
   }
 
+  const pricing = resolveVehicleEffectivePricing(vehicle);
   const orderId = await createDonationOrder(env.DB, {
     discord_id: payload.discordId,
     discord_username: payload.username,
@@ -79,13 +81,14 @@ export async function onRequestPost({ request, env }) {
     vehicle_id: vehicle.id,
     vehicle_name: vehicle.name,
     model_id: vehicle.modelId,
-    price: Number(vehicle.price) || 0,
+    price: pricing.effectivePrice,
   });
 
   return jsonResponse({
     success: true,
     message: 'Order dicatat ke antrian konfirmasi admin.',
     orderId,
+    pricing,
   });
 }
 

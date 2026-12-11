@@ -194,7 +194,8 @@
     if ($('preview-avatar')) $('preview-avatar').src = avatarSrc;
     if ($('side-avatar')) $('side-avatar').src = avatarSrc;
     if ($('preview-avatar-frame')) {
-      $('preview-avatar-frame').className = `size-18 sm:size-20 rounded-full overflow-hidden bg-[#18181b] shrink-0 ${frameMeta.cls}`;
+      const isFounder = Boolean(authState?.isFounder);
+      $('preview-avatar-frame').className = `size-18 sm:size-20 rounded-full overflow-hidden bg-[#18181b] shrink-0 ${isFounder ? 'founder-avatar-ring' : frameMeta.cls}`;
     }
     const bannerEl = $('preview-banner');
     if (bannerEl) {
@@ -594,7 +595,13 @@
         return;
       }
 
-      if (authState.isAdmin) $('settings-admin-btn')?.classList.remove('hidden');
+      if (authState.isAdmin || authState.isStaff || authState.canAccessAdminPanel) {
+        const admBtn = $('settings-admin-btn');
+        if (admBtn) {
+          admBtn.classList.remove('hidden');
+          if (!authState.isAdmin && authState.isStaff) admBtn.textContent = 'Panel Staff';
+        }
+      }
 
       const profRes = await fetch('/api/profile', { credentials: 'include', cache: 'no-store' });
       if (profRes.status === 401) {
@@ -608,10 +615,32 @@
 
       profileData = data.profile;
       unlockedFrames = Array.isArray(data.unlockedFrames) ? data.unlockedFrames : ['default', 'indigo'];
-      const badgeLabel = data.roleInfo?.roleBadgeLabel || 'WARGA KOTA LHRP';
+      const badgeLabel = authState.isFounder
+        ? '👑 FOUNDER / OWNER'
+        : (data.roleInfo?.roleBadgeLabel || 'WARGA KOTA LHRP');
 
-      if ($('side-display-name')) $('side-display-name').textContent = profileData.global_name || profileData.username || 'Warga';
-      if ($('side-role-label')) $('side-role-label').textContent = badgeLabel;
+      if ($('side-display-name')) {
+        $('side-display-name').textContent = profileData.global_name || profileData.username || 'Warga';
+        $('side-display-name').classList.toggle('founder-name-gold', Boolean(authState.isFounder));
+      }
+      if ($('side-role-label')) {
+        $('side-role-label').textContent = badgeLabel;
+        if (authState.isFounder) {
+          $('side-role-label').className = 'text-[10px] font-extrabold text-amber-300 truncate tracking-wider';
+        }
+      }
+      if (authState.isFounder) {
+        $('side-avatar')?.classList.add('founder-avatar-ring');
+        $('side-founder-crown')?.classList.remove('hidden');
+        $('side-identity-card')?.classList.add('founder-card-surface');
+        $('preview-card-surface')?.classList.add('founder-card-surface');
+        $('preview-founder-crown')?.classList.remove('hidden');
+        $('preview-founder-badge')?.classList.remove('hidden');
+        $('preview-display-name')?.classList.add('founder-name-gold');
+        if ($('preview-role-pill')) {
+          $('preview-role-pill').className = 'absolute top-3 right-3 founder-badge-pill inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider';
+        }
+      }
       if ($('sync-role-badge')) $('sync-role-badge').textContent = badgeLabel;
       if ($('preview-role-pill')) $('preview-role-pill').textContent = badgeLabel;
       if ($('sync-discord-avatar')) $('sync-discord-avatar').src = safeMediaUrl(profileData.avatar_url, './assets/logo-fallback.svg');

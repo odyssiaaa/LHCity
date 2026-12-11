@@ -273,6 +273,82 @@ export async function isDiscordAdmin(id, env = {}) {
   }
   return isDiscordStaff(uid, env);
 }
+export async function getStaffProfileForDiscordId(id, env = {}) {
+  const uid = String(id || '').trim();
+  const baseProfile = {
+    isFounder: false,
+    isCoreAdmin: false,
+    isAnyStaff: false,
+    staffRole: 'Warga',
+    staffDivision: '',
+  };
+  if (!/^\d{17,20}$/.test(uid)) return baseProfile;
+
+  let matchedStaff = [];
+  if (env.DB) {
+    try {
+      const row = await env.DB.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('site_data').first();
+      if (row?.value) {
+        const siteData = JSON.parse(row.value);
+        if (Array.isArray(siteData.staff)) {
+          matchedStaff = siteData.staff.filter(
+            (s) => String(s?.discordId || s?.discord_id || s?.id || '').trim() === uid
+          );
+        }
+      }
+    } catch {}
+  }
+
+  let dbRole = '';
+  if (env.DB) {
+    try {
+      const row = await env.DB.prepare('SELECT role FROM discord_users WHERE id = ? LIMIT 1').bind(uid).first();
+      dbRole = String(row?.role || '').toLowerCase();
+    } catch {}
+  }
+
+  const allRoles = matchedStaff.flatMap(getStaffCanonicalRoles);
+  const isFounder = isFounderDiscordId(uid, env) || dbRole === 'founder' || allRoles.includes('Founder');
+  const isEnvAdmin = getAdminDiscordIds(env).includes(uid);
+  const hasCoreRole = allRoles.some((r) => ADMIN_PANEL_ALLOWED_ROLES.has(r));
+  const isCoreAdmin = isFounder || isEnvAdmin || dbRole === 'admin' || hasCoreRole;
+  const isAnyStaff = isCoreAdmin || matchedStaff.length > 0;
+
+  let staffRole = 'Warga';
+  let staffDivision = '';
+  if (isFounder) {
+    staffRole = 'Founder / Owner';
+    staffDivision = 'Founder';
+  } else if (allRoles.length > 0) {
+    staffRole = allRoles[0];
+    staffDivision = String(matchedStaff[0]?.division || allRoles[0] || '');
+  } else if (isCoreAdmin) {
+    staffRole = 'Administrator';
+    staffDivision = 'Admin';
+  }
+
+  return {
+    isFounder,
+    isCoreAdmin,
+    isAnyStaff,
+    staffRole,
+    staffDivision,
+  };
+}
+
+export async function verifyStaffRequestSession(request, env = {}, { body = null } = {}) {
+  const token = extractTokenFromRequest(request, body);
+  if (!token) return { ok: false, status: 401, message: 'Unauthorized: Sesi Discord tidak valid atau sudah berakhir.' };
+  const payload = await verifyTokenPayload(token, env);
+  if (!payload) return { ok: false, status: 401, message: 'Unauthorized: Sesi Discord tidak valid atau sudah berakhir.' };
+  if (payload.authType !== 'discord') return { ok: false, status: 403, message: 'Akses panel staff hanya tersedia melalui Discord OAuth.' };
+  const staffProfile = await getStaffProfileForDiscordId(payload.discordId, env);
+  if (!staffProfile.isAnyStaff) {
+    return { ok: false, status: 403, message: 'Akses ditolak. Akun Anda tidak terdaftar sebagai jajaran Staff LogHorizon City.' };
+  }
+  return { ok: true, payload, token, staffProfile };
+}
+
 export async function verifyAdminRequestSession(request, env = {}, { body = null } = {}) {
   const token = extractTokenFromRequest(request, body);
   if (!token) return { ok: false, status: 401, message: 'Unauthorized: Sesi Discord tidak valid atau sudah berakhir.' };

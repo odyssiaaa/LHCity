@@ -1,5 +1,5 @@
 /** Session introspection with sliding 30-day renewal. Never returns the signed credential to browser JavaScript. */
-import { SESSION_TTL_MS, buildAdminCookieHeader, extractTokenFromRequest, getUserFinancePermission, isDiscordAdmin, isDiscordStaff, isFounderDiscordId, jsonResponse, signToken, verifyTokenPayload } from '../../_auth.js';
+import { SESSION_TTL_MS, buildAdminCookieHeader, extractTokenFromRequest, getStaffProfileForDiscordId, getUserFinancePermission, jsonResponse, signToken, verifyTokenPayload } from '../../_auth.js';
 import {
   getUserSessionVersion,
   maskIpHint,
@@ -34,9 +34,12 @@ export async function onRequestGet({ request, env }) {
       });
     } catch {}
   }
-  const isFounder = isFounderDiscordId(payload.discordId, env);
-  const isStaff = await isDiscordStaff(payload.discordId, env);
-  const isAdmin = isFounder || isStaff || await isDiscordAdmin(payload.discordId, env);
+  const staffProfile = await getStaffProfileForDiscordId(payload.discordId, env);
+  const isFounder = staffProfile.isFounder;
+  const isStaff = staffProfile.isAnyStaff;
+  const isAdmin = staffProfile.isCoreAdmin;
+  const canAccessAdminPanel = isAdmin || isStaff;
+  const canAccessCoreCms = isAdmin;
   const financePerm = await getUserFinancePermission(payload.discordId, env);
   const extraHeaders = {};
   try {
@@ -46,7 +49,7 @@ export async function onRequestGet({ request, env }) {
       discordId: payload.discordId,
       avatarUrl: payload.avatarUrl || '',
       authType: 'discord',
-      role: isFounder ? 'founder' : isAdmin ? 'admin' : 'member',
+      role: isFounder ? 'founder' : isAdmin ? 'admin' : isStaff ? 'staff' : 'member',
       sid: sessionId,
       sv: dbSv,
       iat: now,
@@ -61,6 +64,10 @@ export async function onRequestGet({ request, env }) {
     isAdmin,
     isStaff,
     isFounder,
+    canAccessAdminPanel,
+    canAccessCoreCms,
+    staffRole: staffProfile.staffRole,
+    staffDivision: staffProfile.staffDivision,
     canAccessFinance: Boolean(financePerm.canAccess),
     isFinanceApprover: Boolean(financePerm.isFinanceApprover),
     isFinanceSubmitter: Boolean(financePerm.isFinanceSubmitter),

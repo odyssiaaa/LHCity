@@ -13,6 +13,7 @@
     OFFICIAL_STAFF_ROLES,
     escapeHtml,
     safeMediaUrl,
+    safeLinkUrl,
     formatRupiah,
     formatDateShortId,
     getJakartaMonthKey,
@@ -186,12 +187,18 @@
         return;
       }
       const session = await response.json();
-      if (session?.authenticated && session.isAdmin && session.user?.id) {
+      const canPanel = Boolean(session?.canAccessAdminPanel || session?.isAdmin || session?.isStaff);
+      const canCore = Boolean(session?.canAccessCoreCms ?? session?.isAdmin);
+      if (session?.authenticated && canPanel && session.user?.id) {
         serverSession = {
           username: session.user.displayName || session.user.username || 'Admin',
           discordId: session.user.id,
           isFounder: Boolean(session.isFounder),
           isStaff: Boolean(session.isStaff),
+          isAdmin: canCore,
+          canAccessCoreCms: canCore,
+          canAccessAdminPanel: canPanel,
+          staffRole: session.staffRole || (session.isFounder ? 'Founder / Owner' : canCore ? 'Administrator' : 'Staff & Helper'),
           canAccessFinance: Boolean(session.canAccessFinance),
           isFinanceApprover: Boolean(session.isFinanceApprover),
           isFinanceSubmitter: Boolean(session.isFinanceSubmitter),
@@ -203,9 +210,11 @@
           localStorage.setItem(USER_SESSION_KEY, JSON.stringify({
             discordUser: {
               ...session.user,
-              role: session.isFounder ? 'founder' : 'admin',
+              role: session.isFounder ? 'founder' : canCore ? 'admin' : 'staff',
             },
-            isAdmin: true,
+            isAdmin: canCore,
+            isStaff: Boolean(session.isStaff),
+            canAccessAdminPanel: canPanel,
             isFounder: Boolean(session.isFounder),
             savedAt: Date.now(),
           }));
@@ -240,31 +249,69 @@
     const avatarDesktop = document.getElementById('logged-admin-avatar');
     const avatarMobile = document.getElementById('logged-admin-avatar-mobile');
 
-    if (nameDesktop) nameDesktop.textContent = adminName;
-    if (nameMobile) nameMobile.textContent = adminName;
-    if (avatarDesktop) avatarDesktop.src = adminAvatar;
-    if (avatarMobile) avatarMobile.src = adminAvatar;
+    if (nameDesktop) {
+      nameDesktop.textContent = adminName;
+      nameDesktop.classList.toggle('founder-name-gold', Boolean(session.isFounder));
+    }
+    if (nameMobile) {
+      nameMobile.textContent = adminName;
+      nameMobile.classList.toggle('founder-name-gold', Boolean(session.isFounder));
+    }
+    if (avatarDesktop) {
+      avatarDesktop.src = adminAvatar;
+      avatarDesktop.classList.toggle('founder-avatar-ring', Boolean(session.isFounder));
+    }
+    if (avatarMobile) {
+      avatarMobile.src = adminAvatar;
+      avatarMobile.classList.toggle('founder-avatar-ring', Boolean(session.isFounder));
+    }
+    document.getElementById('logged-admin-crown')?.classList.toggle('hidden', !session.isFounder);
+    document.getElementById('logged-admin-crown-mobile')?.classList.toggle('hidden', !session.isFounder);
+    document.getElementById('logged-admin-profile-card')?.classList.toggle('founder-card-surface', Boolean(session.isFounder));
     const roleLabel = document.getElementById('logged-admin-role-label');
     if (roleLabel) {
-      roleLabel.textContent = session.isFounder ? 'Owner / Founder' : session.isStaff ? 'Staff' : 'Administrator';
+      roleLabel.textContent = session.isFounder
+        ? '👑 FOUNDER / OWNER'
+        : session.staffRole || (session.isStaff ? 'Staff & Helper' : 'Administrator');
+      roleLabel.classList.toggle('text-amber-300', Boolean(session.isFounder));
+    }
+
+    const canCoreCms = Boolean(session.canAccessCoreCms ?? session.isAdmin);
+    document.querySelectorAll('.cms-tab-btn').forEach((btn) => {
+      const tab = btn.getAttribute('data-cms-tab');
+      if (!canCoreCms && tab !== 'bug-reports') {
+        btn.classList.add('hidden');
+      }
+    });
+    if (!canCoreCms) {
+      document.getElementById('publish-btn')?.classList.add('hidden');
+      document.getElementById('bottom-publish-btn')?.classList.add('hidden');
+      document.getElementById('staff-support-mode-banner')?.classList.remove('hidden');
+      const roleSpan = document.getElementById('staff-mode-role-name');
+      if (roleSpan) roleSpan.textContent = session.staffRole || 'Staff & Helper';
     }
 
     const navBtnFinance = document.getElementById('nav-btn-finance');
     const navPillFinance = document.getElementById('nav-pill-finance');
-    if (navBtnFinance) navBtnFinance.classList.toggle('hidden', !session.canAccessFinance);
-    if (navPillFinance) navPillFinance.classList.toggle('hidden', !session.canAccessFinance);
+    if (navBtnFinance) navBtnFinance.classList.toggle('hidden', !canCoreCms || !session.canAccessFinance);
+    if (navPillFinance) navPillFinance.classList.toggle('hidden', !canCoreCms || !session.canAccessFinance);
 
     dashboardView.style.display = '';
     dashboardView.classList.remove('hidden');
-    await loadCmsData();
-    loadServerUpdates().catch(() => {});
+    if (canCoreCms) {
+      await loadCmsData();
+      loadServerUpdates().catch(() => {});
+      if (session.canAccessFinance) {
+        loadFinanceData().catch(() => {});
+      }
+    } else {
+      switchTab('bug-reports');
+    }
+    loadBugReports().catch(() => {});
     loadAdminServerStatus().catch(() => {});
     setInterval(() => {
       if (!document.hidden) loadAdminServerStatus().catch(() => {});
     }, 30000);
-    if (session.canAccessFinance) {
-      loadFinanceData().catch(() => {});
-    }
   }
 
   async function loadAdminServerStatus() {
@@ -358,6 +405,8 @@
           loadVerificationPanel();
         } else if (target === 'changelogs') {
           loadServerUpdates();
+        } else if (target === 'bug-reports') {
+          loadBugReports();
         }
       }
     });
@@ -865,8 +914,17 @@
       .map(({ v, idx }) => {
         const sold = Number(v.sold) || 0;
         const maxSlotVal = v.isUnlimited || v.maxSlot === null || v.maxSlot === undefined || Number(v.maxSlot) <= 0 ? -1 : v.maxSlot;
+        const pricing = (window.LHShared && typeof window.LHShared.resolveVehiclePricing === 'function')
+          ? window.LHShared.resolveVehiclePricing(v)
+          : { originalPrice: Number(v.price) || 0, effectivePrice: Number(v.price) || 0, discountPercent: Number(v.discount_percent) || 0, isDiscountActive: false, isFlashSaleActive: false };
+        const endLocalVal = (() => {
+          if (!v.flash_sale_end_at) return '';
+          const d = new Date(v.flash_sale_end_at);
+          if (Number.isNaN(d.getTime())) return '';
+          return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+        })();
         return `
-      <div class="cms-card rounded-2xl p-4 flex flex-col gap-3.5 hover:border-purple-500/40 transition-colors">
+      <div class="cms-card rounded-2xl p-4 flex flex-col gap-3.5 ${pricing.isFlashSaleActive ? 'flash-sale-card' : 'hover:border-purple-500/40'} transition-colors">
         <!-- Card Top: Thumbnail + Title + Badge -->
         <div class="flex items-start gap-3">
           <img
@@ -888,8 +946,9 @@
               value="${escapeHtml(v.name)}"
               class="v-input mt-1 w-full px-2.5 py-1.5 rounded-lg cms-input text-sm font-bold text-white"
             />
-            <div class="mt-1 flex items-center gap-2">
+            <div class="mt-1 flex flex-wrap items-center gap-1.5">
               <span class="px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-[10px] font-mono text-zinc-300">ID: ${escapeHtml(v.modelId)}</span>
+              ${pricing.isFlashSaleActive ? `<span class="px-2 py-0.5 rounded-md bg-amber-500/20 border border-amber-400/40 text-[10px] font-extrabold text-amber-200">⚡ FLASH -${pricing.discountPercent}%</span>` : pricing.isDiscountActive ? `<span class="px-2 py-0.5 rounded-md bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-bold text-emerald-200">HEMAT ${pricing.discountPercent}%</span>` : ''}
             </div>
           </div>
         </div>
@@ -904,8 +963,26 @@
             </select>
           </div>
           <div>
-            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Harga (<span data-v-price-fmt="${idx}" class="text-emerald-300">${formatRupiah(v.price)}</span>)</label>
+            <label class="block text-[10px] uppercase tracking-wider text-gray-400 mb-1">Harga (<span data-v-price-fmt="${idx}" class="${pricing.isDiscountActive ? 'text-amber-300 font-bold' : 'text-emerald-300'}">${pricing.isDiscountActive ? formatRupiah(pricing.effectivePrice) : formatRupiah(v.price)}</span>)</label>
             <input type="number" data-v-idx="${idx}" data-v-field="price" value="${Number(v.price) || 0}" readonly aria-label="Harga resmi berdasarkan kategori dan slot" class="v-input w-full px-2.5 py-2 rounded-lg cms-input text-xs text-white font-mono opacity-75" />
+          </div>
+        </div>
+
+        <!-- Promo & Flash Sale Controls -->
+        <div class="rounded-xl bg-black/30 border border-white/10 p-2.5 space-y-2">
+          <div class="grid grid-cols-2 gap-2 items-center">
+            <div>
+              <label class="block text-[9px] uppercase tracking-wider text-amber-300/90 mb-0.5">Diskon (%)</label>
+              <input type="number" min="0" max="90" data-v-idx="${idx}" data-v-field="discount_percent" value="${Number(v.discount_percent) || 0}" class="v-input w-full px-2 py-1 rounded-lg cms-input text-xs text-white font-mono" />
+            </div>
+            <label class="flex items-center gap-1.5 text-[11px] font-semibold text-amber-200 cursor-pointer pt-3.5">
+              <input type="checkbox" data-v-idx="${idx}" data-v-field="is_flash_sale" ${v.is_flash_sale ? 'checked' : ''} class="v-input w-3.5 h-3.5 accent-amber-500" />
+              <span>⚡ Flash Sale</span>
+            </label>
+          </div>
+          <div>
+            <label class="block text-[9px] uppercase tracking-wider text-gray-400 mb-0.5">Berakhir Flash Sale (WIB / Opsional)</label>
+            <input type="datetime-local" data-v-idx="${idx}" data-v-field="flash_sale_end_at" value="${escapeHtml(endLocalVal)}" class="v-input w-full px-2 py-1 rounded-lg cms-input text-[11px] text-white font-mono" />
           </div>
         </div>
 
@@ -977,6 +1054,29 @@
           item.price = Number(el.value) || 0;
           const fmtEl = container.querySelector(`[data-v-price-fmt="${idx}"]`);
           if (fmtEl) fmtEl.textContent = formatRupiah(item.price);
+        } else if (field === 'discount_percent') {
+          const pct = Math.min(90, Math.max(0, Math.round(Number(el.value) || 0)));
+          if (pct > 0) {
+            item.original_price = Number(item.original_price || item.price) || 0;
+            item.discount_percent = pct;
+            item.discount_price = Math.max(1000, Math.round((item.original_price * (100 - pct)) / 1000) * 1000);
+          } else {
+            delete item.discount_percent;
+            delete item.discount_price;
+            if (!item.is_flash_sale) {
+              delete item.original_price;
+              delete item.flash_sale_end_at;
+            }
+          }
+          const nextPr = (window.LHShared?.resolveVehiclePricing) ? window.LHShared.resolveVehiclePricing(item) : { effectivePrice: item.price };
+          const fmtEl = container.querySelector(`[data-v-price-fmt="${idx}"]`);
+          if (fmtEl) fmtEl.textContent = formatRupiah(nextPr.effectivePrice);
+        } else if (field === 'is_flash_sale') {
+          item.is_flash_sale = Boolean(el.checked);
+          if (item.is_flash_sale && !item.original_price) item.original_price = Number(item.price) || 0;
+        } else if (field === 'flash_sale_end_at') {
+          const rawDt = String(el.value || '').trim();
+          item.flash_sale_end_at = rawDt ? new Date(rawDt).toISOString() : '';
         } else if (field === 'sold') {
           const maxAllowed = Number(item.maxSlot) > 0 ? Number(item.maxSlot) : Number.POSITIVE_INFINITY;
           item.sold = Math.min(maxAllowed, Math.max(0, Number(el.value) || 0));
@@ -2969,6 +3069,7 @@
           }
           await loadCmsData();
           loadServerUpdates().catch(() => {});
+          if (result.bugReportsUpdated) loadBugReports().catch(() => {});
           if (result.knowledgeUpdated || result.taughtKnowledge) loadAiMemory();
           if (result.financeRecorded && serverSession?.canAccessFinance) loadFinanceData().catch(() => {});
           try { localStorage.setItem('lh_cms_last_published', String(Date.now())); } catch {}
@@ -4603,6 +4704,261 @@
         submitBtn.disabled = false;
         submitBtn.textContent = editId > 0 ? 'Simpan Perubahan' : 'Publikasikan ke Website';
       }
+    }
+  });
+
+  // =========================================================================
+  // BULK FLASH SALE & DISKON KATALOG + PUSAT LAPORAN & BUG TRACKER
+  // =========================================================================
+  document.getElementById('bulk-promo-apply-btn')?.addEventListener('click', () => {
+    const targetCat = document.getElementById('bulk-promo-category')?.value || 'ALL';
+    const pct = Math.min(90, Math.max(1, Math.round(Number(document.getElementById('bulk-promo-percent')?.value) || 25)));
+    const hours = Math.max(0, Math.min(720, Number(document.getElementById('bulk-promo-hours')?.value) || 0));
+    const isFlash = Boolean(document.getElementById('bulk-promo-is-flash')?.checked);
+    const endIso = isFlash && hours > 0 ? new Date(Date.now() + hours * 3600 * 1000).toISOString() : '';
+
+    let count = 0;
+    (cmsData.vehicles || []).forEach((v) => {
+      if (targetCat !== 'ALL' && v.category !== targetCat) return;
+      const base = Number(v.original_price || v.price) || 0;
+      v.original_price = base;
+      v.discount_percent = pct;
+      v.discount_price = Math.max(1000, Math.round((base * (100 - pct)) / 1000) * 1000);
+      v.is_flash_sale = isFlash;
+      if (endIso) v.flash_sale_end_at = endIso;
+      else delete v.flash_sale_end_at;
+      count += 1;
+    });
+
+    renderVehiclesEditor();
+    setDirty(true);
+    showToast(`Promo ${pct}% ${isFlash ? '⚡ Flash Sale ' : ''}diterapkan ke ${count} kendaraan! Klik Simpan & Publish untuk live.`);
+  });
+
+  document.getElementById('bulk-promo-clear-btn')?.addEventListener('click', () => {
+    (cmsData.vehicles || []).forEach((v) => {
+      delete v.original_price;
+      delete v.discount_percent;
+      delete v.discount_price;
+      delete v.is_flash_sale;
+      delete v.flash_sale_end_at;
+    });
+    renderVehiclesEditor();
+    setDirty(true);
+    showToast('Semua diskon & flash sale katalog direset. Klik Simpan & Publish untuk menyimpan.');
+  });
+
+  let adminBugReports = [];
+  let activeBugReportId = null;
+
+  function getAdminBugStatusMeta(status) {
+    switch (String(status || 'OPEN').toUpperCase()) {
+      case 'IN_PROGRESS':
+        return { label: 'Sedang Dicek', cls: 'bg-sky-500/15 text-sky-300 border-sky-400/35' };
+      case 'ESCALATED_TO_DEV':
+        return { label: 'Eskalasi ke Dev', cls: 'bg-purple-500/15 text-purple-300 border-purple-400/35' };
+      case 'RESOLVED':
+        return { label: 'Selesai / Fixed', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35' };
+      case 'REJECTED':
+        return { label: 'Ditolak', cls: 'bg-rose-500/15 text-rose-300 border-rose-400/35' };
+      default:
+        return { label: 'OPEN', cls: 'bg-amber-500/15 text-amber-300 border-amber-400/35' };
+    }
+  }
+
+  async function loadBugReports() {
+    try {
+      const res = await fetch(`/api/bug-reports?scope=all&t=${Date.now()}`, {
+        credentials: 'include',
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (!data?.success) return;
+      adminBugReports = Array.isArray(data.reports) ? data.reports : [];
+      const sum = data.summary || {};
+      const openBadge = document.getElementById('nav-bug-open-count');
+      const activeTotal = (Number(sum.open) || 0) + (Number(sum.escalated) || 0);
+      if (openBadge) openBadge.textContent = String(activeTotal);
+      if (document.getElementById('bug-stat-open')) document.getElementById('bug-stat-open').textContent = String(sum.open || 0);
+      if (document.getElementById('bug-stat-progress')) document.getElementById('bug-stat-progress').textContent = String(sum.inProgress || 0);
+      if (document.getElementById('bug-stat-escalated')) document.getElementById('bug-stat-escalated').textContent = String(sum.escalated || 0);
+      if (document.getElementById('bug-stat-resolved')) document.getElementById('bug-stat-resolved').textContent = String(sum.resolved || 0);
+      renderAdminBugList();
+      if (activeBugReportId) {
+        const found = adminBugReports.find((r) => Number(r.id) === Number(activeBugReportId));
+        if (found) selectAdminBugReport(found.id);
+      }
+    } catch {}
+  }
+
+  function renderAdminBugList() {
+    const listEl = document.getElementById('admin-bug-reports-list');
+    if (!listEl) return;
+    const searchQ = (document.getElementById('admin-bug-search')?.value || '').trim().toLowerCase();
+    const statusF = document.getElementById('admin-bug-status-filter')?.value || 'ALL';
+    const catF = document.getElementById('admin-bug-category-filter')?.value || 'ALL';
+
+    const filtered = adminBugReports.filter((r) => {
+      if (statusF !== 'ALL' && r.status !== statusF) return false;
+      if (catF !== 'ALL' && r.category !== catF) return false;
+      if (searchQ) {
+        const hay = `${r.ticket_code} ${r.title} ${r.user_discord_name} ${r.character_name} ${r.ucp_name}`.toLowerCase();
+        if (!hay.includes(searchQ)) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="cms-card rounded-2xl p-6 text-center text-xs text-gray-400">Belum ada tiket laporan yang sesuai filter.</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map((r) => {
+      const st = getAdminBugStatusMeta(r.status);
+      const selected = Number(activeBugReportId) === Number(r.id);
+      return `
+        <button type="button" data-bug-id="${r.id}" class="admin-bug-item w-full text-left cms-card rounded-2xl p-3.5 space-y-1.5 transition-colors cursor-pointer ${selected ? 'border-indigo-400/70 bg-indigo-500/10' : 'hover:border-white/25'}">
+          <div class="flex flex-wrap items-center justify-between gap-1.5">
+            <span class="font-mono text-[11px] font-bold text-indigo-300">${escapeHtml(r.ticket_code)}</span>
+            <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase ${st.cls}">${escapeHtml(st.label)}</span>
+          </div>
+          <div class="text-xs sm:text-sm font-bold text-white line-clamp-1">${escapeHtml(r.title)}</div>
+          <div class="flex items-center justify-between gap-2 text-[11px] text-gray-400">
+            <span class="truncate">@${escapeHtml(r.user_discord_name || '-')} • ${escapeHtml(r.category)}</span>
+            <span class="shrink-0 font-mono">${r.reply_count || 0} balasan</span>
+          </div>
+        </button>`;
+    }).join('');
+
+    listEl.querySelectorAll('.admin-bug-item').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        selectAdminBugReport(Number(btn.getAttribute('data-bug-id')));
+      });
+    });
+  }
+
+  function selectAdminBugReport(reportId) {
+    const r = adminBugReports.find((x) => Number(x.id) === Number(reportId));
+    if (!r) return;
+    activeBugReportId = r.id;
+    renderAdminBugList();
+
+    document.getElementById('admin-bug-detail-empty')?.classList.add('hidden');
+    document.getElementById('admin-bug-detail-content')?.classList.remove('hidden');
+
+    if (document.getElementById('detail-bug-code')) document.getElementById('detail-bug-code').textContent = r.ticket_code;
+    if (document.getElementById('detail-bug-priority')) document.getElementById('detail-bug-priority').textContent = r.priority;
+    if (document.getElementById('detail-bug-category')) document.getElementById('detail-bug-category').textContent = r.category;
+    if (document.getElementById('detail-bug-title')) document.getElementById('detail-bug-title').textContent = r.title;
+    if (document.getElementById('detail-bug-reporter')) {
+      document.getElementById('detail-bug-reporter').textContent =
+        `Pelapor: @${r.user_discord_name || '-'} | UCP: ${r.ucp_name || '-'} | IC: ${r.character_name || '-'}`;
+    }
+    if (document.getElementById('detail-bug-status-select')) {
+      document.getElementById('detail-bug-status-select').value = r.status || 'OPEN';
+    }
+    if (document.getElementById('detail-bug-desc')) document.getElementById('detail-bug-desc').textContent = r.description;
+
+    const evWrap = document.getElementById('detail-bug-evidence-wrap');
+    const evLink = document.getElementById('detail-bug-evidence-link');
+    if (r.evidence_url && evWrap && evLink) {
+      evLink.href = safeLinkUrl(r.evidence_url, '#');
+      evWrap.classList.remove('hidden');
+    } else if (evWrap) {
+      evWrap.classList.add('hidden');
+    }
+
+    const repliesEl = document.getElementById('admin-bug-replies-list');
+    if (repliesEl) {
+      const replies = Array.isArray(r.replies) ? r.replies : [];
+      repliesEl.innerHTML = replies.length
+        ? replies.map((rep) => {
+            const isFounderRep = Boolean(rep.is_founder);
+            const cls = isFounderRep
+              ? 'founder-card-surface border border-amber-400/50'
+              : rep.is_staff
+                ? 'bg-indigo-950/35 border border-indigo-500/30'
+                : 'bg-black/35 border border-white/10';
+            const roleBadge = isFounderRep
+              ? '<span class="founder-badge-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider">👑 FOUNDER / OWNER</span>'
+              : rep.is_staff
+                ? `<span class="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/35 text-[9px] font-bold uppercase text-indigo-200">${escapeHtml(rep.sender_role || 'Staff')}</span>`
+                : '<span class="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[9px] font-semibold uppercase text-zinc-400">Warga</span>';
+            const crown = isFounderRep && window.LHShared?.renderFounderCrownSvg ? window.LHShared.renderFounderCrownSvg('w-3.5 h-3.5') : '';
+            return `
+              <div class="rounded-xl p-3 text-xs ${cls}">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                  <div class="flex items-center gap-1.5 min-w-0">
+                    ${crown}
+                    <span class="font-bold truncate ${isFounderRep ? 'founder-name-gold' : 'text-white'}">${escapeHtml(rep.sender_name || 'User')}</span>
+                    ${roleBadge}
+                  </div>
+                  <span class="text-[10px] font-mono text-gray-500">${escapeHtml((rep.created_at || '').slice(0, 16).replace('T', ' '))}</span>
+                </div>
+                <p class="text-gray-200 whitespace-pre-line leading-relaxed">${escapeHtml(rep.message)}</p>
+              </div>`;
+          }).join('')
+        : '<div class="text-xs text-gray-500 italic">Belum ada balasan di tiket ini.</div>';
+    }
+  }
+
+  async function updateSelectedBugStatus(nextStatus) {
+    if (!activeBugReportId) return;
+    try {
+      const res = await fetch('/api/bug-reports', {
+        method: 'PUT',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: activeBugReportId, status: nextStatus }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) throw new Error(json?.message || 'Gagal memperbarui status.');
+      showToast(`Status tiket diperbarui: ${nextStatus}`);
+      await loadBugReports();
+    } catch (err) {
+      showToast(err?.message || 'Gagal memperbarui status tiket.', 'error');
+    }
+  }
+
+  document.getElementById('refresh-bug-reports-btn')?.addEventListener('click', () => loadBugReports());
+  document.getElementById('admin-bug-search')?.addEventListener('input', () => renderAdminBugList());
+  document.getElementById('admin-bug-status-filter')?.addEventListener('change', () => renderAdminBugList());
+  document.getElementById('admin-bug-category-filter')?.addEventListener('change', () => renderAdminBugList());
+  document.getElementById('detail-bug-status-save')?.addEventListener('click', () => {
+    const nextSt = document.getElementById('detail-bug-status-select')?.value || 'OPEN';
+    updateSelectedBugStatus(nextSt);
+  });
+  document.querySelectorAll('.quick-bug-status-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      updateSelectedBugStatus(btn.getAttribute('data-quick-bug-status') || 'IN_PROGRESS');
+    });
+  });
+
+  document.getElementById('admin-bug-reply-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    if (!activeBugReportId) return;
+    const inp = document.getElementById('admin-bug-reply-input');
+    const btn = document.getElementById('admin-bug-reply-submit');
+    const msg = inp?.value.trim() || '';
+    if (msg.length < 2) return;
+    if (btn) btn.disabled = true;
+    try {
+      const res = await fetch('/api/bug-reports', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'reply', report_id: activeBugReportId, message: msg }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json?.success) throw new Error(json?.message || 'Gagal mengirim balasan.');
+      if (inp) inp.value = '';
+      showToast('Balasan resmi terkirim ke tiket!');
+      await loadBugReports();
+    } catch (err) {
+      showToast(err?.message || 'Gagal mengirim balasan.', 'error');
+    } finally {
+      if (btn) btn.disabled = false;
     }
   });
 

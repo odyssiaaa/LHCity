@@ -22,7 +22,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="./css/style.css?v=20261212-v14" />
+  <link rel="stylesheet" href="./css/style.css?v=20261212-v15" />
   <style>
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -83,19 +83,24 @@
 
       <!-- Admin Profile Badge -->
       <div class="px-4 py-4 border-b border-white/10">
-        <div class="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.03] border border-white/10">
-          <img
-            id="logged-admin-avatar"
-            src="./assets/logo-fallback.svg"
-            onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
-            alt="Admin Avatar"
-            class="w-9 h-9 rounded-full object-cover border border-purple-500/50 shrink-0"
-          />
+        <div id="logged-admin-profile-card" class="flex items-center gap-3 p-2.5 rounded-xl bg-white/[0.03] border border-white/10">
+          <div class="relative shrink-0">
+            <img
+              id="logged-admin-avatar"
+              src="./assets/logo-fallback.svg"
+              onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+              alt="Admin Avatar"
+              class="w-9 h-9 rounded-full object-cover border border-purple-500/50 shrink-0"
+            />
+            <span id="logged-admin-crown" class="hidden absolute -top-2 -right-1.5 w-4 h-4 rounded-full bg-[#09090b] border border-amber-400/80 flex items-center justify-center pointer-events-none" aria-hidden="true">
+              <svg viewBox="0 0 24 24" class="founder-crown-anim w-2.5 h-2.5" fill="currentColor"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm0 2h14v2a1 1 0 01-1 1H6a1 1 0 01-1-1v-2z"/></svg>
+            </span>
+          </div>
           <div class="min-w-0 flex-1">
             <div id="logged-admin-name" class="text-sm font-bold text-white truncate">Admin</div>
             <div class="inline-flex items-center gap-1.5 text-[10px] font-semibold text-emerald-400 uppercase tracking-wider">
-              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>
-              <span id="logged-admin-role-label">Administrator</span>
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0"></span>
+              <span id="logged-admin-role-label" class="truncate">Administrator</span>
             </div>
           </div>
         </div>
@@ -124,6 +129,14 @@
             <span class="truncate">Update Kota</span>
           </span>
           <span id="nav-count-changelogs" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-cyan-500/15 text-cyan-300 shrink-0">0</span>
+        </button>
+
+        <button id="nav-btn-bug-reports" type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-transparent text-left text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/[0.04] transition-all cursor-pointer" data-cms-tab="bug-reports">
+          <span class="flex items-center gap-3 min-w-0">
+            <svg class="w-4 h-4 text-amber-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
+            <span class="truncate">Laporan &amp; Bug</span>
+          </span>
+          <span id="nav-bug-open-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 shrink-0">0</span>
         </button>
 
         <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl border border-transparent text-left text-sm font-semibold text-gray-300 hover:text-white hover:bg-white/[0.04] transition-all cursor-pointer" data-cms-tab="verification">
@@ -217,7 +230,12 @@
           <div class="min-w-0">
             <div class="font-display text-base font-bold text-white leading-none truncate">LOGHORIZON CMS</div>
             <div class="flex items-center gap-1.5 mt-1">
-              <img id="logged-admin-avatar-mobile" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="" class="w-4 h-4 rounded-full object-cover" />
+              <span class="relative inline-flex shrink-0">
+                <img id="logged-admin-avatar-mobile" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="" class="w-4 h-4 rounded-full object-cover" />
+                <span id="logged-admin-crown-mobile" class="hidden absolute -top-1.5 -right-1 w-3 h-3 rounded-full bg-[#09090b] border border-amber-400/80 flex items-center justify-center pointer-events-none" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" class="founder-crown-anim w-2 h-2" fill="currentColor"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm0 2h14v2a1 1 0 01-1 1H6a1 1 0 01-1-1v-2z"/></svg>
+                </span>
+              </span>
               <span id="logged-admin-name-mobile" class="text-[11px] font-semibold text-purple-300 truncate">Admin</span>
             </div>
           </div>
@@ -244,6 +262,9 @@
           </button>
           <button type="button" class="cms-tab-btn cms-nav-btn px-3.5 py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-gray-300 whitespace-nowrap cursor-pointer" data-cms-tab="changelogs">
             📝 Update Kota
+          </button>
+          <button id="nav-pill-bug-reports" type="button" class="cms-tab-btn cms-nav-btn px-3.5 py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-gray-300 whitespace-nowrap cursor-pointer" data-cms-tab="bug-reports">
+            🐞 Laporan &amp; Bug
           </button>
           <button type="button" class="cms-tab-btn cms-nav-btn px-3.5 py-2 rounded-full border border-white/10 bg-white/[0.03] text-xs font-semibold text-gray-300 whitespace-nowrap cursor-pointer" data-cms-tab="verification">
             ✅ Verification
@@ -402,6 +423,12 @@
                 </button>
                 <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-500/30 text-xs font-semibold text-cyan-200 transition-colors cursor-pointer" data-cmd="Bikin changelog versi v0.1.6 soal perbaikan job mekanik dan penyesuaian gaji trucker">
                   + Buat Changelog
+                </button>
+                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-amber-500/20 hover:bg-amber-500/35 border border-amber-400/40 text-xs font-semibold text-amber-200 transition-colors cursor-pointer" data-cmd="Kasih flash sale diskon 25% untuk semua Super Car selama 6 jam">
+                  ⚡ Flash Sale 25%
+                </button>
+                <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/35 text-xs font-semibold text-rose-200 transition-colors cursor-pointer" data-cmd="Cek laporan bug terbaru">
+                  🐞 Cek Laporan Bug
                 </button>
                 <button type="button" class="ai-copilot-example px-3 py-1.5 rounded-full bg-fuchsia-600/15 hover:bg-fuchsia-600/30 border border-fuchsia-500/30 text-xs font-semibold text-fuchsia-200 transition-colors cursor-pointer" data-cmd="Ajari AI bahwa jam restart server rutin adalah pukul 05:00 WIB setiap hari.">
                   Ajari AI
@@ -938,6 +965,47 @@
             </div>
           </div>
 
+          <!-- Bulk Flash Sale & Diskon Katalog Bar -->
+          <div class="cms-card rounded-2xl p-4 sm:p-5 border-amber-500/30 bg-amber-500/[0.03] space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-display text-base sm:text-lg font-bold text-amber-200">⚡ Pengaturan Diskon &amp; Flash Sale Katalog</h2>
+                <p class="text-xs text-gray-400">Terapkan diskon atau Flash Sale berbatas waktu ke kategori tertentu atau per kendaraan di bawah.</p>
+              </div>
+              <button id="bulk-promo-clear-btn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-xs font-bold text-rose-200 cursor-pointer">
+                Reset Semua Promo
+              </button>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 items-end">
+              <div>
+                <label for="bulk-promo-category" class="block text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Target Kategori</label>
+                <select id="bulk-promo-category" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white bg-[#0d0d14]">
+                  <option value="ALL">Semua Kendaraan</option>
+                  <option value="Super Car">Super Car</option>
+                  <option value="SUV & Offroad">SUV &amp; Offroad</option>
+                  <option value="Kendaraan Darat">Kendaraan Darat</option>
+                  <option value="Air Vehicle">Air Vehicle</option>
+                  <option value="Boats">Boats</option>
+                </select>
+              </div>
+              <div>
+                <label for="bulk-promo-percent" class="block text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Diskon (%)</label>
+                <input id="bulk-promo-percent" type="number" min="1" max="90" value="25" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white font-mono" />
+              </div>
+              <div>
+                <label for="bulk-promo-hours" class="block text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Durasi Flash Sale (Jam)</label>
+                <input id="bulk-promo-hours" type="number" min="0" max="720" value="6" placeholder="0 = Promo Permanen" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white font-mono" />
+              </div>
+              <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs font-semibold text-amber-200 cursor-pointer h-[38px]">
+                <input id="bulk-promo-is-flash" type="checkbox" checked class="w-4 h-4 accent-amber-500" />
+                <span>Mode Flash Sale ⚡</span>
+              </label>
+              <button id="bulk-promo-apply-btn" type="button" class="h-[38px] px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-black text-xs font-extrabold cursor-pointer">
+                Terapkan Promo
+              </button>
+            </div>
+          </div>
+
           <div id="admin-vehicles-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
         </section>
 
@@ -1423,6 +1491,132 @@
           </div>
         </section>
 
+        <!-- ===============================================================
+             TAB: PUSAT LAPORAN & BUG TRACKER (AKSES SEMUA JAJARAN STAFF)
+             =============================================================== -->
+        <section id="cms-tab-bug-reports" class="cms-tab-panel hidden space-y-5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="font-display text-2xl sm:text-3xl font-bold text-white">Pusat Laporan &amp; Bug Tracker</h1>
+              <p class="text-xs sm:text-sm text-gray-400 mt-0.5">Kelola tiket kendala website &amp; server in-game dari warga. Seluruh jajaran Staff, Helper, Pengurus, Admin &amp; Dev dapat menanggapi tiket di sini.</p>
+            </div>
+            <button id="refresh-bug-reports-btn" type="button" class="min-h-[40px] px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-bold text-gray-200 cursor-pointer shrink-0 self-start sm:self-auto">
+              ↻ Refresh Tiket
+            </button>
+          </div>
+
+          <!-- Info Mode Akses Terbatas Khusus Staff/Helper Non-Admin -->
+          <div id="staff-support-mode-banner" class="hidden cms-card rounded-2xl p-4 border-amber-500/35 bg-amber-500/[0.05] text-xs text-amber-100 flex items-center justify-between gap-3">
+            <div>
+              <strong class="text-amber-300">Mode Akses Staff Support:</strong> Anda login sebagai jajaran <span id="staff-mode-role-name" class="font-bold text-white">Staff &amp; Helper</span>. Pengaturan inti Global CMS tetap terkunci khusus Admin Tinggi / Founder.
+            </div>
+          </div>
+
+          <!-- 4 Summary Metrics -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div class="cms-card rounded-2xl p-4 border-amber-500/25">
+              <div class="text-[11px] font-semibold text-amber-300">Terbuka (OPEN)</div>
+              <div id="bug-stat-open" class="font-display text-2xl font-extrabold text-white mt-1">0</div>
+            </div>
+            <div class="cms-card rounded-2xl p-4 border-sky-500/25">
+              <div class="text-[11px] font-semibold text-sky-300">Sedang Dicek</div>
+              <div id="bug-stat-progress" class="font-display text-2xl font-extrabold text-white mt-1">0</div>
+            </div>
+            <div class="cms-card rounded-2xl p-4 border-purple-500/25">
+              <div class="text-[11px] font-semibold text-purple-300">Eskalasi ke Dev</div>
+              <div id="bug-stat-escalated" class="font-display text-2xl font-extrabold text-white mt-1">0</div>
+            </div>
+            <div class="cms-card rounded-2xl p-4 border-emerald-500/25">
+              <div class="text-[11px] font-semibold text-emerald-300">Selesai / Fixed</div>
+              <div id="bug-stat-resolved" class="font-display text-2xl font-extrabold text-white mt-1">0</div>
+            </div>
+          </div>
+
+          <!-- Filter Bar -->
+          <div class="cms-card rounded-2xl p-4 grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <input id="admin-bug-search" type="search" placeholder="Cari kode RPT-..., judul, atau pelapor..." class="cms-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm text-white" />
+            <select id="admin-bug-status-filter" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm text-white bg-[#0d0d14]">
+              <option value="ALL">Semua Status</option>
+              <option value="OPEN">OPEN (Baru)</option>
+              <option value="IN_PROGRESS">Sedang Dicek</option>
+              <option value="ESCALATED_TO_DEV">Eskalasi ke Dev</option>
+              <option value="RESOLVED">Selesai / Fixed</option>
+              <option value="REJECTED">Ditolak</option>
+            </select>
+            <select id="admin-bug-category-filter" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm text-white bg-[#0d0d14]">
+              <option value="ALL">Semua Kategori</option>
+              <option value="Bug In-Game / Server">Bug In-Game / Server</option>
+              <option value="Bug Website / Portal">Bug Website / Portal</option>
+              <option value="Kendala Akun / UCP">Kendala Akun / UCP</option>
+            </select>
+          </div>
+
+          <!-- 2-Column Split: Ticket List + Detail/Thread -->
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            <div id="admin-bug-reports-list" class="xl:col-span-5 space-y-2.5 max-h-[680px] overflow-y-auto pr-1"></div>
+
+            <div id="admin-bug-detail-panel" class="xl:col-span-7 cms-card rounded-2xl p-5 space-y-4">
+              <div id="admin-bug-detail-empty" class="text-center py-14 text-sm text-gray-400">
+                Pilih salah satu tiket di sebelah kiri untuk melihat detail, mengubah status, dan membalas pelapor.
+              </div>
+              <div id="admin-bug-detail-content" class="hidden space-y-4">
+                <div class="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-white/10">
+                  <div>
+                    <div class="flex flex-wrap items-center gap-2">
+                      <span id="detail-bug-code" class="px-2.5 py-0.5 rounded-md bg-white/[0.06] border border-white/10 font-mono text-xs font-bold text-indigo-200">RPT-0000</span>
+                      <span id="detail-bug-priority" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border bg-white/5 text-gray-300 border-white/10">Normal</span>
+                      <span id="detail-bug-category" class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/15 text-indigo-300 border border-indigo-400/30">Kategori</span>
+                    </div>
+                    <h2 id="detail-bug-title" class="font-display text-xl font-bold text-white mt-2">Judul Tiket</h2>
+                    <div id="detail-bug-reporter" class="text-xs text-gray-400 mt-1">Pelapor</div>
+                  </div>
+                  <div class="flex flex-wrap items-center gap-2">
+                    <select id="detail-bug-status-select" class="cms-input px-3 py-2 rounded-xl text-xs font-bold text-white bg-[#0d0d14]">
+                      <option value="OPEN">OPEN</option>
+                      <option value="IN_PROGRESS">Sedang Dicek</option>
+                      <option value="ESCALATED_TO_DEV">Eskalasi ke Dev</option>
+                      <option value="RESOLVED">Selesai / Fixed</option>
+                      <option value="REJECTED">Ditolak</option>
+                    </select>
+                    <button id="detail-bug-status-save" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer">
+                      Simpan Status
+                    </button>
+                  </div>
+                </div>
+
+                <div class="rounded-xl bg-black/35 border border-white/10 p-3.5 space-y-2">
+                  <div class="text-[10px] font-bold uppercase tracking-wider text-gray-400">Kronologi Laporan</div>
+                  <p id="detail-bug-desc" class="text-xs sm:text-sm text-gray-200 whitespace-pre-line leading-relaxed"></p>
+                  <div id="detail-bug-evidence-wrap" class="hidden pt-1">
+                    <a id="detail-bug-evidence-link" href="#" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-300 hover:text-indigo-200 underline">
+                      Lihat Link Bukti ↗
+                    </a>
+                  </div>
+                </div>
+
+                <div class="flex flex-wrap gap-2">
+                  <button type="button" data-quick-bug-status="IN_PROGRESS" class="quick-bug-status-btn px-3 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-[11px] font-bold text-sky-200 cursor-pointer">Sedang Dicek</button>
+                  <button type="button" data-quick-bug-status="ESCALATED_TO_DEV" class="quick-bug-status-btn px-3 py-1.5 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 border border-purple-400/35 text-[11px] font-bold text-purple-200 cursor-pointer">Eskalasi ke Dev</button>
+                  <button type="button" data-quick-bug-status="RESOLVED" class="quick-bug-status-btn px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-[11px] font-bold text-emerald-200 cursor-pointer">Selesai / Fixed</button>
+                  <button type="button" data-quick-bug-status="REJECTED" class="quick-bug-status-btn px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-[11px] font-bold text-rose-200 cursor-pointer">Tolak</button>
+                </div>
+
+                <div class="space-y-2.5">
+                  <div class="text-[11px] font-bold uppercase tracking-wider text-gray-400">Thread Diskusi &amp; Tanggapan</div>
+                  <div id="admin-bug-replies-list" class="space-y-2 max-h-72 overflow-y-auto pr-1"></div>
+                </div>
+
+                <form id="admin-bug-reply-form" class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-white/10">
+                  <input id="admin-bug-reply-input" type="text" required minlength="2" maxlength="2000" placeholder="Tulis tanggapan resmi ke pelapor..." class="cms-input flex-1 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm text-white" />
+                  <button id="admin-bug-reply-submit" type="submit" class="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold shrink-0 cursor-pointer">
+                    Kirim Balasan
+                  </button>
+                </form>
+              </div>
+            </div>
+          </div>
+        </section>
+
       </main>
     </div>
 
@@ -1531,7 +1725,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261212-v14"></script>
-  <script src="./js/admin.js?v=20261212-v14"></script>
+  <script src="./js/shared.js?v=20261212-v15"></script>
+  <script src="./js/admin.js?v=20261212-v15"></script>
 </body>
 </html>

@@ -11,6 +11,19 @@
   const SESSION_KEY = 'lh_user_session';
   const SESSION_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
   let lastAuthCheckAt = 0;
+  let flashSaleTimerId = null;
+  const resolveVehPricing = (v) =>
+    (window.LHShared && typeof window.LHShared.resolveVehiclePricing === 'function')
+      ? window.LHShared.resolveVehiclePricing(v)
+      : { originalPrice: Number(v?.price) || 0, effectivePrice: Number(v?.price) || 0, discountPercent: 0, isDiscountActive: false, isFlashSaleActive: false, flashSaleEndAt: '', remainingMs: 0 };
+  const formatFlashCountdown = (ms) =>
+    (window.LHShared && typeof window.LHShared.formatCountdown === 'function')
+      ? window.LHShared.formatCountdown(ms)
+      : '00 : 00 : 00';
+  const crownSvg = (cls = 'w-4 h-4') =>
+    (window.LHShared && typeof window.LHShared.renderFounderCrownSvg === 'function')
+      ? window.LHShared.renderFounderCrownSvg(cls)
+      : '';
   const getVehicleMaxSlots = (vehicle) => vehicle?.maxSlots ?? vehicle?.maxSlot;
   const isUnlimitedSlot = (vehicle) => {
     const maxSlots = getVehicleMaxSlots(vehicle);
@@ -319,7 +332,10 @@
           role: u.role || (parsed.isAdmin ? (parsed.isFounder ? 'founder' : 'admin') : 'member'),
         },
         isAdmin: Boolean(parsed.isAdmin),
+        isStaff: Boolean(parsed.isStaff),
+        canAccessAdminPanel: Boolean(parsed.canAccessAdminPanel || parsed.isAdmin || parsed.isStaff),
         isFounder: Boolean(parsed.isFounder),
+        staffRole: parsed.staffRole || '',
       };
     } catch {
       return null;
@@ -339,7 +355,10 @@
           role: u.role || (sessionObj.isAdmin ? (sessionObj.isFounder ? 'founder' : 'admin') : 'member'),
         },
         isAdmin: Boolean(sessionObj.isAdmin),
+        isStaff: Boolean(sessionObj.isStaff),
+        canAccessAdminPanel: Boolean(sessionObj.canAccessAdminPanel || sessionObj.isAdmin || sessionObj.isStaff),
         isFounder: Boolean(sessionObj.isFounder),
+        staffRole: sessionObj.staffRole || '',
         savedAt: Date.now(),
       }));
     } catch {}
@@ -357,6 +376,9 @@
   function applyAuthUIState() {
     const u = userSession?.discordUser;
     const isAdmin = Boolean(userSession?.isAdmin);
+    const isStaff = Boolean(userSession?.isStaff);
+    const isFounder = Boolean(userSession?.isFounder);
+    const canPanel = Boolean(userSession?.canAccessAdminPanel || isAdmin || isStaff);
     const loginEls = document.querySelectorAll('#discord-login-btn, #mobile-discord-login, #nav-login-btn, #mobile-login-btn, [data-auth-login]');
 
     if (u?.id) {
@@ -372,12 +394,37 @@
       syncBodyModalLock();
       $('discord-profile-wrapper')?.classList.remove('hidden');
       $('mobile-drawer-profile')?.classList.remove('hidden');
-      if ($('discord-nav-avatar')) $('discord-nav-avatar').src = safeMediaUrl(u.avatarUrl, './assets/logo-fallback.svg');
-      if ($('discord-nav-name')) $('discord-nav-name').textContent = u.displayName || u.username || 'Warga';
-      if ($('mobile-drawer-avatar')) $('mobile-drawer-avatar').src = safeMediaUrl(u.avatarUrl, './assets/logo-fallback.svg');
-      if ($('mobile-drawer-name')) $('mobile-drawer-name').textContent = u.displayName || u.username || 'Warga';
-      $('discord-admin-link')?.classList.toggle('hidden', !isAdmin);
-      $('mobile-discord-admin')?.classList.toggle('hidden', !isAdmin);
+      if ($('discord-nav-avatar')) {
+        $('discord-nav-avatar').src = safeMediaUrl(u.avatarUrl, './assets/logo-fallback.svg');
+        $('discord-nav-avatar').classList.toggle('founder-avatar-ring', isFounder);
+      }
+      $('discord-nav-crown')?.classList.toggle('hidden', !isFounder);
+      $('discord-dropdown-founder-banner')?.classList.toggle('hidden', !isFounder);
+      if ($('discord-nav-name')) {
+        $('discord-nav-name').textContent = u.displayName || u.username || 'Warga';
+        $('discord-nav-name').classList.toggle('founder-name-gold', isFounder);
+      }
+      if ($('mobile-drawer-avatar')) {
+        $('mobile-drawer-avatar').src = safeMediaUrl(u.avatarUrl, './assets/logo-fallback.svg');
+        $('mobile-drawer-avatar').classList.toggle('founder-avatar-ring', isFounder);
+      }
+      $('mobile-drawer-crown')?.classList.toggle('hidden', !isFounder);
+      if ($('mobile-drawer-role-badge')) {
+        $('mobile-drawer-role-badge').textContent = isFounder ? '👑 FOUNDER / OWNER' : isStaff ? (userSession?.staffRole || 'STAFF') : 'TERHUBUNG DISCORD';
+        $('mobile-drawer-role-badge').classList.toggle('text-amber-300', isFounder);
+      }
+      if ($('mobile-drawer-name')) {
+        $('mobile-drawer-name').textContent = u.displayName || u.username || 'Warga';
+        $('mobile-drawer-name').classList.toggle('founder-name-gold', isFounder);
+      }
+      if ($('discord-admin-link')) {
+        $('discord-admin-link').classList.toggle('hidden', !canPanel);
+        $('discord-admin-link').textContent = isAdmin ? 'Admin Panel' : 'Panel Staff (Laporan)';
+      }
+      if ($('mobile-discord-admin')) {
+        $('mobile-discord-admin').classList.toggle('hidden', !canPanel);
+        $('mobile-discord-admin').textContent = isAdmin ? 'Buka Admin Panel' : 'Buka Panel Staff (Laporan)';
+      }
     } else {
       loginEls.forEach((el) => {
         el.style.removeProperty('display');
@@ -385,6 +432,9 @@
       });
       $('discord-profile-wrapper')?.classList.add('hidden');
       $('mobile-drawer-profile')?.classList.add('hidden');
+      $('discord-nav-crown')?.classList.add('hidden');
+      $('discord-dropdown-founder-banner')?.classList.add('hidden');
+      $('mobile-drawer-crown')?.classList.add('hidden');
       $('discord-admin-link')?.classList.add('hidden');
       $('mobile-discord-admin')?.classList.add('hidden');
     }
@@ -408,10 +458,13 @@
           userSession = {
             discordUser: {
               ...session.user,
-              role: session.isAdmin ? (session.isFounder ? 'founder' : 'admin') : 'member',
+              role: session.isFounder ? 'founder' : session.isAdmin ? 'admin' : session.isStaff ? 'staff' : 'member',
             },
             isAdmin: Boolean(session.isAdmin),
+            isStaff: Boolean(session.isStaff),
+            canAccessAdminPanel: Boolean(session.canAccessAdminPanel || session.isAdmin || session.isStaff),
             isFounder: Boolean(session.isFounder),
+            staffRole: session.staffRole || '',
           };
           writeCachedSession(userSession);
           applyAuthUIState();
@@ -575,7 +628,7 @@
   }
 
   function syncBodyModalLock() {
-    const hasOpenModal = ['order-modal', 'server-announcement-modal', 'user-profile-modal', 'gallery-lightbox-modal', 'changelog-archive-modal', 'discord-login-prompt-modal', 'command-palette-modal']
+    const hasOpenModal = ['order-modal', 'server-announcement-modal', 'user-profile-modal', 'gallery-lightbox-modal', 'changelog-archive-modal', 'discord-login-prompt-modal', 'command-palette-modal', 'bug-report-modal']
       .some((id) => $(id)?.classList.contains('open'));
     const mobileMenuOpen = $('mobile-menu')?.classList.contains('translate-x-0');
     document.body.classList.toggle('modal-open', Boolean(hasOpenModal || mobileMenuOpen));
@@ -949,15 +1002,88 @@
   // =========================================================================
   // 3. RENDER ALL SECTIONS
   // =========================================================================
+  function updateFlashSaleBannerAndTimer() {
+    const banner = $('flash-sale-banner');
+    const countdownEl = $('flash-sale-countdown');
+    const subEl = $('flash-sale-banner-sub');
+    const nowMs = Date.now();
+    const activeFlashVehicles = (siteData.vehicles || [])
+      .map((v) => ({ v, pricing: resolveVehPricing(v, nowMs) }))
+      .filter(({ pricing }) => pricing.isFlashSaleActive);
+
+    if (flashSaleTimerId) {
+      clearInterval(flashSaleTimerId);
+      flashSaleTimerId = null;
+    }
+
+    if (activeFlashVehicles.length === 0) {
+      banner?.classList.add('hidden');
+      return;
+    }
+
+    banner?.classList.remove('hidden');
+    if (subEl) {
+      const maxPct = activeFlashVehicles.reduce((m, x) => Math.max(m, x.pricing.discountPercent || 0), 0);
+      subEl.textContent = `${activeFlashVehicles.length} unit promo aktif${maxPct > 0 ? ` (hemat hingga ${maxPct}%)` : ''} • otomatis kembali normal saat waktu habis.`;
+    }
+
+    const tick = () => {
+      const tickNow = Date.now();
+      let anyJustExpired = false;
+      let nearestRemainingMs = 0;
+
+      for (const { v } of activeFlashVehicles) {
+        const endMs = v.flash_sale_end_at ? Date.parse(v.flash_sale_end_at) : NaN;
+        if (Number.isFinite(endMs)) {
+          const rem = endMs - tickNow;
+          if (rem <= 0) {
+            anyJustExpired = true;
+          } else if (nearestRemainingMs === 0 || rem < nearestRemainingMs) {
+            nearestRemainingMs = rem;
+          }
+        }
+      }
+
+      if (anyJustExpired) {
+        renderVehicles();
+        return;
+      }
+
+      if (countdownEl) {
+        countdownEl.textContent = nearestRemainingMs > 0 ? formatFlashCountdown(nearestRemainingMs) : 'AKTIF';
+      }
+
+      document.querySelectorAll('[data-flash-countdown]').forEach((el) => {
+        const endAt = el.getAttribute('data-flash-countdown');
+        const endMs = endAt ? Date.parse(endAt) : NaN;
+        if (Number.isFinite(endMs)) {
+          const rem = endMs - tickNow;
+          if (rem <= 0) {
+            renderVehicles();
+          } else {
+            el.textContent = formatFlashCountdown(rem);
+          }
+        }
+      });
+    };
+
+    tick();
+    flashSaleTimerId = setInterval(() => {
+      if (!document.hidden) tick();
+    }, 1000);
+  }
+
   function renderVehicles() {
     const grid = $('donation-grid'), empty = $('catalog-empty'), toggleWrap = $('catalog-toggle-wrap'), toggleBtn = $('catalog-toggle-btn');
     if (!grid) return;
+    const nowMs = Date.now();
     const q = searchQuery.trim().toLowerCase();
     const list = (siteData.vehicles || []).filter((v) => (activeCategory === 'Semua' || v.category === activeCategory) && (!q || String(v.name).toLowerCase().includes(q)));
     if (list.length === 0) {
       grid.innerHTML = '';
       empty?.classList.remove('hidden');
       toggleWrap?.classList.add('hidden');
+      updateFlashSaleBannerAndTimer();
       return;
     }
     empty?.classList.add('hidden');
@@ -972,12 +1098,35 @@
       const out = !unlimited && sold >= max;
       const pct = !unlimited ? Math.min(100, Math.round((sold / max) * 100)) : 0;
       const isPopular = POPULAR_VEHICLE_IDS.has(String(v.id || ''));
+      const pricing = resolveVehPricing(v, nowMs);
       const badge = unlimited ? '<span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold uppercase bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">UNLIMITED SLOT</span>'
         : `<span class="inline-block px-2.5 py-1 rounded-full text-[11px] font-bold uppercase text-indigo-300">${sold}/${max} SLOT</span>`;
       const bar = !unlimited ? `<div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-2"><div class="h-full ${out ? 'bg-rose-500' : 'bg-indigo-500'}" style="width:${pct}%"></div></div>` : '';
       const description = v.description || v.specs || SPECS[String(v.name || '').toLowerCase()] || '';
-      const cardHighlight = isPopular ? 'border-indigo-500/40 bg-gradient-to-b from-indigo-500/[0.06] to-[#111114]' : '';
-      const popularBadge = isPopular ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/20 text-indigo-200 border border-indigo-400/40 shrink-0">Populer</span>' : '';
+      const cardHighlight = pricing.isFlashSaleActive
+        ? 'flash-sale-card bg-gradient-to-b from-amber-500/[0.08] via-[#131217] to-[#111114]'
+        : isPopular
+          ? 'border-indigo-500/40 bg-gradient-to-b from-indigo-500/[0.06] to-[#111114]'
+          : '';
+      const popularBadge = isPopular && !pricing.isFlashSaleActive
+        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/20 text-indigo-200 border border-indigo-400/40 shrink-0">Populer</span>'
+        : '';
+      const promoCornerBadge = pricing.isFlashSaleActive
+        ? `<span class="absolute bottom-2.5 left-3 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500 text-black shadow-lg">⚡ FLASH SALE${pricing.discountPercent ? ` -${pricing.discountPercent}%` : ''}</span>`
+        : pricing.isDiscountActive
+          ? `<span class="absolute bottom-2.5 left-3 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/90 text-black">HEMAT ${pricing.discountPercent}%</span>`
+          : '';
+      const priceBlockHtml = pricing.isDiscountActive
+        ? `<div class="mt-2.5 space-y-1">
+             <div class="flex flex-wrap items-center gap-2">
+               <span class="text-xs font-semibold line-through text-zinc-500">${formatRp(pricing.originalPrice)}</span>
+               <span class="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/35 text-[10px] font-extrabold text-amber-300">HEMAT ${pricing.discountPercent}%</span>
+             </div>
+             <div class="text-2xl font-extrabold ${pricing.isFlashSaleActive ? 'text-amber-300' : 'text-emerald-300'}">${formatRp(pricing.effectivePrice)}</div>
+             ${pricing.isFlashSaleActive && pricing.flashSaleEndAt ? `<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/50 border border-amber-400/30 text-[10px] font-mono text-amber-200"><span>⏳</span><span data-flash-countdown="${escapeHtml(pricing.flashSaleEndAt)}">${formatFlashCountdown(pricing.remainingMs)}</span></div>` : ''}
+           </div>`
+        : `<div class="text-2xl font-extrabold text-indigo-300 mt-2">${formatRp(pricing.effectivePrice)}</div>`;
+
       return `
       <div class="pro-card h-full rounded-2xl overflow-hidden flex flex-col justify-between group ${cardHighlight} ${out ? 'opacity-75' : ''}">
         <div>
@@ -985,6 +1134,7 @@
             <img src="${escapeHtml(safeMediaUrl(v.image))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(v.name)}" loading="lazy" class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105" />
             <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-black/70 text-indigo-300 border border-white/10">${escapeHtml(v.category)}</span>
             <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-bold font-mono bg-black/70 text-zinc-200 border border-white/10">ID: ${escapeHtml(v.modelId)}</span>
+            ${promoCornerBadge}
           </div>
           <div class="p-5">
             <div class="flex items-center justify-between gap-2">
@@ -992,15 +1142,16 @@
               ${popularBadge}
             </div>
             <p class="mt-1.5 min-h-12 text-xs leading-relaxed text-zinc-400">${escapeHtml(description)}</p>
-            <div class="text-2xl font-extrabold text-indigo-300 mt-2">${formatRp(v.price)}</div>
+            ${priceBlockHtml}
             <div class="mt-4 pt-3 border-t border-white/10">${badge}${bar}</div>
           </div>
         </div>
         <div class="px-5 pb-5">
-          <button type="button" ${out ? 'disabled' : ''} data-vid="${escapeHtml(v.id)}" class="order-veh-btn min-h-[46px] w-full py-2.5 rounded-xl font-bold text-sm transition-colors ${out ? 'bg-white/5 text-zinc-500 border border-white/10 cursor-not-allowed' : 'bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer'}">${out ? 'Slot Penuh' : 'Beli via Discord'}</button>
+          <button type="button" ${out ? 'disabled' : ''} data-vid="${escapeHtml(v.id)}" class="order-veh-btn min-h-[46px] w-full py-2.5 rounded-xl font-bold text-sm transition-colors ${out ? 'bg-white/5 text-zinc-500 border border-white/10 cursor-not-allowed' : pricing.isFlashSaleActive ? 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-black font-extrabold cursor-pointer' : 'bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer'}">${out ? 'Slot Penuh' : pricing.isFlashSaleActive ? '⚡ Ambil Flash Sale via Discord' : 'Beli via Discord'}</button>
         </div>
       </div>`;
     }).join('');
+    updateFlashSaleBannerAndTimer();
     grid.querySelectorAll('.order-veh-btn').forEach((b) => b.addEventListener('click', async () => {
       if (!userSession?.discordUser?.id) {
         showToast('Silakan Login Discord terlebih dahulu untuk membeli kendaraan donasi.');
@@ -1013,13 +1164,18 @@
         await loadUserProfile();
       }
       selectedVehicle = v;
+      const modalPricing = resolveVehPricing(v);
       if ($('order-error')) $('order-error').classList.add('hidden');
       if ($('modal-vehicle-name')) $('modal-vehicle-name').textContent = v.name;
       if ($('modal-vehicle-model')) $('modal-vehicle-model').textContent = `ID: ${v.modelId}`;
       if ($('modal-vehicle-image')) $('modal-vehicle-image').src = safeMediaUrl(v.image);
       if ($('modal-vehicle-category')) $('modal-vehicle-category').textContent = v.category;
       if ($('modal-vehicle-description')) $('modal-vehicle-description').textContent = v.description || v.specs || '';
-      if ($('modal-vehicle-price')) $('modal-vehicle-price').textContent = formatRp(v.price);
+      if ($('modal-vehicle-price')) {
+        $('modal-vehicle-price').innerHTML = modalPricing.isDiscountActive
+          ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-xs line-through text-zinc-500 font-semibold">${formatRp(modalPricing.originalPrice)}</span><span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[10px] font-extrabold text-amber-300">${modalPricing.isFlashSaleActive ? '⚡ FLASH SALE' : 'PROMO'} -${modalPricing.discountPercent}%</span></div><div class="text-lg font-extrabold text-amber-300">${formatRp(modalPricing.effectivePrice)}</div>`
+          : formatRp(modalPricing.effectivePrice);
+      }
       if ($('modal-vehicle-slot')) {
         const sold = Number(v.sold) || 0;
         const max = Number(getVehicleMaxSlots(v));
@@ -1465,15 +1621,22 @@
 
       $('staff-grid').innerHTML = `
         <div class="space-y-4">
-          <h3 class="text-center font-display text-sm font-bold tracking-[0.22em] text-amber-300 uppercase">FOUNDER</h3>
+          <div class="flex items-center justify-center gap-2">
+            ${crownSvg('w-5 h-5')}
+            <h3 class="text-center font-display text-sm sm:text-base font-extrabold tracking-[0.22em] founder-name-gold uppercase">FOUNDER &amp; OWNER</h3>
+            ${crownSvg('w-5 h-5')}
+          </div>
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             ${founders
               .map(
                 (m) => `
-              <div class="pro-card rounded-2xl p-5 text-center flex flex-col items-center justify-center border border-amber-400/35 bg-gradient-to-b from-amber-500/10 via-[#121218] to-[#0d0d12]">
-                ${avCircle(m, 'w-14 h-14 avatar-frame-founder', 'border-amber-400/80')}
-                <span class="mt-3 inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-400/40">FOUNDER</span>
-                <h3 class="font-bold text-base text-white mt-2">${escapeHtml(m.name)}</h3>
+              <div class="pro-card rounded-2xl p-6 text-center flex flex-col items-center justify-center founder-card-surface border border-amber-400/50 transition-transform duration-200 hover:-translate-y-1">
+                <div class="relative inline-flex">
+                  ${avCircle(m, 'w-16 h-16 founder-avatar-ring', 'border-amber-400')}
+                  <span class="absolute -top-2 -right-1.5 w-6 h-6 rounded-full bg-[#09090b] border border-amber-400/80 flex items-center justify-center shadow-lg pointer-events-none" aria-hidden="true">${crownSvg('w-3.5 h-3.5')}</span>
+                </div>
+                <span class="mt-3.5 founder-badge-pill inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider">👑 FOUNDER / OWNER</span>
+                <h3 class="font-display font-extrabold text-lg sm:text-xl founder-name-gold mt-2">${escapeHtml(m.name)}</h3>
               </div>`
               )
               .join('')}
@@ -1994,8 +2157,12 @@
       }
       await loadUserProfile();
       const dUrl = getGlobalDiscordUrl();
+      const orderPricing = resolveVehPricing(selectedVehicle);
+      const priceLine = orderPricing.isDiscountActive
+        ? `Harga Normal: ${formatRp(orderPricing.originalPrice)}\nHarga ${orderPricing.isFlashSaleActive ? '⚡ FLASH SALE' : 'Promo'} (Hemat ${orderPricing.discountPercent}%): ${formatRp(orderPricing.effectivePrice)}`
+        : `Harga: ${formatRp(orderPricing.effectivePrice)}`;
       await copyText(
-        `=== ORDER DONASI LOGHORIZON CITY ===\nKendaraan: ${selectedVehicle.name} (ID: ${selectedVehicle.modelId} • ${selectedVehicle.category})\nHarga: ${formatRp(selectedVehicle.price)}\nUCP: ${ucp} | IC: ${ic}`,
+        `=== ORDER DONASI LOGHORIZON CITY ===\nKendaraan: ${selectedVehicle.name} (ID: ${selectedVehicle.modelId} • ${selectedVehicle.category})\n${priceLine}\nUCP: ${ucp} | IC: ${ic}`,
         'Format order disalin! Membuka Discord...'
       );
       window.open(dUrl, '_blank', 'noopener,noreferrer');
@@ -2088,6 +2255,11 @@
           maxSlot: max,
           ...(unlimited ? { isUnlimited: true } : {}),
           sold: max > 0 ? Math.min(sold, max) : sold,
+          ...(cand.original_price ? { original_price: Number(cand.original_price) } : {}),
+          ...(cand.discount_percent ? { discount_percent: Number(cand.discount_percent) } : {}),
+          ...(cand.discount_price ? { discount_price: Number(cand.discount_price) } : {}),
+          ...(cand.is_flash_sale ? { is_flash_sale: true } : {}),
+          ...(cand.flash_sale_end_at ? { flash_sale_end_at: String(cand.flash_sale_end_at) } : {}),
         };
       });
       return [...base, ...customVehicles];
@@ -2442,6 +2614,15 @@
           keywords: 'update kota changelog pembaruan patch notes versi terbaru',
           run: () => scrollToSection('update'),
         },
+        {
+          id: 'act-bug-report',
+          group: 'Aksi Cepat Warga',
+          title: 'Lapor Bug & Kendala (Web / In-Game)',
+          subtitle: 'Buat tiket laporan baru atau cek tanggapan staff',
+          badge: 'Tiket',
+          keywords: 'lapor bug report tiket error kendala bantuan dev',
+          run: () => openBugReportModal('create'),
+        },
       ];
 
       if (siteData.popupAnnouncement?.active && (siteData.popupAnnouncement?.title || siteData.popupAnnouncement?.message)) {
@@ -2456,14 +2637,16 @@
         });
       }
 
-      if (userSession?.isAdmin) {
+      if (userSession?.canAccessAdminPanel || userSession?.isAdmin || userSession?.isStaff) {
         items.push({
           id: 'act-admin',
           group: 'Aksi Cepat Warga',
-          title: 'Buka Admin Panel CMS',
-          subtitle: 'Kelola katalog, 11 fraksi, staff, keuangan, dan AI Copilot',
-          badge: 'Admin',
-          keywords: 'admin panel dashboard cms staff copilot',
+          title: userSession?.isAdmin ? 'Buka Admin Panel CMS' : 'Buka Panel Staff (Laporan Bug)',
+          subtitle: userSession?.isAdmin
+            ? 'Kelola katalog, 11 fraksi, staff, laporan bug, & AI Copilot'
+            : 'Tanggapi dan kelola tiket laporan bug warga',
+          badge: userSession?.isAdmin ? 'Admin' : 'Staff',
+          keywords: 'admin panel dashboard cms staff copilot bug',
           run: () => { window.location.href = '/admin'; },
         });
       }
@@ -2721,6 +2904,238 @@
     });
   }
 
+  // =========================================================================
+  // PUSAT LAPORAN & BUG TRACKER WARGA
+  // =========================================================================
+  function getBugStatusMeta(status) {
+    switch (String(status || 'OPEN').toUpperCase()) {
+      case 'IN_PROGRESS':
+        return { label: 'Sedang Dicek', cls: 'bg-sky-500/15 text-sky-300 border-sky-400/35' };
+      case 'ESCALATED_TO_DEV':
+        return { label: 'Eskalasi ke Dev', cls: 'bg-purple-500/15 text-purple-300 border-purple-400/35' };
+      case 'RESOLVED':
+        return { label: 'Selesai / Fixed', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35' };
+      case 'REJECTED':
+        return { label: 'Ditolak', cls: 'bg-rose-500/15 text-rose-300 border-rose-400/35' };
+      default:
+        return { label: 'Terbuka (OPEN)', cls: 'bg-amber-500/15 text-amber-300 border-amber-400/35' };
+    }
+  }
+
+  function switchBugModalTab(tabId) {
+    const active = tabId === 'history' ? 'history' : 'create';
+    const loggedIn = Boolean(userSession?.discordUser?.id);
+    document.querySelectorAll('.bug-modal-tab-btn').forEach((btn) => {
+      const sel = btn.getAttribute('data-bug-tab') === active;
+      btn.setAttribute('aria-selected', sel ? 'true' : 'false');
+      btn.classList.toggle('bg-indigo-600/25', sel);
+      btn.classList.toggle('border-indigo-400/40', sel);
+      btn.classList.toggle('text-white', sel);
+      btn.classList.toggle('font-bold', sel);
+      btn.classList.toggle('border-transparent', !sel);
+      btn.classList.toggle('text-zinc-400', !sel);
+    });
+    $('bug-guest-gate')?.classList.toggle('hidden', loggedIn);
+    $('bug-report-form')?.classList.toggle('hidden', !loggedIn || active !== 'create');
+    $('bug-history-panel')?.classList.toggle('hidden', !loggedIn || active !== 'history');
+    if (loggedIn && active === 'history') {
+      loadMyBugReports();
+    }
+  }
+
+  async function openBugReportModal(initialTab = 'create') {
+    const modal = $('bug-report-modal');
+    if (!modal) return;
+    $('discord-nav-dropdown')?.classList.add('hidden');
+    if ($('mobile-menu')?.classList.contains('translate-x-0')) {
+      $('mobile-menu-close')?.click();
+    }
+    const u = userSession?.discordUser;
+    if (u?.id && !userProfile) {
+      loadUserProfile().catch(() => {});
+    }
+    if ($('bug-identity-bar') && u?.id) {
+      $('bug-identity-bar').textContent = `Pelapor: ${u.displayName || u.username} (Discord ID: ${u.id})`;
+    }
+    if ($('bug-ucp') && !$('bug-ucp').value && userProfile?.ucp_name) {
+      $('bug-ucp').value = userProfile.ucp_name;
+    }
+    if ($('bug-ic') && !$('bug-ic').value && userProfile?.ic_name) {
+      $('bug-ic').value = userProfile.ic_name;
+    }
+    $('bug-form-error')?.classList.add('hidden');
+    switchBugModalTab(initialTab);
+    modal.classList.add('open');
+    modal.setAttribute('aria-hidden', 'false');
+    syncBodyModalLock();
+  }
+
+  async function loadMyBugReports() {
+    const listEl = $('my-bug-reports-list');
+    if (!listEl || !userSession?.discordUser?.id) return;
+    listEl.innerHTML = '<div class="text-center py-8 text-xs text-zinc-400">Memuat tiket laporan Anda...</div>';
+    try {
+      const res = await fetch('/api/bug-reports', { credentials: 'include', cache: 'no-store' });
+      const data = await res.json();
+      if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal memuat tiket.');
+      const reports = Array.isArray(data.reports) ? data.reports : [];
+      if (reports.length === 0) {
+        listEl.innerHTML = '<div class="rounded-xl bg-[#0b0b10] border border-white/10 p-6 text-center text-xs text-zinc-400">Belum ada laporan bug yang dikirim. Gunakan tab <strong class="text-white">Buat Laporan Baru</strong> untuk membuat tiket pertama.</div>';
+        return;
+      }
+      listEl.innerHTML = reports.map((r) => {
+        const st = getBugStatusMeta(r.status);
+        const replies = Array.isArray(r.replies) ? r.replies : [];
+        const repliesHtml = replies.length
+          ? `<div class="mt-3 pt-3 border-t border-white/10 space-y-2">
+              <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Thread Tanggapan (${replies.length})</div>
+              ${replies.map((rep) => {
+                const isFounderReply = Boolean(rep.is_founder);
+                const cardCls = isFounderReply
+                  ? 'founder-card-surface border border-amber-400/50'
+                  : rep.is_staff
+                    ? 'bg-indigo-950/35 border border-indigo-500/30'
+                    : 'bg-black/40 border border-white/10';
+                const rolePill = isFounderReply
+                  ? '<span class="founder-badge-pill inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider">👑 FOUNDER / OWNER</span>'
+                  : rep.is_staff
+                    ? `<span class="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/35 text-[9px] font-bold uppercase text-indigo-200">${escapeHtml(rep.sender_role || 'Staff')}</span>`
+                    : '<span class="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[9px] font-semibold uppercase text-zinc-400">Warga</span>';
+                return `
+                  <div class="rounded-xl p-2.5 text-xs ${cardCls}">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-1">
+                      <div class="flex items-center gap-1.5 min-w-0">
+                        ${isFounderReply ? crownSvg('w-3.5 h-3.5') : ''}
+                        <span class="font-bold truncate ${isFounderReply ? 'founder-name-gold' : 'text-white'}">${escapeHtml(rep.sender_name || 'User')}</span>
+                        ${rolePill}
+                      </div>
+                      <span class="text-[10px] text-zinc-500 font-mono">${escapeHtml(formatDateShortId(rep.created_at))}</span>
+                    </div>
+                    <p class="text-zinc-200 whitespace-pre-line leading-relaxed">${escapeHtml(rep.message)}</p>
+                  </div>`;
+              }).join('')}
+            </div>`
+          : '<div class="mt-2 text-[11px] text-zinc-500 italic">Menunggu tanggapan awal dari Staff / Helper.</div>';
+        return `
+          <div class="rounded-xl bg-[#0b0b10] border border-white/10 p-4 space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10 font-mono text-[11px] font-bold text-indigo-200">${escapeHtml(r.ticket_code)}</span>
+                <span class="px-2 py-0.5 rounded-full border text-[10px] font-bold uppercase ${st.cls}">${escapeHtml(st.label)}</span>
+                <span class="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[10px] text-zinc-300">${escapeHtml(r.category)}</span>
+              </div>
+              <span class="text-[10px] font-mono text-zinc-400">${escapeHtml(formatDateShortId(r.created_at))}</span>
+            </div>
+            <h4 class="font-bold text-sm text-white">${escapeHtml(r.title)}</h4>
+            <p class="text-xs text-zinc-400 whitespace-pre-line leading-relaxed">${escapeHtml(r.description)}</p>
+            ${r.handled_by_name ? `<div class="text-[11px] text-emerald-300">Ditangani oleh: <span class="font-semibold">${escapeHtml(r.handled_by_name)}</span> (${escapeHtml(r.handled_by_role || 'Staff')})</div>` : ''}
+            ${repliesHtml}
+            <form class="citizen-bug-reply-form mt-3 flex items-center gap-2" data-report-id="${r.id}">
+              <input type="text" required minlength="2" maxlength="1000" placeholder="Tambah info atau balas di tiket ini..." class="flex-1 px-3 py-2 rounded-xl bg-[#111116] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs text-white" />
+              <button type="submit" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shrink-0 cursor-pointer">Balas</button>
+            </form>
+          </div>`;
+      }).join('');
+
+      listEl.querySelectorAll('.citizen-bug-reply-form').forEach((form) => {
+        form.addEventListener('submit', async (ev) => {
+          ev.preventDefault();
+          const reportId = Number(form.getAttribute('data-report-id'));
+          const inp = form.querySelector('input');
+          const btn = form.querySelector('button');
+          const msg = inp?.value.trim() || '';
+          if (msg.length < 2) return;
+          if (btn) btn.disabled = true;
+          try {
+            const resReply = await fetch('/api/bug-reports', {
+              method: 'POST',
+              credentials: 'include',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'reply', report_id: reportId, message: msg }),
+            });
+            const repJson = await resReply.json();
+            if (!resReply.ok || !repJson?.success) throw new Error(repJson?.message || 'Gagal mengirim balasan.');
+            showToast('Balasan terkirim ke tiket.');
+            await loadMyBugReports();
+          } catch (err) {
+            showToast(err?.message || 'Gagal mengirim balasan.');
+          } finally {
+            if (btn) btn.disabled = false;
+          }
+        });
+      });
+    } catch (err) {
+      listEl.innerHTML = `<div class="rounded-xl bg-rose-500/10 border border-rose-500/30 p-4 text-xs text-rose-300">${escapeHtml(err?.message || 'Gagal memuat tiket laporan.')}</div>`;
+    }
+  }
+
+  function initBugReportModal() {
+    const modal = $('bug-report-modal');
+    if (!modal) return;
+    const closeBug = () => {
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden', 'true');
+      syncBodyModalLock();
+    };
+    $('close-bug-modal-btn')?.addEventListener('click', closeBug);
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeBug(); });
+    modal.querySelectorAll('.bug-modal-tab-btn').forEach((btn) => {
+      btn.addEventListener('click', () => switchBugModalTab(btn.getAttribute('data-bug-tab') || 'create'));
+    });
+
+    $('nav-open-bug-report')?.addEventListener('click', () => openBugReportModal('create'));
+    $('mobile-open-bug-report')?.addEventListener('click', () => openBugReportModal('create'));
+    $('footer-open-bug-report')?.addEventListener('click', () => openBugReportModal('create'));
+    $('faq-bug-report-btn')?.addEventListener('click', () => openBugReportModal('create'));
+
+    $('bug-report-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = $('bug-form-error');
+      const submitBtn = $('bug-submit-btn');
+      if (errEl) errEl.classList.add('hidden');
+      const payload = {
+        category: $('bug-category')?.value || 'Bug In-Game / Server',
+        priority: $('bug-priority')?.value || 'Normal',
+        ucp_name: $('bug-ucp')?.value.trim() || '',
+        character_name: $('bug-ic')?.value.trim() || '',
+        title: $('bug-title')?.value.trim() || '',
+        description: $('bug-desc')?.value.trim() || '',
+        evidence_url: $('bug-evidence')?.value.trim() || '',
+      };
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = 'Mengirim...';
+      }
+      try {
+        const res = await fetch('/api/bug-reports', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const json = await res.json();
+        if (!res.ok || !json?.success) {
+          throw new Error(json?.message || 'Gagal mengirim laporan bug.');
+        }
+        $('bug-title').value = '';
+        $('bug-desc').value = '';
+        $('bug-evidence').value = '';
+        showToast(`Tiket ${json.report?.ticket_code || ''} terkirim!`);
+        switchBugModalTab('history');
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = err?.message || 'Gagal mengirim laporan.';
+          errEl.classList.remove('hidden');
+        }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = 'Kirim Laporan Bug';
+        }
+      }
+    });
+  }
+
   function init() {
     try {
       if (localStorage.getItem('lh_compact_mobile') === '1') {
@@ -2729,6 +3144,7 @@
     } catch {}
     safeRun(renderAllSections); // Render instan dari EMBEDDED_DATA sebelum fetch selesai
     safeRun(initAuthUI);
+    safeRun(initBugReportModal);
     safeRun(initNavigation);
     safeRun(initHeroVideo);
     safeRun(initControls);
@@ -2759,7 +3175,7 @@
       if ($('server-announcement-modal')?.classList.contains('open')) {
         closePopupAnnouncementModal();
       }
-      ['order-modal', 'user-profile-modal', 'gallery-lightbox-modal', 'changelog-archive-modal'].forEach((id) => {
+      ['order-modal', 'user-profile-modal', 'gallery-lightbox-modal', 'changelog-archive-modal', 'bug-report-modal'].forEach((id) => {
         const m = $(id);
         if (m?.classList.contains('open')) {
           m.classList.remove('open');

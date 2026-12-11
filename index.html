@@ -49,7 +49,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="./css/style.css?v=20261212-v14" />
+  <link rel="stylesheet" href="./css/style.css?v=20261212-v15" />
 </head>
 <body class="bg-lh-bg text-zinc-100 antialiased overflow-x-hidden selection:bg-indigo-600/40 selection:text-white">
 
@@ -153,17 +153,33 @@
               aria-label="Menu profil warga"
               class="inline-flex items-center gap-1.5 min-h-[36px] pl-1 pr-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/15 text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
             >
-              <img id="discord-nav-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar Discord" class="w-6 h-6 rounded-full object-cover border border-indigo-400/50 shrink-0" />
-              <span id="discord-nav-name" class="hidden sm:inline max-w-[84px] truncate">User</span>
+              <span class="relative inline-flex shrink-0">
+                <img id="discord-nav-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar Discord" class="w-6 h-6 rounded-full object-cover border border-indigo-400/50 shrink-0" />
+                <span id="discord-nav-crown" class="hidden absolute -top-2 -right-1.5 w-3.5 h-3.5 rounded-full bg-[#09090b] border border-amber-400/70 flex items-center justify-center pointer-events-none" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" class="founder-crown-anim w-2.5 h-2.5" fill="currentColor"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm0 2h14v2a1 1 0 01-1 1H6a1 1 0 01-1-1v-2z"/></svg>
+                </span>
+              </span>
+              <span id="discord-nav-name" class="hidden sm:inline max-w-[96px] truncate">User</span>
               <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
             </button>
-            <div id="discord-nav-dropdown" class="hidden absolute right-0 mt-2.5 w-52 rounded-2xl pro-card bg-[#111116]/95 backdrop-blur-xl p-1.5 shadow-2xl z-50">
+            <div id="discord-nav-dropdown" class="hidden absolute right-0 mt-2.5 w-56 rounded-2xl pro-card bg-[#111116]/95 backdrop-blur-xl p-1.5 shadow-2xl z-50">
+              <div id="discord-dropdown-founder-banner" class="hidden mb-1.5 px-2.5 py-1.5 rounded-xl founder-card-surface border text-center">
+                <span class="founder-badge-pill inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider">👑 FOUNDER / OWNER</span>
+              </div>
               <a
                 href="#update"
                 class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-indigo-200 hover:bg-white/10 hover:text-white"
               >
                 Update Kota
               </a>
+              <button
+                id="nav-open-bug-report"
+                type="button"
+                class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-amber-200 hover:bg-amber-500/15 hover:text-white cursor-pointer text-left"
+              >
+                <span>Lapor Bug &amp; Kendala</span>
+                <span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/30 text-[9px] font-bold uppercase text-amber-300">Tiket</span>
+              </button>
               <a
                 href="#peraturan"
                 class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-200 hover:bg-white/10 hover:text-white"
@@ -269,6 +285,9 @@
           Salin IP
         </button>
       </div>
+      <button id="mobile-open-bug-report" type="button" class="min-h-[44px] w-full flex items-center justify-center gap-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-xs font-bold cursor-pointer">
+        <span>Lapor Bug / Kendala (Website &amp; In-Game)</span>
+      </button>
       <a href="https://discord.gg/XkyGGmVaH3" target="_blank" rel="noopener noreferrer" class="discord-link min-h-[46px] w-full flex items-center justify-center gap-2 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white text-sm font-semibold shadow-lg shadow-indigo-500/20">
         <svg viewBox="0 0 127.14 96.36" class="w-4 h-4 fill-current shrink-0" aria-hidden="true"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
         <span>Join Server Discord</span>
@@ -282,9 +301,14 @@
       <!-- Mobile Drawer User Profile (Saat Sudah Login) -->
       <div id="mobile-drawer-profile" class="hidden p-3.5 rounded-xl pro-card space-y-2.5">
         <div class="flex items-center gap-3">
-          <img id="mobile-drawer-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="PP Discord" class="w-9 h-9 rounded-full object-cover border border-indigo-400/50 shrink-0" />
+          <span class="relative inline-flex shrink-0">
+            <img id="mobile-drawer-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="PP Discord" class="w-9 h-9 rounded-full object-cover border border-indigo-400/50 shrink-0" />
+            <span id="mobile-drawer-crown" class="hidden absolute -top-2 -right-1.5 w-4 h-4 rounded-full bg-[#09090b] border border-amber-400/70 flex items-center justify-center pointer-events-none" aria-hidden="true">
+              <svg viewBox="0 0 24 24" class="founder-crown-anim w-2.5 h-2.5" fill="currentColor"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm0 2h14v2a1 1 0 01-1 1H6a1 1 0 01-1-1v-2z"/></svg>
+            </span>
+          </span>
           <div class="min-w-0 flex-1">
-            <div class="text-[10px] uppercase tracking-wider text-indigo-300 font-semibold">Terhubung Discord</div>
+            <div id="mobile-drawer-role-badge" class="text-[10px] uppercase tracking-wider text-indigo-300 font-semibold">Terhubung Discord</div>
             <div id="mobile-drawer-name" class="text-sm font-bold text-white truncate">User</div>
           </div>
         </div>
@@ -691,6 +715,21 @@
           />
         </div>
 
+        <!-- Flash Sale Banner (Muncul otomatis jika ada item flash sale aktif) -->
+        <div id="flash-sale-banner" class="hidden mb-7 rounded-2xl flash-sale-banner p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-3">
+            <span class="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-[11px] font-extrabold uppercase tracking-wider text-amber-200 shrink-0">⚡ FLASH SALE</span>
+            <div>
+              <div id="flash-sale-banner-title" class="text-sm sm:text-base font-bold text-white">Promo Kilat Katalog Donasi Sedang Aktif</div>
+              <div id="flash-sale-banner-sub" class="text-xs text-amber-200/80">Harga promo otomatis berlaku saat order sebelum waktu habis.</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0 self-start sm:self-auto px-3.5 py-2 rounded-xl bg-black/50 border border-amber-400/40">
+            <span class="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">Berakhir dalam</span>
+            <span id="flash-sale-countdown" class="font-mono text-sm font-extrabold text-amber-300 tracking-wider">00 : 00 : 00</span>
+          </div>
+        </div>
+
         <div id="donation-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6"></div>
 
         <div id="catalog-toggle-wrap" class="hidden mt-8 text-center">
@@ -793,6 +832,15 @@
           <h2 class="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold text-white mt-1.5">Pertanyaan Umum (FAQ)</h2>
         </div>
         <div class="space-y-3" id="faq-accordion"></div>
+        <div class="mt-6 rounded-2xl pro-card p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-amber-500/25">
+          <div>
+            <div class="text-sm font-bold text-white">Menemukan bug di In-Game, Website, atau kendala akun?</div>
+            <p class="text-xs text-zinc-400 mt-0.5">Kirim tiket ke Pusat Laporan Warga agar segera ditangani Staff, Pengurus &amp; Developer.</p>
+          </div>
+          <button id="faq-bug-report-btn" type="button" class="min-h-[42px] shrink-0 px-4 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-xs font-bold text-amber-200 transition-colors cursor-pointer">
+            Lapor Bug &amp; Cek Tiket
+          </button>
+        </div>
       </div>
     </section>
 
@@ -843,6 +891,7 @@
         <a href="#karir" class="hover:text-white transition-colors">Fraksi</a>
         <a href="#peraturan" class="hover:text-white transition-colors">Peraturan</a>
         <a href="#faq" class="hover:text-white transition-colors">FAQ</a>
+        <button id="footer-open-bug-report" type="button" class="hover:text-amber-300 text-amber-300/90 font-semibold transition-colors cursor-pointer">Lapor Bug</button>
         <a
           href="https://discord.gg/XkyGGmVaH3"
           target="_blank"
@@ -1100,6 +1149,98 @@
     </div>
   </div>
 
+  <!-- Modal Pusat Laporan & Bug Tracker Warga -->
+  <div id="bug-report-modal" role="dialog" aria-modal="true" aria-labelledby="bug-modal-title" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md" aria-hidden="true">
+    <div class="modal-panel w-full max-w-2xl rounded-2xl bg-[#111116] border border-white/10 p-5 sm:p-6 shadow-2xl relative max-h-[90dvh] flex flex-col gap-4">
+      <button id="close-bug-modal-btn" type="button" aria-label="Tutup modal laporan bug" class="absolute top-4 right-4 p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+
+      <div class="pr-10">
+        <span class="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-400">Bantuan Teknis Warga</span>
+        <h3 id="bug-modal-title" class="font-display text-2xl font-extrabold text-white mt-0.5">Pusat Laporan &amp; Bug Tracker</h3>
+      </div>
+
+      <!-- 2 Clean Tabs -->
+      <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#09090b] border border-white/10" role="tablist" aria-label="Tab Laporan Bug">
+        <button type="button" role="tab" aria-selected="true" data-bug-tab="create" class="bug-modal-tab-btn px-3 py-2 rounded-lg bg-indigo-600/25 border border-indigo-400/40 text-xs font-bold text-white cursor-pointer transition-colors">
+          Buat Laporan Baru
+        </button>
+        <button type="button" role="tab" aria-selected="false" data-bug-tab="history" class="bug-modal-tab-btn px-3 py-2 rounded-lg border border-transparent text-xs font-semibold text-zinc-400 hover:text-white cursor-pointer transition-colors">
+          Riwayat &amp; Status Saya
+        </button>
+      </div>
+
+      <!-- Guest Gate -->
+      <div id="bug-guest-gate" class="hidden rounded-xl bg-[#0b0b10] border border-white/10 p-6 text-center space-y-3">
+        <p class="text-sm text-zinc-300">Masuk dengan akun Discord resmi untuk mengirim laporan bug dan memantau balasan dari Staff secara real-time.</p>
+        <a href="/api/auth/discord" class="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">
+          Login dengan Discord
+        </a>
+      </div>
+
+      <!-- Tab 1: Create New Bug Report -->
+      <form id="bug-report-form" class="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 space-y-3.5" autocomplete="off">
+        <div id="bug-identity-bar" class="px-3.5 py-2 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-xs text-indigo-200"></div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="bug-category" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">Kategori Masalah</label>
+            <select id="bug-category" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white">
+              <option value="Bug In-Game / Server">Bug In-Game / Server</option>
+              <option value="Bug Website / Portal">Bug Website / Portal</option>
+              <option value="Kendala Akun / UCP">Kendala Akun / UCP</option>
+            </select>
+          </div>
+          <div>
+            <label for="bug-priority" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">Prioritas</label>
+            <select id="bug-priority" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white">
+              <option value="Normal">Normal</option>
+              <option value="Penting">Penting (Ganggu Gameplay)</option>
+              <option value="Kritis">Kritis / Crash / Exploit</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="bug-ucp" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">Nama Akun UCP</label>
+            <input id="bug-ucp" type="text" placeholder="Opsional jika sudah diisi di profil" class="w-full px-3.5 py-2 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white" />
+          </div>
+          <div>
+            <label for="bug-ic" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">Nama Karakter IC</label>
+            <input id="bug-ic" type="text" placeholder="Contoh: Shiroe_Ken" class="w-full px-3.5 py-2 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white" />
+          </div>
+        </div>
+
+        <div>
+          <label for="bug-title" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">Judul Singkat Laporan</label>
+          <input id="bug-title" type="text" required minlength="5" maxlength="140" placeholder="Contoh: Kendaraan hilang setelah parkir di garasi" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white" />
+        </div>
+
+        <div>
+          <label for="bug-desc" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">Deskripsi &amp; Kronologi</label>
+          <textarea id="bug-desc" rows="3" required minlength="10" maxlength="3000" placeholder="Jelaskan lokasi, waktu kejadian, dan langkah mereproduksi bug..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white"></textarea>
+        </div>
+
+        <div>
+          <label for="bug-evidence" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">Link Bukti Screenshot / Video (Opsional)</label>
+          <input id="bug-evidence" type="url" placeholder="https://imgur.com/... atau link Discord CDN / YouTube" class="w-full px-3.5 py-2 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white font-mono" />
+        </div>
+
+        <p id="bug-form-error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl p-3"></p>
+        <button id="bug-submit-btn" type="submit" class="w-full min-h-[46px] py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition-colors cursor-pointer">
+          Kirim Laporan Bug
+        </button>
+      </form>
+
+      <!-- Tab 2: My Bug Reports & Replies -->
+      <div id="bug-history-panel" class="hidden flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 space-y-3">
+        <div id="my-bug-reports-list" class="space-y-3"></div>
+      </div>
+    </div>
+  </div>
+
   <!-- Back to Top -->
   <button
     id="back-to-top-btn"
@@ -1232,7 +1373,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261212-v14"></script>
-  <script src="./js/app.js?v=20261212-v14"></script>
+  <script src="./js/shared.js?v=20261212-v15"></script>
+  <script src="./js/app.js?v=20261212-v15"></script>
 </body>
 </html>

@@ -277,6 +277,72 @@ function normalizeVehicleKey(value) {
   return String(value || '').trim().toLocaleLowerCase('id-ID').replace(/\s+/g, ' ');
 }
 
+export function resolveVehicleEffectivePricing(vehicle, nowMs = Date.now()) {
+  const rawPrice = Math.max(0, Math.round(Number(vehicle?.price) || 0));
+  const rawOriginal = Math.max(0, Math.round(Number(vehicle?.original_price ?? vehicle?.price) || 0));
+  const basePrice = rawOriginal > 0 ? Math.max(rawOriginal, rawPrice) : rawPrice;
+
+  const isFlashFlag = Boolean(vehicle?.is_flash_sale);
+  const flashEndStr = String(vehicle?.flash_sale_end_at || '').trim();
+  const flashEndMs = flashEndStr ? Date.parse(flashEndStr) : NaN;
+  const flashExpired = isFlashFlag && Number.isFinite(flashEndMs) && flashEndMs <= nowMs;
+
+  if (flashExpired) {
+    return {
+      originalPrice: basePrice,
+      effectivePrice: basePrice,
+      discountPercent: 0,
+      isDiscountActive: false,
+      isFlashSaleActive: false,
+      flashSaleEndAt: '',
+      remainingMs: 0,
+    };
+  }
+
+  let effectivePrice = basePrice;
+  let discountPercent = 0;
+  const rawPercent = Number(vehicle?.discount_percent);
+  const rawDiscountPrice = Number(vehicle?.discount_price);
+
+  if (Number.isFinite(rawPercent) && rawPercent > 0 && rawPercent < 100 && basePrice > 0) {
+    discountPercent = Math.min(95, Math.max(1, Math.round(rawPercent)));
+    effectivePrice = Math.max(1000, Math.round((basePrice * (100 - discountPercent)) / 1000) * 1000);
+    if (effectivePrice >= basePrice) {
+      effectivePrice = Math.max(0, Math.round((basePrice * (100 - discountPercent)) / 100));
+    }
+  } else if (Number.isFinite(rawDiscountPrice) && rawDiscountPrice > 0 && rawDiscountPrice < basePrice) {
+    effectivePrice = Math.round(rawDiscountPrice);
+    discountPercent = Math.min(95, Math.max(1, Math.round(((basePrice - effectivePrice) / basePrice) * 100)));
+  }
+
+  const isDiscountActive = effectivePrice < basePrice && discountPercent > 0;
+  const isFlashSaleActive = isFlashFlag && (!Number.isFinite(flashEndMs) || flashEndMs > nowMs);
+  const remainingMs = isFlashSaleActive && Number.isFinite(flashEndMs) ? Math.max(0, flashEndMs - nowMs) : 0;
+
+  return {
+    originalPrice: basePrice,
+    effectivePrice: isDiscountActive ? effectivePrice : basePrice,
+    discountPercent: isDiscountActive ? discountPercent : 0,
+    isDiscountActive,
+    isFlashSaleActive,
+    flashSaleEndAt: isFlashSaleActive ? flashEndStr : '',
+    remainingMs,
+  };
+}
+
+function extractVehiclePromoFields(vehicle) {
+  if (!vehicle || typeof vehicle !== 'object') return {};
+  const pricing = resolveVehicleEffectivePricing(vehicle);
+  if (!pricing.isDiscountActive && !pricing.isFlashSaleActive) return {};
+  return {
+    original_price: pricing.originalPrice,
+    ...(pricing.discountPercent > 0 ? { discount_percent: pricing.discountPercent } : {}),
+    ...(pricing.isDiscountActive ? { discount_price: pricing.effectivePrice } : {}),
+    ...(pricing.isFlashSaleActive ? { is_flash_sale: true } : {}),
+    ...(pricing.flashSaleEndAt ? { flash_sale_end_at: pricing.flashSaleEndAt } : {}),
+  };
+}
+
 export function normalizeVehicleCatalog(vehicles) {
   const officialVehicles = getDefaultSiteData().vehicles || [];
   const byModelId = new Map(officialVehicles.map((vehicle) => [Number(vehicle.modelId), vehicle]));
@@ -303,6 +369,7 @@ export function normalizeVehicleCatalog(vehicles) {
           const sold = Math.max(0, Math.round(Number(vehicle.sold) || 0));
           const category = VEHICLE_CATEGORY_ORDER.includes(vehicle.category) ? vehicle.category : 'Kendaraan Darat';
           const description = String(vehicle.description || vehicle.specs || `Kendaraan ${category} eksklusif LogHorizon City.`).trim();
+          const promoFields = extractVehiclePromoFields(vehicle);
           customVehicles.push({
             id: String(vehicle.id || customName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `veh-${customModelId}`),
             name: customName,
@@ -314,6 +381,7 @@ export function normalizeVehicleCatalog(vehicles) {
             sold: unlimited ? sold : Math.min(sold, normMax),
             maxSlot: normMax,
             ...(unlimited ? { isUnlimited: true } : {}),
+            ...promoFields,
             image: String(vehicle.image || './assets/vehicle-placeholder.svg').trim(),
             _isCustom: true,
           });
@@ -347,12 +415,18 @@ export function normalizeVehicleCatalog(vehicles) {
       nextOverride.image = String(vehicle.image).trim();
       nextOverride._imageOverridden = true;
     }
+    const promoFields = extractVehiclePromoFields(vehicle);
+    if (Object.keys(promoFields).length > 0) {
+      Object.assign(nextOverride, promoFields);
+      nextOverride._promoOverridden = true;
+    }
     if (
       nextOverride._priceOverridden ||
       nextOverride._maxSlotOverridden ||
       nextOverride._categoryOverridden ||
       nextOverride._descriptionOverridden ||
-      nextOverride._imageOverridden
+      nextOverride._imageOverridden ||
+      nextOverride._promoOverridden
     ) {
       overridesByModelId.set(modelId, nextOverride);
     }
@@ -387,6 +461,7 @@ export function normalizeVehicleCatalog(vehicles) {
         sold: unlimited ? sold : Math.min(sold, maxSlot),
         maxSlot,
         ...(unlimited ? { isUnlimited: true } : { isUnlimited: false }),
+        ...(override?._promoOverridden ? extractVehiclePromoFields(override) : extractVehiclePromoFields(vehicle)),
         ...(hasPriceOverride ? { _priceOverridden: true } : {}),
         ...(hasMaxSlotOverride ? { _maxSlotOverridden: true } : {}),
         ...(hasCategoryOverride ? { _categoryOverridden: true } : {}),
@@ -705,6 +780,55 @@ export async function ensureTables(db) {
       )`
     )
     .run();
+
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS bug_reports (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        ticket_code TEXT NOT NULL UNIQUE,
+        user_discord_id TEXT NOT NULL,
+        user_discord_name TEXT NOT NULL DEFAULT '',
+        ucp_name TEXT DEFAULT '',
+        character_name TEXT DEFAULT '',
+        category TEXT NOT NULL DEFAULT 'Bug In-Game / Server',
+        priority TEXT NOT NULL DEFAULT 'Normal',
+        title TEXT NOT NULL,
+        description TEXT NOT NULL,
+        evidence_url TEXT DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'OPEN',
+        handled_by_name TEXT DEFAULT '',
+        handled_by_role TEXT DEFAULT '',
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now'))
+      )`
+    )
+    .run();
+
+  await db
+    .prepare(
+      `CREATE TABLE IF NOT EXISTS report_replies (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        report_id INTEGER NOT NULL,
+        sender_discord_id TEXT NOT NULL DEFAULT '',
+        sender_name TEXT NOT NULL DEFAULT '',
+        sender_role TEXT NOT NULL DEFAULT 'Warga',
+        is_staff INTEGER NOT NULL DEFAULT 0,
+        is_founder INTEGER NOT NULL DEFAULT 0,
+        message TEXT NOT NULL,
+        created_at TEXT DEFAULT (datetime('now'))
+      )`
+    )
+    .run();
+
+  try {
+    const { results: rrCols } = await db.prepare('PRAGMA table_info(report_replies)').all();
+    const rrNames = new Set((Array.isArray(rrCols) ? rrCols : []).map((c) => c.name));
+    if (!rrNames.has('is_founder')) {
+      await db.prepare('ALTER TABLE report_replies ADD COLUMN is_founder INTEGER NOT NULL DEFAULT 0').run();
+    }
+  } catch (err) {
+    console.warn('[D1 report_replies migration warning]:', err?.message || err);
+  }
 }
 
 export async function getVerificationSettings(db, guildId) {
@@ -2478,5 +2602,335 @@ export async function deleteServerUpdate(db, id) {
     throw new Error('Catatan pembaruan tidak ditemukan.');
   }
   await touchSiteConfigUpdatedAt(db);
+  return true;
+}
+
+// =========================================================================
+// BUG REPORTS & STAFF SUPPORT TRACKER (bug_reports + report_replies)
+// =========================================================================
+export const BUG_REPORT_CATEGORIES = [
+  'Bug In-Game / Server',
+  'Bug Website / Portal',
+  'Kendala Akun / UCP',
+];
+
+export const BUG_REPORT_PRIORITIES = ['Normal', 'Penting', 'Kritis'];
+
+export const BUG_REPORT_STATUSES = [
+  'OPEN',
+  'IN_PROGRESS',
+  'ESCALATED_TO_DEV',
+  'RESOLVED',
+  'REJECTED',
+];
+
+export function normalizeBugReportCategory(raw) {
+  const s = String(raw || '').toLowerCase();
+  if (/web|portal|halaman|tampilan|situs|mobile|desktop|chrome|browser|navbar|katalog/i.test(s)) {
+    return 'Bug Website / Portal';
+  }
+  if (/akun|ucp|discord|login|oauth|password|whitelist|verif|sesi|session/i.test(s)) {
+    return 'Kendala Akun / UCP';
+  }
+  return 'Bug In-Game / Server';
+}
+
+export function normalizeBugReportPriority(raw) {
+  const s = String(raw || '').toLowerCase();
+  if (/kritis|critical|urgent|darurat|crash|fatal/i.test(s)) return 'Kritis';
+  if (/penting|high|tinggi|medium|prioritas/i.test(s)) return 'Penting';
+  return 'Normal';
+}
+
+export function normalizeBugReportStatus(raw) {
+  const s = String(raw || '').trim().toUpperCase();
+  if (BUG_REPORT_STATUSES.includes(s)) return s;
+  if (/PROGRESS|CEK|PROSES|TINJAU/.test(s)) return 'IN_PROGRESS';
+  if (/ESCALAT|ESKALASI|DEV|DEVELOPER/.test(s)) return 'ESCALATED_TO_DEV';
+  if (/RESOLV|FIX|SELESAI|DONE|CLOSED/.test(s)) return 'RESOLVED';
+  if (/REJECT|TOLAK|INVALID|DUPLICATE/.test(s)) return 'REJECTED';
+  return 'OPEN';
+}
+
+function normalizeBugReportRow(row = {}) {
+  return {
+    id: Number(row.id) || 0,
+    ticket_code: String(row.ticket_code || '').trim(),
+    user_discord_id: String(row.user_discord_id || '').trim(),
+    user_discord_name: String(row.user_discord_name || '').trim(),
+    ucp_name: String(row.ucp_name || '').trim(),
+    character_name: String(row.character_name || '').trim(),
+    category: normalizeBugReportCategory(row.category),
+    priority: normalizeBugReportPriority(row.priority),
+    title: String(row.title || '').trim(),
+    description: String(row.description || '').trim(),
+    evidence_url: String(row.evidence_url || '').trim(),
+    status: normalizeBugReportStatus(row.status),
+    handled_by_name: String(row.handled_by_name || '').trim(),
+    handled_by_role: String(row.handled_by_role || '').trim(),
+    reply_count: Number(row.reply_count) || 0,
+    created_at: String(row.created_at || ''),
+    updated_at: String(row.updated_at || row.created_at || ''),
+    ...(Array.isArray(row.replies) ? { replies: row.replies } : {}),
+  };
+}
+
+function normalizeReportReplyRow(row = {}) {
+  return {
+    id: Number(row.id) || 0,
+    report_id: Number(row.report_id) || 0,
+    sender_discord_id: String(row.sender_discord_id || '').trim(),
+    sender_name: String(row.sender_name || '').trim() || 'Warga',
+    sender_role: String(row.sender_role || '').trim() || 'Warga',
+    is_staff: Boolean(row.is_staff),
+    is_founder: Boolean(row.is_founder),
+    message: String(row.message || '').trim(),
+    created_at: String(row.created_at || ''),
+  };
+}
+
+export async function createBugReport(db, entry = {}) {
+  await ensureTables(db);
+  const nowIso = new Date().toISOString();
+  const maxRow = await db.prepare('SELECT COALESCE(MAX(id), 0) AS max_id FROM bug_reports').first();
+  let seq = (Number(maxRow?.max_id) || 0) + 1001;
+
+  const title = String(entry.title || '').trim().slice(0, 140);
+  const description = String(entry.description || '').trim().slice(0, 3000);
+  if (!title || !description) {
+    throw new Error('Judul dan deskripsi laporan bug wajib diisi.');
+  }
+
+  let insertedId = 0;
+  let ticketCode = '';
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    ticketCode = `RPT-${seq + attempt}`;
+    try {
+      const res = await db
+        .prepare(
+          `INSERT INTO bug_reports
+             (ticket_code, user_discord_id, user_discord_name, ucp_name, character_name, category, priority, title, description, evidence_url, status, handled_by_name, handled_by_role, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', '', '', ?, ?)`
+        )
+        .bind(
+          ticketCode,
+          String(entry.user_discord_id || '').trim(),
+          String(entry.user_discord_name || '').trim().slice(0, 80),
+          String(entry.ucp_name || '').trim().slice(0, 40),
+          String(entry.character_name || '').trim().slice(0, 60),
+          normalizeBugReportCategory(entry.category),
+          normalizeBugReportPriority(entry.priority),
+          title,
+          description,
+          String(entry.evidence_url || '').trim().slice(0, 300),
+          nowIso,
+          nowIso
+        )
+        .run();
+      insertedId = Number(res?.meta?.last_row_id) || 0;
+      break;
+    } catch (err) {
+      if (attempt === 4) throw err;
+    }
+  }
+
+  const row = insertedId
+    ? await db.prepare('SELECT * FROM bug_reports WHERE id = ? LIMIT 1').bind(insertedId).first()
+    : await db.prepare('SELECT * FROM bug_reports WHERE ticket_code = ? LIMIT 1').bind(ticketCode).first();
+  return normalizeBugReportRow({ ...(row || {}), reply_count: 0, replies: [] });
+}
+
+export async function getBugReportsFromDb(
+  db,
+  { discordId = '', status = '', category = '', priority = '', search = '', limit = 100, includeReplies = false } = {}
+) {
+  await ensureTables(db);
+  const safeLimit = Math.min(200, Math.max(1, Number(limit) || 100));
+  const where = [];
+  const params = [];
+
+  if (discordId) {
+    where.push('user_discord_id = ?');
+    params.push(String(discordId).trim());
+  }
+  if (status && status !== 'ALL') {
+    where.push('status = ?');
+    params.push(normalizeBugReportStatus(status));
+  }
+  if (category && category !== 'ALL') {
+    where.push('category = ?');
+    params.push(normalizeBugReportCategory(category));
+  }
+  if (priority && priority !== 'ALL') {
+    where.push('priority = ?');
+    params.push(normalizeBugReportPriority(priority));
+  }
+  if (search) {
+    const like = `%${String(search).trim().toLowerCase()}%`;
+    where.push('(LOWER(ticket_code) LIKE ? OR LOWER(title) LIKE ? OR LOWER(user_discord_name) LIKE ? OR LOWER(character_name) LIKE ?)');
+    params.push(like, like, like, like);
+  }
+
+  const whereSql = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
+  const { results } = await db
+    .prepare(
+      `SELECT b.*, (SELECT COUNT(*) FROM report_replies rr WHERE rr.report_id = b.id) AS reply_count
+       FROM bug_reports b
+       ${whereSql}
+       ORDER BY CASE b.status
+         WHEN 'OPEN' THEN 0
+         WHEN 'ESCALATED_TO_DEV' THEN 1
+         WHEN 'IN_PROGRESS' THEN 2
+         ELSE 3
+       END ASC, b.updated_at DESC, b.id DESC
+       LIMIT ?`
+    )
+    .bind(...params, safeLimit)
+    .all();
+
+  const list = (Array.isArray(results) ? results : []).map(normalizeBugReportRow);
+  if (includeReplies && list.length > 0) {
+    const repliesMap = new Map();
+    const ids = list.map((r) => r.id).filter(Boolean);
+    if (ids.length > 0) {
+      const placeholders = ids.map(() => '?').join(',');
+      const { results: repRows } = await db
+        .prepare(`SELECT * FROM report_replies WHERE report_id IN (${placeholders}) ORDER BY created_at ASC, id ASC`)
+        .bind(...ids)
+        .all();
+      for (const rep of Array.isArray(repRows) ? repRows : []) {
+        const norm = normalizeReportReplyRow(rep);
+        if (!repliesMap.has(norm.report_id)) repliesMap.set(norm.report_id, []);
+        repliesMap.get(norm.report_id).push(norm);
+      }
+      for (const r of list) {
+        r.replies = repliesMap.get(r.id) || [];
+      }
+    }
+  }
+  return list;
+}
+
+export async function getBugReportByIdOrCode(db, idOrCode) {
+  await ensureTables(db);
+  const raw = String(idOrCode || '').trim();
+  if (!raw) return null;
+  const numId = Number(raw);
+  const row = Number.isFinite(numId) && numId > 0 && /^\d+$/.test(raw)
+    ? await db.prepare('SELECT * FROM bug_reports WHERE id = ? LIMIT 1').bind(numId).first()
+    : await db.prepare('SELECT * FROM bug_reports WHERE UPPER(ticket_code) = UPPER(?) LIMIT 1').bind(raw.replace(/^#/, '')).first();
+  if (!row) return null;
+  const { results: repRows } = await db
+    .prepare('SELECT * FROM report_replies WHERE report_id = ? ORDER BY created_at ASC, id ASC')
+    .bind(Number(row.id))
+    .all();
+  const replies = (Array.isArray(repRows) ? repRows : []).map(normalizeReportReplyRow);
+  return normalizeBugReportRow({ ...row, reply_count: replies.length, replies });
+}
+
+export async function addBugReportReply(db, {
+  reportId,
+  senderDiscordId = '',
+  senderName = 'Warga',
+  senderRole = 'Warga',
+  isStaff = false,
+  isFounder = false,
+  message = '',
+}) {
+  await ensureTables(db);
+  const targetId = Number(reportId);
+  if (!Number.isFinite(targetId) || targetId <= 0) {
+    throw new Error('ID tiket laporan tidak valid.');
+  }
+  const cleanMsg = String(message || '').trim().slice(0, 2000);
+  if (!cleanMsg) {
+    throw new Error('Isi balasan tidak boleh kosong.');
+  }
+  const existing = await db.prepare('SELECT id, handled_by_name, handled_by_role FROM bug_reports WHERE id = ? LIMIT 1').bind(targetId).first();
+  if (!existing) {
+    throw new Error('Tiket laporan tidak ditemukan.');
+  }
+
+  const nowIso = new Date().toISOString();
+  const res = await db
+    .prepare(
+      `INSERT INTO report_replies (report_id, sender_discord_id, sender_name, sender_role, is_staff, is_founder, message, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(
+      targetId,
+      String(senderDiscordId || '').trim(),
+      String(senderName || 'Warga').trim().slice(0, 80),
+      String(senderRole || (isStaff ? 'Staff' : 'Warga')).trim().slice(0, 60),
+      isStaff ? 1 : 0,
+      isFounder ? 1 : 0,
+      cleanMsg,
+      nowIso
+    )
+    .run();
+
+  const shouldAssignHandler = isStaff && !String(existing.handled_by_name || '').trim();
+  if (shouldAssignHandler) {
+    await db
+      .prepare('UPDATE bug_reports SET updated_at = ?, handled_by_name = ?, handled_by_role = ? WHERE id = ?')
+      .bind(nowIso, String(senderName || '').trim().slice(0, 80), String(senderRole || 'Staff').trim().slice(0, 60), targetId)
+      .run();
+  } else {
+    await db.prepare('UPDATE bug_reports SET updated_at = ? WHERE id = ?').bind(nowIso, targetId).run();
+  }
+
+  return normalizeReportReplyRow({
+    id: Number(res?.meta?.last_row_id) || 0,
+    report_id: targetId,
+    sender_discord_id: senderDiscordId,
+    sender_name: senderName,
+    sender_role: senderRole,
+    is_staff: isStaff,
+    is_founder: isFounder,
+    message: cleanMsg,
+    created_at: nowIso,
+  });
+}
+
+export async function updateBugReportStatus(db, reportId, { status, priority, handledByName = '', handledByRole = '' } = {}) {
+  await ensureTables(db);
+  const targetId = Number(reportId);
+  if (!Number.isFinite(targetId) || targetId <= 0) {
+    throw new Error('ID tiket laporan tidak valid.');
+  }
+  const existing = await db.prepare('SELECT * FROM bug_reports WHERE id = ? LIMIT 1').bind(targetId).first();
+  if (!existing) {
+    throw new Error('Tiket laporan tidak ditemukan.');
+  }
+
+  const nextStatus = status !== undefined ? normalizeBugReportStatus(status) : normalizeBugReportStatus(existing.status);
+  const nextPriority = priority !== undefined ? normalizeBugReportPriority(priority) : normalizeBugReportPriority(existing.priority);
+  const nextHandlerName = String(handledByName || existing.handled_by_name || '').trim().slice(0, 80);
+  const nextHandlerRole = String(handledByRole || existing.handled_by_role || '').trim().slice(0, 60);
+  const nowIso = new Date().toISOString();
+
+  await db
+    .prepare(
+      `UPDATE bug_reports
+       SET status = ?, priority = ?, handled_by_name = ?, handled_by_role = ?, updated_at = ?
+       WHERE id = ?`
+    )
+    .bind(nextStatus, nextPriority, nextHandlerName, nextHandlerRole, nowIso, targetId)
+    .run();
+
+  return getBugReportByIdOrCode(db, targetId);
+}
+
+export async function deleteBugReport(db, reportId) {
+  await ensureTables(db);
+  const targetId = Number(reportId);
+  if (!Number.isFinite(targetId) || targetId <= 0) {
+    throw new Error('ID tiket laporan tidak valid.');
+  }
+  await db.prepare('DELETE FROM report_replies WHERE report_id = ?').bind(targetId).run();
+  const res = await db.prepare('DELETE FROM bug_reports WHERE id = ?').bind(targetId).run();
+  if (!res?.meta?.changes) {
+    throw new Error('Tiket laporan tidak ditemukan.');
+  }
   return true;
 }
