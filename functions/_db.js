@@ -5,8 +5,155 @@
 
 import defaultSiteData from '../data/site-data.json';
 
+export const DEFAULT_DISCORD_INVITE_URL = 'https://discord.gg/XkyGGmVaH3';
+const LEGACY_DISCORD_INVITE_URLS = new Set([
+  'https://discord.gg/GHypKuzwf',
+  'http://discord.gg/GHypKuzwf',
+]);
+
 export function getDefaultSiteData() {
   return JSON.parse(JSON.stringify(defaultSiteData || {}));
+}
+
+export function parseServerIpPort(rawIp, fallbackIp = '82.25.36.26', fallbackPort = 7035) {
+  const clean = String(rawIp || '').trim();
+  if (!clean) {
+    const port = Number(fallbackPort) || 7035;
+    return { ip: String(fallbackIp || '82.25.36.26'), port, serverIp: `${fallbackIp || '82.25.36.26'}:${port}` };
+  }
+  const match = clean.match(/^([a-z0-9.-]{3,100})(?::(\d{1,5}))?$/i);
+  if (match) {
+    const ip = match[1];
+    const portNum = match[2] ? Number(match[2]) : Number(fallbackPort) || 7035;
+    const port = Number.isInteger(portNum) && portNum >= 1 && portNum <= 65535 ? portNum : 7035;
+    return { ip, port, serverIp: `${ip}:${port}` };
+  }
+  const port = Number(fallbackPort) || 7035;
+  return { ip: String(fallbackIp || '82.25.36.26'), port, serverIp: `${fallbackIp || '82.25.36.26'}:${port}` };
+}
+
+export function syncGlobalSettings(siteData, { preferGlobal = false, previousServerIp = '' } = {}) {
+  if (!siteData || typeof siteData !== 'object') return siteData;
+  const defaults = getDefaultSiteData();
+  const defGlobal = defaults.globalSettings || {};
+  const existingGlobal = siteData.globalSettings && typeof siteData.globalSettings === 'object' ? siteData.globalSettings : {};
+  const srv = siteData.server && typeof siteData.server === 'object' ? siteData.server : {};
+  const dl = siteData.downloads && typeof siteData.downloads === 'object' ? siteData.downloads : {};
+  const ann = siteData.announcement && typeof siteData.announcement === 'object' ? siteData.announcement : {};
+
+  const serverIpFromSrv = srv.ip ? `${srv.ip}:${srv.port || 7035}` : '';
+  const resolvedIp = parseServerIpPort(
+    preferGlobal
+      ? (existingGlobal.serverIp || serverIpFromSrv || defGlobal.serverIp)
+      : (serverIpFromSrv || existingGlobal.serverIp || defGlobal.serverIp),
+    srv.ip || '82.25.36.26',
+    srv.port || 7035
+  );
+
+  const normalizeInvite = (val) => {
+    const trimmed = String(val || '').trim();
+    if (!trimmed || LEGACY_DISCORD_INVITE_URLS.has(trimmed)) return '';
+    return trimmed;
+  };
+  const globalInvite = normalizeInvite(existingGlobal.discordInviteUrl);
+  const srvInvite = normalizeInvite(srv.discordUrl);
+  const discordInviteUrl =
+    (preferGlobal ? (globalInvite || srvInvite) : (srvInvite || globalInvite)) || DEFAULT_DISCORD_INVITE_URL;
+
+  const serverName =
+    String((preferGlobal ? existingGlobal.serverName || srv.name : srv.name || existingGlobal.serverName) || 'LogHorizon City').trim();
+  const serverMode =
+    String((preferGlobal ? existingGlobal.serverMode || srv.mode : srv.mode || existingGlobal.serverMode) || 'N:RP V0.1.5').trim();
+  const heroVideoActive = preferGlobal
+    ? (existingGlobal.heroVideoActive !== undefined ? Boolean(existingGlobal.heroVideoActive) : srv.heroVideoActive !== false)
+    : (srv.heroVideoActive !== undefined ? Boolean(srv.heroVideoActive) : existingGlobal.heroVideoActive !== false);
+  const heroVideoUrl = String(
+    (preferGlobal ? existingGlobal.heroVideoUrl ?? srv.heroVideoUrl : srv.heroVideoUrl ?? existingGlobal.heroVideoUrl) ||
+      defGlobal.heroVideoUrl ||
+      './assets/bg-hero.mp4'
+  ).trim();
+
+  const existingDl = existingGlobal.downloadLinks && typeof existingGlobal.downloadLinks === 'object' ? existingGlobal.downloadLinks : {};
+  const downloadLinks = {
+    pcClientUrl: String((preferGlobal ? existingDl.pcClientUrl || dl.pcClientUrl : dl.pcClientUrl || existingDl.pcClientUrl) || defaults.downloads?.pcClientUrl || '#').trim(),
+    androidLauncherUrl: String((preferGlobal ? existingDl.androidLauncherUrl || dl.androidLauncherUrl : dl.androidLauncherUrl || existingDl.androidLauncherUrl) || defaults.downloads?.androidLauncherUrl || '#').trim(),
+    voicePluginUrl: String((preferGlobal ? existingDl.voicePluginUrl || dl.voicePluginUrl : dl.voicePluginUrl || existingDl.voicePluginUrl) || defaults.downloads?.voicePluginUrl || '#').trim(),
+  };
+
+  const existingBanner = existingGlobal.welcomeBanner && typeof existingGlobal.welcomeBanner === 'object' ? existingGlobal.welcomeBanner : {};
+  const welcomeBanner = {
+    active: preferGlobal
+      ? (existingBanner.active !== undefined ? Boolean(existingBanner.active) : ann.active !== false)
+      : (ann.active !== undefined ? Boolean(ann.active) : existingBanner.active !== false),
+    text: String((preferGlobal ? existingBanner.text ?? ann.text : ann.text ?? existingBanner.text) || defaults.announcement?.text || '').trim(),
+    link: String((preferGlobal ? existingBanner.link ?? ann.link : ann.link ?? existingBanner.link) || '#update').trim(),
+  };
+
+  siteData.globalSettings = {
+    serverName,
+    discordInviteUrl,
+    serverIp: resolvedIp.serverIp,
+    serverMode,
+    heroVideoActive,
+    heroVideoUrl,
+    downloadLinks,
+    welcomeBanner,
+  };
+  siteData.server = {
+    ...srv,
+    name: serverName,
+    ip: resolvedIp.ip,
+    port: resolvedIp.port,
+    mode: serverMode,
+    discordUrl: discordInviteUrl,
+    heroVideoActive,
+    heroVideoUrl,
+  };
+  siteData.downloads = { ...downloadLinks };
+  siteData.announcement = { ...welcomeBanner };
+
+  if (Array.isArray(siteData.joinSteps)) {
+    siteData.joinSteps = siteData.joinSteps.map((step) => {
+      if (!step || typeof step !== 'object') return step;
+      const nextStep = { ...step };
+      if (
+        nextStep.icon === 'ucp' ||
+        /discord\.(?:gg|com\/invite)/i.test(String(nextStep.ctaUrl || ''))
+      ) {
+        nextStep.ctaUrl = discordInviteUrl;
+      }
+      if (previousServerIp && previousServerIp !== resolvedIp.serverIp) {
+        if (typeof nextStep.title === 'string' && nextStep.title.includes(previousServerIp)) {
+          nextStep.title = nextStep.title.replaceAll(previousServerIp, resolvedIp.serverIp);
+        }
+        if (typeof nextStep.description === 'string' && nextStep.description.includes(previousServerIp)) {
+          nextStep.description = nextStep.description.replaceAll(previousServerIp, resolvedIp.serverIp);
+        }
+      }
+      return nextStep;
+    });
+  }
+  if (previousServerIp && previousServerIp !== resolvedIp.serverIp && Array.isArray(siteData.faq)) {
+    siteData.faq = siteData.faq.map((item) => {
+      if (!item || typeof item.answer !== 'string') return item;
+      return item.answer.includes(previousServerIp)
+        ? { ...item, answer: item.answer.replaceAll(previousServerIp, resolvedIp.serverIp) }
+        : item;
+    });
+  }
+  return siteData;
+}
+
+export async function touchSiteConfigUpdatedAt(db) {
+  if (!db) return new Date().toISOString();
+  const nowIso = new Date().toISOString();
+  try {
+    await db
+      .prepare("UPDATE site_config SET updated_at = ? WHERE key = 'site_data'")
+      .bind(nowIso)
+      .run();
+  } catch {}
+  return nowIso;
 }
 
 export function isUnlimitedVehicleSlot(vehicle) {
@@ -136,15 +283,45 @@ export function normalizeVehicleCatalog(vehicles) {
   const byName = new Map(officialVehicles.map((vehicle) => [normalizeVehicleKey(vehicle.name), vehicle]));
   const soldByModelId = new Map();
   const overridesByModelId = new Map();
-  const matchedModelIds = new Set();
+  const customVehicles = [];
+  const seenCustomKeys = new Set();
 
   for (const vehicle of Array.isArray(vehicles) ? vehicles : []) {
     if (!vehicle || typeof vehicle !== 'object') continue;
     const official = byModelId.get(Number(vehicle.modelId)) || byName.get(normalizeVehicleKey(vehicle.name)) ||
       officialVehicles.find((entry) => normalizeVehicleKey(entry.id) === normalizeVehicleKey(vehicle.id));
-    if (!official) continue;
+    if (!official) {
+      const customName = String(vehicle.name || '').trim();
+      const customModelId = Number(vehicle.modelId);
+      if ((vehicle._isCustom === true || (Number.isFinite(customModelId) && customModelId > 0)) && customName) {
+        const key = normalizeVehicleKey(customName);
+        if (!seenCustomKeys.has(key)) {
+          seenCustomKeys.add(key);
+          const maxSlot = Number(vehicle.maxSlot);
+          const unlimited = Boolean(vehicle.isUnlimited) || maxSlot <= 0 || !Number.isFinite(maxSlot);
+          const normMax = unlimited ? -1 : Math.max(1, Math.round(maxSlot));
+          const sold = Math.max(0, Math.round(Number(vehicle.sold) || 0));
+          const category = VEHICLE_CATEGORY_ORDER.includes(vehicle.category) ? vehicle.category : 'Kendaraan Darat';
+          const description = String(vehicle.description || vehicle.specs || `Kendaraan ${category} eksklusif LogHorizon City.`).trim();
+          customVehicles.push({
+            id: String(vehicle.id || customName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `veh-${customModelId}`),
+            name: customName,
+            modelId: Number.isFinite(customModelId) && customModelId > 0 ? Math.round(customModelId) : 9000 + customVehicles.length + 1,
+            category,
+            description,
+            specs: description,
+            price: Math.max(0, Math.round(Number(vehicle.price) || 50000)),
+            sold: unlimited ? sold : Math.min(sold, normMax),
+            maxSlot: normMax,
+            ...(unlimited ? { isUnlimited: true } : {}),
+            image: String(vehicle.image || './assets/vehicle-placeholder.svg').trim(),
+            _isCustom: true,
+          });
+        }
+      }
+      continue;
+    }
     const modelId = Number(official.modelId);
-    matchedModelIds.add(modelId);
     const sold = Math.max(0, Math.round(Number(vehicle.sold) || 0));
     soldByModelId.set(modelId, Math.max(soldByModelId.get(modelId) || 0, sold));
 
@@ -158,40 +335,63 @@ export function normalizeVehicleCatalog(vehicles) {
       nextOverride.maxSlot = Math.round(Number(vehicle.maxSlot));
       nextOverride._maxSlotOverridden = true;
     }
-    if (nextOverride._priceOverridden || nextOverride._maxSlotOverridden) {
+    if (vehicle._categoryOverridden === true && VEHICLE_CATEGORY_ORDER.includes(vehicle.category)) {
+      nextOverride.category = vehicle.category;
+      nextOverride._categoryOverridden = true;
+    }
+    if (vehicle._descriptionOverridden === true && String(vehicle.description || '').trim()) {
+      nextOverride.description = String(vehicle.description).trim();
+      nextOverride._descriptionOverridden = true;
+    }
+    if (vehicle._imageOverridden === true && String(vehicle.image || '').trim()) {
+      nextOverride.image = String(vehicle.image).trim();
+      nextOverride._imageOverridden = true;
+    }
+    if (
+      nextOverride._priceOverridden ||
+      nextOverride._maxSlotOverridden ||
+      nextOverride._categoryOverridden ||
+      nextOverride._descriptionOverridden ||
+      nextOverride._imageOverridden
+    ) {
       overridesByModelId.set(modelId, nextOverride);
     }
   }
-  if ((Array.isArray(vehicles) ? vehicles.length : 0) !== officialVehicles.length ||
-    matchedModelIds.size !== officialVehicles.length) {
-    console.warn(
-      `[D1 vehicle catalog] Replacing ${Array.isArray(vehicles) ? vehicles.length : 0} rows with ${officialVehicles.length} canonical vehicles.`
-    );
-  }
 
-  return officialVehicles
+  const baseList = officialVehicles
     .map((vehicle, index) => {
       const modelId = Number(vehicle.modelId);
       const override = overridesByModelId.get(modelId);
       const hasMaxSlotOverride = Boolean(override?._maxSlotOverridden);
       const hasPriceOverride = Boolean(override?._priceOverridden);
+      const hasCategoryOverride = Boolean(override?._categoryOverridden);
+      const hasDescriptionOverride = Boolean(override?._descriptionOverridden);
+      const hasImageOverride = Boolean(override?._imageOverridden);
+      const category = hasCategoryOverride ? override.category : vehicle.category;
       const maxSlot = hasMaxSlotOverride ? Number(override.maxSlot) : Number(vehicle.maxSlot);
       const unlimited = maxSlot <= 0 || (!hasMaxSlotOverride && Boolean(vehicle.isUnlimited));
       const sold = soldByModelId.get(modelId) || 0;
-      const description = String(vehicle.description || vehicle.specs || '').trim();
+      const description = hasDescriptionOverride
+        ? override.description
+        : String(vehicle.description || vehicle.specs || '').trim();
       const canonicalPrice = Number.isFinite(Number(vehicle.price)) && Number(vehicle.price) >= 0
         ? Math.round(Number(vehicle.price))
-        : getOfficialVehiclePrice(vehicle.category, maxSlot, unlimited) ?? 0;
+        : getOfficialVehiclePrice(category, maxSlot, unlimited) ?? 0;
       return {
         ...vehicle,
+        category,
         description,
         specs: description,
+        image: hasImageOverride ? override.image : vehicle.image,
         price: hasPriceOverride ? Number(override.price) : canonicalPrice,
         sold: unlimited ? sold : Math.min(sold, maxSlot),
         maxSlot,
         ...(unlimited ? { isUnlimited: true } : { isUnlimited: false }),
         ...(hasPriceOverride ? { _priceOverridden: true } : {}),
         ...(hasMaxSlotOverride ? { _maxSlotOverridden: true } : {}),
+        ...(hasCategoryOverride ? { _categoryOverridden: true } : {}),
+        ...(hasDescriptionOverride ? { _descriptionOverridden: true } : {}),
+        ...(hasImageOverride ? { _imageOverridden: true } : {}),
         _catalogIndex: index,
       };
     })
@@ -201,7 +401,9 @@ export function normalizeVehicleCatalog(vehicles) {
         return rest;
       }
       return vehicle;
-    })
+    });
+
+  return [...baseList, ...customVehicles.map((v, i) => ({ ...v, _catalogIndex: baseList.length + i }))]
     .sort((a, b) => {
       const categoryDiff = VEHICLE_CATEGORY_ORDER.indexOf(a.category) - VEHICLE_CATEGORY_ORDER.indexOf(b.category);
       return categoryDiff || b.price - a.price || a._catalogIndex - b._catalogIndex;
@@ -746,6 +948,7 @@ export async function accumulateTopSpenderDonation(db, input = {}) {
       });
     } catch {}
   }
+  await touchSiteConfigUpdatedAt(db);
   return primaryResult;
 }
 
@@ -1326,6 +1529,7 @@ export async function saveTopSpendersToDb(db, spenders = []) {
     .prepare("INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, '1', ?)")
     .bind('top_spenders_seeded', nowIso)
     .run();
+  await touchSiteConfigUpdatedAt(db);
 }
 
 export function sanitizeFactionsList(factions) {
@@ -1552,6 +1756,35 @@ export async function ensureSchemaAndSeed(db) {
           .run();
       }
 
+      const discordInviteMigration = await db
+        .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
+        .bind('discord_invite_global_v1')
+        .first();
+      if (discordInviteMigration?.value !== '1') {
+        if (!parsed.server || typeof parsed.server !== 'object') parsed.server = {};
+        if (!parsed.server.discordUrl || LEGACY_DISCORD_INVITE_URLS.has(parsed.server.discordUrl)) {
+          parsed.server.discordUrl = DEFAULT_DISCORD_INVITE_URL;
+        }
+        if (!parsed.globalSettings || typeof parsed.globalSettings !== 'object') parsed.globalSettings = {};
+        if (!parsed.globalSettings.discordInviteUrl || LEGACY_DISCORD_INVITE_URLS.has(parsed.globalSettings.discordInviteUrl)) {
+          parsed.globalSettings.discordInviteUrl = DEFAULT_DISCORD_INVITE_URL;
+        }
+        if (parsed.popupAnnouncement && LEGACY_DISCORD_INVITE_URLS.has(parsed.popupAnnouncement.ctaUrl)) {
+          parsed.popupAnnouncement.ctaUrl = parsed.globalSettings.discordInviteUrl;
+        }
+        syncGlobalSettings(parsed, { preferGlobal: true });
+        needsWrite = true;
+        updatedAt = new Date().toISOString();
+        await db
+          .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+          .bind('discord_invite_global_v1', '1', updatedAt)
+          .run();
+      } else {
+        const beforeGlobal = JSON.stringify(parsed.globalSettings || {});
+        syncGlobalSettings(parsed);
+        if (JSON.stringify(parsed.globalSettings || {}) !== beforeGlobal) needsWrite = true;
+      }
+
       if (needsWrite) {
         const configPayload = { ...parsed };
         delete configPayload.discordUsers;
@@ -1582,10 +1815,10 @@ export async function ensureSchemaAndSeed(db) {
 
   const nowIso = new Date().toISOString();
   const initialUsers = Array.isArray(seedData.discordUsers) ? seedData.discordUsers : [];
-  const configPayload = {
+  const configPayload = syncGlobalSettings({
     ...seedData,
     factions: sanitizeFactionsList(seedData.factions),
-  };
+  }, { preferGlobal: true });
   delete configPayload.discordUsers;
   delete configPayload.registeredUsers;
   delete configPayload.donationOrders;
@@ -1618,6 +1851,10 @@ export async function ensureSchemaAndSeed(db) {
   await db
     .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
     .bind('changelog_links_migration_v1', '1', nowIso)
+    .run();
+  await db
+    .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+    .bind('discord_invite_global_v1', '1', nowIso)
     .run();
 
   for (const u of initialUsers) {
@@ -1682,18 +1919,19 @@ export async function saveSiteDataToDb(db, siteData) {
   const nowIso = new Date().toISOString();
   const users = Array.isArray(siteData.discordUsers) ? siteData.discordUsers : [];
   const hasTopSpenders = Array.isArray(siteData.topSpenders);
-  const configPayload = {
+  const configPayload = syncGlobalSettings({
     ...siteData,
     vehicles: normalizeVehicleCatalog(siteData.vehicles),
     staff: normalizeStaffCatalog(siteData.staff),
     factions: sanitizeFactionsList(siteData.factions),
-  };
+  }, { preferGlobal: Boolean(siteData._preferGlobalSettings) });
   delete configPayload.discordUsers;
   delete configPayload.registeredUsers;
   delete configPayload.donationOrders;
   delete configPayload.donationHistory;
   delete configPayload.topSpenders;
   delete configPayload.serverUpdates;
+  delete configPayload._preferGlobalSettings;
   delete configPayload._currentMonthKey;
   delete configPayload._updatedAt;
 
@@ -1736,11 +1974,18 @@ export async function saveSiteDataToDb(db, siteData) {
 
 export async function saveCmsSectionToDb(db, section, value) {
   const jsonPaths = {
+    globalSettings: '$.globalSettings',
+    server: '$.server',
+    downloads: '$.downloads',
     vehicles: '$.vehicles',
     staff: '$.staff',
     factions: '$.factions',
     announcement: '$.announcement',
     popupAnnouncement: '$.popupAnnouncement',
+    rules: '$.rules',
+    faq: '$.faq',
+    joinSteps: '$.joinSteps',
+    badsideImport: '$.badsideImport',
   };
   const jsonPath = jsonPaths[section];
   if (!jsonPath) throw new Error(`Unsupported CMS section: ${section}`);
@@ -2163,6 +2408,7 @@ export async function createServerUpdate(db, entry = {}) {
     .run();
 
   const id = Number(res?.meta?.last_row_id || 0);
+  await touchSiteConfigUpdatedAt(db);
   if (id > 0) {
     const row = await db
       .prepare('SELECT id, version, title, category, highlights, is_pinned, created_at FROM server_updates WHERE id = ? LIMIT 1')
@@ -2217,6 +2463,7 @@ export async function updateServerUpdate(db, id, patch = {}) {
     )
     .run();
 
+  await touchSiteConfigUpdatedAt(db);
   return merged;
 }
 
@@ -2230,5 +2477,6 @@ export async function deleteServerUpdate(db, id) {
   if (!res?.meta?.changes) {
     throw new Error('Catatan pembaruan tidak ditemukan.');
   }
+  await touchSiteConfigUpdatedAt(db);
   return true;
 }

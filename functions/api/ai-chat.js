@@ -14,10 +14,12 @@ import {
   verifyAdminRequestSession,
 } from '../_auth.js';
 import {
+  DEFAULT_DISCORD_INVITE_URL,
   calculateSpenderTier,
   accumulateTopSpenderDonation,
   createFinanceTransaction,
   createServerUpdate,
+  deleteServerUpdate,
   getDefaultSiteData,
   getFinanceSummaryFromDb,
   getFinanceTransactionsFromDb,
@@ -28,15 +30,19 @@ import {
   isUnlimitedVehicleSlot,
   normalizeServerUpdateCategory,
   normalizeServerUpdateHighlights,
+  parseServerIpPort,
   resolveCanonicalStaffRole,
   saveCmsSectionToDb,
   saveSiteDataToDb,
+  syncGlobalSettings,
+  touchSiteConfigUpdatedAt,
   updateServerUpdate,
   upsertDiscordUser,
   upsertRegisteredUser,
 } from '../_db.js';
 import { buildLocalGreetingReply, routeAiRequest } from '../_ai-router.js';
 import {
+  deleteKnowledgeById,
   getRecentChatLogs,
   getRelevantKnowledge,
   logAiChat,
@@ -152,7 +158,7 @@ function extractJsonFromText(rawText) {
 
 function parseRupiahAmount(raw) {
   const lower = String(raw || '').toLowerCase().trim();
-  const numMatch = lower.match(/(\d+(?:[.,]\d+)*)\s*(rb|ribu|k|jt|juta)?/);
+  const numMatch = lower.match(/(\d+(?:[.,]\d+)*)(?:\s*(rb|ribu|k|jt|juta)\b)?/);
   if (!numMatch) return null;
   const digits = Number(numMatch[1].replace(/[.,]/g, ''));
   if (!Number.isFinite(digits)) return null;
@@ -200,9 +206,9 @@ function isCmsChangeRequest(message) {
   ) {
     return false;
   }
-  return /\b(?:ubah(?:kan|lah)?|mengubah|ganti(?:kan)?|atur|set(?:el)?|jadiin|jadi|angkat|jadikan|promosi(?:kan)?|reset|hapus|tambah(?:kan)?|kurangi|naikkan|turunkan|perbarui|update|edit|delete|remove|add|change|clear|publish|simpan|nonaktifkan|aktifkan|make|kirim|pasang|masukkan|terapkan|buka|tutup|ajari|pelajari|ingat|bikin|buatkan|tulis(?:kan)?|rilis|posting|sematkan|pin)\b/i.test(
+  return /\b(?:ubah(?:kan|lah)?|mengubah|ganti(?:kan)?|atur|set(?:el)?|jadiin|jadi|angkat|jadikan|promosi(?:kan)?|reset|hapus|tambah(?:kan)?|kurangi|naikkan|turunkan|perbarui|update|edit|delete|remove|add|change|clear|publish|simpan|nonaktifkan|aktifkan|nyalakan|matikan|make|kirim|pasang|masukkan|terapkan|buka|tutup|ajari|pelajari|ingat|bikin|buatkan|tulis(?:kan)?|rilis|posting|sematkan|pin|catat)\b/i.test(
     normalized
-  ) || /\b(?:buat\s+(?:(?:semua|seluruh)\s+)?(?:kendaraan|vehicle|harga|slot|faction|instansi|banner|top spender|staff|pengumuman|popup)|changelog|patch\s*notes?|catatan\s*pembaruan|update\s*kota)\b/i.test(
+  ) || /\b(?:buat\s+(?:(?:semua|seluruh)\s+)?(?:kendaraan|vehicle|harga|slot|faction|instansi|banner|top spender|staff|pengumuman|popup|faq|peraturan)|changelog|patch\s*notes?|catatan\s*pembaruan|update\s*kota|link\s*(?:dc|discord))\b/i.test(
     normalized
   );
 }
@@ -350,13 +356,121 @@ function applyPatchOperations(baseData, operations) {
                 updated.maxSlot = -1;
                 updated._maxSlotOverridden = true;
               }
-              if (op.category) updated.category = String(op.category);
+              if (op.category) {
+                updated.category = String(op.category);
+                updated._categoryOverridden = true;
+              }
+              if (op.description !== undefined) {
+                updated.description = String(op.description);
+                updated.specs = String(op.description);
+                updated._descriptionOverridden = true;
+              }
+              if (op.image) {
+                updated.image = String(op.image);
+                updated._imageOverridden = true;
+              }
               if (op.price === undefined && !updated._priceOverridden) {
                 updated.price = getOfficialVehiclePrice(updated.category, updated.maxSlot, updated.isUnlimited) ?? updated.price;
               }
               return updated;
             }
             return v;
+          });
+        }
+        break;
+      }
+
+      case 'add_vehicle': {
+        if (!Array.isArray(next.vehicles)) next.vehicles = [];
+        const vname = String(op.name || '').trim();
+        if (vname) {
+          const maxSlotNum = op.isUnlimited || Number(op.maxSlot) <= 0 ? -1 : Math.max(1, Math.round(Number(op.maxSlot) || 2));
+          const unlimited = maxSlotNum <= 0;
+          const cat = String(op.category || 'Kendaraan Darat');
+          const desc = String(op.description || `Kendaraan ${cat} eksklusif LogHorizon City.`).trim();
+          const usedModelIds = new Set(next.vehicles.map((v) => Number(v.modelId)));
+          let modelId = Number(op.modelId);
+          if (!Number.isFinite(modelId) || modelId <= 0 || usedModelIds.has(modelId)) {
+            modelId = 9001;
+            while (usedModelIds.has(modelId)) modelId += 1;
+          }
+          next.vehicles.push({
+            id: vname.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `veh-${modelId}`,
+            name: vname,
+            modelId,
+            category: cat,
+            description: desc,
+            specs: desc,
+            price: Math.max(0, Math.round(Number(op.price) || 75000)),
+            sold: 0,
+            maxSlot: maxSlotNum,
+            ...(unlimited ? { isUnlimited: true } : {}),
+            image: String(op.image || './assets/vehicle-placeholder.svg').trim(),
+            _isCustom: true,
+          });
+        }
+        break;
+      }
+
+      case 'delete_vehicle': {
+        if (Array.isArray(next.vehicles) && op.name) {
+          const target = String(op.name).toLowerCase().trim();
+          next.vehicles = next.vehicles.filter((v) => String(v.name || '').toLowerCase() !== target);
+        }
+        break;
+      }
+
+      case 'update_global_settings': {
+        if (!next.globalSettings || typeof next.globalSettings !== 'object') next.globalSettings = {};
+        if (!next.server || typeof next.server !== 'object') next.server = {};
+        const prevIp = next.globalSettings.serverIp || (next.server.ip ? `${next.server.ip}:${next.server.port || 7035}` : '');
+        const prevDiscord = next.globalSettings.discordInviteUrl || next.server.discordUrl || '';
+        if (op.serverName) next.globalSettings.serverName = String(op.serverName).trim();
+        if (op.discordInviteUrl) next.globalSettings.discordInviteUrl = String(op.discordInviteUrl).trim();
+        if (op.serverIp) next.globalSettings.serverIp = parseServerIpPort(op.serverIp, next.server.ip, next.server.port).serverIp;
+        if (op.serverMode) next.globalSettings.serverMode = String(op.serverMode).trim();
+        if (typeof op.heroVideoActive === 'boolean') next.globalSettings.heroVideoActive = op.heroVideoActive;
+        if (op.heroVideoUrl !== undefined) next.globalSettings.heroVideoUrl = String(op.heroVideoUrl).trim();
+        if (op.pcClientUrl || op.androidLauncherUrl || op.voicePluginUrl) {
+          next.globalSettings.downloadLinks = {
+            ...(next.globalSettings.downloadLinks || next.downloads || {}),
+            ...(op.pcClientUrl ? { pcClientUrl: String(op.pcClientUrl).trim() } : {}),
+            ...(op.androidLauncherUrl ? { androidLauncherUrl: String(op.androidLauncherUrl).trim() } : {}),
+            ...(op.voicePluginUrl ? { voicePluginUrl: String(op.voicePluginUrl).trim() } : {}),
+          };
+        }
+        if (op.bannerText !== undefined || op.bannerLink !== undefined || typeof op.bannerActive === 'boolean') {
+          next.globalSettings.welcomeBanner = {
+            ...(next.globalSettings.welcomeBanner || next.announcement || {}),
+            ...(typeof op.bannerActive === 'boolean' ? { active: op.bannerActive } : {}),
+            ...(op.bannerText !== undefined ? { text: String(op.bannerText).trim() } : {}),
+            ...(op.bannerLink !== undefined ? { link: String(op.bannerLink).trim() } : {}),
+          };
+        }
+        syncGlobalSettings(next, { preferGlobal: true, previousServerIp: prevIp });
+        if (op.discordInviteUrl && next.popupAnnouncement && prevDiscord && next.popupAnnouncement.ctaUrl === prevDiscord) {
+          next.popupAnnouncement.ctaUrl = next.globalSettings.discordInviteUrl;
+        }
+        break;
+      }
+
+      case 'update_faction': {
+        if (Array.isArray(next.factions) && op.name) {
+          const target = String(op.name).toLowerCase().trim();
+          const matched = matchFactionsFromText(target, next.factions);
+          const matchedIds = new Set(matched.map((m) => String(m.id || m.name || '').toLowerCase()));
+          next.factions = next.factions.map((f) => {
+            const fn = String(f.name || '').toLowerCase();
+            const fid = String(f.id || '').toLowerCase();
+            const isMatch = fid === target || fn === target || (matchedIds.size === 1 && (matchedIds.has(fid) || matchedIds.has(fn)));
+            if (!isMatch) return f;
+            return {
+              ...f,
+              ...(op.newName ? { name: String(op.newName).trim() } : {}),
+              ...(op.status ? { status: op.status === 'Tutup' ? 'Tutup' : 'Open Recruitment' } : {}),
+              ...(op.description ? { description: String(op.description).trim() } : {}),
+              ...(op.category ? { category: String(op.category).trim() } : {}),
+            };
           });
         }
         break;
@@ -419,15 +533,19 @@ function applyPatchOperations(baseData, operations) {
         break;
       }
 
+      case 'upsert_rule':
       case 'add_rule': {
         const grp = ['cityRules', 'criminalRules', 'rpGlossary'].includes(op.group) ? op.group : 'cityRules';
         if (!next.rules) next.rules = { cityRules: [], criminalRules: [], rpGlossary: [] };
         if (!Array.isArray(next.rules[grp])) next.rules[grp] = [];
+        const title = String(op.title || (grp === 'rpGlossary' ? 'Istilah Baru' : 'Aturan Baru')).trim();
+        const existingIdx = next.rules[grp].findIndex((r) => String(r.title || '').toLowerCase() === title.toLowerCase());
         const item =
           grp === 'rpGlossary'
-            ? { title: String(op.title || 'Istilah Baru'), description: String(op.description || '') }
-            : { code: String(op.code || 'NEW'), title: String(op.title || 'Aturan Baru'), description: String(op.description || '') };
-        next.rules[grp].push(item);
+            ? { title, description: String(op.description || '').trim() }
+            : { code: String(op.code || (grp === 'criminalRules' ? `KR-0${next.rules[grp].length + 1}` : `CR-0${next.rules[grp].length + 1}`)), title, description: String(op.description || '').trim() };
+        if (existingIdx !== -1) next.rules[grp][existingIdx] = { ...next.rules[grp][existingIdx], ...item };
+        else next.rules[grp].push(item);
         break;
       }
 
@@ -435,7 +553,29 @@ function applyPatchOperations(baseData, operations) {
         const grp = ['cityRules', 'criminalRules', 'rpGlossary'].includes(op.group) ? op.group : 'cityRules';
         if (next.rules && Array.isArray(next.rules[grp]) && op.title) {
           const target = String(op.title).toLowerCase().trim();
-          next.rules[grp] = next.rules[grp].filter((r) => !String(r.title || '').toLowerCase().includes(target));
+          next.rules[grp] = next.rules[grp].filter(
+            (r) => !String(r.title || '').toLowerCase().includes(target) && String(r.code || '').toLowerCase() !== target
+          );
+        }
+        break;
+      }
+
+      case 'upsert_faq': {
+        if (!Array.isArray(next.faq)) next.faq = [];
+        const question = String(op.question || '').trim();
+        const answer = String(op.answer || '').trim();
+        if (question && answer) {
+          const idx = next.faq.findIndex((f) => String(f.question || '').toLowerCase() === question.toLowerCase());
+          if (idx !== -1) next.faq[idx] = { question, answer };
+          else next.faq.push({ question, answer });
+        }
+        break;
+      }
+
+      case 'delete_faq': {
+        if (Array.isArray(next.faq) && op.question) {
+          const target = String(op.question).toLowerCase().trim();
+          next.faq = next.faq.filter((f) => !String(f.question || '').toLowerCase().includes(target));
         }
         break;
       }
@@ -637,17 +777,34 @@ function applyPatchOperations(baseData, operations) {
 }
 
 const DIRECT_CMS_ACTIONS = new Set([
-  'upsert_staff',
-  'set_discord_role',
-  'update_vehicle',
-  'set_faction_status',
+  'update_global_settings',
   'set_popup_announcement',
   'set_announcement',
-  'add_top_spender_donation',
-  'upsert_top_spender',
-  'add_ai_knowledge',
   'create_server_update',
   'update_server_update',
+  'delete_server_update',
+  'add_vehicle',
+  'update_vehicle',
+  'delete_vehicle',
+  'reset_all_slots',
+  'set_all_vehicle_price',
+  'set_faction_status',
+  'update_faction',
+  'set_badside_status',
+  'upsert_staff',
+  'remove_staff',
+  'set_discord_role',
+  'add_top_spender_donation',
+  'upsert_top_spender',
+  'remove_top_spender',
+  'remove_example_top_spenders',
+  'clear_all_top_spenders',
+  'upsert_rule',
+  'delete_rule',
+  'upsert_faq',
+  'delete_faq',
+  'add_ai_knowledge',
+  'delete_ai_knowledge',
 ]);
 
 function normalizeStructuredActions(parsed) {
@@ -657,13 +814,45 @@ function normalizeStructuredActions(parsed) {
   const normalized = [];
 
   for (const raw of rawActions) {
-    if (!raw || typeof raw !== 'object') return null;
+    if (!raw || typeof raw !== 'object') continue;
     const type = String(raw.type || raw.action || '').trim().toUpperCase();
     const roleText = String(raw.role || raw.staffRole || '').replace(/\bhlper\b/gi, 'helper').trim();
     const name = String(raw.displayName || raw.name || raw.nama_ic || '').trim();
     const discordId = String(raw.discordId || raw.discord_id || raw.id || '').trim();
     switch (type) {
+      case 'UPDATE_GLOBAL_SETTINGS': {
+        const dl = raw.downloadLinks && typeof raw.downloadLinks === 'object' ? raw.downloadLinks : {};
+        const wb = raw.welcomeBanner && typeof raw.welcomeBanner === 'object' ? raw.welcomeBanner : {};
+        const op = { action: 'update_global_settings' };
+        if (raw.serverName || raw.name) op.serverName = String(raw.serverName || raw.name).trim();
+        if (raw.discordInviteUrl || raw.discordUrl || raw.discord) op.discordInviteUrl = String(raw.discordInviteUrl || raw.discordUrl || raw.discord).trim();
+        if (raw.serverIp || raw.ip) {
+          const parsedIp = parseServerIpPort(raw.port ? `${raw.serverIp || raw.ip}:${raw.port}` : (raw.serverIp || raw.ip));
+          op.serverIp = parsedIp.serverIp;
+        }
+        if (raw.serverMode || raw.gamemode || raw.mode) op.serverMode = String(raw.serverMode || raw.gamemode || raw.mode).trim();
+        if (raw.heroVideoActive !== undefined) op.heroVideoActive = Boolean(raw.heroVideoActive);
+        if (raw.heroVideoUrl !== undefined) op.heroVideoUrl = String(raw.heroVideoUrl).trim();
+        if (dl.pcClientUrl || raw.pcClientUrl) op.pcClientUrl = String(dl.pcClientUrl || raw.pcClientUrl).trim();
+        if (dl.androidLauncherUrl || raw.androidLauncherUrl) op.androidLauncherUrl = String(dl.androidLauncherUrl || raw.androidLauncherUrl).trim();
+        if (dl.voicePluginUrl || raw.voicePluginUrl) op.voicePluginUrl = String(dl.voicePluginUrl || raw.voicePluginUrl).trim();
+        if (wb.text !== undefined || raw.bannerText !== undefined) op.bannerText = String(wb.text ?? raw.bannerText).trim();
+        if (wb.link !== undefined || raw.bannerLink !== undefined) op.bannerLink = String(wb.link ?? raw.bannerLink).trim();
+        if (wb.active !== undefined || raw.bannerActive !== undefined) op.bannerActive = Boolean(wb.active ?? raw.bannerActive);
+        normalized.push(op);
+        break;
+      }
+      case 'MANAGE_STAFF':
       case 'ADD_OR_UPDATE_STAFF': {
+        const mode = String(raw.operation || raw.op || raw.mode || '').toLowerCase();
+        if (mode === 'delete' || mode === 'remove' || raw.remove === true) {
+          normalized.push({
+            action: 'remove_staff',
+            ...(discordId ? { discordId } : {}),
+            ...(name ? { name } : {}),
+          });
+          break;
+        }
         const role = roleText || 'Staff & Helper';
         const canonical = resolveCanonicalStaffRole(role, raw.division);
         normalized.push({
@@ -676,54 +865,165 @@ function normalizeStructuredActions(parsed) {
         });
         break;
       }
-      case 'UPDATE_VEHICLE_SLOT':
-        normalized.push({
-          action: 'update_vehicle',
-          name: String(raw.vehicleName || raw.name || raw.vehicle || '').trim(),
-          ...(raw.sold !== undefined ? { sold: raw.sold } : raw.slotsSold !== undefined ? { sold: raw.slotsSold } : {}),
-          ...(raw.maxSlot !== undefined ? { maxSlot: raw.maxSlot } : raw.maxSlots !== undefined ? { maxSlot: raw.maxSlots } : {}),
-          ...(raw.price !== undefined ? { price: raw.price } : {}),
-          ...(raw.isUnlimited === true ? { isUnlimited: true } : {}),
-        });
+      case 'MANAGE_VEHICLES':
+      case 'UPDATE_VEHICLE_SLOT': {
+        const mode = String(raw.operation || raw.op || raw.mode || '').toLowerCase();
+        if (mode === 'reset_slots' || raw.resetAllSlots) {
+          normalized.push({ action: 'reset_all_slots' });
+        } else if (mode === 'set_all_price') {
+          normalized.push({ action: 'set_all_vehicle_price', price: Number(raw.price) || 0 });
+        } else if (mode === 'delete' || mode === 'remove' || raw.remove === true) {
+          normalized.push({ action: 'delete_vehicle', name: String(raw.vehicleName || raw.name || raw.vehicle || '').trim() });
+        } else if (mode === 'add' || mode === 'create') {
+          normalized.push({
+            action: 'add_vehicle',
+            name: String(raw.vehicleName || raw.name || raw.vehicle || '').trim(),
+            ...(raw.modelId !== undefined ? { modelId: Number(raw.modelId) } : {}),
+            ...(raw.category ? { category: String(raw.category).trim() } : {}),
+            ...(raw.price !== undefined ? { price: Number(raw.price) } : {}),
+            ...(raw.maxSlot !== undefined ? { maxSlot: raw.maxSlot } : {}),
+            ...(raw.isUnlimited === true ? { isUnlimited: true } : {}),
+            ...(raw.image ? { image: String(raw.image).trim() } : {}),
+            ...(raw.description ? { description: String(raw.description).trim() } : {}),
+          });
+        } else {
+          normalized.push({
+            action: 'update_vehicle',
+            name: String(raw.vehicleName || raw.name || raw.vehicle || '').trim(),
+            ...(raw.sold !== undefined ? { sold: raw.sold } : raw.slotsSold !== undefined ? { sold: raw.slotsSold } : {}),
+            ...(raw.maxSlot !== undefined ? { maxSlot: raw.maxSlot } : raw.maxSlots !== undefined ? { maxSlot: raw.maxSlots } : {}),
+            ...(raw.price !== undefined ? { price: raw.price } : {}),
+            ...(raw.category ? { category: String(raw.category).trim() } : {}),
+            ...(raw.image ? { image: String(raw.image).trim() } : {}),
+            ...(raw.description ? { description: String(raw.description).trim() } : {}),
+            ...(raw.isUnlimited === true ? { isUnlimited: true } : {}),
+          });
+        }
         break;
-      case 'ADD_TOP_SPENDER':
-        normalized.push({
-          action: raw.mode === 'set' ? 'upsert_top_spender' : 'add_top_spender_donation',
-          nama_ic: String(raw.nama_ic || raw.displayName || raw.name || '').trim(),
-          ...(discordId ? { discord_id: discordId } : {}),
-          ...(raw.discordUsername ? { discord_username: String(raw.discordUsername) } : {}),
-          amount: raw.amount ?? raw.total_donasi ?? raw.totalDonation,
-          ...(raw.mode === 'set' ? { total_donasi: raw.amount ?? raw.total_donasi ?? raw.totalDonation } : {}),
-          periode: raw.period === 'all_time' || raw.periode === 'all_time' ? 'all_time' : 'monthly',
-        });
+      }
+      case 'MANAGE_TOP_SPENDER':
+      case 'ADD_TOP_SPENDER': {
+        const mode = String(raw.operation || raw.op || raw.mode || '').toLowerCase();
+        if (mode === 'clear_all') {
+          normalized.push({ action: 'clear_all_top_spenders' });
+        } else if (mode === 'remove_examples') {
+          normalized.push({ action: 'remove_example_top_spenders' });
+        } else if (mode === 'delete' || mode === 'remove') {
+          normalized.push({
+            action: 'remove_top_spender',
+            nama_ic: String(raw.nama_ic || raw.displayName || raw.name || '').trim(),
+            periode: raw.period === 'all_time' || raw.periode === 'all_time' ? 'all_time' : 'monthly',
+          });
+        } else {
+          normalized.push({
+            action: mode === 'set' ? 'upsert_top_spender' : 'add_top_spender_donation',
+            nama_ic: String(raw.nama_ic || raw.displayName || raw.name || '').trim(),
+            ...(discordId ? { discord_id: discordId } : {}),
+            ...(raw.discordUsername ? { discord_username: String(raw.discordUsername) } : {}),
+            amount: raw.amount ?? raw.total_donasi ?? raw.totalDonation,
+            ...(mode === 'set' ? { total_donasi: raw.amount ?? raw.total_donasi ?? raw.totalDonation } : {}),
+            periode: raw.period === 'all_time' || raw.periode === 'all_time' ? 'all_time' : 'monthly',
+          });
+        }
         break;
-      case 'TOGGLE_FACTION_RECRUITMENT':
-        normalized.push({
-          action: 'set_faction_status',
-          name: String(raw.factionName || raw.name || raw.faction || '').trim(),
-          status: raw.open === false || /^(closed|close|tutup)$/i.test(String(raw.status || '')) ? 'Tutup' : 'Open Recruitment',
-        });
+      }
+      case 'MANAGE_FACTIONS':
+      case 'TOGGLE_FACTION_RECRUITMENT': {
+        const target = String(raw.factionName || raw.name || raw.faction || '').trim();
+        if (/badside/i.test(target) || raw.isBadside) {
+          normalized.push({
+            action: 'set_badside_status',
+            status: raw.open === false || /^(closed|close|tutup)$/i.test(String(raw.status || '')) ? 'Tutup' : 'Open Import',
+            ...(raw.title ? { title: String(raw.title).trim() } : {}),
+            ...(raw.description ? { description: String(raw.description).trim() } : {}),
+          });
+        } else if (raw.description || raw.category || raw.newName) {
+          normalized.push({
+            action: 'update_faction',
+            name: target,
+            ...(raw.open !== undefined || raw.status ? { status: raw.open === false || /^(closed|close|tutup)$/i.test(String(raw.status || '')) ? 'Tutup' : 'Open Recruitment' } : {}),
+            ...(raw.description ? { description: String(raw.description).trim() } : {}),
+            ...(raw.category ? { category: String(raw.category).trim() } : {}),
+            ...(raw.newName ? { newName: String(raw.newName).trim() } : {}),
+          });
+        } else {
+          normalized.push({
+            action: 'set_faction_status',
+            name: target,
+            status: raw.open === false || /^(closed|close|tutup)$/i.test(String(raw.status || '')) ? 'Tutup' : 'Open Recruitment',
+          });
+        }
         break;
-      case 'UPDATE_ANNOUNCEMENT':
-        normalized.push({
-          action: 'set_popup_announcement',
-          active: raw.active !== false,
-          ...(raw.badge !== undefined ? { badge: raw.badge } : {}),
-          ...(raw.title !== undefined ? { title: raw.title } : {}),
-          ...(raw.message !== undefined ? { message: raw.message } : raw.text !== undefined ? { message: raw.text } : {}),
-          ...(raw.ctaText !== undefined ? { ctaText: raw.ctaText } : {}),
-          ...(raw.ctaUrl !== undefined ? { ctaUrl: raw.ctaUrl } : {}),
-          republish: true,
-        });
+      }
+      case 'MANAGE_ANNOUNCEMENT':
+      case 'UPDATE_ANNOUNCEMENT': {
+        const targetBanner = raw.target === 'banner' || raw.isBanner === true;
+        normalized.push(
+          targetBanner
+            ? {
+                action: 'set_announcement',
+                ...(raw.active !== undefined ? { active: Boolean(raw.active) } : {}),
+                ...(raw.text !== undefined || raw.message !== undefined ? { text: String(raw.text ?? raw.message) } : {}),
+                ...(raw.link !== undefined ? { link: String(raw.link) } : {}),
+              }
+            : {
+                action: 'set_popup_announcement',
+                active: raw.active !== false,
+                ...(raw.badge !== undefined ? { badge: raw.badge } : {}),
+                ...(raw.title !== undefined ? { title: raw.title } : {}),
+                ...(raw.message !== undefined ? { message: raw.message } : raw.text !== undefined ? { message: raw.text } : {}),
+                ...(raw.ctaText !== undefined ? { ctaText: raw.ctaText } : {}),
+                ...(raw.ctaUrl !== undefined ? { ctaUrl: raw.ctaUrl } : {}),
+                republish: true,
+              }
+        );
         break;
-      case 'ADD_AI_KNOWLEDGE':
-        normalized.push({
-          action: 'add_ai_knowledge',
-          topic: String(raw.topic || '').trim(),
-          content: String(raw.content || raw.knowledge || '').trim(),
-          category: String(raw.category || 'admin_taught').trim(),
-        });
+      }
+      case 'MANAGE_KNOWLEDGE_BASE':
+      case 'ADD_AI_KNOWLEDGE': {
+        const mode = String(raw.operation || raw.op || raw.mode || '').toLowerCase();
+        if ((mode === 'delete' || mode === 'remove') && Number(raw.id) > 0) {
+          normalized.push({ action: 'delete_ai_knowledge', id: Number(raw.id) });
+        } else {
+          normalized.push({
+            action: 'add_ai_knowledge',
+            topic: String(raw.topic || '').trim(),
+            content: String(raw.content || raw.knowledge || '').trim(),
+            category: String(raw.category || 'admin_taught').trim(),
+          });
+        }
         break;
+      }
+      case 'MANAGE_RULES_AND_FAQ': {
+        const target = String(raw.target || raw.group || 'faq').trim();
+        const mode = String(raw.operation || raw.op || raw.mode || '').toLowerCase();
+        const isFaq = target === 'faq' || Boolean(raw.question || raw.answer);
+        if (isFaq) {
+          if (mode === 'delete' || mode === 'remove') {
+            normalized.push({ action: 'delete_faq', question: String(raw.question || raw.title || '').trim() });
+          } else {
+            normalized.push({
+              action: 'upsert_faq',
+              question: String(raw.question || raw.title || '').trim(),
+              answer: String(raw.answer || raw.description || raw.content || '').trim(),
+            });
+          }
+        } else {
+          const group = ['cityRules', 'criminalRules', 'rpGlossary'].includes(target) ? target : 'cityRules';
+          if (mode === 'delete' || mode === 'remove') {
+            normalized.push({ action: 'delete_rule', group, title: String(raw.title || raw.code || '').trim() });
+          } else {
+            normalized.push({
+              action: 'upsert_rule',
+              group,
+              ...(raw.code ? { code: String(raw.code).trim() } : {}),
+              title: String(raw.title || '').trim(),
+              description: String(raw.description || raw.content || '').trim(),
+            });
+          }
+        }
+        break;
+      }
       case 'RECORD_FINANCE_TRANSACTION':
         normalized.push({
           action: 'record_finance_transaction',
@@ -734,11 +1034,17 @@ function normalizeStructuredActions(parsed) {
           description: String(raw.description || ''),
         });
         break;
+      case 'MANAGE_CHANGELOG':
       case 'CREATE_SERVER_UPDATE':
       case 'UPDATE_CHANGELOG':
       case 'UPDATE_SERVER_UPDATE': {
+        const mode = String(raw.operation || raw.op || raw.mode || '').toLowerCase();
         const targetId = Number(raw.id || raw.updateId || 0);
-        const isEdit = (type === 'UPDATE_CHANGELOG' || type === 'UPDATE_SERVER_UPDATE') && Number.isFinite(targetId) && targetId > 0;
+        if ((mode === 'delete' || mode === 'remove') && Number.isFinite(targetId) && targetId > 0) {
+          normalized.push({ action: 'delete_server_update', id: targetId });
+          break;
+        }
+        const isEdit = (type === 'UPDATE_CHANGELOG' || type === 'UPDATE_SERVER_UPDATE' || mode === 'edit' || mode === 'update' || mode === 'pin') && Number.isFinite(targetId) && targetId > 0;
         const highlights = normalizeServerUpdateHighlights(raw.highlights ?? raw.points ?? raw.changes ?? raw.content);
         normalized.push({
           action: isEdit ? 'update_server_update' : 'create_server_update',
@@ -755,12 +1061,13 @@ function normalizeStructuredActions(parsed) {
       }
       default: {
         const legacyAction = String(raw.action || '').trim();
-        if (!DIRECT_CMS_ACTIONS.has(legacyAction)) return null;
-        normalized.push(raw);
+        if (DIRECT_CMS_ACTIONS.has(legacyAction) || legacyAction === 'record_finance_transaction') {
+          normalized.push(raw);
+        }
       }
     }
   }
-  return normalized;
+  return normalized.length ? normalized : null;
 }
 
 function isDirectCmsOperation(operation) {
@@ -792,33 +1099,56 @@ function findUniqueNamedItem(items, requestedName, label) {
   return matches[0];
 }
 
-function resolveCanonicalActionType(operations = []) {
-  const first = operations[0]?.action || '';
-  switch (first) {
+function resolveSingleActionType(op) {
+  switch (op?.action || '') {
+    case 'update_global_settings':
+      return 'UPDATE_GLOBAL_SETTINGS';
     case 'upsert_staff':
+    case 'remove_staff':
     case 'set_discord_role':
-      return 'ADD_OR_UPDATE_STAFF';
+      return 'MANAGE_STAFF';
+    case 'add_vehicle':
     case 'update_vehicle':
-      return 'UPDATE_VEHICLE_SLOT';
+    case 'delete_vehicle':
+    case 'reset_all_slots':
+    case 'set_all_vehicle_price':
+      return 'MANAGE_VEHICLES';
     case 'add_top_spender_donation':
     case 'upsert_top_spender':
-      return 'ADD_TOP_SPENDER';
+    case 'remove_top_spender':
+    case 'remove_example_top_spenders':
+    case 'clear_all_top_spenders':
+      return 'MANAGE_TOP_SPENDER';
     case 'set_faction_status':
-      return 'TOGGLE_FACTION_RECRUITMENT';
+    case 'update_faction':
+    case 'set_badside_status':
+      return 'MANAGE_FACTIONS';
     case 'set_popup_announcement':
     case 'set_announcement':
-      return 'UPDATE_ANNOUNCEMENT';
+      return 'MANAGE_ANNOUNCEMENT';
     case 'add_ai_knowledge':
-      return 'ADD_AI_KNOWLEDGE';
+    case 'delete_ai_knowledge':
+      return 'MANAGE_KNOWLEDGE_BASE';
+    case 'upsert_rule':
+    case 'delete_rule':
+    case 'upsert_faq':
+    case 'delete_faq':
+      return 'MANAGE_RULES_AND_FAQ';
     case 'record_finance_transaction':
       return 'RECORD_FINANCE_TRANSACTION';
     case 'create_server_update':
       return 'CREATE_SERVER_UPDATE';
     case 'update_server_update':
-      return 'UPDATE_CHANGELOG';
+    case 'delete_server_update':
+      return 'MANAGE_CHANGELOG';
     default:
       return 'CMS_PATCH';
   }
+}
+
+function resolveCanonicalActionType(operations = []) {
+  if (Array.isArray(operations) && operations.length > 1) return 'MULTI_ACTION';
+  return resolveSingleActionType(operations[0]);
 }
 
 export function tryApplyRevisionToActiveDraft(message, activeDraft, siteData = {}) {
@@ -837,11 +1167,71 @@ export function tryApplyRevisionToActiveDraft(message, activeDraft, siteData = {
 
   // If message explicitly references another known vehicle or faction while activeDraft targets a single item, avoid hijacking.
   const cloned = JSON.parse(JSON.stringify(ops));
-  const op = cloned[0];
+  // Append extra action if admin uses "sekalian ...", "tambah juga ...", or "dan matikan ..."
+  const appendTrigger = raw.match(/^(?:sekalian|tambah(?:kan)?\s+juga|dan\s+juga|lalu)\s+(.+)$/i);
+  if (appendTrigger && appendTrigger[1]) {
+    const extraParsed = tryLocalAdminCommand(appendTrigger[1].trim(), siteData, {}, []);
+    if (extraParsed && Array.isArray(extraParsed.operations) && extraParsed.operations.length > 0) {
+      const mergedOps = [...cloned, ...extraParsed.operations];
+      return {
+        operations: mergedOps,
+        isRevision: true,
+        reply: `Aksi tambahan digabungkan ke rencana (${mergedOps.length} aksi). Periksa preview lalu klik ACC & Jalankan.`,
+      };
+    }
+  }
+
+  // Find target operation matching revision intent across multi-action drafts
+  const pickTargetOp = () => {
+    if (cloned.length === 1) return cloned[0];
+    if (/(discord|dc|ip\b|port|mode|download|video)/i.test(normalized)) {
+      return cloned.find((o) => o.action === 'update_global_settings') || cloned[0];
+    }
+    if (/(popup|banner|pengumuman)/i.test(normalized)) {
+      return cloned.find((o) => o.action === 'set_popup_announcement' || o.action === 'set_announcement') || cloned[0];
+    }
+    if (/(changelog|versi|kategori|pin|poin)/i.test(normalized)) {
+      return cloned.find((o) => o.action === 'create_server_update' || o.action === 'update_server_update') || cloned[0];
+    }
+    if (/(harga|slot|kendaraan|mobil)/i.test(normalized)) {
+      return cloned.find((o) => o.action === 'update_vehicle' || o.action === 'add_vehicle') || cloned[0];
+    }
+    if (/(faq|pertanyaan|jawaban|aturan|peraturan|kamus)/i.test(normalized)) {
+      return cloned.find((o) => o.action === 'upsert_faq' || o.action === 'upsert_rule') || cloned[0];
+    }
+    return cloned[0];
+  };
+  const op = pickTargetOp();
   let changed = false;
   const updatedNotes = [];
 
-  if (op.action === 'upsert_staff' || op.action === 'set_discord_role') {
+  if (op.action === 'update_global_settings') {
+    const discordUrlMatch = raw.match(/https?:\/\/(?:discord\.gg|discord\.com\/invite)\/[^\s,;"'<>]+/i);
+    if (discordUrlMatch) {
+      op.discordInviteUrl = discordUrlMatch[0];
+      changed = true;
+      updatedNotes.push(`Link Discord → ${op.discordInviteUrl}`);
+    }
+    const ipMatch = normalized.match(/(?:ip|alamat)\s*(?:server)?\s*(?:ubah|ganti|jadi|ke|=)?\s*([a-z0-9.-]{4,60}(?::\d{2,5})?)/i);
+    if (ipMatch && /\d+\.\d+|\./.test(ipMatch[1])) {
+      op.serverIp = parseServerIpPort(ipMatch[1]).serverIp;
+      changed = true;
+      updatedNotes.push(`IP Server → ${op.serverIp}`);
+    }
+    const modeMatch = raw.match(/(?:mode\s*server|gamemode|mode)\s*(?:ubah|ganti|jadi|ke|=)?\s*["']?([^\n"']{2,40})["']?/i);
+    if (modeMatch && modeMatch[1]) {
+      op.serverMode = modeMatch[1].trim();
+      changed = true;
+      updatedNotes.push(`Mode → ${op.serverMode}`);
+    }
+    const urlMatch = raw.match(/https?:\/\/[^\s,;"'<>]+/i);
+    if (urlMatch && !discordUrlMatch) {
+      if (/pc|0\.3\.dl/i.test(normalized)) { op.pcClientUrl = urlMatch[0]; changed = true; updatedNotes.push(`Download PC → ${urlMatch[0]}`); }
+      else if (/android|launcher/i.test(normalized)) { op.androidLauncherUrl = urlMatch[0]; changed = true; updatedNotes.push(`Download Android → ${urlMatch[0]}`); }
+      else if (/voice/i.test(normalized)) { op.voicePluginUrl = urlMatch[0]; changed = true; updatedNotes.push(`Voice Plugin → ${urlMatch[0]}`); }
+      else if (/video/i.test(normalized)) { op.heroVideoUrl = urlMatch[0]; changed = true; updatedNotes.push(`Video Hero → ${urlMatch[0]}`); }
+    }
+  } else if (op.action === 'upsert_staff' || op.action === 'set_discord_role') {
     const idMatch = normalized.match(/\b(\d{17,20})\b/);
     if (idMatch && idMatch[1] !== op.discordId) {
       op.discordId = idMatch[1];
@@ -1108,13 +1498,72 @@ export async function buildDraftActionPreview({ db, siteData, operations, env, a
   const safeOps = Array.isArray(operations) ? operations.map((op) => ({ ...op })) : [];
   const actionType = resolveCanonicalActionType(safeOps);
   const diffRows = [];
+  const actionSteps = [];
   const beforeData = {};
   const afterData = {};
   const summaryParts = [];
   let targetId = '';
 
-  for (const op of safeOps) {
-    if (op.action === 'upsert_staff') {
+  for (let idx = 0; idx < safeOps.length; idx += 1) {
+    const op = safeOps[idx];
+    const stepActionType = resolveSingleActionType(op);
+    const stepStartSummaryCount = summaryParts.length;
+
+    if (op.action === 'update_global_settings') {
+      const curGlobal = siteData.globalSettings || {};
+      const curSrv = siteData.server || {};
+      const curDiscord = curGlobal.discordInviteUrl || curSrv.discordUrl || DEFAULT_DISCORD_INVITE_URL;
+      const curIp = curGlobal.serverIp || (curSrv.ip ? `${curSrv.ip}:${curSrv.port || 7035}` : '82.25.36.26:7035');
+      const curMode = curGlobal.serverMode || curSrv.mode || 'N:RP V0.1.5';
+      const curDl = curGlobal.downloadLinks || siteData.downloads || {};
+      const curBanner = curGlobal.welcomeBanner || siteData.announcement || {};
+
+      targetId = 'globalSettings';
+      if (op.discordInviteUrl) {
+        diffRows.push({ label: 'Link Discord Global', before: curDiscord, after: op.discordInviteUrl });
+        summaryParts.push(`Update Link Discord Global → ${op.discordInviteUrl}`);
+      }
+      if (op.serverIp) {
+        diffRows.push({ label: 'IP Server Utama', before: curIp, after: op.serverIp });
+        summaryParts.push(`Ubah IP Server → ${op.serverIp}`);
+      }
+      if (op.serverMode) {
+        diffRows.push({ label: 'Mode Server', before: curMode, after: op.serverMode });
+        summaryParts.push(`Mode Server → ${op.serverMode}`);
+      }
+      if (op.serverName) {
+        diffRows.push({ label: 'Nama Portal', before: curGlobal.serverName || curSrv.name || 'LogHorizon City', after: op.serverName });
+        summaryParts.push(`Nama Portal → ${op.serverName}`);
+      }
+      if (typeof op.heroVideoActive === 'boolean' || op.heroVideoUrl !== undefined) {
+        diffRows.push({
+          label: 'Video Hero',
+          before: `${curGlobal.heroVideoActive !== false ? 'Aktif' : 'Nonaktif'} (${curGlobal.heroVideoUrl || '-'})`,
+          after: `${(op.heroVideoActive ?? curGlobal.heroVideoActive !== false) ? 'Aktif' : 'Nonaktif'} (${op.heroVideoUrl ?? curGlobal.heroVideoUrl ?? '-'})`,
+        });
+        summaryParts.push('Perbarui Video Hero');
+      }
+      if (op.pcClientUrl) {
+        diffRows.push({ label: 'Download PC', before: curDl.pcClientUrl || '—', after: op.pcClientUrl });
+        summaryParts.push('Update Link Download PC');
+      }
+      if (op.androidLauncherUrl) {
+        diffRows.push({ label: 'Download Android', before: curDl.androidLauncherUrl || '—', after: op.androidLauncherUrl });
+        summaryParts.push('Update Link Download Android');
+      }
+      if (op.voicePluginUrl) {
+        diffRows.push({ label: 'Voice Plugin', before: curDl.voicePluginUrl || '—', after: op.voicePluginUrl });
+        summaryParts.push('Update Link Voice Plugin');
+      }
+      if (op.bannerText !== undefined || typeof op.bannerActive === 'boolean' || op.bannerLink !== undefined) {
+        diffRows.push({
+          label: 'Banner Selamat Datang',
+          before: `${curBanner.active !== false ? 'Aktif' : 'Nonaktif'}: ${curBanner.text || '—'}`,
+          after: `${(op.bannerActive ?? curBanner.active !== false) ? 'Aktif' : 'Nonaktif'}: ${op.bannerText ?? curBanner.text ?? '—'}`,
+        });
+        summaryParts.push('Update Banner Selamat Datang');
+      }
+    } else if (op.action === 'upsert_staff') {
       const discordId = String(op.discordId || '').trim();
       const canonical = resolveCanonicalStaffRole(op.role, op.division);
       const existingInStaff = (siteData.staff || []).find(
@@ -1289,11 +1738,103 @@ export async function buildDraftActionPreview({ db, siteData, operations, env, a
         { label: 'Nominal', before: '—', after: `Rp ${Number(op.amount || 0).toLocaleString('id-ID')}` }
       );
       summaryParts.push(`Catat Buku Kas: ${op.title || '-'} (Rp ${Number(op.amount || 0).toLocaleString('id-ID')})`);
+    } else if (op.action === 'delete_server_update') {
+      const existing = (siteData.serverUpdates || []).find((u) => Number(u.id) === Number(op.id));
+      targetId = `update:#${op.id}`;
+      diffRows.push({
+        label: 'Hapus Changelog',
+        before: existing ? `#${existing.id} [${existing.version}] ${existing.title}` : `Changelog #${op.id}`,
+        after: 'Dihapus permanen dari #update',
+      });
+      summaryParts.push(`Hapus Changelog #${op.id}${existing ? ` (${existing.version})` : ''}`);
+    } else if (op.action === 'add_vehicle') {
+      targetId = `veh:new:${op.name}`;
+      const slotTxt = op.isUnlimited || Number(op.maxSlot) <= 0 ? 'Unlimited Slot' : `0/${Number(op.maxSlot) || 2} Slot`;
+      diffRows.push(
+        { label: 'Tambah Kendaraan', before: 'Belum ada di Katalog', after: `${op.name} (${op.category || 'Kendaraan Darat'})` },
+        { label: 'Harga & Slot', before: '—', after: `Rp ${Number(op.price || 75000).toLocaleString('id-ID')} • ${slotTxt}` }
+      );
+      summaryParts.push(`Tambah Kendaraan Baru: ${op.name} (Rp ${Number(op.price || 75000).toLocaleString('id-ID')})`);
+    } else if (op.action === 'delete_vehicle') {
+      const vehicle = findUniqueNamedItem(siteData.vehicles || [], op.name, 'Kendaraan');
+      op.name = vehicle.name;
+      targetId = `veh:del:${vehicle.id || vehicle.name}`;
+      diffRows.push({ label: 'Hapus Kendaraan', before: `${vehicle.name} (${vehicle.category})`, after: 'Dihapus dari katalog' });
+      summaryParts.push(`Hapus Kendaraan: ${vehicle.name}`);
+    } else if (op.action === 'reset_all_slots') {
+      targetId = 'vehicles:reset_slots';
+      diffRows.push({ label: 'Slot Seluruh Kendaraan', before: 'Sesuai D1 saat ini', after: 'Semua slot terjual di-reset ke 0' });
+      summaryParts.push('Reset semua slot terjual kendaraan ke 0');
+    } else if (op.action === 'set_all_vehicle_price') {
+      targetId = 'vehicles:mass_price';
+      diffRows.push({ label: 'Harga Seluruh Kendaraan', before: 'Harga saat ini', after: `Rp ${Number(op.price || 0).toLocaleString('id-ID')}` });
+      summaryParts.push(`Set harga seluruh kendaraan → Rp ${Number(op.price || 0).toLocaleString('id-ID')}`);
+    } else if (op.action === 'update_faction') {
+      const matched = matchFactionsFromText(op.name || '', siteData.factions || []);
+      const faction = matched.length === 1 ? matched[0] : findUniqueNamedItem(siteData.factions || [], op.name, 'Faction / bisnis');
+      op.name = faction.name;
+      targetId = faction.id || faction.name;
+      diffRows.push(
+        { label: 'Fraksi / Bisnis', before: faction.name, after: op.newName || faction.name },
+        { label: 'Status & Deskripsi', before: `${faction.status} • ${faction.description || ''}`, after: `${op.status || faction.status} • ${op.description || faction.description || ''}` }
+      );
+      summaryParts.push(`Perbarui Fraksi ${faction.name}`);
+    } else if (op.action === 'set_badside_status') {
+      const cur = siteData.badsideImport || {};
+      targetId = 'badsideImport';
+      diffRows.push({ label: 'Open Import Badside', before: cur.status || 'Open Import', after: op.status || 'Open Import' });
+      summaryParts.push(`Status Badside Import → ${op.status || 'Open Import'}`);
+    } else if (op.action === 'remove_staff') {
+      targetId = op.discordId || op.name || 'staff';
+      diffRows.push({ label: 'Hapus Tim Pengelola', before: `${op.name || op.discordId || 'Staff'}`, after: 'Dihapus dari daftar Tim' });
+      summaryParts.push(`Hapus Staff: ${op.name || op.discordId}`);
+    } else if (op.action === 'remove_top_spender' || op.action === 'remove_example_top_spenders' || op.action === 'clear_all_top_spenders') {
+      targetId = `top_spenders:${op.action}`;
+      const msg = op.action === 'clear_all_top_spenders'
+        ? 'Kosongkan seluruh Hall of Fame Top Spender'
+        : op.action === 'remove_example_top_spenders'
+          ? 'Hapus data contoh/seed Top Spender'
+          : `Hapus donatur ${op.nama_ic || op.name || '-'}`;
+      diffRows.push({ label: 'Top Spender', before: 'Data D1 saat ini', after: msg });
+      summaryParts.push(msg);
+    } else if (op.action === 'upsert_rule') {
+      targetId = `rules:${op.group || 'cityRules'}`;
+      diffRows.push(
+        { label: 'Grup Peraturan', before: op.group || 'cityRules', after: op.group || 'cityRules' },
+        { label: 'Judul & Isi', before: '—', after: `${op.code ? `[${op.code}] ` : ''}${op.title}: ${op.description || ''}` }
+      );
+      summaryParts.push(`Tambah/Perbarui Peraturan: ${op.title}`);
+    } else if (op.action === 'delete_rule') {
+      targetId = `rules:${op.group || 'cityRules'}`;
+      diffRows.push({ label: 'Hapus Peraturan', before: op.title || '-', after: 'Dihapus' });
+      summaryParts.push(`Hapus Peraturan: ${op.title}`);
+    } else if (op.action === 'upsert_faq') {
+      targetId = `faq:${String(op.question || '').slice(0, 32)}`;
+      diffRows.push(
+        { label: 'Pertanyaan FAQ', before: 'FAQ Baru / Lama', after: op.question || '-' },
+        { label: 'Jawaban FAQ', before: '—', after: op.answer || '-' }
+      );
+      summaryParts.push(`Tambah/Perbarui FAQ: "${op.question}"`);
+    } else if (op.action === 'delete_faq') {
+      targetId = `faq:del`;
+      diffRows.push({ label: 'Hapus FAQ', before: op.question || '-', after: 'Dihapus' });
+      summaryParts.push(`Hapus FAQ: ${op.question}`);
+    } else if (op.action === 'delete_ai_knowledge') {
+      targetId = `kb:#${op.id}`;
+      diffRows.push({ label: 'Hapus Memori AI', before: `Entri #${op.id}`, after: 'Dihapus dari Memori AI D1' });
+      summaryParts.push(`Hapus Memori AI #${op.id}`);
     } else {
       targetId = op.action || 'cms_patch';
       diffRows.push({ label: 'Operasi CMS', before: 'Data saat ini', after: `${op.action}${op.name ? ` (${op.name})` : ''}` });
       summaryParts.push(`Perubahan CMS: ${op.action}`);
     }
+
+    const stepSummary = summaryParts.slice(stepStartSummaryCount).join(' · ') || stepActionType;
+    actionSteps.push({ step: idx + 1, actionType: stepActionType, summary: stepSummary });
+  }
+
+  if (safeOps.length > 1) {
+    targetId = `${safeOps.length} target (${actionSteps.map((s) => s.actionType).join(', ')})`;
   }
 
   const sameTargetContinuation = Boolean(
@@ -1310,6 +1851,7 @@ export async function buildDraftActionPreview({ db, siteData, operations, env, a
     actionType,
     summary: summaryParts.join(' • ') || cleanDraftText(reply) || 'Rencana perubahan CMS',
     targetId,
+    actionSteps,
     beforeData,
     afterData,
     diffRows,
@@ -1320,8 +1862,10 @@ export async function buildDraftActionPreview({ db, siteData, operations, env, a
 }
 
 async function executeDirectAdminOperations({ db, siteData, operations, env, adminUserId, requesterIsFounder }) {
-  const updatedData = JSON.parse(JSON.stringify(siteData || {}));
+  let updatedData = JSON.parse(JSON.stringify(siteData || {}));
   const changedSections = new Set();
+  let needsFullSiteSave = false;
+  let mutatedExternalTable = false;
   const executedActions = [];
   const staffToSync = [];
   const privilegedRoles = new Set(['Founder', 'Lead Developer', 'Developer', 'Head Admin', 'Admin', 'Head Staff & Helper']);
@@ -1330,6 +1874,26 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
     const operation = { ...rawOperation };
     if (!isDirectCmsOperation(operation)) {
       throw new Error(`Aksi "${operation.action || 'unknown'}" tidak didukung untuk eksekusi langsung.`);
+    }
+
+    if (operation.action === 'update_global_settings') {
+      updatedData = applyPatchOperations(updatedData, [operation]);
+      updatedData._preferGlobalSettings = true;
+      needsFullSiteSave = true;
+      const gs = updatedData.globalSettings || {};
+      const parts = [];
+      if (operation.discordInviteUrl) parts.push(`Discord: ${gs.discordInviteUrl}`);
+      if (operation.serverIp) parts.push(`IP: ${gs.serverIp}`);
+      if (operation.serverMode) parts.push(`Mode: ${gs.serverMode}`);
+      if (operation.serverName) parts.push(`Portal: ${gs.serverName}`);
+      if (operation.pcClientUrl || operation.androidLauncherUrl || operation.voicePluginUrl) parts.push('Link Download diperbarui');
+      if (operation.heroVideoUrl !== undefined || typeof operation.heroVideoActive === 'boolean') parts.push('Video Hero diperbarui');
+      if (operation.bannerText !== undefined || typeof operation.bannerActive === 'boolean') parts.push('Banner Selamat Datang diperbarui');
+      executedActions.push({
+        action: 'UPDATE_GLOBAL_SETTINGS',
+        message: `Global Settings diperbarui (${parts.join(' · ') || 'konfigurasi global disinkronkan'})`,
+      });
+      continue;
     }
 
     if (operation.action === 'set_discord_role') {
@@ -1397,9 +1961,12 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
         operation.sold !== undefined ||
         operation.maxSlot !== undefined ||
         operation.price !== undefined ||
+        operation.category !== undefined ||
+        operation.description !== undefined ||
+        operation.image !== undefined ||
         operation.isUnlimited === true;
       if (!hasAnyField) {
-        throw new Error(`Sebutkan slot atau harga yang ingin diubah untuk ${vehicle.name}.`);
+        throw new Error(`Sebutkan slot, harga, kategori, atau deskripsi yang ingin diubah untuk ${vehicle.name}.`);
       }
       if (operation.price !== undefined && (!Number.isFinite(Number(operation.price)) || Number(operation.price) < 0 || Number(operation.price) > 1_000_000_000)) {
         throw new Error('Harga kendaraan harus berupa angka antara Rp 0 dan Rp 1.000.000.000.');
@@ -1411,8 +1978,117 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
       updatedData.vehicles = result.vehicles;
       changedSections.add('vehicles');
       executedActions.push({
-        action: 'UPDATE_VEHICLE_SLOT',
+        action: 'MANAGE_VEHICLES',
         message: `${vehicle.name}: ${isUnlimitedVehicleSlot(updatedVehicle) ? 'Unlimited Slot' : `${updatedVehicle.sold}/${updatedVehicle.maxSlot} Slot`}${Number(updatedVehicle.price) !== Number(vehicle.price) ? `, Rp ${Number(updatedVehicle.price).toLocaleString('id-ID')}` : ''}`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'add_vehicle') {
+      if (!String(operation.name || '').trim()) throw new Error('Nama kendaraan baru wajib diisi.');
+      const result = applyPatchOperations(updatedData, [operation]);
+      updatedData.vehicles = result.vehicles;
+      changedSections.add('vehicles');
+      executedActions.push({
+        action: 'MANAGE_VEHICLES',
+        message: `Kendaraan baru "${operation.name}" ditambahkan ke Katalog`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'delete_vehicle') {
+      const vehicle = findUniqueNamedItem(updatedData.vehicles || [], operation.name, 'Kendaraan');
+      const result = applyPatchOperations(updatedData, [{ action: 'delete_vehicle', name: vehicle.name }]);
+      updatedData.vehicles = result.vehicles;
+      changedSections.add('vehicles');
+      executedActions.push({
+        action: 'MANAGE_VEHICLES',
+        message: `Kendaraan "${vehicle.name}" dihapus dari Katalog`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'reset_all_slots' || operation.action === 'set_all_vehicle_price') {
+      const result = applyPatchOperations(updatedData, [operation]);
+      updatedData.vehicles = result.vehicles;
+      changedSections.add('vehicles');
+      executedActions.push({
+        action: 'MANAGE_VEHICLES',
+        message: operation.action === 'reset_all_slots'
+          ? 'Slot terjual seluruh kendaraan di-reset menjadi 0'
+          : `Harga seluruh kendaraan diatur menjadi Rp ${Number(operation.price || 0).toLocaleString('id-ID')}`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'update_faction') {
+      const matched = matchFactionsFromText(operation.name || '', updatedData.factions || []);
+      const faction = matched.length === 1
+        ? matched[0]
+        : findUniqueNamedItem(updatedData.factions || [], operation.name, 'Faction / bisnis');
+      const result = applyPatchOperations(updatedData, [{ ...operation, name: faction.name }]);
+      updatedData.factions = result.factions;
+      changedSections.add('factions');
+      executedActions.push({
+        action: 'MANAGE_FACTIONS',
+        message: `Data fraksi ${faction.name} diperbarui`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'set_badside_status') {
+      const result = applyPatchOperations(updatedData, [operation]);
+      updatedData.badsideImport = result.badsideImport;
+      changedSections.add('badsideImport');
+      executedActions.push({
+        action: 'MANAGE_FACTIONS',
+        message: `Status Open Import Badside diubah menjadi ${result.badsideImport?.status}`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'remove_staff') {
+      const did = String(operation.discordId || '').trim();
+      const sname = String(operation.name || '').trim().toLowerCase();
+      const targetStaff = (updatedData.staff || []).find(
+        (s) => (did && String(s.discordId || '') === did) || (sname && String(s.name || '').toLowerCase().includes(sname))
+      );
+      if (!targetStaff) throw new Error('Anggota tim yang ingin dihapus tidak ditemukan.');
+      if (privilegedRoles.has(targetStaff.role) && !requesterIsFounder) {
+        throw new Error('Hanya Founder yang dapat menghapus staff dengan akses Admin Panel.');
+      }
+      const result = applyPatchOperations(updatedData, [operation]);
+      updatedData.staff = result.staff;
+      changedSections.add('staff');
+      executedActions.push({
+        action: 'MANAGE_STAFF',
+        message: `Anggota tim ${targetStaff.name} (${targetStaff.role}) dihapus`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'upsert_rule' || operation.action === 'delete_rule') {
+      const result = applyPatchOperations(updatedData, [operation]);
+      updatedData.rules = result.rules;
+      changedSections.add('rules');
+      executedActions.push({
+        action: 'MANAGE_RULES_AND_FAQ',
+        message: operation.action === 'delete_rule'
+          ? `Peraturan "${operation.title}" dihapus`
+          : `Peraturan "${operation.title}" disimpan`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'upsert_faq' || operation.action === 'delete_faq') {
+      const result = applyPatchOperations(updatedData, [operation]);
+      updatedData.faq = result.faq;
+      changedSections.add('faq');
+      executedActions.push({
+        action: 'MANAGE_RULES_AND_FAQ',
+        message: operation.action === 'delete_faq'
+          ? `FAQ "${operation.question}" dihapus`
+          : `FAQ "${operation.question}" disimpan`,
       });
       continue;
     }
@@ -1520,7 +2196,46 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
         source: `copilot:${adminUserId}`,
       });
       if (!id) throw new Error('Informasi tidak berhasil disimpan ke Memori AI D1.');
-      executedActions.push({ action: 'ADD_AI_KNOWLEDGE', message: `Pengetahuan "${topic}" disimpan ke Memori AI D1` });
+      mutatedExternalTable = true;
+      executedActions.push({ action: 'MANAGE_KNOWLEDGE_BASE', message: `Pengetahuan "${topic}" disimpan ke Memori AI D1` });
+      continue;
+    }
+
+    if (operation.action === 'delete_ai_knowledge') {
+      const kid = Number(operation.id);
+      if (!Number.isFinite(kid) || kid <= 0) throw new Error('ID Memori AI tidak valid.');
+      await deleteKnowledgeById(db, kid);
+      mutatedExternalTable = true;
+      executedActions.push({ action: 'MANAGE_KNOWLEDGE_BASE', message: `Memori AI #${kid} dihapus dari D1` });
+      continue;
+    }
+
+    if (operation.action === 'remove_top_spender' || operation.action === 'remove_example_top_spenders' || operation.action === 'clear_all_top_spenders') {
+      if (operation.action === 'clear_all_top_spenders') {
+        await db.prepare('DELETE FROM top_spenders').run();
+        executedActions.push({ action: 'MANAGE_TOP_SPENDER', message: 'Seluruh daftar Top Spender dikosongkan' });
+      } else if (operation.action === 'remove_example_top_spenders') {
+        const seedNames = (getDefaultSiteData().topSpenders || []).map((s) => String(s.nama_ic || '').toLowerCase()).filter(Boolean);
+        const { results } = await db.prepare('SELECT id, nama_ic, periode, discord_username FROM top_spenders').all();
+        let removed = 0;
+        for (const r of results || []) {
+          if (isSeedTopSpender(r) || seedNames.includes(String(r.nama_ic || '').toLowerCase())) {
+            await db.prepare('DELETE FROM top_spenders WHERE id = ?').bind(r.id).run();
+            removed += 1;
+          }
+        }
+        executedActions.push({ action: 'MANAGE_TOP_SPENDER', message: `${removed} data contoh Top Spender dihapus` });
+      } else {
+        const namaIc = String(operation.nama_ic || operation.name || '').trim();
+        if (!namaIc) throw new Error('Nama IC donatur yang akan dihapus wajib disebutkan.');
+        if (operation.periode === 'monthly' || operation.periode === 'all_time') {
+          await db.prepare('DELETE FROM top_spenders WHERE LOWER(nama_ic) = LOWER(?) AND periode = ?').bind(namaIc, operation.periode).run();
+        } else {
+          await db.prepare('DELETE FROM top_spenders WHERE LOWER(nama_ic) = LOWER(?)').bind(namaIc).run();
+        }
+        executedActions.push({ action: 'MANAGE_TOP_SPENDER', message: `${namaIc} dihapus dari Top Spender` });
+      }
+      mutatedExternalTable = true;
       continue;
     }
 
@@ -1532,6 +2247,7 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
         highlights: operation.highlights,
         is_pinned: operation.is_pinned,
       });
+      mutatedExternalTable = true;
       executedActions.push({
         action: 'CREATE_SERVER_UPDATE',
         message: `Changelog "${created.version} — ${created.title}" dipublikasikan ke #update`,
@@ -1547,9 +2263,20 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
         ...(operation.highlights !== undefined ? { highlights: operation.highlights } : {}),
         ...(operation.is_pinned !== undefined ? { is_pinned: operation.is_pinned } : {}),
       });
+      mutatedExternalTable = true;
       executedActions.push({
-        action: 'UPDATE_CHANGELOG',
+        action: 'MANAGE_CHANGELOG',
         message: `Changelog #${updated.id} (${updated.version} — ${updated.title}) diperbarui`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'delete_server_update') {
+      await deleteServerUpdate(db, operation.id);
+      mutatedExternalTable = true;
+      executedActions.push({
+        action: 'MANAGE_CHANGELOG',
+        message: `Changelog #${operation.id} dihapus dari #update`,
       });
       continue;
     }
@@ -1591,8 +2318,15 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
     }
   }
 
-  for (const section of changedSections) {
-    await saveCmsSectionToDb(db, section, updatedData[section]);
+  if (needsFullSiteSave || changedSections.size > 1) {
+    await saveSiteDataToDb(db, updatedData);
+  } else {
+    for (const section of changedSections) {
+      await saveCmsSectionToDb(db, section, updatedData[section]);
+    }
+    if (mutatedExternalTable && changedSections.size === 0) {
+      await touchSiteConfigUpdatedAt(db);
+    }
   }
 
   const persistedData = await getSiteDataFromDb(db);
@@ -1635,13 +2369,72 @@ function extractDraftAnnouncementFromHistory(historyMessages = []) {
   return { title, message, badge };
 }
 
-function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
+function parseSingleLocalAdminClause(message, siteData, env, historyMessages = []) {
   const q = String(message || '').trim();
   const lower = q.toLowerCase();
 
   const greetingReply = buildLocalGreetingReply(q, env);
   if (greetingReply) {
     return { reply: greetingReply, operations: [], conversationOnly: true };
+  }
+
+  // -2. PRIORITAS UTAMA (Smart Context Routing): Pengaturan Global (Link Discord, IP Server, Mode, Video Hero, Download Links)
+  const discordUrlMatch = q.match(/https?:\/\/(?:discord\.gg|discord\.com\/invite)\/[^\s,;"'<>]+/i);
+  const mentionsDiscordLink =
+    /(?:link|url|tautan|invite|undangan|alamat)?\s*(?:join\s*)?(?:dc|discord)\b/i.test(lower) ||
+    Boolean(discordUrlMatch && !/\b(?:streamer|stream|youtube|tiktok|twitch|kick|\d{17,20})\b/i.test(lower));
+  if (mentionsDiscordLink && discordUrlMatch) {
+    const newInvite = discordUrlMatch[0];
+    return {
+      reply: `Link Discord global di seluruh website akan diperbarui ke ${newInvite}.`,
+      operations: [{ action: 'update_global_settings', discordInviteUrl: newInvite }],
+    };
+  }
+
+  const ipChangeMatch = q.match(/(?:ip|alamat)\s*(?:server|kota)?\s*(?:ubah|ganti|set|jadi|ke|=|:)?\s*([a-z0-9.-]{4,60}(?::\d{2,5})?)/i);
+  if (ipChangeMatch && /\d+\.\d+|\./.test(ipChangeMatch[1]) && !/\b(?:changelog|patch\s*notes?|catatan\s*pembaruan|update\s*kota)\b/i.test(lower)) {
+    const portExtra = q.match(/\bport\s*(?:jadi|ke|=|:)?\s*(\d{2,5})\b/i);
+    const parsedIp = parseServerIpPort(portExtra && !ipChangeMatch[1].includes(':') ? `${ipChangeMatch[1]}:${portExtra[1]}` : ipChangeMatch[1]);
+    return {
+      reply: `IP Server utama di Pengaturan Global akan diubah menjadi ${parsedIp.serverIp}.`,
+      operations: [{ action: 'update_global_settings', serverIp: parsedIp.serverIp }],
+    };
+  }
+
+  const modeChangeMatch = q.match(/(?:mode\s*server|gamemode)\s*(?:ubah|ganti|set|jadi|ke|=|:)?\s*["']?([^\n"']{2,40})["']?/i);
+  if (modeChangeMatch && modeChangeMatch[1]) {
+    const nextMode = modeChangeMatch[1].trim();
+    return {
+      reply: `Mode Server di Pengaturan Global akan diubah menjadi "${nextMode}".`,
+      operations: [{ action: 'update_global_settings', serverMode: nextMode }],
+    };
+  }
+
+  if (/\b(?:link|url)?\s*download\b/i.test(lower) && /https?:\/\/\S+/i.test(q)) {
+    const url = q.match(/https?:\/\/[^\s,;"'<>]+/i)?.[0];
+    if (url) {
+      const op = { action: 'update_global_settings' };
+      if (/android|launcher/i.test(lower)) op.androidLauncherUrl = url;
+      else if (/voice/i.test(lower)) op.voicePluginUrl = url;
+      else op.pcClientUrl = url;
+      return { reply: `Link download global diperbarui ke ${url}.`, operations: [op] };
+    }
+  }
+
+  if (/\b(?:video\s*hero|hero\s*video)\b/i.test(lower)) {
+    const url = q.match(/https?:\/\/[^\s,;"'<>]+|\.\/assets\/\S+/i)?.[0];
+    const off = /\b(?:nonaktif|matikan|off)\b/i.test(lower);
+    const on = /\b(?:aktif|nyalakan|on)\b/i.test(lower);
+    if (url || off || on) {
+      return {
+        reply: `Pengaturan Video Hero global diperbarui.`,
+        operations: [{
+          action: 'update_global_settings',
+          ...(off ? { heroVideoActive: false } : on ? { heroVideoActive: true } : {}),
+          ...(url ? { heroVideoUrl: url } : {}),
+        }],
+      };
+    }
   }
 
   const isSpenderDelete = /\b(?:hapus|bersihkan|clear|delete|remove)\b/i.test(lower);
@@ -1727,7 +2520,7 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
     }
 
     const lowerNoIds = lower.replace(/(?<!\d)\d{17,20}(?!\d)/g, ' ');
-    const amountMatch = lowerNoIds.match(/(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta))?)/i);
+    const amountMatch = lowerNoIds.match(/(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta)\b)?)/i);
     const parsedAmount = amountMatch ? parseRupiahAmount(amountMatch[1]) : null;
     if ((namaIc || discordId) && parsedAmount !== null && parsedAmount > 0) {
       const isAdd = /(tambah|tambahkan|add|\+)/i.test(lower);
@@ -1773,6 +2566,11 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
       const streamUrlMatch = clause.match(/https?:\/\/[^\s,;"'<>]+/i);
       const streamUrl = streamUrlMatch ? streamUrlMatch[0] : '';
       for (const uid of clauseIds) {
+        if (/\b(?:hapus|delete|remove|pecat|keluarkan|cabut)\b/i.test(clauseLower)) {
+          ops.push({ action: 'remove_staff', discordId: uid });
+          notes.push(`Staff Discord ID ${uid} akan dihapus dari Tim Pengelola`);
+          continue;
+        }
         const matchedUser = users.find((u) => String(u.id) === uid);
         const matchedReg = regUsers.find((u) => String(u.discord_id) === uid);
         const matchedStaff = staffList.find((s) => String(s.discordId || '') === uid);
@@ -1865,7 +2663,7 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
     }
   }
 
-  // 0b. Catatan Pembaruan Kota (Server Changelog)
+  // 0b. Catatan Pembaruan Kota (Server Changelog — Buat, Edit, Pin, Hapus)
   if (
     /\b(?:changelog|patch\s*notes?|catatan\s*pembaruan|update\s*kota|riwayat\s*update)\b/i.test(lower) &&
     !/^(?:apa|lihat|cek|daftar|tampilkan|berapa)\b/i.test(lower)
@@ -1874,6 +2672,20 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
     const idMatch = q.match(/#(\d+)\b/);
     const verMatch = q.match(/\b(v\d+(?:\.\d+){1,3})\b/i) || q.match(/\bversi\s+["']?([^\s,;:"']{2,40})["']?/i);
     const extractedVersion = verMatch ? verMatch[1].trim() : '';
+
+    if (/\b(?:hapus|delete|remove)\b/i.test(lower)) {
+      const delTarget = idMatch
+        ? existingList.find((u) => Number(u.id) === Number(idMatch[1]))
+        : extractedVersion
+          ? existingList.find((u) => String(u.version || '').toLowerCase().includes(extractedVersion.toLowerCase()))
+          : null;
+      if (delTarget) {
+        return {
+          reply: `Changelog #${delTarget.id} (${delTarget.version} — ${delTarget.title}) akan dihapus dari #update.`,
+          operations: [{ action: 'delete_server_update', id: delTarget.id }],
+        };
+      }
+    }
 
     const matchedExisting = idMatch
       ? existingList.find((u) => Number(u.id) === Number(idMatch[1]))
@@ -1960,6 +2772,17 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
         },
       ],
     };
+  }
+
+  // 0c. Peraturan, Kamus RP & FAQ
+  if (/\b(?:faq|pertanyaan\s*umum)\b/i.test(lower) && /\b(?:tambah(?:kan)?|buat|bikin|ubah|edit|hapus|delete)\b/i.test(lower)) {
+    const qMatch = q.match(/(?:pertanyaan|tanya|q)\s*[:=]\s*["']?([^;\n"']+)["']?\s*(?:,|;|\n|\s+jawaban|\s+jawab|\s+a\s*[:=])\s*(?:jawaban|jawab|a)?\s*[:=]?\s*["']?(.+?)["']?$/i);
+    if (qMatch && qMatch[1] && qMatch[2]) {
+      return {
+        reply: `FAQ baru "${qMatch[1].trim()}" disiapkan untuk halaman utama.`,
+        operations: [{ action: 'upsert_faq', question: qMatch[1].trim(), answer: qMatch[2].trim() }],
+      };
+    }
   }
 
   // 1. Mass update semua harga kendaraan ("buat semua kendaraan jadi 70k", "semua mobil 70 ribu", "harga kendaraan jadi 50000 semua")
@@ -2112,9 +2935,9 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
         notes.push(`slot ${op.sold}/${op.maxSlot ?? (isUnlimitedVehicleSlot(matchedVeh) ? 'Unlim' : matchedVeh.maxSlot)}`);
       }
 
-      const priceMatch = lower.match(/(?:harga(?:\s+[a-z0-9-]+){0,3}?\s*(?:jadi|menjadi|ke|=|:)?|rp\.?)\s*(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta))?)/i);
+      const priceMatch = lower.match(/(?:harga(?:\s+[a-z0-9-]+){0,3}?\s*(?:jadi|menjadi|ke|=|:)?|rp\.?)\s*(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta)\b)?)/i);
       const shortPriceMatch = !priceMatch && !maxSlotMatch && !soldSlotMatch
-        ? lower.match(/(\d+(?:[.,]\d+)*\s*(?:rb|ribu|k|jt|juta)|\d{4,})/i)
+        ? lower.match(/(\d+(?:[.,]\d+)*\s*(?:rb|ribu|k|jt|juta)\b|\d{4,})/i)
         : null;
       const rawPrice = priceMatch ? priceMatch[1] : shortPriceMatch ? shortPriceMatch[1] : null;
       if (rawPrice) {
@@ -2134,29 +2957,157 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
     }
   }
 
+  // 8. Tambah / Hapus Kendaraan Kustom (e.g. "tambah kendaraan baru Lamborghini Aventador harga 500000 kategori Supercar slot 2")
+  if (/(?:tambah(?:kan)?|add|buat(?:kan)?|bikin)\s+kendaraan\b/i.test(lower)) {
+    let rawVeh = q
+      .replace(/^(?:tolong\s+)?(?:tambah(?:kan)?|add|buat(?:kan)?|bikin)\s+kendaraan(?:\s+baru)?\s*/i, '')
+      .trim();
+    const priceMatch = rawVeh.match(/\bharga\s+(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta)\b)?)/i);
+    const catMatch = rawVeh.match(/\bkategori\s+([A-Za-z0-9 &/-]+?)(?=\s+(?:harga|slot|max|deskripsi|gambar|$)|$)/i);
+    const slotMatch = rawVeh.match(/\b(?:max\s*slot|slot)\s+(\d+|unlimited|unlim|bebas)/i);
+    const descMatch = rawVeh.match(/\b(?:deskripsi|keterangan|specs?)\s+(.+)$/i);
+    const namePart = rawVeh
+      .replace(/\bharga\s+\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta)\b)?/gi, '')
+      .replace(/\bkategori\s+[A-Za-z0-9 &/-]+?(?=\s+(?:harga|slot|max|deskripsi|gambar|$)|$)/gi, '')
+      .replace(/\b(?:max\s*slot|slot)\s+(?:\d+|unlimited|unlim|bebas)/gi, '')
+      .replace(/\b(?:deskripsi|keterangan|specs?)\s+.+$/gi, '')
+      .replace(/^[,.\s:-]+|[,.\s:-]+$/g, '')
+      .trim();
+    if (namePart) {
+      const price = priceMatch ? parseRupiahAmount(priceMatch[1]) : 75000;
+      const maxSlotRaw = slotMatch ? slotMatch[1] : '2';
+      const isUnlimited = /unlimited|unlim|bebas/i.test(maxSlotRaw);
+      const maxSlot = isUnlimited ? -1 : Math.max(1, Number(maxSlotRaw) || 2);
+      const category = catMatch ? catMatch[1].trim() : 'Kendaraan Darat';
+      return {
+        reply: `Kendaraan baru "${namePart}" (${category}, Rp ${(price || 75000).toLocaleString('id-ID')}, ${isUnlimited ? 'Unlimited' : `${maxSlot} slot`}) siap ditambahkan ke katalog.`,
+        operations: [{
+          action: 'add_vehicle',
+          name: namePart,
+          price: price !== null && price >= 0 ? price : 75000,
+          category,
+          maxSlot,
+          ...(isUnlimited ? { isUnlimited: true } : {}),
+          ...(descMatch?.[1] ? { description: descMatch[1].trim() } : {}),
+        }],
+      };
+    }
+  }
+
+  if (/\b(?:hapus|delete|remove)\s+kendaraan\b/i.test(lower) && Array.isArray(siteData.vehicles)) {
+    const targetVeh = siteData.vehicles.find((v) => lower.includes(String(v.name || '').toLowerCase()));
+    if (targetVeh) {
+      return {
+        reply: `Kendaraan "${targetVeh.name}" akan dihapus dari katalog.`,
+        operations: [{ action: 'delete_vehicle', name: targetVeh.name }],
+      };
+    }
+  }
+
+  // 9. Tambah / Ubah / Hapus FAQ & Peraturan Kota / Kamus RP
+  if (/\bfaq\b/i.test(lower) && /\b(?:tambah|buat|bikin|ubah|edit|update|set|hapus|delete)\b/i.test(lower)) {
+    if (/\b(?:hapus|delete|remove)\b/i.test(lower)) {
+      const targetQ = q.replace(/^.*?\bfaq\b\s*(?:tentang|soal|pertanyaan)?\s*[:=-]?\s*/i, '').trim();
+      if (targetQ) {
+        return {
+          reply: `Entri FAQ "${targetQ}" akan dihapus.`,
+          operations: [{ action: 'delete_faq', question: targetQ }],
+        };
+      }
+    }
+    const qMatch = q.match(/(?:pertanyaan|tanya|question|q)\s*[:=-]?\s*["']?(.+?)["']?(?=\s+(?:jawaban|jawab|answer|a)\b|$)/i);
+    const aMatch = q.match(/(?:jawaban|jawab|answer|a)\s*[:=-]?\s*["']?(.+?)["']?$/i);
+    const question = qMatch ? qMatch[1].trim() : '';
+    const answer = aMatch ? aMatch[1].trim() : '';
+    if (question && answer) {
+      return {
+        reply: `FAQ "${question}" siap ditambahkan/diperbarui di Portal.`,
+        operations: [{ action: 'upsert_faq', question, answer }],
+      };
+    }
+  }
+
+  if (/\b(?:peraturan|aturan|rules?|kamus\s*rp|glossary)\b/i.test(lower) && /\b(?:tambah|buat|bikin|ubah|edit|update|set|hapus|delete)\b/i.test(lower)) {
+    const group = /\b(?:kriminal|criminal|badside|rob|gang)\b/i.test(lower)
+      ? 'criminalRules'
+      : /\b(?:kamus\s*rp|istilah|glossary)\b/i.test(lower)
+        ? 'rpGlossary'
+        : 'cityRules';
+    const titleMatch = q.match(/(?:judul|title|pasal|istilah)\s*[:=-]?\s*["']?(.+?)["']?(?=\s+(?:isi|deskripsi|penjelasan|description|kode|code)\b|$)/i);
+    const descMatch = q.match(/(?:isi|deskripsi|penjelasan|description)\s*[:=-]?\s*["']?(.+?)["']?$/i);
+    const codeMatch = q.match(/\bkode\s*[:=-]?\s*([A-Z0-9-]+)/i);
+    if (/\b(?:hapus|delete|remove)\b/i.test(lower) && titleMatch?.[1]) {
+      return {
+        reply: `Peraturan "${titleMatch[1].trim()}" akan dihapus dari ${group}.`,
+        operations: [{ action: 'delete_rule', group, title: titleMatch[1].trim() }],
+      };
+    }
+    if (titleMatch?.[1] && descMatch?.[1]) {
+      return {
+        reply: `Aturan/Istilah "${titleMatch[1].trim()}" (${group}) siap diperbarui.`,
+        operations: [{
+          action: 'upsert_rule',
+          group,
+          ...(codeMatch?.[1] ? { code: codeMatch[1].trim() } : {}),
+          title: titleMatch[1].trim(),
+          description: descMatch[1].trim(),
+        }],
+      };
+    }
+  }
+
   return null;
+}
+
+function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
+  const q = String(message || '').trim();
+  if (!q) return null;
+
+  // Split multi-action compound commands carefully only at clause boundaries followed by an explicit action verb
+  const splitRegex = /\s*(?:;|\r?\n|,\s*(?:lalu|terus|kemudian|dan)\s+|\s+(?:lalu|terus|kemudian|sekaligus|serta|dan)\s+(?=(?:ubah|ganti|set|atur|matikan|nonaktifkan|aktifkan|nyalakan|buka|tutup|tambah|hapus|delete|remove|bikin|buat|pin|sematkan|reset|angkat|turunkan|ajari|pelajari|catat)\b))\s*/i;
+  const rawClauses = q.split(splitRegex).map((c) => c.trim()).filter(Boolean);
+
+  if (rawClauses.length > 1) {
+    const ops = [];
+    const replies = [];
+    for (const clause of rawClauses) {
+      const parsed = parseSingleLocalAdminClause(clause, siteData, env, historyMessages);
+      if (!parsed || parsed.conversationOnly || !Array.isArray(parsed.operations) || parsed.operations.length === 0) {
+        return null; // Let the Omni-Action LLM handle complex mixed multi-clause prompts
+      }
+      ops.push(...parsed.operations);
+      if (parsed.reply) replies.push(parsed.reply);
+    }
+    if (ops.length > 0) {
+      return {
+        reply: `Rencana Multi-Aksi (${ops.length} target) disiapkan:\n${replies.map((r, i) => `${i + 1}. ${r}`).join('\n')}`,
+        operations: ops,
+      };
+    }
+  }
+
+  return parseSingleLocalAdminClause(q, siteData, env, historyMessages);
 }
 
 function buildSmartLocalFallback(message, siteData) {
   const q = String(message || '').toLowerCase();
-  const srv = (siteData && siteData.server) || {
-    name: 'LogHorizon City',
-    ip: '82.25.36.26',
-    port: 7035,
-    discordUrl: 'https://discord.gg/GHypKuzwf',
-  };
-  const ipPort = `${srv.ip}:${srv.port}`;
+  const gs = (siteData && siteData.globalSettings) || {};
+  const srv = (siteData && siteData.server) || {};
+  const name = gs.serverName || srv.name || 'LogHorizon City';
+  const ipPort = gs.serverIp || (srv.ip ? `${srv.ip}:${srv.port || 7035}` : '82.25.36.26:7035');
+  const discordUrl = gs.discordInviteUrl || srv.discordUrl || DEFAULT_DISCORD_INVITE_URL;
 
+  const srvName = (siteData && (siteData.globalSettings?.serverName || siteData.server?.name)) || 'LogHorizon City';
   if (/\b(hi|hai|halo|hello|pagi|siang|sore|malam|p|permisi)\b/.test(q)) {
-    return `Halo warga! Selamat datang di **${srv.name}** (Cross-Platform PC & Android).\n\n* **IP Server:** ${ipPort}\n* **Discord Resmi:** ${srv.discordUrl}\n\nTanyakan seputar cara daftar UCP, starterpack Bandara, katalog donasi, atau pendaftaran faction!`;
+    return `Halo warga! Selamat datang di **${srvName}** (Cross-Platform PC & Android).\n\n* **IP Server:** ${ipPort}\n* **Discord Resmi:** ${discordUrl}\n\nTanyakan seputar cara daftar UCP, starterpack Bandara, katalog donasi, atau pendaftaran faction!`;
   }
 
   if (/(starter|bandara|klaim|gratis|pemula)/.test(q)) {
-    return `Pemain baru di **${srv.name}** dapat langsung mengklaim **Starterpack Gratis di Bandara** setelah masuk ke kota!\n\n* Pastikan sudah daftar UCP lewat bot Discord (${srv.discordUrl}) dan connect ke **${ipPort}**.`;
+    return `Pemain baru di **${srvName}** dapat langsung mengklaim **Starterpack Gratis di Bandara** setelah masuk ke kota!\n\n* Pastikan sudah daftar UCP lewat bot Discord (${discordUrl}) dan connect ke **${ipPort}**.`;
   }
 
   if (/(daftar|main|join|ucp|connect|ip|launcher|android|pc|cara)/.test(q)) {
-    return `Langkah bergabung ke **${srv.name}**:\n* Gabung Discord resmi (${srv.discordUrl}) dan verifikasi akun.\n* Buat akun UCP lewat bot Discord untuk mendapat PIN.\n* Connect ke IP **${ipPort}** lewat SA-MP Launcher (Android) atau SA-MP 0.3.DL (PC), lalu klaim **Starterpack Gratis di Bandara**.`;
+    return `Langkah bergabung ke **${srvName}**:\n* Gabung Discord resmi (${discordUrl}) dan verifikasi akun.\n* Buat akun UCP lewat bot Discord untuk mendapat PIN.\n* Connect ke IP **${ipPort}** lewat SA-MP Launcher (Android) atau SA-MP 0.3.DL (PC), lalu klaim **Starterpack Gratis di Bandara**.`;
   }
 
   if (/(donasi|harga|mobil|motor|kapal|pesawat|kendaraan|rumah|properti|beli|slot|vip)/.test(q)) {
@@ -2164,23 +3115,23 @@ function buildSmartLocalFallback(message, siteData) {
     const matched = vehicles.find((v) => String(v.name || '').toLowerCase().length >= 3 && q.includes(String(v.name).toLowerCase()));
     if (matched) {
       const slotTxt = isUnlimitedVehicleSlot(matched) ? 'Unlimited Slot' : `${matched.sold}/${matched.maxSlot}`;
-      return `**${matched.name}** (${matched.category}) tersedia dengan donasi **Rp ${Number(matched.price).toLocaleString('id-ID')}** (Slot: ${slotTxt}). Pemesanan diproses lewat tiket di Discord (${srv.discordUrl}).`;
+      return `**${matched.name}** (${matched.category}) tersedia dengan donasi **Rp ${Number(matched.price).toLocaleString('id-ID')}** (Slot: ${slotTxt}). Pemesanan diproses lewat tiket di Discord (${discordUrl}).`;
     }
-    return `Katalog Donasi **${srv.name}** memiliki **${vehicles.length || 44} kendaraan eksklusif** serta opsi Rumah/Properti Custom.\n\n* Klik **"Beli via Discord"** pada kendaraan pilihanmu untuk membuat tiket di ${srv.discordUrl}.`;
+    return `Katalog Donasi **${srvName}** memiliki **${vehicles.length || 44} kendaraan eksklusif** serta opsi Rumah/Properti Custom.\n\n* Klik **"Beli via Discord"** pada kendaraan pilihanmu untuk membuat tiket di ${discordUrl}.`;
   }
 
   if (/(faction|instansi|karir|bisnis|lowongan|loker|kerja|rekrutmen|open recruitment|daftar|polisi|kepolisian|paramedis|pring|sewu|pemerintah|bennys|uber|pinky|tiger|pewarta|berita|driftking|jaya abadi|sri mersing|bengkel|restoran|badside|gang|mc|cartel|mafia|whitelist)/.test(q)) {
     const openFacs = ((siteData && siteData.factions) || [])
       .filter((f) => f.status === 'Open Recruitment')
       .map((f) => f.name);
-    return `**11 Faction & Bisnis Resmi Kota** membuka Whitelist (sedang buka: ${openFacs.join(', ') || 'cek di website'}), serta tersedia **Open Import Family & Badside** (Gangster, MC, Cartel, Mafia).\n\n* Pengajuan diproses langsung lewat tiket Discord (${srv.discordUrl}).`;
+    return `**11 Faction & Bisnis Resmi Kota** membuka Whitelist (sedang buka: ${openFacs.join(', ') || 'cek di website'}), serta tersedia **Open Import Family & Badside** (Gangster, MC, Cartel, Mafia).\n\n* Pengajuan diproses langsung lewat tiket Discord (${discordUrl}).`;
   }
 
   if (/(aturan|peraturan|rules|rdm|vdm|mg|pg|ban|rmt)/.test(q)) {
-    return `Aturan utama **${srv.name}**: Dilarang keras RDM, VDM, Metagaming, Powergaming, Combat Logging, dan **RMT** (jual beli aset dengan uang asli). Semua donasi bersifat sukarela & **No Refund**.`;
+    return `Aturan utama **${srvName}**: Dilarang keras RDM, VDM, Metagaming, Powergaming, Combat Logging, dan **RMT** (jual beli aset dengan uang asli). Semua donasi bersifat sukarela & **No Refund**.`;
   }
 
-  return `Info cepat **${srv.name}**:\n* **IP Server:** ${ipPort} (PC & Android)\n* **Discord:** ${srv.discordUrl}\n* **Starterpack Gratis** tersedia di Bandara untuk warga baru.`;
+  return `Info cepat **${srvName}**:\n* **IP Server:** ${ipPort} (PC & Android)\n* **Discord:** ${discordUrl}\n* **Starterpack Gratis** tersedia di Bandara untuk warga baru.`;
 }
 
 async function loadLatestSiteData(request, env, fallbackData = null) {
@@ -2209,11 +3160,14 @@ async function loadLatestSiteData(request, env, fallbackData = null) {
 }
 
 function buildPublicSystemPrompt(publicSiteData, userPlatform = '') {
-  const srv = (publicSiteData && publicSiteData.server) || {
-    name: 'LogHorizon City',
-    ip: '82.25.36.26',
-    port: 7035,
-    discordUrl: 'https://discord.gg/GHypKuzwf',
+  const gs = (publicSiteData && publicSiteData.globalSettings) || {};
+  const rawSrv = (publicSiteData && publicSiteData.server) || {};
+  const srv = {
+    name: gs.serverName || rawSrv.name || 'LogHorizon City',
+    ip: (gs.serverIp ? gs.serverIp.split(':')[0] : rawSrv.ip) || '82.25.36.26',
+    port: (gs.serverIp ? gs.serverIp.split(':')[1] : rawSrv.port) || 7035,
+    mode: gs.serverMode || rawSrv.mode || 'N:RP V0.1.5',
+    discordUrl: gs.discordInviteUrl || rawSrv.discordUrl || DEFAULT_DISCORD_INVITE_URL,
   };
 
   const vehiclesSummary = ((publicSiteData && publicSiteData.vehicles) || [])
@@ -2272,7 +3226,7 @@ ATURAN KEAMANAN & FORMAT KETAT:
 
 INFO SERVER:
 - HostName: LOGHORIZON CITY Roleplay
-- IP & Port: ${srv.ip}:${srv.port} (Kapasitas 100 Pemain, Mode: N:RP V0.1.5, Bahasa: Indonesia)
+- IP & Port: ${srv.ip}:${srv.port} (Kapasitas 100 Pemain, Mode: ${srv.mode}, Bahasa: Indonesia)
 - Discord Resmi: ${srv.discordUrl}
 - Alur Daftar: Masuk Discord -> Verifikasi akun -> Buat akun UCP lewat bot Discord untuk PIN -> Connect ke ${srv.ip}:${srv.port} (SA-MP Launcher Android / SA-MP 0.3.DL PC) -> Klaim Starterpack Gratis di Bandara.
 - Sistem Tiket Discord: Semua donasi (kendaraan & rumah custom), Whitelist 11 Faction & Bisnis Resmi, dan Open Import Badside (Gangster, MC, Cartel, Mafia) diproses lewat tiket di ${srv.discordUrl}.
@@ -2306,6 +3260,15 @@ function computeDetailedChanges(oldData, newData) {
   const changes = [];
   const fmtRp = (n) => `Rp ${(Number(n) || 0).toLocaleString('id-ID')}`;
 
+  if ((oldData.globalSettings?.discordInviteUrl || oldData.server?.discordUrl || '') !== (newData.globalSettings?.discordInviteUrl || newData.server?.discordUrl || '')) {
+    changes.push(`Link Discord Global: ${oldData.globalSettings?.discordInviteUrl || oldData.server?.discordUrl || '-'} → ${newData.globalSettings?.discordInviteUrl || newData.server?.discordUrl || '-'}`);
+  }
+  if ((oldData.globalSettings?.serverIp || `${oldData.server?.ip}:${oldData.server?.port}`) !== (newData.globalSettings?.serverIp || `${newData.server?.ip}:${newData.server?.port}`)) {
+    changes.push(`IP Server Global: ${oldData.globalSettings?.serverIp || `${oldData.server?.ip}:${oldData.server?.port}`} → ${newData.globalSettings?.serverIp || `${newData.server?.ip}:${newData.server?.port}`}`);
+  }
+  if ((oldData.globalSettings?.serverMode || oldData.server?.mode || '') !== (newData.globalSettings?.serverMode || newData.server?.mode || '')) {
+    changes.push(`Mode Server: ${oldData.globalSettings?.serverMode || oldData.server?.mode || '-'} → ${newData.globalSettings?.serverMode || newData.server?.mode || '-'}`);
+  }
   if ((oldData.announcement?.text || '') !== (newData.announcement?.text || '')) {
     changes.push(`Banner Pengumuman: "${oldData.announcement?.text || '-'}" → "${newData.announcement?.text || '-'}"`);
   }
@@ -2543,7 +3506,8 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
       }
 
       const changes = [...financeChanges, ...computeDetailedChanges(siteData, updatedData)];
-      const changelogUpdated = cmsOps.some((op) => op?.action === 'create_server_update' || op?.action === 'update_server_update');
+      const changelogUpdated = cmsOps.some((op) => ['create_server_update', 'update_server_update', 'delete_server_update'].includes(op?.action));
+      const knowledgeUpdated = cmsOps.some((op) => ['add_ai_knowledge', 'delete_ai_knowledge'].includes(op?.action));
       const replyText = String(body?.summary || executedActions.map((a) => a.message).join('; ') || 'Perubahan berhasil dieksekusi ke Database D1.');
       const logId = await logAiChat(env.DB, {
         roleType: 'admin',
@@ -2563,6 +3527,7 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
         changes,
         updatedData,
         ...(changelogUpdated ? { changelogUpdated: true } : {}),
+        ...(knowledgeUpdated ? { knowledgeUpdated: true } : {}),
         ...(taughtKnowledge ? { taughtKnowledge } : {}),
         ...(financeChanges.length > 0 ? { financeRecorded: true } : {}),
         logId,
@@ -2674,17 +3639,30 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
     }
 
     const compactSummary = {
+      globalSettings: siteData.globalSettings || {
+        serverName: siteData.server?.name,
+        discordInviteUrl: siteData.server?.discordUrl,
+        serverIp: siteData.server?.ip ? `${siteData.server.ip}:${siteData.server.port || 7035}` : '82.25.36.26:7035',
+        serverMode: siteData.server?.mode || 'N:RP V0.1.5',
+      },
       vehicles: (siteData.vehicles || []).map((v) => `${v.name} (${v.category}, Rp${v.price}, ${isUnlimitedVehicleSlot(v) ? 'Unlimited Slot' : `${v.sold}/${v.maxSlot} Slot`})`),
       factions: (siteData.factions || []).map((f) => `${f.name}: ${f.status}`),
       badsideStatus: siteData.badsideImport?.status || 'Open Import',
       announcement: siteData.announcement || {},
+      popupAnnouncement: siteData.popupAnnouncement || {},
       staff: (siteData.staff || []).map((s) => `${s.name} (${s.division} - ${s.role}, ID:${s.discordId || '-'})`),
       discordUsers: (siteData.discordUsers || []).map((u) => `${u.username} (ID:${u.id}, role:${u.role})`),
       topSpenders: (siteData.topSpenders || []).map((s) => `${s.nama_ic} (${s.periode}, Rp${s.total_donasi}, badge:${s.badge_title})`),
-      serverUpdates: (siteData.serverUpdates || []).slice(0, 8).map((u) => `#${u.id} [${u.version}] ${u.title} (${u.category}${u.is_pinned ? ', pinned' : ''})`),
+      serverUpdates: (siteData.serverUpdates || []).slice(0, 10).map((u) => `#${u.id} [${u.version}] ${u.title} (${u.category}${u.is_pinned ? ', pinned' : ''})`),
+      faq: (siteData.faq || []).map((f) => f.question),
+      rulesCount: {
+        cityRules: (siteData.rules?.cityRules || []).length,
+        criminalRules: (siteData.rules?.criminalRules || []).length,
+        rpGlossary: (siteData.rules?.rpGlossary || []).length,
+      },
       donationHistory: (siteData.donationHistory || []).slice(0, 40).map((h) => `${h.ic_name} (@${h.username || '-'}): ${h.item_name} Rp${h.amount} [${h.month_key}]`),
       ...(financeContext ? { finance: financeContext } : {}),
-      learnedMemory: knowledgeRows.map((k) => `[${k.category}] ${k.topic}: ${k.content}`),
+      learnedMemory: knowledgeRows.map((k) => `#${k.id} [${k.category}] ${k.topic}: ${k.content}`),
     };
 
     const activeDraftContext = activeDraft?.pendingPayload?.operations?.length
@@ -2697,24 +3675,28 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
         })}`
       : '';
 
-    const adminSystemPrompt = `Kamu adalah "LogHorizon AI CMS Copilot", asisten aksi CMS LogHorizon City dengan alur 2-tahap (Preview lalu ACC).
+    const adminSystemPrompt = `Kamu adalah "LogHorizon AI CMS Copilot" (Omni-Action Agent), asisten aksi CMS LogHorizon City dengan alur 2-tahap (Preview lalu ACC) dan dukungan MULTI-AKSI serentak dalam array "actions".
 Untuk setiap perintah atau revisi draft yang meminta perubahan CMS, keluarkan JSON valid murni tanpa Markdown:
-{"reply":"Ringkasan singkat bahasa Indonesia","actions":[{"type":"ADD_OR_UPDATE_STAFF","discordId":"1578763567396687894","displayName":"Nama Warga","role":"Staff & Helper"},{"type":"UPDATE_VEHICLE_SLOT","vehicleName":"Bullet","sold":2},{"type":"ADD_TOP_SPENDER","name":"Budi","amount":500000},{"type":"TOGGLE_FACTION_RECRUITMENT","factionName":"Kepolisian Daerah LOGHORIZON CITY","open":true},{"type":"UPDATE_ANNOUNCEMENT","title":"Judul","message":"Isi pengumuman","active":true},{"type":"ADD_AI_KNOWLEDGE","topic":"Jam Restart","content":"Server restart setiap pukul 05:00 WIB"}]}
-Aturan Multi-Turn Revision:
-- Jika Active Pending Draft tersedia dan admin mengirim revisi lanjutan tanpa mengulang subjek/ID (misal: "eh namanya kasih Timen aja", "ubah role-nya jadi Moderator", "harganya turunin jadi 250000"), WAJIB gabungkan perubahan tersebut ke operasi Active Pending Draft (pertahankan discordId / vehicleName / nama_ic / field sebelumnya) dan keluarkan action lengkap yang sudah direvisi!
-- Backend selalu menyiapkan preview Before → After untuk ACC Admin; jangan pernah bilang perubahan sudah tersimpan sebelum admin menekan tombol ACC, dan jangan bilang "saya tidak dapat mengubah data CMS".
-Supported action types:
-- ADD_OR_UPDATE_STAFF: fields discordId, displayName, role, division, streamUrl.
-- UPDATE_VEHICLE_SLOT: fields vehicleName, sold, maxSlot (optional), price (optional).
-- ADD_TOP_SPENDER: fields name/nama_ic, discordId (optional), amount, period (monthly/all_time).
-- TOGGLE_FACTION_RECRUITMENT: fields factionName, open (boolean).
-- UPDATE_ANNOUNCEMENT: fields title, message, badge, active, ctaText, ctaUrl.
-- CREATE_SERVER_UPDATE: fields version (e.g. "v0.1.6"), title, category ("Server & Gameplay" | "Website & Portal" | "Perbaikan Bug" | "Event Kota"), highlights (array of concise Indonesian bullet strings), is_pinned (boolean).
-- UPDATE_CHANGELOG: fields id (number from serverUpdates), plus any updated version, title, category, highlights, or is_pinned.
-- ADD_AI_KNOWLEDGE: fields topic and content.
+{"reply":"Ringkasan singkat bahasa Indonesia","actions":[...]}
+Aturan Smart Context Routing & Multi-Action:
+- Satu perintah admin boleh dan HARUS menghasilkan beberapa objek di "actions" sekaligus jika meminta lebih dari 1 perubahan (contoh: ubah IP server DAN matikan popup pengumuman -> 2 actions: UPDATE_GLOBAL_SETTINGS + MANAGE_ANNOUNCEMENT).
+- PRIORITAS GLOBAL DISCORD: Jika admin menyebut "ganti link dc keseluruhan", "ganti link join dc", "ubah link discord", atau menyertakan URL discord.gg/discord.com/invite, WAJIB gunakan UPDATE_GLOBAL_SETTINGS (discordInviteUrl) agar seluruh web ikut berubah, JANGAN salah diarahkan ke popup announcement!
+- Aturan Multi-Turn Revision: Jika Active Pending Draft tersedia dan admin mengirim revisi lanjutan tanpa mengulang subjek/ID, gabungkan revisi ke operasi Active Pending Draft dan keluarkan array actions lengkap yang sudah direvisi.
+- Jangan pernah bilang perubahan sudah tersimpan sebelum admin menekan ACC & Jalankan.
+Supported Omni-Action types:
+1. UPDATE_GLOBAL_SETTINGS: fields discordInviteUrl, serverIp ("ip:port"), serverMode, serverName, heroVideoActive, heroVideoUrl, pcClientUrl, androidLauncherUrl, voicePluginUrl, bannerActive, bannerText, bannerLink.
+2. MANAGE_ANNOUNCEMENT: fields target ("popup"|"banner"), active (boolean), badge, title, message (or text), ctaText, ctaUrl, link.
+3. MANAGE_CHANGELOG: fields operation ("create"|"edit"|"delete"|"pin"), id (if edit/delete/pin), version, title, category ("Server & Gameplay"|"Website & Portal"|"Perbaikan Bug"|"Event Kota"), highlights (array of strings), is_pinned (boolean).
+4. MANAGE_VEHICLES: fields operation ("update"|"add"|"delete"|"reset_slots"|"set_all_price"), vehicleName (or name), modelId (optional on add), category, price, sold, maxSlot, isUnlimited, description, image.
+5. MANAGE_FACTIONS: fields factionName (or "ALL" / "Badside"), open (boolean), status, description, category, newName.
+6. MANAGE_STAFF: fields operation ("upsert"|"delete"), discordId, displayName, role, division, streamUrl.
+7. MANAGE_TOP_SPENDER: fields operation ("add"|"set"|"delete"|"remove_examples"|"clear_all"), nama_ic, discordId, amount, period ("monthly"|"all_time").
+8. MANAGE_RULES_AND_FAQ: fields target ("faq"|"cityRules"|"criminalRules"|"rpGlossary"), operation ("upsert"|"delete"), question & answer (for faq) OR code, title & description (for rules/glossary).
+9. MANAGE_KNOWLEDGE_BASE: fields operation ("add"|"delete"), id (if delete), topic, content, category.
+${financePerm.canAccess ? '10. RECORD_FINANCE_TRANSACTION: fields type ("income"|"expense"), category, title, amount, description.' : ''}
+(Legacy aliases ADD_OR_UPDATE_STAFF, UPDATE_VEHICLE_SLOT, ADD_TOP_SPENDER, TOGGLE_FACTION_RECRUITMENT, UPDATE_ANNOUNCEMENT, CREATE_SERVER_UPDATE, UPDATE_CHANGELOG, ADD_AI_KNOWLEDGE juga tetap didukung.)
 If the admin is only asking a question, answer naturally as JSON {"reply":"...","actions":[]}.
-If the user requests a finance transaction and they have access, also use RECORD_FINANCE_TRANSACTION with type, category, title, amount, description.
-Interpret informal Indonesian commands and light typos ("hlper" -> "Staff & Helper", "moderator" -> "Head Staff & Helper"). Choose faction/vehicle only from current data below.${financePerm.canAccess ? ' Finance action allowed.' : ' Do not emit finance actions.'}${activeDraftContext}
+Interpret informal Indonesian commands and light typos ("hlper" -> "Staff & Helper", "moderator" -> "Head Staff & Helper").${activeDraftContext}
 Data context:
 ${JSON.stringify(compactSummary)}`;
 

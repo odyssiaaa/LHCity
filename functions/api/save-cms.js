@@ -10,7 +10,7 @@ import {
   jsonResponse,
   verifyAdminRequestSession,
 } from '../_auth.js';
-import { ensureTables, normalizeVehicleCatalog, saveSiteDataToDb } from '../_db.js';
+import { ensureTables, normalizeVehicleCatalog, saveSiteDataToDb, syncGlobalSettings } from '../_db.js';
 import { saveKnowledgeEntry } from '../_ai-memory.js';
 import { resolveDiscordProfiles } from './discord-user.js';
 
@@ -51,6 +51,7 @@ export async function onRequestPost({ request, env }) {
     );
   }
   siteData.vehicles = normalizeVehicleCatalog(siteData.vehicles);
+  syncGlobalSettings(siteData);
 
   if (!env.DB) {
     return jsonResponse(

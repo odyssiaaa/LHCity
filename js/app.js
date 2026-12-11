@@ -68,8 +68,28 @@
     ['sabre', 'Sabre', 'Kendaraan Darat', 'Muscle car klasik 2-kursi bertenaga dengan desain retro Amerika yang gagah.', 30000, -1, 475],
   ];
 
+  const DEFAULT_DISCORD_INVITE_URL = 'https://discord.gg/XkyGGmVaH3';
+
   const EMBEDDED_DATA = {
-    server: { name: 'LogHorizon City', ip: '82.25.36.26', port: 7035, discordUrl: 'https://discord.gg/GHypKuzwf', heroVideoActive: true, heroVideoUrl: './assets/bg-hero.mp4' },
+    globalSettings: {
+      serverName: 'LogHorizon City',
+      discordInviteUrl: DEFAULT_DISCORD_INVITE_URL,
+      serverIp: '82.25.36.26:7035',
+      serverMode: 'N:RP V0.1.5',
+      heroVideoActive: true,
+      heroVideoUrl: './assets/bg-hero.mp4',
+      downloadLinks: {
+        pcClientUrl: 'https://sa-mp.mp/',
+        androidLauncherUrl: 'https://play.google.com/store/apps/details?id=ru.unisamp_mobile.launcher',
+        voicePluginUrl: 'https://github.com/CyberMor/sampvoice/releases',
+      },
+      welcomeBanner: {
+        active: true,
+        text: '🔥 SELAMAT DATANG DI LOGHORIZON CITY! Pemain baru dapat langsung mengklaim Starterpack Gratis di Bandara!',
+        link: '#update',
+      },
+    },
+    server: { name: 'LogHorizon City', ip: '82.25.36.26', port: 7035, mode: 'N:RP V0.1.5', discordUrl: DEFAULT_DISCORD_INVITE_URL, heroVideoActive: true, heroVideoUrl: './assets/bg-hero.mp4' },
     announcement: { active: true, text: '🔥 SELAMAT DATANG DI LOGHORIZON CITY! Pemain baru dapat langsung mengklaim Starterpack Gratis di Bandara!', link: '#update' },
     popupAnnouncement: {
       active: true,
@@ -137,7 +157,7 @@
     downloads: { pcClientUrl: 'https://sa-mp.mp/', androidLauncherUrl: 'https://play.google.com/store/apps/details?id=ru.unisamp_mobile.launcher', voicePluginUrl: 'https://github.com/CyberMor/sampvoice/releases' },
     joinSteps: [
       { step: '01', icon: 'download', title: 'Download SA-MP / Launcher', description: 'Unduh klien SA-MP 0.3.DL untuk PC atau SA-MP Launcher di Android beserta plugin SA-MP Voice.' },
-      { step: '02', icon: 'ucp', title: 'Buat Akun UCP', description: 'Gabung Discord resmi, verifikasi akun, lalu daftar UCP lewat bot untuk mendapatkan PIN akses.', ctaLabel: 'Gabung Discord', ctaUrl: 'https://discord.gg/GHypKuzwf' },
+      { step: '02', icon: 'ucp', title: 'Buat Akun UCP', description: 'Gabung Discord resmi, verifikasi akun, lalu daftar UCP lewat bot untuk mendapatkan PIN akses.', ctaLabel: 'Gabung Discord', ctaUrl: DEFAULT_DISCORD_INVITE_URL },
       { step: '03', icon: 'connect', title: 'Masukkan IP 82.25.36.26:7035', description: 'Tambahkan server 82.25.36.26:7035 ke daftar Favorites launcher dan login dengan akun UCP-mu.' },
       { step: '04', icon: 'character', title: 'Mulai Roleplay', description: 'Buat karakter IC pertamamu (Nama_Belakang) dan klaim Starterpack Gratis di Bandara.' },
     ],
@@ -790,9 +810,61 @@
     $('mobile-copy-ip-btn')?.addEventListener('click', () => copyText($('mobile-copy-ip-btn')?.getAttribute('data-ip') || '82.25.36.26:7035', 'IP Server berhasil disalin!'));
   }
 
+  function getGlobalSettings() {
+    const g = siteData.globalSettings && typeof siteData.globalSettings === 'object' ? siteData.globalSettings : {};
+    const srv = siteData.server && typeof siteData.server === 'object' ? siteData.server : {};
+    const rawIp = String(g.serverIp || (srv.ip ? `${srv.ip}:${srv.port || 7035}` : '82.25.36.26:7035')).trim();
+    const ipParts = rawIp.split(':');
+    const ip = ipParts[0] || srv.ip || '82.25.36.26';
+    const port = Number(ipParts[1]) || Number(srv.port) || 7035;
+    const serverIp = `${ip}:${port}`;
+    const discordInviteUrl = safeLinkUrl(g.discordInviteUrl || srv.discordUrl, DEFAULT_DISCORD_INVITE_URL);
+    const serverMode = String(g.serverMode || srv.mode || 'N:RP V0.1.5').trim();
+    const heroVideoActive = g.heroVideoActive !== undefined ? Boolean(g.heroVideoActive) : srv.heroVideoActive !== false;
+    const heroVideoUrl = String(g.heroVideoUrl ?? srv.heroVideoUrl ?? './assets/bg-hero.mp4').trim();
+    const downloadLinks = {
+      ...(siteData.downloads || {}),
+      ...(g.downloadLinks && typeof g.downloadLinks === 'object' ? g.downloadLinks : {}),
+    };
+    const welcomeBanner = {
+      ...(siteData.announcement || {}),
+      ...(g.welcomeBanner && typeof g.welcomeBanner === 'object' ? g.welcomeBanner : {}),
+    };
+    return {
+      serverName: String(g.serverName || srv.name || 'LogHorizon City').trim(),
+      discordInviteUrl,
+      serverIp,
+      ip,
+      port,
+      serverMode,
+      heroVideoActive,
+      heroVideoUrl,
+      downloadLinks,
+      welcomeBanner,
+    };
+  }
+
+  function getGlobalDiscordUrl() {
+    return getGlobalSettings().discordInviteUrl || DEFAULT_DISCORD_INVITE_URL;
+  }
+
   function initHeroVideo() {
     const v = $('hero-bg-video'), btn = $('hero-mute-btn'), lbl = $('hero-mute-label');
     if (!v) return;
+    const gs = getGlobalSettings();
+    const nextSrc = safeMediaUrl(gs.heroVideoUrl, './assets/bg-hero.mp4');
+    if (!gs.heroVideoActive) {
+      v.pause();
+      v.classList.add('hidden');
+      if (btn) btn.classList.add('hidden');
+      return;
+    }
+    v.classList.remove('hidden');
+    if (btn) btn.classList.remove('hidden');
+    if (nextSrc && v.getAttribute('src') !== nextSrc) {
+      v.setAttribute('src', nextSrc);
+      v.load();
+    }
     v.muted = true;
     v.defaultMuted = true;
     v.setAttribute('playsinline', '');
@@ -802,15 +874,20 @@
       document.addEventListener('touchstart', resume, { once: true, passive: true });
       document.addEventListener('click', resume, { once: true });
     });
-    btn?.addEventListener('click', () => {
-      v.muted = !v.muted;
-      if (lbl) lbl.textContent = v.muted ? 'Unmute Video' : 'Mute Video';
-    });
+    if (!btn?.dataset.bound) {
+      if (btn) btn.dataset.bound = '1';
+      btn?.addEventListener('click', () => {
+        v.muted = !v.muted;
+        if (lbl) lbl.textContent = v.muted ? 'Unmute Video' : 'Mute Video';
+      });
+    }
   }
 
   async function checkServerStatus() {
     const lbl = $('status-label'), ply = $('status-players'), png = $('status-ping'), gm = $('status-gamemode'), dot = $('status-dot'), ring = $('status-ping-ring');
-    const ipPort = `${siteData.server?.ip || '82.25.36.26'}:${siteData.server?.port || 7035}`;
+    const gs = getGlobalSettings();
+    const ipPort = gs.serverIp;
+    const defaultMode = gs.serverMode || 'N:RP V0.1.5';
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 9000);
     try {
@@ -818,7 +895,7 @@
       clearTimeout(timer);
       const data = await res.json();
       if (data?.online === false) {
-        if (gm) gm.textContent = `${data.gamemode || 'N:RP V0.1.5'} • ${data.language || 'Indonesia'}`;
+        if (gm) gm.textContent = `${data.gamemode || defaultMode} • ${data.language || 'Indonesia'}`;
         if (lbl) { lbl.textContent = `Offline • ${ipPort}`; lbl.className = 'font-mono font-semibold text-rose-400 tracking-wide'; }
         if (ply) ply.textContent = `0 / ${data.maxPlayers ?? 100} Pemain`;
         if (png) png.textContent = 'Offline';
@@ -827,7 +904,7 @@
         return;
       }
       if (data?.online) {
-        const modeTxt = `${data.gamemode || 'N:RP V0.1.5'} • ${data.language || 'Indonesia'}`;
+        const modeTxt = `${data.gamemode || defaultMode} • ${data.language || 'Indonesia'}`;
         const pCount = data.players ?? 0;
         const pMax = data.maxPlayers ?? 100;
         if (gm) gm.textContent = modeTxt;
@@ -853,7 +930,7 @@
           if (lbl) { lbl.textContent = ipPort; lbl.className = 'font-mono font-semibold text-emerald-400 tracking-wide'; }
           if (ply) ply.textContent = `${c.players ?? 0} / ${c.maxPlayers ?? 100} Pemain`;
           if (png) png.textContent = `${c.ping ?? 24} ms`;
-          if (gm) gm.textContent = `${c.gamemode || 'N:RP V0.1.5'} • ${c.language || 'Indonesia'}`;
+          if (gm) gm.textContent = `${c.gamemode || defaultMode} • ${c.language || 'Indonesia'}`;
           if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
           if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
           return;
@@ -864,7 +941,7 @@
     if (lbl) { lbl.textContent = ipPort; lbl.className = 'font-mono font-semibold text-emerald-400 tracking-wide'; }
     if (ply) ply.textContent = `0 / 100 Pemain`;
     if (png) png.textContent = 'Ready';
-    if (gm) gm.textContent = 'N:RP V0.1.5 • Indonesia';
+    if (gm) gm.textContent = `${defaultMode} • Indonesia`;
     if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
     if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
   }
@@ -970,8 +1047,7 @@
   function renderFactions() {
     const grid = $('factions-grid');
     if (!grid) return;
-    const srv = siteData.server || {};
-    const dUrl = safeLinkUrl(srv.discordUrl, '#');
+    const dUrl = getGlobalDiscordUrl();
     const allFactions = Array.isArray(siteData.factions) ? siteData.factions : [];
     const list = activeFactionFilter === 'Semua'
       ? allFactions
@@ -1000,8 +1076,11 @@
   }
 
   function renderAllSections() {
-    const srv = siteData.server || {}, ipPort = `${srv.ip || '82.25.36.26'}:${srv.port || 7035}`, dUrl = safeLinkUrl(srv.discordUrl, '#');
-    if ($('nav-server-name')) $('nav-server-name').textContent = (srv.name || 'LogHorizon City').toUpperCase();
+    const gs = getGlobalSettings();
+    const ipPort = gs.serverIp;
+    const dUrl = gs.discordInviteUrl;
+    if ($('nav-server-name')) $('nav-server-name').textContent = gs.serverName.toUpperCase();
+    if ($('status-gamemode')) $('status-gamemode').textContent = `${gs.serverMode} • Indonesia`;
     if ($('copy-ip-btn')) $('copy-ip-btn').setAttribute('data-ip', ipPort);
     if ($('mobile-copy-ip-btn')) $('mobile-copy-ip-btn').setAttribute('data-ip', ipPort);
     if ($('hero-ip-text')) $('hero-ip-text').textContent = ipPort;
@@ -1010,31 +1089,35 @@
     if ($('mobile-direct-connect-btn')) $('mobile-direct-connect-btn').setAttribute('href', `samp://${safeIpPort}`);
     document.querySelectorAll('.discord-link').forEach((el) => el.setAttribute('href', dUrl));
 
-    const ann = siteData.announcement;
+    const ann = gs.welcomeBanner;
     if ($('announcement-bar')) {
       const show = ann && ann.active !== false && ann.text;
       $('announcement-bar').classList.toggle('hidden', !show);
       if (show) {
         if ($('announcement-text')) $('announcement-text').textContent = ann.text;
-        if ($('announcement-link')) $('announcement-link').setAttribute('href', safeLinkUrl(ann.link, '#cara-main'));
+        if ($('announcement-link')) $('announcement-link').setAttribute('href', safeLinkUrl(ann.link, '#update'));
       }
     }
 
-    const dl = siteData.downloads || {};
+    const dl = gs.downloadLinks || {};
     if ($('dl-samp-pc')) $('dl-samp-pc').setAttribute('href', safeLinkUrl(dl.pcClientUrl));
     if ($('dl-samp-android')) $('dl-samp-android').setAttribute('href', safeLinkUrl(dl.androidLauncherUrl));
     if ($('dl-samp-voice')) $('dl-samp-voice').setAttribute('href', safeLinkUrl(dl.voicePluginUrl));
 
     if ($('quick-start-grid')) {
-      $('quick-start-grid').innerHTML = (siteData.joinSteps || []).map((it, i) => `
+      $('quick-start-grid').innerHTML = (siteData.joinSteps || []).map((it, i) => {
+        const isDiscordStep = it.icon === 'ucp' || /discord\.(?:gg|com\/invite)/i.test(String(it.ctaUrl || ''));
+        const stepCtaUrl = isDiscordStep ? dUrl : safeLinkUrl(it.ctaUrl, dUrl);
+        return `
         <div class="pro-card rounded-2xl p-5 flex flex-col justify-between">
           <div>
             <span class="inline-flex items-center justify-center w-9 h-9 rounded-lg bg-indigo-600/20 border border-indigo-500/30 text-indigo-300 font-display font-bold text-base mb-3">${escapeHtml(it.step || String(i + 1).padStart(2, '0'))}</span>
             <h3 class="font-bold text-white text-sm sm:text-base mb-1.5">${escapeHtml(it.title)}</h3>
             <p class="text-xs text-zinc-400 leading-relaxed">${escapeHtml(it.description)}</p>
           </div>
-          ${it.ctaLabel ? `<a href="${escapeHtml(safeLinkUrl(it.ctaUrl, dUrl))}" target="_blank" rel="noopener noreferrer" class="mt-4 min-h-[40px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-xs font-bold text-indigo-200">${escapeHtml(it.ctaLabel)} &rarr;</a>` : ''}
-        </div>`).join('');
+          ${it.ctaLabel ? `<a href="${escapeHtml(stepCtaUrl)}" target="_blank" rel="noopener noreferrer" class="${isDiscordStep ? 'discord-link ' : ''}mt-4 min-h-[40px] inline-flex items-center justify-center px-3.5 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-xs font-bold text-indigo-200">${escapeHtml(it.ctaLabel)} &rarr;</a>` : ''}
+        </div>`;
+      }).join('');
     }
 
     renderRules();
@@ -1910,7 +1993,7 @@
         return;
       }
       await loadUserProfile();
-      const dUrl = safeLinkUrl(siteData.server?.discordUrl, 'https://discord.gg/GHypKuzwf');
+      const dUrl = getGlobalDiscordUrl();
       await copyText(
         `=== ORDER DONASI LOGHORIZON CITY ===\nKendaraan: ${selectedVehicle.name} (ID: ${selectedVehicle.modelId} • ${selectedVehicle.category})\nHarga: ${formatRp(selectedVehicle.price)}\nUCP: ${ucp} | IC: ${ic}`,
         'Format order disalin! Membuka Discord...'
@@ -1973,7 +2056,8 @@
     };
     const normalizeVehicles = (value) => {
       const incomingVehicles = Array.isArray(value) ? value : [];
-      const soldByModelId = new Map();
+      const overridesByModelId = new Map();
+      const customVehicles = [];
       for (const candidate of incomingVehicles) {
         if (!candidate || typeof candidate !== 'object') continue;
         const official = EMBEDDED_DATA.vehicles.find((vehicle) =>
@@ -1981,20 +2065,52 @@
           String(vehicle.name).trim().toLowerCase() === String(candidate.name || '').trim().toLowerCase() ||
           String(vehicle.id).trim().toLowerCase() === String(candidate.id || '').trim().toLowerCase()
         );
-        if (!official) continue;
-        const sold = Math.max(0, Math.round(Number(candidate.sold) || 0));
-        soldByModelId.set(official.modelId, Math.max(soldByModelId.get(official.modelId) || 0, sold));
+        if (!official) {
+          if (candidate._isCustom === true || (candidate.name && Number(candidate.modelId) > 0)) {
+            customVehicles.push(candidate);
+          }
+          continue;
+        }
+        overridesByModelId.set(official.modelId, candidate);
       }
-      return EMBEDDED_DATA.vehicles.map((vehicle) => {
-        const max = Number(vehicle.maxSlot);
-        const sold = soldByModelId.get(vehicle.modelId) || 0;
-        return { ...vehicle, sold: max > 0 ? Math.min(sold, max) : sold };
+      const base = EMBEDDED_DATA.vehicles.map((vehicle) => {
+        const cand = overridesByModelId.get(vehicle.modelId);
+        if (!cand) return vehicle;
+        const max = cand._maxSlotOverridden ? Number(cand.maxSlot) : Number(vehicle.maxSlot);
+        const unlimited = max <= 0 || Boolean(cand.isUnlimited && cand._maxSlotOverridden);
+        const sold = Math.max(0, Math.round(Number(cand.sold) || 0));
+        return {
+          ...vehicle,
+          category: cand._categoryOverridden && cand.category ? cand.category : vehicle.category,
+          description: cand._descriptionOverridden && cand.description ? cand.description : vehicle.description,
+          image: cand._imageOverridden && cand.image ? cand.image : vehicle.image,
+          price: cand._priceOverridden && Number.isFinite(Number(cand.price)) ? Number(cand.price) : vehicle.price,
+          maxSlot: max,
+          ...(unlimited ? { isUnlimited: true } : {}),
+          sold: max > 0 ? Math.min(sold, max) : sold,
+        };
       });
+      return [...base, ...customVehicles];
     };
     const incomingRules = src.rules && typeof src.rules === 'object' ? src.rules : {};
+    const mergedGlobal = {
+      ...EMBEDDED_DATA.globalSettings,
+      ...(src.globalSettings && typeof src.globalSettings === 'object' ? src.globalSettings : {}),
+      downloadLinks: {
+        ...EMBEDDED_DATA.globalSettings.downloadLinks,
+        ...(src.downloads || {}),
+        ...(src.globalSettings?.downloadLinks || {}),
+      },
+      welcomeBanner: {
+        ...EMBEDDED_DATA.globalSettings.welcomeBanner,
+        ...(src.announcement || {}),
+        ...(src.globalSettings?.welcomeBanner || {}),
+      },
+    };
     return {
       ...EMBEDDED_DATA,
       ...src,
+      globalSettings: mergedGlobal,
       server: { ...EMBEDDED_DATA.server, ...(src.server || {}) },
       announcement: { ...EMBEDDED_DATA.announcement, ...(src.announcement || {}) },
       popupAnnouncement: { ...EMBEDDED_DATA.popupAnnouncement, ...(src.popupAnnouncement || {}) },
@@ -2039,7 +2155,9 @@
   }
 
   async function loadAndRenderAllData(isLive = false, force = false) {
-    const prevIpPort = `${siteData.server?.ip || ''}:${siteData.server?.port || ''}`;
+    const prevGs = getGlobalSettings();
+    const prevIpPort = prevGs.serverIp;
+    const prevMode = prevGs.serverMode;
     let valid = false;
     try {
       const res = await fetch(`/api/site-data?t=${Date.now()}`, { cache: 'no-store' });
@@ -2071,12 +2189,13 @@
     if (!isLive || force) {
       try { const av = await fetch(`/api/discord-avatars?t=${Date.now()}`, { cache: 'no-store' }); if (av.ok) discordAvatars = (await av.json())?.avatars || {}; } catch {}
     }
-    const nextIpPort = `${siteData.server?.ip || ''}:${siteData.server?.port || ''}`;
-    if (nextIpPort !== prevIpPort) {
+    const nextGs = getGlobalSettings();
+    if (nextGs.serverIp !== prevIpPort || nextGs.serverMode !== prevMode) {
       safeRun(() => checkServerStatus());
     }
     safeRun(initHeroVideo);
     safeRun(renderAllSections);
+    safeRun(populateAndBindPopupAnnouncement);
     safeRun(maybeShowPopupAnnouncement);
   }
 
@@ -2150,10 +2269,13 @@
     if (msgEl) msgEl.textContent = popup.message || '';
     if (ctaEl) {
       const ctaText = String(popup.ctaText || '').trim();
-      const ctaUrl = safeLinkUrl(popup.ctaUrl, '');
+      const rawCtaUrl = String(popup.ctaUrl || '').trim();
+      const isDiscordCta = rawCtaUrl.toLowerCase() === 'discord' || /discord\.(?:gg|com\/invite)/i.test(rawCtaUrl);
+      const ctaUrl = isDiscordCta ? getGlobalDiscordUrl() : safeLinkUrl(rawCtaUrl, '');
       if (ctaText && ctaUrl && ctaUrl !== '#') {
         ctaEl.textContent = ctaText;
         ctaEl.href = ctaUrl;
+        ctaEl.classList.toggle('discord-link', isDiscordCta);
         if (/^https?:/i.test(ctaUrl) && !resolvePopupInternalSectionId(ctaUrl)) {
           ctaEl.target = '_blank';
           ctaEl.rel = 'noopener noreferrer';
@@ -2251,10 +2373,10 @@
     };
 
     const getPaletteItems = () => {
-      const srv = siteData.server || {};
-      const ipPort = `${srv.ip || '82.25.36.26'}:${srv.port || 7035}`;
+      const gs = getGlobalSettings();
+      const ipPort = gs.serverIp;
       const safeIp = /^[a-z0-9.-]+:\d{1,5}$/i.test(ipPort) ? ipPort : '82.25.36.26:7035';
-      const dUrl = safeLinkUrl(srv.discordUrl, 'https://discord.gg/GHypKuzwf');
+      const dUrl = gs.discordInviteUrl;
 
       const items = [
         {

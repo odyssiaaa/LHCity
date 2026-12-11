@@ -48,7 +48,7 @@
   }
 
   let cmsData = {
-    server: { name: 'LogHorizon City', ip: '82.25.36.26', port: 7035, discordUrl: 'https://discord.gg/GHypKuzwf' },
+    server: { name: 'LogHorizon City', ip: '82.25.36.26', port: 7035, mode: 'N:RP V0.1.5', discordUrl: 'https://discord.gg/XkyGGmVaH3' },
     announcement: { active: true, text: '', link: '#cara-main' },
     downloads: { pcClientUrl: '', androidLauncherUrl: '', voicePluginUrl: '' },
     gallery: [],
@@ -720,7 +720,9 @@
     document.getElementById('srv-name').value = cmsData.server?.name || '';
     document.getElementById('srv-ip').value = cmsData.server?.ip || '82.25.36.26';
     document.getElementById('srv-port').value = cmsData.server?.port || 7035;
-    document.getElementById('srv-discord').value = cmsData.server?.discordUrl || '';
+    const srvModeEl = document.getElementById('srv-mode');
+    if (srvModeEl) srvModeEl.value = cmsData.server?.mode || cmsData.globalSettings?.serverMode || 'N:RP V0.1.5';
+    document.getElementById('srv-discord').value = cmsData.server?.discordUrl || cmsData.globalSettings?.discordInviteUrl || 'https://discord.gg/XkyGGmVaH3';
     document.getElementById('srv-video-active').checked = Boolean(cmsData.server?.heroVideoActive);
     document.getElementById('srv-video-url').value = cmsData.server?.heroVideoUrl || '';
     updateAdminVideoPreview(cmsData.server?.heroVideoUrl || '');
@@ -760,6 +762,7 @@
     'srv-name',
     'srv-ip',
     'srv-port',
+    'srv-mode',
     'srv-discord',
     'srv-video-active',
     'srv-video-url',
@@ -2596,13 +2599,28 @@
     }
 
     if (syncFromInputs) {
+      const serverIpVal = document.getElementById('srv-ip').value.trim() || '82.25.36.26';
+      const serverPortVal = Number(document.getElementById('srv-port').value) || 7035;
+      const serverModeVal = document.getElementById('srv-mode')?.value.trim() || cmsData.server?.mode || 'N:RP V0.1.5';
+      const discordInviteVal = document.getElementById('srv-discord').value.trim() || 'https://discord.gg/XkyGGmVaH3';
+      const heroVideoActiveVal = Boolean(document.getElementById('srv-video-active').checked);
+      const heroVideoUrlVal = document.getElementById('srv-video-url').value.trim();
       cmsData.server = {
         name: document.getElementById('srv-name').value.trim() || 'LogHorizon City',
-        ip: document.getElementById('srv-ip').value.trim() || '82.25.36.26',
-        port: Number(document.getElementById('srv-port').value) || 7035,
-        discordUrl: document.getElementById('srv-discord').value.trim() || 'https://discord.gg/GHypKuzwf',
-        heroVideoActive: Boolean(document.getElementById('srv-video-active').checked),
-        heroVideoUrl: document.getElementById('srv-video-url').value.trim(),
+        ip: serverIpVal,
+        port: serverPortVal,
+        mode: serverModeVal,
+        discordUrl: discordInviteVal,
+        heroVideoActive: heroVideoActiveVal,
+        heroVideoUrl: heroVideoUrlVal,
+      };
+      cmsData.globalSettings = {
+        ...(cmsData.globalSettings && typeof cmsData.globalSettings === 'object' ? cmsData.globalSettings : {}),
+        discordInviteUrl: discordInviteVal,
+        serverIp: `${serverIpVal}:${serverPortVal}`,
+        serverMode: serverModeVal,
+        heroVideoActive: heroVideoActiveVal,
+        heroVideoUrl: heroVideoUrlVal,
       };
       cmsData.announcement = {
         active: Boolean(document.getElementById('ann-active').checked),
@@ -2861,18 +2879,39 @@
         ? `<div class="text-[11px] text-gray-400 italic">Draft ini sudah digantikan oleh hasil revisi terbaru di bawah.</div>`
         : '';
 
+    const actionSteps = Array.isArray(draft.actionSteps) ? draft.actionSteps : [];
+    const isMultiAction = actionSteps.length > 1 || draft.actionType === 'MULTI_ACTION';
+    const actionBadgeText = isMultiAction ? `MULTI-AKSI (${actionSteps.length} TARGET)` : (draft.actionType || 'CMS_ACTION');
+    const actionStepsHtml = isMultiAction && actionSteps.length
+      ? `<div class="rounded-lg bg-indigo-950/35 border border-indigo-400/25 px-3 py-2 space-y-1.5">
+          <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-300">Rencana Eksekusi (${actionSteps.length} Aksi Sekaligus)</div>
+          <ol class="space-y-1">
+            ${actionSteps.map((step, i) => `
+              <li class="flex items-start gap-2 text-[11px] text-gray-200 leading-snug">
+                <span class="shrink-0 w-4 h-4 rounded-full bg-indigo-500/30 border border-indigo-400/40 text-indigo-200 font-mono text-[10px] flex items-center justify-center mt-0.5">${escapeHtml(String(step?.step || i + 1))}</span>
+                <div class="min-w-0">
+                  <span class="font-mono text-[10px] text-indigo-300 font-semibold">${escapeHtml(step?.actionType || '')}</span>
+                  ${step?.summary ? `<div class="text-gray-300">${escapeHtml(step.summary)}</div>` : ''}
+                </div>
+              </li>
+            `).join('')}
+          </ol>
+        </div>`
+      : '';
+
     card.innerHTML = `
       <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-white/10">
         <div class="flex flex-wrap items-center gap-1.5">
           <span class="px-2 py-0.5 rounded-md border text-[10px] font-bold tracking-wider uppercase ${statusCfg.badgeCls}">${statusCfg.badgeText}</span>
           ${revBadge}
         </div>
-        <span class="px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-[10px] font-mono font-bold text-indigo-200 uppercase">${escapeHtml(draft.actionType || 'CMS_ACTION')}</span>
+        <span class="px-2 py-0.5 rounded-md bg-white/[0.06] border border-white/10 text-[10px] font-mono font-bold text-indigo-200 uppercase">${escapeHtml(actionBadgeText)}</span>
       </div>
       <div>
         <div class="text-xs font-semibold text-white">${escapeHtml(draft.summary || '')}</div>
         ${draft.targetId ? `<div class="text-[10px] font-mono text-gray-400 mt-0.5">Target: ${escapeHtml(draft.targetId)}</div>` : ''}
       </div>
+      ${actionStepsHtml}
       ${diffRowsHtml ? `<div class="rounded-lg bg-black/45 border border-white/[0.08] px-3 py-1">${diffRowsHtml}</div>` : ''}
       ${executedSummaryHtml}
       ${actionsHtml}
@@ -2929,8 +2968,8 @@
             setDirty(false);
           }
           await loadCmsData();
-          if (result.changelogUpdated) loadServerUpdates().catch(() => {});
-          if (result.taughtKnowledge) loadAiMemory();
+          loadServerUpdates().catch(() => {});
+          if (result.knowledgeUpdated || result.taughtKnowledge) loadAiMemory();
           if (result.financeRecorded && serverSession?.canAccessFinance) loadFinanceData().catch(() => {});
           try { localStorage.setItem('lh_cms_last_published', String(Date.now())); } catch {}
           if (cmsSyncChannel) {

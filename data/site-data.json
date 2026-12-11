@@ -1,9 +1,28 @@
 {
+  "globalSettings": {
+    "serverName": "LogHorizon City",
+    "discordInviteUrl": "https://discord.gg/XkyGGmVaH3",
+    "serverIp": "82.25.36.26:7035",
+    "serverMode": "N:RP V0.1.5",
+    "heroVideoActive": true,
+    "heroVideoUrl": "./assets/bg-hero.mp4?v=1796185011917",
+    "downloadLinks": {
+      "pcClientUrl": "https://sa-mp.mp/",
+      "androidLauncherUrl": "https://play.google.com/store/apps/details?id=ru.unisamp_mobile.launcher",
+      "voicePluginUrl": "https://github.com/CyberMor/sampvoice/releases"
+    },
+    "welcomeBanner": {
+      "active": true,
+      "text": "🔥 SELAMAT DATANG DI LOGHORIZON CITY! Pemain baru dapat langsung mengklaim Starterpack Gratis di Bandara!",
+      "link": "#update"
+    }
+  },
   "server": {
     "name": "LogHorizon City",
     "ip": "82.25.36.26",
     "port": 7035,
-    "discordUrl": "https://discord.gg/GHypKuzwf",
+    "mode": "N:RP V0.1.5",
+    "discordUrl": "https://discord.gg/XkyGGmVaH3",
     "heroVideoActive": true,
     "heroVideoUrl": "./assets/bg-hero.mp4?v=1796185011917"
   },
@@ -39,7 +58,7 @@
       "title": "Buat Akun UCP",
       "description": "Gabung Discord resmi, verifikasi akun, lalu daftar UCP lewat bot untuk mendapatkan PIN akses.",
       "ctaLabel": "Gabung Discord",
-      "ctaUrl": "https://discord.gg/GHypKuzwf"
+      "ctaUrl": "https://discord.gg/XkyGGmVaH3"
     },
     {
       "step": "03",

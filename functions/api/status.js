@@ -20,6 +20,7 @@ const SERVER_META = {
 async function resolveTargetServer(env) {
   let ip = DEFAULT_SERVER_IP;
   let port = DEFAULT_SERVER_PORT;
+  let gamemode = SERVER_META.gamemode;
   if (env?.DB) {
     try {
       const row = await env.DB
@@ -28,20 +29,28 @@ async function resolveTargetServer(env) {
         .first();
       if (row?.value) {
         const parsed = JSON.parse(row.value);
-        const dbIp = String(parsed?.server?.ip || '').trim();
-        const dbPort = Number(parsed?.server?.port);
+        const rawGlobalIp = String(parsed?.globalSettings?.serverIp || '').trim();
+        let dbIp = String(parsed?.server?.ip || '').trim();
+        let dbPort = Number(parsed?.server?.port);
+        if (rawGlobalIp) {
+          const [gHost, gPort] = rawGlobalIp.split(':');
+          if (gHost) dbIp = gHost.trim();
+          if (gPort && Number.isInteger(Number(gPort))) dbPort = Number(gPort);
+        }
         if (dbIp && !LEGACY_SERVER_IPS.has(dbIp) && /^[a-z0-9.-]{3,100}$/i.test(dbIp)) {
           ip = dbIp;
           if (Number.isInteger(dbPort) && dbPort >= 1 && dbPort <= 65535) {
             port = dbPort;
           }
         }
+        const customMode = String(parsed?.globalSettings?.serverMode || parsed?.server?.mode || '').trim();
+        if (customMode) gamemode = customMode;
       }
     } catch {
       // fallback to default host/port
     }
   }
-  return { ip, port, serverAddress: `${ip}:${port}` };
+  return { ip, port, serverAddress: `${ip}:${port}`, gamemode };
 }
 
 async function fetchWithTimeout(url, timeoutMs) {
@@ -99,7 +108,7 @@ async function readStatusCache(env, serverAddress) {
 }
 
 export async function onRequestGet({ env }) {
-  const { ip, port, serverAddress } = await resolveTargetServer(env);
+  const { ip, port, serverAddress, gamemode } = await resolveTargetServer(env);
 
   // 1. Panggil jembatan UDP (custom bridge, Vercel, & opsional Bot Bridge) secara paralel
   const bridgeRequests = [];
@@ -232,7 +241,7 @@ export async function onRequestGet({ env }) {
         players: Number(s.players ?? 0),
         maxPlayers: Number(s.maxPlayers ?? s.maxplayers ?? SERVER_META.maxPlayers),
         hostname: s.hostname || SERVER_META.hostname,
-        gamemode: s.gamemode || SERVER_META.gamemode,
+        gamemode: s.gamemode || gamemode || SERVER_META.gamemode,
         language: s.language || SERVER_META.language,
         ping: bestPing ?? Date.now() - startTime,
         updatedAt: new Date().toISOString(),
@@ -264,7 +273,7 @@ export async function onRequestGet({ env }) {
         players: 0,
         maxPlayers: SERVER_META.maxPlayers,
         hostname: SERVER_META.hostname,
-        gamemode: SERVER_META.gamemode,
+        gamemode: gamemode || SERVER_META.gamemode,
         language: SERVER_META.language,
         ping: null,
         message: 'Server Sedang Offline / Restart',
@@ -284,7 +293,7 @@ export async function onRequestGet({ env }) {
       players: 0,
       maxPlayers: SERVER_META.maxPlayers,
       hostname: SERVER_META.hostname,
-      gamemode: SERVER_META.gamemode,
+      gamemode: gamemode || SERVER_META.gamemode,
       language: SERVER_META.language,
       ping: bestPing,
       message: 'Server Online • Siap Bermain',

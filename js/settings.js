@@ -6,7 +6,7 @@
 
   const $ = (id) => document.getElementById(id);
   const SESSION_KEY = 'lh_user_session';
-  const { escapeHtml, safeMediaUrl, formatRupiah } = window.LHShared;
+  const { escapeHtml, safeMediaUrl, safeLinkUrl, formatRupiah } = window.LHShared;
 
   const BANNER_CLASSES = {
     obsidian: 'bg-[#16161d]',
@@ -648,6 +648,23 @@
     }
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
-  else init();
+  async function syncGlobalDiscordLinks() {
+    try {
+      const res = await fetch(`/api/site-data?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      const invite = safeLinkUrl(data?.globalSettings?.discordInviteUrl || data?.server?.discordUrl, 'https://discord.gg/XkyGGmVaH3');
+      document.querySelectorAll('.discord-link').forEach((el) => el.setAttribute('href', invite));
+    } catch {}
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => {
+      init();
+      syncGlobalDiscordLinks();
+    });
+  } else {
+    init();
+    syncGlobalDiscordLinks();
+  }
 })();
