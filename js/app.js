@@ -1111,7 +1111,9 @@
     if (!el || !selectedVehicle) return;
     const basePricing = resolveVehPricing(selectedVehicle);
     const hasVoucher = Boolean(selectedVoucher && selectedVoucher.valid && Number(selectedVoucher.discountAmount) > 0);
-    const finalTotal = hasVoucher ? Number(selectedVoucher.finalPrice ?? basePricing.effectivePrice) : basePricing.effectivePrice;
+    const voucherCut = hasVoucher ? Number(selectedVoucher.discountAmount) || 0 : 0;
+    const finalTotal = Math.max(0, hasVoucher ? Number(selectedVoucher.finalPrice ?? Math.max(0, basePricing.effectivePrice - voucherCut)) : basePricing.effectivePrice);
+    const totalSaved = Math.max(0, basePricing.originalPrice - finalTotal);
 
     if (!basePricing.isDiscountActive && !hasVoucher) {
       el.textContent = formatRp(finalTotal);
@@ -1120,13 +1122,15 @@
 
     const badges = [];
     if (basePricing.isDiscountActive) {
-      badges.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[10px] font-extrabold text-amber-300">${basePricing.isFlashSaleActive ? '⚡ FLASH SALE' : 'DISKON'} -${basePricing.discountPercent}%</span>`);
+      const promoBadgeText = basePricing.discountType === 'fixed'
+        ? `⚡ HEMAT ${formatRp(basePricing.savedAmount)}`
+        : `${basePricing.isFlashSaleActive ? '⚡ FLASH SALE' : 'DISKON'} -${basePricing.discountPercent}%`;
+      badges.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[10px] font-extrabold text-amber-300">${promoBadgeText}</span>`);
     }
     if (hasVoucher) {
-      badges.push(`<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/40 text-[10px] font-extrabold text-indigo-200">VOUCHER ${escapeHtml(selectedVoucher.code)} (-${formatRp(selectedVoucher.discountAmount)})</span>`);
+      badges.push(`<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/40 text-[10px] font-extrabold text-indigo-200">VOUCHER ${escapeHtml(selectedVoucher.code)} (-${formatRp(voucherCut)})</span>`);
     }
-    const strikePrice = hasVoucher ? (basePricing.isDiscountActive ? basePricing.effectivePrice : basePricing.originalPrice) : basePricing.originalPrice;
-    el.innerHTML = `<div class="flex flex-wrap items-center gap-1.5"><span class="text-xs line-through text-zinc-500 font-semibold">${formatRp(strikePrice)}</span>${badges.join('')}</div><div class="text-lg font-bold text-amber-400 tabular-nums">${formatRp(finalTotal)}</div>`;
+    el.innerHTML = `<div class="flex flex-wrap items-center gap-1.5"><span class="text-sm line-through text-zinc-500 font-semibold tabular-nums">${formatRp(basePricing.originalPrice)}</span>${badges.join('')}</div><div class="text-xl font-bold text-amber-400 tabular-nums">${formatRp(finalTotal)}</div>${totalSaved > 0 ? `<div class="text-[11px] font-semibold text-emerald-300 tabular-nums">Total Hemat: ${formatRp(totalSaved)}</div>` : ''}`;
   }
 
   function renderVehicles() {
@@ -1168,18 +1172,23 @@
       const popularBadge = isPopular && !pricing.isFlashSaleActive
         ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/20 text-indigo-200 border border-indigo-400/40 shrink-0">Populer</span>'
         : '';
-      const promoCornerBadge = pricing.isFlashSaleActive
-        ? `<span class="absolute bottom-2.5 left-3 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500 text-black shadow-lg">⚡ FLASH SALE${pricing.discountPercent ? ` -${pricing.discountPercent}%` : ''}</span>`
-        : pricing.isDiscountActive
-          ? `<span class="absolute bottom-2.5 left-3 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-400 text-black shadow-lg">DISKON ${pricing.discountPercent}%</span>`
-          : '';
+      const promoBadgeLabel = !pricing.isDiscountActive
+        ? ''
+        : pricing.discountType === 'fixed'
+          ? `⚡ HEMAT ${formatRp(pricing.savedAmount)}`
+          : pricing.isFlashSaleActive
+            ? `⚡ FLASH SALE -${pricing.discountPercent}%`
+            : `DISKON ${pricing.discountPercent}%`;
+      const promoCornerBadge = pricing.isDiscountActive
+        ? `<span class="absolute bottom-2.5 left-3 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${pricing.isFlashSaleActive ? 'bg-amber-500' : 'bg-amber-400'} text-black shadow-lg">${promoBadgeLabel}</span>`
+        : '';
       const priceBlockHtml = pricing.isDiscountActive
         ? `<div class="mt-2.5 space-y-1">
              <div class="flex flex-wrap items-center gap-2">
-               <span class="text-xs font-semibold line-through text-zinc-500 tabular-nums">${formatRp(pricing.originalPrice)}</span>
-               <span class="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/35 text-[10px] font-extrabold text-amber-300">${pricing.isFlashSaleActive ? `⚡ FLASH SALE -${pricing.discountPercent}%` : `DISKON ${pricing.discountPercent}%`}</span>
+               <span class="text-sm font-semibold line-through text-zinc-500 tabular-nums">${formatRp(pricing.originalPrice)}</span>
+               <span class="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/35 text-[10px] font-extrabold text-amber-300">${promoBadgeLabel}</span>
              </div>
-             <div class="text-2xl font-bold text-amber-400 tabular-nums">${formatRp(pricing.effectivePrice)}</div>
+             <div class="text-xl sm:text-2xl font-bold text-amber-400 tabular-nums">${formatRp(pricing.effectivePrice)}</div>
              ${pricing.isFlashSaleActive && pricing.flashSaleEndAt ? `<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/50 border border-amber-400/30 text-[10px] font-mono text-amber-200"><span>⏳</span><span data-flash-countdown="${escapeHtml(pricing.flashSaleEndAt)}">${formatFlashCountdown(pricing.remainingMs)}</span></div>` : ''}
            </div>`
         : `<div class="text-2xl font-extrabold text-indigo-300 mt-2">${formatRp(pricing.effectivePrice)}</div>`;
@@ -2278,15 +2287,22 @@
       const vStreamer = serverPricing?.voucherStreamer || selectedVoucher?.voucher?.streamer_name || '';
 
       const priceLines = [];
+      const totalSaved = Math.max(0, orderPricing.originalPrice - netPrice);
       if (orderPricing.isDiscountActive) {
+        const promoTag = orderPricing.discountType === 'fixed'
+          ? `Hemat ${formatRp(orderPricing.savedAmount)}`
+          : `Hemat ${orderPricing.discountPercent}%`;
         priceLines.push(`Harga Normal: ${formatRp(orderPricing.originalPrice)}`);
-        priceLines.push(`Harga ${orderPricing.isFlashSaleActive ? '⚡ FLASH SALE' : 'Promo'} (Hemat ${orderPricing.discountPercent}%): ${formatRp(orderPricing.effectivePrice)}`);
+        priceLines.push(`Harga ${orderPricing.isFlashSaleActive ? '⚡ FLASH SALE' : 'Promo'} (${promoTag}): ${formatRp(orderPricing.effectivePrice)}`);
       } else {
         priceLines.push(`Harga Katalog: ${formatRp(orderPricing.effectivePrice)}`);
       }
       if (vCode && vDisc > 0) {
         priceLines.push(`Kode Voucher${vStreamer ? ` (Streamer ${vStreamer})` : ''}: ${vCode} (-${formatRp(vDisc)})`);
         priceLines.push(`Total Akhir: ${formatRp(netPrice)}`);
+      }
+      if (totalSaved > 0) {
+        priceLines.push(`Total Hemat: ${formatRp(totalSaved)}`);
       }
 
       await copyText(
@@ -2384,8 +2400,10 @@
           ...(unlimited ? { isUnlimited: true } : {}),
           sold: max > 0 ? Math.min(sold, max) : sold,
           ...(cand.original_price ? { original_price: Number(cand.original_price) } : {}),
+          ...(cand.discount_type ? { discount_type: String(cand.discount_type) } : {}),
+          ...(cand.discount_amount ? { discount_amount: Number(cand.discount_amount) } : {}),
           ...(cand.discount_percent ? { discount_percent: Number(cand.discount_percent) } : {}),
-          ...(cand.discount_price ? { discount_price: Number(cand.discount_price) } : {}),
+          ...(cand.discount_price !== undefined && cand.discount_price !== null && cand.discount_price !== '' ? { discount_price: Number(cand.discount_price) } : {}),
           ...(cand.is_flash_sale ? { is_flash_sale: true } : {}),
           ...(cand.flash_sale_end_at ? { flash_sale_end_at: String(cand.flash_sale_end_at) } : {}),
         };

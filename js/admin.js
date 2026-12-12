@@ -1053,6 +1053,8 @@
     const soldEl = document.getElementById('v-edit-sold');
     const maxSlotEl = document.getElementById('v-edit-maxslot');
     const discountEl = document.getElementById('v-edit-discount');
+    const discountTypeEl = document.getElementById('v-edit-discount-type');
+    const discountLabelEl = document.getElementById('v-edit-discount-label');
     const flashEl = document.getElementById('v-edit-isflash');
     const flashEndEl = document.getElementById('v-edit-flashend');
     const descEl = document.getElementById('v-edit-desc');
@@ -1077,7 +1079,14 @@
     if (priceEl) priceEl.value = String(Number(v.price) || 0);
     if (soldEl) soldEl.value = String(Number(v.sold) || 0);
     if (maxSlotEl) maxSlotEl.value = String(maxSlotVal);
-    if (discountEl) discountEl.value = String(Number(v.discount_percent) || 0);
+    const isFixedPromo = String(v.discount_type || '').toLowerCase() === 'fixed' && Number(v.discount_amount) > 0;
+    if (discountTypeEl) discountTypeEl.value = isFixedPromo ? 'fixed' : 'percent';
+    if (discountLabelEl) discountLabelEl.textContent = isFixedPromo ? 'Potongan (Rp)' : 'Diskon (%)';
+    if (discountEl) {
+      discountEl.max = isFixedPromo ? '10000000' : '90';
+      discountEl.step = isFixedPromo ? '1000' : '1';
+      discountEl.value = String(isFixedPromo ? (Number(v.discount_amount) || 0) : (Number(v.discount_percent) || 0));
+    }
     if (flashEl) flashEl.checked = Boolean(v.is_flash_sale);
     if (flashEndEl) flashEndEl.value = endLocalVal;
     if (descEl) descEl.value = v.description || v.specs || '';
@@ -1117,6 +1126,20 @@
     if (eEl) eEl.value = '';
   });
 
+  document.getElementById('v-edit-discount-type')?.addEventListener('change', (e) => {
+    const isFixed = e.target.value === 'fixed';
+    const dEl = document.getElementById('v-edit-discount');
+    const lblEl = document.getElementById('v-edit-discount-label');
+    if (lblEl) lblEl.textContent = isFixed ? 'Potongan (Rp)' : 'Diskon (%)';
+    if (dEl) {
+      dEl.max = isFixed ? '10000000' : '90';
+      dEl.step = isFixed ? '1000' : '1';
+      const cur = Number(dEl.value) || 0;
+      if (isFixed && cur > 0 && cur <= 90) dEl.value = '25000';
+      else if (!isFixed && cur > 90) dEl.value = '25';
+    }
+  });
+
   document.getElementById('vehicle-edit-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const idx = Number(document.getElementById('v-edit-idx')?.value);
@@ -1130,7 +1153,9 @@
     const nextMaxSlot = Number.isNaN(rawMax) || rawMax <= 0 ? -1 : Math.min(5, Math.max(1, rawMax));
     const maxAllowed = nextMaxSlot > 0 ? nextMaxSlot : Number.POSITIVE_INFINITY;
     const nextSold = Math.min(maxAllowed, Math.max(0, Math.round(Number(document.getElementById('v-edit-sold')?.value) || 0)));
-    const nextPct = Math.min(90, Math.max(0, Math.round(Number(document.getElementById('v-edit-discount')?.value) || 0)));
+    const discType = document.getElementById('v-edit-discount-type')?.value === 'fixed' ? 'fixed' : 'percent';
+    const rawDiscVal = Math.max(0, Math.round(Number(document.getElementById('v-edit-discount')?.value) || 0));
+    const nextPct = discType === 'percent' ? Math.min(90, rawDiscVal) : rawDiscVal;
     const nextFlash = Boolean(document.getElementById('v-edit-isflash')?.checked);
     const rawDt = String(document.getElementById('v-edit-flashend')?.value || '').trim();
     const nextDesc = String(document.getElementById('v-edit-desc')?.value || '').trim();
@@ -1158,11 +1183,19 @@
     item.sold = nextSold;
 
     if (nextPct > 0) {
-      applyPromoToVehicleItem(item, { pct: nextPct, hours: 0, isFlash: nextFlash, endIsoOverride: rawDt ? new Date(rawDt).toISOString() : '' });
+      applyPromoToVehicleItem(item, {
+        type: discType,
+        ...(discType === 'fixed' ? { amount: nextPct } : { pct: nextPct }),
+        hours: 0,
+        isFlash: nextFlash,
+        endIsoOverride: rawDt ? new Date(rawDt).toISOString() : '',
+      });
     } else if (nextFlash) {
       item.original_price = Number(item.original_price || item.price) || 0;
       item.is_flash_sale = true;
       item.flash_sale_end_at = rawDt ? new Date(rawDt).toISOString() : '';
+      delete item.discount_type;
+      delete item.discount_amount;
       delete item.discount_percent;
       delete item.discount_price;
     } else {
@@ -1184,23 +1217,40 @@
     showToast(`Perubahan pada ${item.name} diterapkan (klik Simpan & Publish untuk live).`);
   });
 
-  function computeDiscountedPrice(basePrice, pct) {
+  function computeDiscountedPrice(basePrice, value, type = 'percent') {
     const base = Math.max(0, Math.round(Number(basePrice) || 0));
-    const cleanPct = Math.min(90, Math.max(1, Math.round(Number(pct) || 0)));
-    if (!base || !cleanPct) return base;
+    if (!base) return 0;
+    if (type === 'fixed') {
+      const cut = Math.min(base, Math.max(0, Math.round(Number(value) || 0)));
+      return Math.max(0, base - cut);
+    }
+    const cleanPct = Math.min(90, Math.max(1, Math.round(Number(value) || 0)));
+    if (!cleanPct) return base;
     const roundedThousand = Math.round((base * (100 - cleanPct)) / 100000) * 1000;
     return roundedThousand >= 1000 && roundedThousand < base
       ? roundedThousand
       : Math.max(0, Math.round((base * (100 - cleanPct)) / 100));
   }
 
-  function applyPromoToVehicleItem(v, { pct, hours = 0, isFlash = false, endIsoOverride = '' } = {}) {
+  function applyPromoToVehicleItem(v, { type = 'percent', pct, amount, hours = 0, isFlash = false, endIsoOverride = '' } = {}) {
     if (!v) return;
-    const cleanPct = Math.min(90, Math.max(1, Math.round(Number(pct) || 20)));
     const base = Number(v.original_price || v.price) || 0;
-    v.original_price = base;
-    v.discount_percent = cleanPct;
-    v.discount_price = computeDiscountedPrice(base, cleanPct);
+    const mode = type === 'fixed' ? 'fixed' : 'percent';
+    if (mode === 'fixed') {
+      const cut = Math.min(base, Math.max(1000, Math.round(Number(amount ?? pct) || 0)));
+      v.original_price = base;
+      v.discount_type = 'fixed';
+      v.discount_amount = cut;
+      v.discount_price = Math.max(0, base - cut);
+      v.discount_percent = base > 0 ? Math.min(99, Math.max(1, Math.round((cut / base) * 100))) : 0;
+    } else {
+      const cleanPct = Math.min(90, Math.max(1, Math.round(Number(pct ?? amount) || 20)));
+      v.original_price = base;
+      v.discount_type = 'percent';
+      delete v.discount_amount;
+      v.discount_percent = cleanPct;
+      v.discount_price = computeDiscountedPrice(base, cleanPct, 'percent');
+    }
     v.is_flash_sale = Boolean(isFlash);
     const cleanHours = Math.max(0, Math.min(720, Number(hours) || 0));
     const endIso = endIsoOverride || (v.is_flash_sale && cleanHours > 0 ? new Date(Date.now() + cleanHours * 3600 * 1000).toISOString() : '');
@@ -1211,6 +1261,8 @@
   function clearPromoFromVehicleItem(v) {
     if (!v) return;
     delete v.original_price;
+    delete v.discount_type;
+    delete v.discount_amount;
     delete v.discount_percent;
     delete v.discount_price;
     delete v.is_flash_sale;
@@ -1219,6 +1271,9 @@
 
   function syncPromoControlBox() {
     const targetEl = document.getElementById('bulk-promo-category');
+    const typeEl = document.getElementById('bulk-promo-type');
+    const valLabelEl = document.getElementById('bulk-promo-value-label');
+    const valInputEl = document.getElementById('bulk-promo-percent');
     const singleWrap = document.getElementById('bulk-promo-single-wrap');
     const selectEl = document.getElementById('bulk-promo-vehicle-select');
     const previewEl = document.getElementById('bulk-promo-preview');
@@ -1227,7 +1282,14 @@
 
     const targetVal = targetEl.value || 'ALL';
     const isSingle = targetVal === 'SINGLE';
+    const promoType = typeEl?.value === 'fixed' ? 'fixed' : 'percent';
     if (singleWrap) singleWrap.classList.toggle('hidden', !isSingle);
+    if (valLabelEl) valLabelEl.textContent = promoType === 'fixed' ? 'Potongan (Rp)' : 'Diskon (%)';
+    if (valInputEl) {
+      valInputEl.min = promoType === 'fixed' ? '1000' : '1';
+      valInputEl.max = promoType === 'fixed' ? '10000000' : '90';
+      valInputEl.step = promoType === 'fixed' ? '1000' : '1';
+    }
 
     if (selectEl) {
       const prevValue = selectEl.value;
@@ -1267,13 +1329,16 @@
     }
 
     if (previewEl) {
-      const pct = Math.min(90, Math.max(1, Math.round(Number(document.getElementById('bulk-promo-percent')?.value) || 25)));
+      const rawVal = Number(valInputEl?.value) || (promoType === 'fixed' ? 25000 : 25);
       if (isSingle && selectEl && selectEl.value !== '') {
         const veh = (cmsData.vehicles || [])[Number(selectEl.value)];
         if (veh) {
           const base = Number(veh.original_price || veh.price) || 0;
-          const next = computeDiscountedPrice(base, pct);
-          previewEl.textContent = `${veh.name}: ${formatRupiah(base)} -> ${formatRupiah(next)} (-${pct}%)`;
+          const next = computeDiscountedPrice(base, rawVal, promoType);
+          const tag = promoType === 'fixed'
+            ? `Hemat ${formatRupiah(Math.max(0, base - next))}`
+            : `-${Math.min(90, Math.max(1, Math.round(rawVal)))}%`;
+          previewEl.textContent = `${veh.name}: ${formatRupiah(base)} -> ${formatRupiah(next)} (${tag})`;
           previewEl.classList.remove('hidden');
           return;
         }
@@ -1340,7 +1405,15 @@
             <h4 class="text-sm font-bold text-white truncate mt-0.5">${escapeHtml(v.name)}</h4>
             <div class="mt-1 flex flex-wrap items-center gap-1.5">
               <span class="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/10 text-[10px] font-mono text-zinc-400 tabular-nums">ID ${escapeHtml(v.modelId)}</span>
-              ${pricing.isFlashSaleActive ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[10px] font-bold text-amber-200 tabular-nums">FLASH -${pricing.discountPercent}%</span>` : pricing.isDiscountActive ? `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold text-emerald-200 tabular-nums">HEMAT ${pricing.discountPercent}%</span>` : ''}
+              ${
+                pricing.isDiscountActive
+                  ? pricing.discountType === 'fixed'
+                    ? `<span class="px-1.5 py-0.5 rounded ${pricing.isFlashSaleActive ? 'bg-amber-500/20 border-amber-400/40 text-amber-200' : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'} border text-[10px] font-bold tabular-nums">${pricing.isFlashSaleActive ? '⚡ HEMAT' : 'HEMAT'} ${formatRupiah(pricing.savedAmount)}</span>`
+                    : pricing.isFlashSaleActive
+                      ? `<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[10px] font-bold text-amber-200 tabular-nums">⚡ FLASH -${pricing.discountPercent}%</span>`
+                      : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold text-emerald-200 tabular-nums">DISKON ${pricing.discountPercent}%</span>`
+                  : ''
+              }
             </div>
           </div>
         </div>
@@ -1411,14 +1484,21 @@
         ${
           openQuickPromoIndices.has(idx)
             ? `<div data-v-qp-panel="${idx}" class="v-quick-promo-panel mt-1 p-3 rounded-xl bg-amber-500/[0.06] border border-amber-400/30 space-y-2.5">
-                <div class="grid grid-cols-2 gap-2">
+                <div class="grid grid-cols-3 gap-2">
                   <div>
-                    <label class="block text-[10px] font-semibold uppercase text-zinc-400 mb-1">Diskon (%)</label>
-                    <input type="number" min="1" max="90" value="${Number(v.discount_percent) || 25}" class="v-qp-pct cms-input w-full px-2.5 py-1.5 rounded-lg text-xs text-white font-mono" />
+                    <label class="block text-[10px] font-semibold uppercase text-zinc-400 mb-1">Tipe</label>
+                    <select class="v-qp-type cms-input w-full px-2 py-1.5 rounded-lg text-xs text-white bg-[#0d0d14]">
+                      <option value="percent" ${String(v.discount_type || '') === 'fixed' ? '' : 'selected'}>Persen (%)</option>
+                      <option value="fixed" ${String(v.discount_type || '') === 'fixed' ? 'selected' : ''}>Nominal (Rp)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="v-qp-val-label block text-[10px] font-semibold uppercase text-zinc-400 mb-1">${String(v.discount_type || '') === 'fixed' ? 'Potongan (Rp)' : 'Diskon (%)'}</label>
+                    <input type="number" min="${String(v.discount_type || '') === 'fixed' ? '1000' : '1'}" max="${String(v.discount_type || '') === 'fixed' ? '10000000' : '90'}" step="${String(v.discount_type || '') === 'fixed' ? '1000' : '1'}" value="${String(v.discount_type || '') === 'fixed' ? (Number(v.discount_amount) || 25000) : (Number(v.discount_percent) || 25)}" class="v-qp-pct cms-input w-full px-2 py-1.5 rounded-lg text-xs text-white font-mono" />
                   </div>
                   <div>
                     <label class="block text-[10px] font-semibold uppercase text-zinc-400 mb-1">Durasi (Jam)</label>
-                    <input type="number" min="0" max="720" value="${v.is_flash_sale ? 3 : 0}" placeholder="0 = Permanen" class="v-qp-hours cms-input w-full px-2.5 py-1.5 rounded-lg text-xs text-white font-mono" />
+                    <input type="number" min="0" max="720" value="${v.is_flash_sale ? 3 : 0}" placeholder="0 = Perm." class="v-qp-hours cms-input w-full px-2 py-1.5 rounded-lg text-xs text-white font-mono" />
                   </div>
                 </div>
                 <div class="flex flex-wrap items-center justify-between gap-2">
@@ -1488,20 +1568,46 @@
       });
     });
 
+    container.querySelectorAll('.v-qp-type').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        const panel = sel.closest('.v-quick-promo-panel');
+        if (!panel) return;
+        const isFixed = sel.value === 'fixed';
+        const lbl = panel.querySelector('.v-qp-val-label');
+        const valIn = panel.querySelector('.v-qp-pct');
+        if (lbl) lbl.textContent = isFixed ? 'Potongan (Rp)' : 'Diskon (%)';
+        if (valIn) {
+          valIn.min = isFixed ? '1000' : '1';
+          valIn.max = isFixed ? '10000000' : '90';
+          valIn.step = isFixed ? '1000' : '1';
+          const cur = Number(valIn.value) || 0;
+          if (isFixed && cur <= 90) valIn.value = '25000';
+          else if (!isFixed && cur > 90) valIn.value = '25';
+        }
+      });
+    });
+
     container.querySelectorAll('.v-qp-apply').forEach((btn) => {
       btn.addEventListener('click', () => {
         const idx = Number(btn.getAttribute('data-v-qp-apply'));
         const item = cmsData.vehicles[idx];
         const panel = container.querySelector(`[data-v-qp-panel="${idx}"]`);
         if (!item || !panel) return;
-        const pct = Math.min(90, Math.max(1, Math.round(Number(panel.querySelector('.v-qp-pct')?.value) || 25)));
+        const discType = panel.querySelector('.v-qp-type')?.value === 'fixed' ? 'fixed' : 'percent';
+        const rawVal = Math.round(Number(panel.querySelector('.v-qp-pct')?.value) || (discType === 'fixed' ? 25000 : 25));
         const hours = Math.max(0, Math.min(720, Number(panel.querySelector('.v-qp-hours')?.value) || 0));
         const isFlash = Boolean(panel.querySelector('.v-qp-flash')?.checked);
-        applyPromoToVehicleItem(item, { pct, hours, isFlash });
+        applyPromoToVehicleItem(item, {
+          type: discType,
+          ...(discType === 'fixed' ? { amount: rawVal } : { pct: rawVal }),
+          hours,
+          isFlash,
+        });
         openQuickPromoIndices.delete(idx);
         setDirty(true);
         renderVehiclesEditor();
-        showToast(`${isFlash ? '⚡ Flash Sale' : 'Diskon'} ${pct}% diterapkan ke ${item.name} (${formatRupiah(item.discount_price)})! Klik Simpan & Publish untuk live.`);
+        const tag = discType === 'fixed' ? `Hemat ${formatRupiah(item.discount_amount)}` : `Diskon ${item.discount_percent}%`;
+        showToast(`${isFlash ? '⚡ Flash Sale ' : ''}${tag} diterapkan ke ${item.name} (${formatRupiah(item.discount_price)})! Klik Simpan & Publish untuk live.`);
       });
     });
 
@@ -5648,6 +5754,16 @@
   // FLASH SALE & DISKON KATALOG (SINGLE, KATEGORI, ALL) + PUSAT LAPORAN BUG
   // =========================================================================
   document.getElementById('bulk-promo-category')?.addEventListener('change', () => syncPromoControlBox());
+  document.getElementById('bulk-promo-type')?.addEventListener('change', (e) => {
+    const valInputEl = document.getElementById('bulk-promo-percent');
+    if (valInputEl) {
+      const isFixed = e.target.value === 'fixed';
+      const cur = Number(valInputEl.value) || 0;
+      if (isFixed && cur <= 90) valInputEl.value = '25000';
+      else if (!isFixed && cur > 90) valInputEl.value = '25';
+    }
+    syncPromoControlBox();
+  });
   document.getElementById('bulk-promo-vehicle-select')?.addEventListener('change', () => syncPromoControlBox());
   document.getElementById('bulk-promo-percent')?.addEventListener('input', () => syncPromoControlBox());
   document.getElementById('bulk-promo-vehicle-search')?.addEventListener('input', (e) => {
@@ -5657,9 +5773,19 @@
 
   document.getElementById('bulk-promo-apply-btn')?.addEventListener('click', () => {
     const targetVal = document.getElementById('bulk-promo-category')?.value || 'ALL';
-    const pct = Math.min(90, Math.max(1, Math.round(Number(document.getElementById('bulk-promo-percent')?.value) || 25)));
+    const discType = document.getElementById('bulk-promo-type')?.value === 'fixed' ? 'fixed' : 'percent';
+    const rawVal = Math.round(Number(document.getElementById('bulk-promo-percent')?.value) || (discType === 'fixed' ? 25000 : 25));
     const hours = Math.max(0, Math.min(720, Number(document.getElementById('bulk-promo-hours')?.value) || 0));
     const isFlash = Boolean(document.getElementById('bulk-promo-is-flash')?.checked);
+    const promoPayload = {
+      type: discType,
+      ...(discType === 'fixed' ? { amount: rawVal } : { pct: rawVal }),
+      hours,
+      isFlash,
+    };
+    const labelText = discType === 'fixed'
+      ? `Hemat ${formatRupiah(Math.max(1000, rawVal))}`
+      : `Diskon ${Math.min(90, Math.max(1, rawVal))}%`;
 
     if (targetVal === 'SINGLE') {
       const rawIdx = document.getElementById('bulk-promo-vehicle-select')?.value;
@@ -5668,23 +5794,23 @@
         showToast('Pilih kendaraan target terlebih dahulu sebelum menerapkan promo satuan.', 'error');
         return;
       }
-      applyPromoToVehicleItem(veh, { pct, hours, isFlash });
+      applyPromoToVehicleItem(veh, promoPayload);
       renderVehiclesEditor();
       setDirty(true);
-      showToast(`${isFlash ? '⚡ Flash Sale ' : 'Diskon '}${pct}% diterapkan ke ${veh.name} (${formatRupiah(veh.discount_price)})! Klik Simpan & Publish untuk live.`);
+      showToast(`${isFlash ? '⚡ Flash Sale ' : ''}${labelText} diterapkan ke ${veh.name} (${formatRupiah(veh.discount_price)})! Klik Simpan & Publish untuk live.`);
       return;
     }
 
     let count = 0;
     (cmsData.vehicles || []).forEach((v) => {
       if (targetVal !== 'ALL' && v.category !== targetVal) return;
-      applyPromoToVehicleItem(v, { pct, hours, isFlash });
+      applyPromoToVehicleItem(v, promoPayload);
       count += 1;
     });
 
     renderVehiclesEditor();
     setDirty(true);
-    showToast(`Promo ${pct}% ${isFlash ? '⚡ Flash Sale ' : ''}diterapkan ke ${count} kendaraan${targetVal !== 'ALL' ? ` (${targetVal})` : ''}! Klik Simpan & Publish untuk live.`);
+    showToast(`${isFlash ? '⚡ Flash Sale ' : ''}${labelText} diterapkan ke ${count} kendaraan${targetVal !== 'ALL' ? ` (${targetVal})` : ''}! Klik Simpan & Publish untuk live.`);
   });
 
   document.getElementById('bulk-promo-clear-btn')?.addEventListener('click', () => {

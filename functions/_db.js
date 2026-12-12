@@ -306,6 +306,9 @@ export function resolveVehicleEffectivePricing(vehicle, nowMs = Date.now()) {
       originalPrice: basePrice,
       effectivePrice: basePrice,
       discountPercent: 0,
+      discountType: 'percent',
+      discountAmount: 0,
+      savedAmount: 0,
       isDiscountActive: false,
       isFlashSaleActive: false,
       flashSaleEndAt: '',
@@ -315,21 +318,35 @@ export function resolveVehicleEffectivePricing(vehicle, nowMs = Date.now()) {
 
   let effectivePrice = basePrice;
   let discountPercent = 0;
+  let discountType = 'percent';
+  let savedAmount = 0;
+  const rawType = String(vehicle?.discount_type || '').toLowerCase().trim();
+  const rawFixedAmount = Number(vehicle?.discount_amount);
   const rawPercent = Number(vehicle?.discount_percent);
   const rawDiscountPrice = Number(vehicle?.discount_price);
 
-  if (Number.isFinite(rawPercent) && rawPercent > 0 && rawPercent < 100 && basePrice > 0) {
+  if (rawType === 'fixed' && Number.isFinite(rawFixedAmount) && rawFixedAmount > 0 && basePrice > 0) {
+    const cut = Math.min(basePrice, Math.max(0, Math.round(rawFixedAmount)));
+    effectivePrice = Math.max(0, basePrice - cut);
+    savedAmount = Math.max(0, basePrice - effectivePrice);
+    discountPercent = savedAmount > 0 ? Math.min(99, Math.max(1, Math.round((savedAmount / basePrice) * 100))) : 0;
+    discountType = 'fixed';
+  } else if (rawType !== 'fixed' && Number.isFinite(rawPercent) && rawPercent > 0 && rawPercent < 100 && basePrice > 0) {
     discountPercent = Math.min(95, Math.max(1, Math.round(rawPercent)));
     const roundedThousand = Math.round((basePrice * (100 - discountPercent)) / 100000) * 1000;
     effectivePrice = roundedThousand >= 1000 && roundedThousand < basePrice
       ? roundedThousand
       : Math.max(0, Math.round((basePrice * (100 - discountPercent)) / 100));
-  } else if (Number.isFinite(rawDiscountPrice) && rawDiscountPrice > 0 && rawDiscountPrice < basePrice) {
-    effectivePrice = Math.round(rawDiscountPrice);
-    discountPercent = Math.min(95, Math.max(1, Math.round(((basePrice - effectivePrice) / basePrice) * 100)));
+    savedAmount = Math.max(0, basePrice - effectivePrice);
+    discountType = 'percent';
+  } else if (Number.isFinite(rawDiscountPrice) && rawDiscountPrice >= 0 && rawDiscountPrice < basePrice) {
+    effectivePrice = Math.max(0, Math.round(rawDiscountPrice));
+    savedAmount = Math.max(0, basePrice - effectivePrice);
+    discountPercent = savedAmount > 0 ? Math.min(99, Math.max(1, Math.round((savedAmount / basePrice) * 100))) : 0;
+    discountType = rawType === 'fixed' ? 'fixed' : 'percent';
   }
 
-  const isDiscountActive = effectivePrice < basePrice && discountPercent > 0;
+  const isDiscountActive = effectivePrice < basePrice && savedAmount > 0;
   const isFlashSaleActive = isFlashFlag && (!Number.isFinite(flashEndMs) || flashEndMs > nowMs);
   const remainingMs = isFlashSaleActive && Number.isFinite(flashEndMs) ? Math.max(0, flashEndMs - nowMs) : 0;
 
@@ -337,6 +354,9 @@ export function resolveVehicleEffectivePricing(vehicle, nowMs = Date.now()) {
     originalPrice: basePrice,
     effectivePrice: isDiscountActive ? effectivePrice : basePrice,
     discountPercent: isDiscountActive ? discountPercent : 0,
+    discountType: isDiscountActive ? discountType : 'percent',
+    discountAmount: isDiscountActive ? savedAmount : 0,
+    savedAmount: isDiscountActive ? savedAmount : 0,
     isDiscountActive,
     isFlashSaleActive,
     flashSaleEndAt: isFlashSaleActive ? flashEndStr : '',
@@ -350,6 +370,8 @@ function extractVehiclePromoFields(vehicle) {
   if (!pricing.isDiscountActive && !pricing.isFlashSaleActive) return {};
   return {
     original_price: pricing.originalPrice,
+    ...(pricing.isDiscountActive ? { discount_type: pricing.discountType } : {}),
+    ...(pricing.isDiscountActive && pricing.discountType === 'fixed' && pricing.savedAmount > 0 ? { discount_amount: pricing.savedAmount } : {}),
     ...(pricing.discountPercent > 0 ? { discount_percent: pricing.discountPercent } : {}),
     ...(pricing.isDiscountActive ? { discount_price: pricing.effectivePrice } : {}),
     ...(pricing.isFlashSaleActive ? { is_flash_sale: true } : {}),

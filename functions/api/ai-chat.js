@@ -437,7 +437,9 @@ function applyPatchOperations(baseData, operations) {
       case 'set_vehicle_promo': {
         if (!Array.isArray(next.vehicles)) break;
         const matchedSet = new Set(findPromoTargetVehicles(next.vehicles, op));
-        const clearPromo = Boolean(op.clearPromo) || Number(op.discountPercent) === 0;
+        const discType = op.discountType === 'fixed' || (Number(op.discountAmount) > 0 && op.discountType !== 'percent') ? 'fixed' : 'percent';
+        const fixedAmt = Math.max(0, Math.round(Number(op.discountAmount) || 0));
+        const clearPromo = Boolean(op.clearPromo) || (discType === 'fixed' ? fixedAmt <= 0 && Number(op.discountPercent) === 0 : Number(op.discountPercent) === 0);
         const pct = clearPromo ? 0 : Math.min(90, Math.max(1, Math.round(Number(op.discountPercent) || 20)));
         const isFlash = Boolean(op.isFlashSale);
         let flashEndAt = String(op.flashSaleEndAt || '').trim();
@@ -449,6 +451,8 @@ function applyPatchOperations(baseData, operations) {
           const copy = { ...v };
           if (clearPromo) {
             delete copy.original_price;
+            delete copy.discount_type;
+            delete copy.discount_amount;
             delete copy.discount_percent;
             delete copy.discount_price;
             delete copy.is_flash_sale;
@@ -456,15 +460,25 @@ function applyPatchOperations(baseData, operations) {
             return copy;
           }
           const base = Number(copy.original_price || copy.price) || 0;
-          const roundedDisc = Math.round((base * (100 - pct)) / 100000) * 1000;
-          const computedDiscPrice = roundedDisc >= 1000 && roundedDisc < base
-            ? roundedDisc
-            : Math.max(0, Math.round((base * (100 - pct)) / 100));
           copy.original_price = base;
-          copy.discount_percent = pct;
-          copy.discount_price = Number(op.discountPrice) > 0 && Number(op.discountPrice) < base
-            ? Math.round(Number(op.discountPrice))
-            : computedDiscPrice;
+          if (discType === 'fixed' && fixedAmt > 0) {
+            const cut = Math.min(base, fixedAmt);
+            copy.discount_type = 'fixed';
+            copy.discount_amount = cut;
+            copy.discount_price = Math.max(0, base - cut);
+            copy.discount_percent = base > 0 ? Math.min(99, Math.max(1, Math.round((cut / base) * 100))) : 0;
+          } else {
+            const roundedDisc = Math.round((base * (100 - pct)) / 100000) * 1000;
+            const computedDiscPrice = roundedDisc >= 1000 && roundedDisc < base
+              ? roundedDisc
+              : Math.max(0, Math.round((base * (100 - pct)) / 100));
+            copy.discount_type = 'percent';
+            delete copy.discount_amount;
+            copy.discount_percent = pct;
+            copy.discount_price = Number(op.discountPrice) > 0 && Number(op.discountPrice) < base
+              ? Math.round(Number(op.discountPrice))
+              : computedDiscPrice;
+          }
           copy.is_flash_sale = isFlash;
           if (isFlash && flashEndAt) copy.flash_sale_end_at = flashEndAt;
           else if (!isFlash) delete copy.flash_sale_end_at;
@@ -1104,12 +1118,16 @@ function normalizeStructuredActions(parsed, siteData = null) {
       case 'SET_FLASH_SALE':
       case 'SET_VEHICLE_DISCOUNT': {
         const mode = String(raw.operation || raw.op || raw.mode || '').toLowerCase();
-        const clearPromo = Boolean(raw.clearPromo || raw.clear || mode === 'clear' || mode === 'reset' || Number(raw.discountPercent) === 0);
+        const rawAmt = Number(raw.discountAmount ?? raw.discount_amount ?? raw.amount);
+        const rawType = String(raw.discountType || raw.discount_type || '').toLowerCase();
+        const isFixed = rawType === 'fixed' || (Number.isFinite(rawAmt) && rawAmt > 0 && rawType !== 'percent');
+        const clearPromo = Boolean(raw.clearPromo || raw.clear || mode === 'clear' || mode === 'reset' || (!isFixed && Number(raw.discountPercent) === 0));
         normalized.push({
           action: 'set_vehicle_promo',
           ...(raw.targetCategory || raw.category ? { targetCategory: String(raw.targetCategory || raw.category).trim() } : {}),
           ...(raw.vehicleName || raw.name ? { vehicleName: String(raw.vehicleName || raw.name).trim() } : {}),
           ...(raw.modelId !== undefined || raw.model_id !== undefined ? { modelId: Number(raw.modelId ?? raw.model_id) } : {}),
+          ...(isFixed ? { discountType: 'fixed', discountAmount: Math.max(1000, Math.round(rawAmt || 10000)) } : { discountType: 'percent' }),
           ...(raw.discountPercent !== undefined ? { discountPercent: Number(raw.discountPercent) } : {}),
           ...(raw.discountPrice !== undefined ? { discountPrice: Number(raw.discountPrice) } : {}),
           ...(raw.isFlashSale !== undefined ? { isFlashSale: Boolean(raw.isFlashSale) } : {}),
@@ -2189,12 +2207,14 @@ export async function buildDraftActionPreview({ db, siteData, operations, env, a
         ? matched.map((v) => `${v.name}${v.modelId ? ` (ID: ${v.modelId})` : ''}`).slice(0, 3).join(', ')
         : (catAlias === 'ALL' ? 'Semua Kendaraan' : catAlias);
       targetId = `promo:${targetLabel}`;
-      if (op.clearPromo || Number(op.discountPercent) === 0) {
+      if (op.clearPromo || (op.discountType !== 'fixed' && Number(op.discountPercent) === 0)) {
         diffRows.push(
           { label: 'Target Katalog', before: `${matched.length} unit (${targetLabel})`, after: 'Reset ke Harga Normal' }
         );
         summaryParts.push(`Reset Diskon & Flash Sale (${matched.length} unit ${targetLabel})`);
       } else {
+        const isFixed = op.discountType === 'fixed' && Number(op.discountAmount) > 0;
+        const fixedAmt = Math.max(0, Math.round(Number(op.discountAmount) || 0));
         const pct = Math.min(90, Math.max(1, Math.round(Number(op.discountPercent) || 20)));
         const isFlash = Boolean(op.isFlashSale);
         const durTxt = isFlash && Number(op.durationHours) > 0 ? ` • Durasi ${Number(op.durationHours)} jam` : '';
@@ -2202,16 +2222,17 @@ export async function buildDraftActionPreview({ db, siteData, operations, env, a
         const samplePricing = resolveVehicleEffectivePricing({
           ...sample,
           original_price: sample.original_price || sample.price,
-          discount_percent: pct,
+          ...(isFixed ? { discount_type: 'fixed', discount_amount: fixedAmt } : { discount_type: 'percent', discount_percent: pct }),
           is_flash_sale: isFlash,
           ...(isFlash && Number(op.durationHours) > 0 ? { flash_sale_end_at: new Date(Date.now() + Number(op.durationHours) * 3600 * 1000).toISOString() } : {}),
         });
+        const promoTag = isFixed ? `Hemat Rp ${fixedAmt.toLocaleString('id-ID')}` : `Diskon ${pct}%`;
         diffRows.push(
           { label: 'Target Katalog', before: `${matched.length} unit`, after: targetLabel },
-          { label: 'Promo & Flash Sale', before: 'Harga Normal', after: `${isFlash ? '⚡ FLASH SALE ' : ''}Diskon ${pct}%${durTxt}` },
+          { label: 'Promo & Flash Sale', before: 'Harga Normal', after: `${isFlash ? '⚡ FLASH SALE ' : ''}${promoTag}${durTxt}` },
           { label: `Contoh (${sample.name})`, before: `Rp ${samplePricing.originalPrice.toLocaleString('id-ID')}`, after: `Rp ${samplePricing.effectivePrice.toLocaleString('id-ID')}` }
         );
-        summaryParts.push(`${isFlash ? '⚡ Flash Sale ' : ''}Diskon ${pct}% untuk ${targetLabel} (${matched.length} unit)${durTxt}`);
+        summaryParts.push(`${isFlash ? '⚡ Flash Sale ' : ''}${promoTag} untuk ${targetLabel} (${matched.length} unit)${durTxt}`);
       }
     } else if (op.action === 'upsert_gallery' || op.action === 'delete_gallery') {
       const targetTitle = op.title || op.id || 'Galeri Kota';
@@ -2455,7 +2476,10 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
       updatedData = applyPatchOperations(updatedData, [operation]);
       needsFullSiteSave = true;
       const label = operation.vehicleName || operation.targetCategory || 'Katalog';
-      const isFlash = Boolean(operation.isFlashSale) && !operation.clearPromo && Number(operation.discountPercent) !== 0;
+      const isFixed = operation.discountType === 'fixed' && Number(operation.discountAmount) > 0;
+      const fixedAmt = Math.max(0, Math.round(Number(operation.discountAmount) || 0));
+      const isClear = Boolean(operation.clearPromo) || (!isFixed && Number(operation.discountPercent) === 0);
+      const isFlash = Boolean(operation.isFlashSale) && !isClear;
       if (isFlash && updatedData.globalSettings?.webhookPromo) {
         const endIso = Number(operation.durationHours) > 0
           ? new Date(Date.now() + Number(operation.durationHours) * 3600 * 1000).toISOString()
@@ -2463,16 +2487,17 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
         try {
           await sendFlashSaleWebhook(env, {
             target: label,
-            discountPercent: Number(operation.discountPercent) || 20,
+            discountPercent: isFixed ? fixedAmt : (Number(operation.discountPercent) || 20),
             flashSaleEndAt: endIso,
           }, updatedData.globalSettings);
         } catch {}
       }
+      const promoDesc = isFixed ? `Hemat Rp ${fixedAmt.toLocaleString('id-ID')}` : `Diskon ${Number(operation.discountPercent) || 20}%`;
       executedActions.push({
         action: 'MANAGE_DISCOUNT_FLASHSALE',
-        message: operation.clearPromo || Number(operation.discountPercent) === 0
+        message: isClear
           ? `Promo & Flash Sale pada ${label} direset ke harga normal`
-          : `${operation.isFlashSale ? '⚡ Flash Sale ' : ''}Diskon ${Number(operation.discountPercent) || 20}% diterapkan ke ${label}`,
+          : `${operation.isFlashSale ? '⚡ Flash Sale ' : ''}${promoDesc} diterapkan ke ${label}`,
       });
       continue;
     }
@@ -3487,7 +3512,11 @@ function parseSingleLocalAdminClause(message, siteData, env, historyMessages = [
   }
 
   // 1. Mass update semua harga kendaraan ("buat semua kendaraan jadi 70k", "semua mobil 70 ribu", "harga kendaraan jadi 50000 semua")
-  if (/(semua|all|seluruh)/.test(lower) && /(kendaraan|mobil|vehicle|motor)/.test(lower)) {
+  if (
+    !/\b(?:flash\s*sale|diskon|discount|promo|potongan?\s*harga|kurangi\s*harga|potong)\b/i.test(lower) &&
+    /(semua|all|seluruh)/.test(lower) &&
+    /(kendaraan|mobil|vehicle|motor)/.test(lower)
+  ) {
     const amountMatch = lower.match(/(?:jadi|menjadi|ke|=|rp\.?|mobil|kendaraan)\s*(?:rp\.?\s*)?(\d+(?:[.,]\d+)*(?:\s*(?:rb|ribu|k|jt|juta))?)/i);
     const fallbackMatch = lower.match(/(\d+(?:[.,]\d+)*\s*(?:rb|ribu|k|jt|juta)|\d{4,})/i);
     const rawNum = amountMatch ? amountMatch[1] : fallbackMatch ? fallbackMatch[1] : null;
@@ -3607,7 +3636,10 @@ function parseSingleLocalAdminClause(message, siteData, env, historyMessages = [
   }
 
   // 7. Ubah harga atau slot kendaraan spesifik (cth: "infernus slot 2", "ubah slot bullet jadi 2", "ubah harga bullet jadi 200rb")
-  if (Array.isArray(siteData.vehicles)) {
+  if (
+    !/\b(?:flash\s*sale|diskon|discount|promo|potongan?\s*harga|kurangi\s*harga|potong)\b/i.test(lower) &&
+    Array.isArray(siteData.vehicles)
+  ) {
     const matchedVeh = siteData.vehicles.find((v) => {
       const vname = String(v.name || '').toLowerCase();
       return vname.length >= 3 && lower.includes(vname);
@@ -3757,9 +3789,10 @@ function parseSingleLocalAdminClause(message, siteData, env, historyMessages = [
     }
   }
 
-  // 10. Promo, Diskon & Flash Sale Katalog Donasi
+  // 10. Promo, Diskon (%) & Potongan Nominal (Rp) / Flash Sale Katalog Donasi
   if (
-    /\b(?:flash\s*sale|diskon|discount|promo|potongan\s*harga)\b/i.test(lower) &&
+    (/\b(?:flash\s*sale|diskon|discount|promo|potongan?\s*harga|kurangi\s*harga)\b/i.test(lower) ||
+      /\b(?:potong|kurangi)\s+(?:harga\s+)?/i.test(lower)) &&
     !/\b(?:pengumuman|changelog|faq|voucher|kupon|kode\s*(?:promo|referral|streamer))\b/i.test(lower)
   ) {
     if (/\b(?:matikan|hapus|reset|hentikan|akhiri|nonaktif(?:kan)?|cabut|batal(?:kan)?)\b/i.test(lower)) {
@@ -3786,15 +3819,36 @@ function parseSingleLocalAdminClause(message, siteData, env, historyMessages = [
         : (isFlashSale ? 6 : 0);
     const matchedVeh = matchSingleVehicleInText(q, siteData.vehicles);
     const catAlias = matchedVeh ? '' : (resolveVehicleCategoryAlias(q) || 'ALL');
+    const label = matchedVeh ? `${matchedVeh.name} (ID: ${matchedVeh.modelId || '-'})` : (catAlias === 'ALL' ? 'Semua Kendaraan' : catAlias);
 
     if (pctMatch) {
       const pct = Math.min(90, Math.max(1, Number(pctMatch[1]) || 20));
-      const label = matchedVeh ? `${matchedVeh.name} (ID: ${matchedVeh.modelId || '-'})` : (catAlias === 'ALL' ? 'Semua Kendaraan' : catAlias);
       return {
         reply: `${isFlashSale ? '⚡ Flash Sale ' : ''}Diskon ${pct}% untuk ${label}${durationHours > 0 ? ` selama ${durationHours} jam` : ''} siap diterapkan.`,
         operations: [{
           action: 'set_vehicle_promo',
+          discountType: 'percent',
           discountPercent: pct,
+          isFlashSale,
+          ...(durationHours > 0 ? { durationHours } : {}),
+          ...(matchedVeh ? { vehicleName: matchedVeh.name, modelId: matchedVeh.modelId } : { targetCategory: catAlias || 'ALL' }),
+        }],
+      };
+    }
+
+    const textForAmount = q
+      .replace(/\b(?:id|model(?:\s*id)?)\s*[:#]?\s*\d{3,4}\b/gi, ' ')
+      .replace(/\b(?:selama|durasi|untuk)?\s*\d+\s*(?:jam|hari)\b/gi, ' ');
+    const fixedMatch = textForAmount.match(/(?:rp\.?\s*)?(\d+(?:[.,]\d+)*\s*(?:rb|ribu|k|jt|juta)\b|\d{1,3}(?:[.,]\d{3})+|\d{4,})/i)
+      || textForAmount.match(/rp\.?\s*(\d{2,})/i);
+    const fixedAmt = fixedMatch ? parseRupiahAmount(fixedMatch[1]) : null;
+    if (fixedAmt && fixedAmt >= 1000) {
+      return {
+        reply: `${isFlashSale ? '⚡ Flash Sale ' : ''}Hemat Rp ${fixedAmt.toLocaleString('id-ID')} untuk ${label}${durationHours > 0 ? ` selama ${durationHours} jam` : ''} siap diterapkan.`,
+        operations: [{
+          action: 'set_vehicle_promo',
+          discountType: 'fixed',
+          discountAmount: fixedAmt,
           isFlashSale,
           ...(durationHours > 0 ? { durationHours } : {}),
           ...(matchedVeh ? { vehicleName: matchedVeh.name, modelId: matchedVeh.modelId } : { targetCategory: catAlias || 'ALL' }),
@@ -3876,7 +3930,7 @@ function tryLocalAdminCommand(message, siteData, env, historyMessages = []) {
   if (!q) return null;
 
   // Split multi-action compound commands cleanly on semicolons, newlines, or comma/conjunction boundaries before action verbs
-  const actionVerbLookahead = '(?=(?:ubah|ganti|set|atur|matikan|nonaktifkan|aktifkan|nyalakan|buka|tutup|tambah|hapus|delete|remove|bikin|buat|pin|sematkan|reset|angkat|turunkan|ajari|pelajari|catat|kasih|pasang|balas|tanggapi)\\b)';
+  const actionVerbLookahead = '(?=(?:ubah|ganti|set|atur|matikan|nonaktifkan|aktifkan|nyalakan|buka|tutup|tambah|hapus|delete|remove|bikin|buat|pin|sematkan|reset|angkat|turunkan|ajari|pelajari|catat|kasih|pasang|balas|tanggapi|potong|kurangi|cabut)\\b)';
   const splitRegex = new RegExp(
     `\\s*(?:;|\\r?\\n|,\\s*(?:(?:lalu|terus|kemudian|dan)\\s+)?${actionVerbLookahead}|\\s+(?:lalu|terus|kemudian|sekaligus|serta|dan)\\s+${actionVerbLookahead})\\s*`,
     'i'
@@ -4959,7 +5013,7 @@ SMART CONTEXT ROUTING:
 SUPPORTED UNIFIED ACTION TYPES:
 1. GLOBAL_SETTINGS_UPDATE: discordInviteUrl, serverIp ("ip:port"), serverMode, serverName, heroVideoActive, heroVideoUrl, pcClientUrl, androidLauncherUrl, voicePluginUrl, bannerActive, bannerText, bannerLink, discordUpdateChannelId (1575522888981946473), discordUpdateWebhookUrl, webhookBugReport, webhookPromo.
 2. VEHICLE_UPSERT / VEHICLE_DELETE: operation ("update"|"add"|"delete"|"reset_slots"|"set_all_price"), vehicleName (or name), modelId, category ("Super Car"|"Air Vehicle"|"Boats"|"SUV & Offroad"|"Kendaraan Darat"), price, sold, maxSlot, isUnlimited, description, image.
-3. VEHICLE_BULK_PROMO: targetCategory ("Super Car"|"Air Vehicle"|"Boats"|"SUV & Offroad"|"Kendaraan Darat"|"ALL"), vehicleName (for single unit), modelId (optional numeric ID for single unit), discountPercent (1-90 or 0 to reset), isFlashSale (boolean), durationHours (number, e.g. 6), clearPromo (boolean).
+3. VEHICLE_BULK_PROMO: targetCategory ("Super Car"|"Air Vehicle"|"Boats"|"SUV & Offroad"|"Kendaraan Darat"|"ALL"), vehicleName (for single unit), modelId (optional numeric ID for single unit), discountType ("percent"|"fixed"), discountPercent (1-90 or 0 to reset), discountAmount (Rupiah cut if discountType=="fixed", e.g. 25000), isFlashSale (boolean), durationHours (number, e.g. 6), clearPromo (boolean).
 4. STAFF_UPSERT / STAFF_DELETE: operation ("upsert"|"delete"), discordId, displayName, role ("Founder"|"Lead Developer"|"Developer"|"Head Admin"|"Admin"|"Head Staff & Helper"|"Pengurus"|"Staff & Helper"|"Official Streamer"), division, extraRoles (array of roles), streamUrl.
 5. FACTION_UPDATE: factionName (or "ALL" / "Badside"), open (boolean), status, description, category, newName.
 6. CHANGELOG_CREATE / CHANGELOG_UPDATE / CHANGELOG_DELETE: id (if edit/delete), version, title, category ("Server & Gameplay"|"Website & Portal"|"Perbaikan Bug"|"Event Kota"), highlights (array of strings), is_pinned (boolean), postToDiscord (boolean, default true on create).
