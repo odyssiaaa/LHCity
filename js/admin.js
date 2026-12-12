@@ -105,6 +105,8 @@
   const openRuleKeys = new Set();
   const openFaqIndices = new Set();
   const openGalleryIndices = new Set();
+  const openQuickPromoIndices = new Set();
+  let bulkPromoVehicleFilter = '';
   let adminChangelogs = [];
   let adminChangelogFilter = 'Semua';
   let pendingAiUpdate = null;
@@ -1156,12 +1158,7 @@
     item.sold = nextSold;
 
     if (nextPct > 0) {
-      const basePrice = Number(item.price || item.original_price) || 0;
-      item.original_price = basePrice;
-      item.discount_percent = nextPct;
-      item.discount_price = Math.max(1000, Math.round((basePrice * (100 - nextPct)) / 1000) * 1000);
-      item.is_flash_sale = nextFlash;
-      item.flash_sale_end_at = rawDt ? new Date(rawDt).toISOString() : '';
+      applyPromoToVehicleItem(item, { pct: nextPct, hours: 0, isFlash: nextFlash, endIsoOverride: rawDt ? new Date(rawDt).toISOString() : '' });
     } else if (nextFlash) {
       item.original_price = Number(item.original_price || item.price) || 0;
       item.is_flash_sale = true;
@@ -1169,11 +1166,7 @@
       delete item.discount_percent;
       delete item.discount_price;
     } else {
-      delete item.discount_percent;
-      delete item.discount_price;
-      delete item.is_flash_sale;
-      delete item.flash_sale_end_at;
-      delete item.original_price;
+      clearPromoFromVehicleItem(item);
     }
 
     if (nextDesc !== String(item.description || item.specs || '').trim()) {
@@ -1190,6 +1183,104 @@
     setDirty(true);
     showToast(`Perubahan pada ${item.name} diterapkan (klik Simpan & Publish untuk live).`);
   });
+
+  function computeDiscountedPrice(basePrice, pct) {
+    const base = Math.max(0, Math.round(Number(basePrice) || 0));
+    const cleanPct = Math.min(90, Math.max(1, Math.round(Number(pct) || 0)));
+    if (!base || !cleanPct) return base;
+    const roundedThousand = Math.round((base * (100 - cleanPct)) / 100000) * 1000;
+    return roundedThousand >= 1000 && roundedThousand < base
+      ? roundedThousand
+      : Math.max(0, Math.round((base * (100 - cleanPct)) / 100));
+  }
+
+  function applyPromoToVehicleItem(v, { pct, hours = 0, isFlash = false, endIsoOverride = '' } = {}) {
+    if (!v) return;
+    const cleanPct = Math.min(90, Math.max(1, Math.round(Number(pct) || 20)));
+    const base = Number(v.original_price || v.price) || 0;
+    v.original_price = base;
+    v.discount_percent = cleanPct;
+    v.discount_price = computeDiscountedPrice(base, cleanPct);
+    v.is_flash_sale = Boolean(isFlash);
+    const cleanHours = Math.max(0, Math.min(720, Number(hours) || 0));
+    const endIso = endIsoOverride || (v.is_flash_sale && cleanHours > 0 ? new Date(Date.now() + cleanHours * 3600 * 1000).toISOString() : '');
+    if (endIso) v.flash_sale_end_at = endIso;
+    else delete v.flash_sale_end_at;
+  }
+
+  function clearPromoFromVehicleItem(v) {
+    if (!v) return;
+    delete v.original_price;
+    delete v.discount_percent;
+    delete v.discount_price;
+    delete v.is_flash_sale;
+    delete v.flash_sale_end_at;
+  }
+
+  function syncPromoControlBox() {
+    const targetEl = document.getElementById('bulk-promo-category');
+    const singleWrap = document.getElementById('bulk-promo-single-wrap');
+    const selectEl = document.getElementById('bulk-promo-vehicle-select');
+    const previewEl = document.getElementById('bulk-promo-preview');
+    const clearBtn = document.getElementById('bulk-promo-clear-btn');
+    if (!targetEl) return;
+
+    const targetVal = targetEl.value || 'ALL';
+    const isSingle = targetVal === 'SINGLE';
+    if (singleWrap) singleWrap.classList.toggle('hidden', !isSingle);
+
+    if (selectEl) {
+      const prevValue = selectEl.value;
+      const q = bulkPromoVehicleFilter.trim().toLowerCase();
+      const allVehs = Array.isArray(cmsData.vehicles) ? cmsData.vehicles : [];
+      const matching = allVehs
+        .map((v, idx) => ({ v, idx }))
+        .filter(({ v }) => {
+          if (!q) return true;
+          return (
+            String(v.name || '').toLowerCase().includes(q) ||
+            String(v.modelId || '').toLowerCase().includes(q) ||
+            String(v.category || '').toLowerCase().includes(q)
+          );
+        });
+      if (matching.length === 0) {
+        selectEl.innerHTML = '<option value="">Tidak ada kendaraan cocok</option>';
+      } else {
+        selectEl.innerHTML = matching
+          .map(({ v, idx }) => {
+            const base = Number(v.original_price || v.price) || 0;
+            return `<option value="${idx}">${escapeHtml(v.name)} (ID: ${escapeHtml(v.modelId || '-')}) — ${escapeHtml(v.category)} — ${formatRupiah(base)}</option>`;
+          })
+          .join('');
+        if (prevValue !== '' && matching.some(({ idx }) => String(idx) === String(prevValue))) {
+          selectEl.value = prevValue;
+        }
+      }
+    }
+
+    if (clearBtn) {
+      clearBtn.textContent = isSingle
+        ? 'Reset Promo Unit Ini'
+        : targetVal === 'ALL'
+          ? 'Reset Semua Promo'
+          : `Reset Promo ${targetVal}`;
+    }
+
+    if (previewEl) {
+      const pct = Math.min(90, Math.max(1, Math.round(Number(document.getElementById('bulk-promo-percent')?.value) || 25)));
+      if (isSingle && selectEl && selectEl.value !== '') {
+        const veh = (cmsData.vehicles || [])[Number(selectEl.value)];
+        if (veh) {
+          const base = Number(veh.original_price || veh.price) || 0;
+          const next = computeDiscountedPrice(base, pct);
+          previewEl.textContent = `${veh.name}: ${formatRupiah(base)} -> ${formatRupiah(next)} (-${pct}%)`;
+          previewEl.classList.remove('hidden');
+          return;
+        }
+      }
+      previewEl.classList.add('hidden');
+    }
+  }
 
   function renderVehiclesEditor() {
     const container = document.getElementById('admin-vehicles-list');
@@ -1290,22 +1381,58 @@
           </div>
         </div>
 
-        <div class="flex items-center gap-2 pt-1">
+        <div class="flex flex-wrap items-center gap-2 pt-1">
           <button
             type="button"
             data-v-edit="${idx}"
             class="v-edit-btn flex-1 min-h-[36px] px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-indigo-500/20 border border-white/10 hover:border-indigo-400/40 text-xs font-semibold text-white transition-colors cursor-pointer"
           >
-            Edit Detail &amp; Promo
+            Edit Detail
+          </button>
+          <button
+            type="button"
+            data-v-promo-idx="${idx}"
+            aria-expanded="${openQuickPromoIndices.has(idx)}"
+            class="v-quick-promo-toggle min-h-[36px] px-2.5 py-1.5 rounded-lg ${hasPromo ? 'bg-amber-500/20 border-amber-400/45 text-amber-200' : 'bg-white/[0.05] hover:bg-amber-500/15 border-white/10 hover:border-amber-400/40 text-zinc-200 hover:text-amber-200'} border text-xs font-semibold transition-colors cursor-pointer"
+          >
+            ⚡ Promo
           </button>
           ${
+            hasPromo
+              ? `<button type="button" data-v-clear-promo="${idx}" class="v-clear-promo-btn min-h-[36px] px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[11px] font-semibold text-amber-200 cursor-pointer">Reset</button>`
+              : ''
+          }
+          ${
             v._isCustom
-              ? `<button type="button" data-v-del="${idx}" class="v-del-btn min-h-[36px] px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 text-xs font-semibold text-rose-300 cursor-pointer">Hapus</button>`
-              : hasPromo
-                ? `<button type="button" data-v-clear-promo="${idx}" class="v-clear-promo-btn min-h-[36px] px-2.5 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-[11px] font-semibold text-amber-200 cursor-pointer">Reset</button>`
-                : ''
+              ? `<button type="button" data-v-del="${idx}" class="v-del-btn min-h-[36px] px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 text-xs font-semibold text-rose-300 cursor-pointer">Hapus</button>`
+              : ''
           }
         </div>
+        ${
+          openQuickPromoIndices.has(idx)
+            ? `<div data-v-qp-panel="${idx}" class="v-quick-promo-panel mt-1 p-3 rounded-xl bg-amber-500/[0.06] border border-amber-400/30 space-y-2.5">
+                <div class="grid grid-cols-2 gap-2">
+                  <div>
+                    <label class="block text-[10px] font-semibold uppercase text-zinc-400 mb-1">Diskon (%)</label>
+                    <input type="number" min="1" max="90" value="${Number(v.discount_percent) || 25}" class="v-qp-pct cms-input w-full px-2.5 py-1.5 rounded-lg text-xs text-white font-mono" />
+                  </div>
+                  <div>
+                    <label class="block text-[10px] font-semibold uppercase text-zinc-400 mb-1">Durasi (Jam)</label>
+                    <input type="number" min="0" max="720" value="${v.is_flash_sale ? 3 : 0}" placeholder="0 = Permanen" class="v-qp-hours cms-input w-full px-2.5 py-1.5 rounded-lg text-xs text-white font-mono" />
+                  </div>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-amber-200 cursor-pointer">
+                    <input type="checkbox" ${v.is_flash_sale || !hasPromo ? 'checked' : ''} class="v-qp-flash w-3.5 h-3.5 accent-amber-500" />
+                    <span>Flash Sale ⚡</span>
+                  </label>
+                  <button type="button" data-v-qp-apply="${idx}" class="v-qp-apply px-3 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold cursor-pointer">
+                    Pasang Promo
+                  </button>
+                </div>
+              </div>`
+            : ''
+        }
       </div>`;
       })
       .join('');
@@ -1352,16 +1479,38 @@
       btn.addEventListener('click', () => openVehicleEditModal(Number(btn.getAttribute('data-v-edit'))));
     });
 
+    container.querySelectorAll('.v-quick-promo-toggle').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-v-promo-idx'));
+        if (openQuickPromoIndices.has(idx)) openQuickPromoIndices.delete(idx);
+        else openQuickPromoIndices.add(idx);
+        renderVehiclesEditor();
+      });
+    });
+
+    container.querySelectorAll('.v-qp-apply').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = Number(btn.getAttribute('data-v-qp-apply'));
+        const item = cmsData.vehicles[idx];
+        const panel = container.querySelector(`[data-v-qp-panel="${idx}"]`);
+        if (!item || !panel) return;
+        const pct = Math.min(90, Math.max(1, Math.round(Number(panel.querySelector('.v-qp-pct')?.value) || 25)));
+        const hours = Math.max(0, Math.min(720, Number(panel.querySelector('.v-qp-hours')?.value) || 0));
+        const isFlash = Boolean(panel.querySelector('.v-qp-flash')?.checked);
+        applyPromoToVehicleItem(item, { pct, hours, isFlash });
+        openQuickPromoIndices.delete(idx);
+        setDirty(true);
+        renderVehiclesEditor();
+        showToast(`${isFlash ? '⚡ Flash Sale' : 'Diskon'} ${pct}% diterapkan ke ${item.name} (${formatRupiah(item.discount_price)})! Klik Simpan & Publish untuk live.`);
+      });
+    });
+
     container.querySelectorAll('.v-clear-promo-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const idx = Number(btn.getAttribute('data-v-clear-promo'));
         const item = cmsData.vehicles[idx];
         if (!item) return;
-        delete item.discount_percent;
-        delete item.discount_price;
-        delete item.is_flash_sale;
-        delete item.flash_sale_end_at;
-        delete item.original_price;
+        clearPromoFromVehicleItem(item);
         setDirty(true);
         renderVehiclesEditor();
         showToast(`Promo pada ${item.name} direset ke harga normal.`);
@@ -1376,6 +1525,8 @@
         renderVehiclesEditor();
       });
     });
+
+    syncPromoControlBox();
   }
 
   document.getElementById('admin-vehicle-search')?.addEventListener('input', (e) => {
@@ -5494,44 +5645,77 @@
   });
 
   // =========================================================================
-  // BULK FLASH SALE & DISKON KATALOG + PUSAT LAPORAN & BUG TRACKER
+  // FLASH SALE & DISKON KATALOG (SINGLE, KATEGORI, ALL) + PUSAT LAPORAN BUG
   // =========================================================================
+  document.getElementById('bulk-promo-category')?.addEventListener('change', () => syncPromoControlBox());
+  document.getElementById('bulk-promo-vehicle-select')?.addEventListener('change', () => syncPromoControlBox());
+  document.getElementById('bulk-promo-percent')?.addEventListener('input', () => syncPromoControlBox());
+  document.getElementById('bulk-promo-vehicle-search')?.addEventListener('input', (e) => {
+    bulkPromoVehicleFilter = e.target.value || '';
+    syncPromoControlBox();
+  });
+
   document.getElementById('bulk-promo-apply-btn')?.addEventListener('click', () => {
-    const targetCat = document.getElementById('bulk-promo-category')?.value || 'ALL';
+    const targetVal = document.getElementById('bulk-promo-category')?.value || 'ALL';
     const pct = Math.min(90, Math.max(1, Math.round(Number(document.getElementById('bulk-promo-percent')?.value) || 25)));
     const hours = Math.max(0, Math.min(720, Number(document.getElementById('bulk-promo-hours')?.value) || 0));
     const isFlash = Boolean(document.getElementById('bulk-promo-is-flash')?.checked);
-    const endIso = isFlash && hours > 0 ? new Date(Date.now() + hours * 3600 * 1000).toISOString() : '';
+
+    if (targetVal === 'SINGLE') {
+      const rawIdx = document.getElementById('bulk-promo-vehicle-select')?.value;
+      const veh = rawIdx !== '' && rawIdx !== undefined ? (cmsData.vehicles || [])[Number(rawIdx)] : null;
+      if (!veh) {
+        showToast('Pilih kendaraan target terlebih dahulu sebelum menerapkan promo satuan.', 'error');
+        return;
+      }
+      applyPromoToVehicleItem(veh, { pct, hours, isFlash });
+      renderVehiclesEditor();
+      setDirty(true);
+      showToast(`${isFlash ? '⚡ Flash Sale ' : 'Diskon '}${pct}% diterapkan ke ${veh.name} (${formatRupiah(veh.discount_price)})! Klik Simpan & Publish untuk live.`);
+      return;
+    }
 
     let count = 0;
     (cmsData.vehicles || []).forEach((v) => {
-      if (targetCat !== 'ALL' && v.category !== targetCat) return;
-      const base = Number(v.original_price || v.price) || 0;
-      v.original_price = base;
-      v.discount_percent = pct;
-      v.discount_price = Math.max(1000, Math.round((base * (100 - pct)) / 1000) * 1000);
-      v.is_flash_sale = isFlash;
-      if (endIso) v.flash_sale_end_at = endIso;
-      else delete v.flash_sale_end_at;
+      if (targetVal !== 'ALL' && v.category !== targetVal) return;
+      applyPromoToVehicleItem(v, { pct, hours, isFlash });
       count += 1;
     });
 
     renderVehiclesEditor();
     setDirty(true);
-    showToast(`Promo ${pct}% ${isFlash ? '⚡ Flash Sale ' : ''}diterapkan ke ${count} kendaraan! Klik Simpan & Publish untuk live.`);
+    showToast(`Promo ${pct}% ${isFlash ? '⚡ Flash Sale ' : ''}diterapkan ke ${count} kendaraan${targetVal !== 'ALL' ? ` (${targetVal})` : ''}! Klik Simpan & Publish untuk live.`);
   });
 
   document.getElementById('bulk-promo-clear-btn')?.addEventListener('click', () => {
+    const targetVal = document.getElementById('bulk-promo-category')?.value || 'ALL';
+    if (targetVal === 'SINGLE') {
+      const rawIdx = document.getElementById('bulk-promo-vehicle-select')?.value;
+      const veh = rawIdx !== '' && rawIdx !== undefined ? (cmsData.vehicles || [])[Number(rawIdx)] : null;
+      if (!veh) {
+        showToast('Pilih kendaraan target terlebih dahulu.', 'error');
+        return;
+      }
+      clearPromoFromVehicleItem(veh);
+      renderVehiclesEditor();
+      setDirty(true);
+      showToast(`Promo pada ${veh.name} direset ke harga normal. Klik Simpan & Publish untuk menyimpan.`);
+      return;
+    }
+
+    let resetCount = 0;
     (cmsData.vehicles || []).forEach((v) => {
-      delete v.original_price;
-      delete v.discount_percent;
-      delete v.discount_price;
-      delete v.is_flash_sale;
-      delete v.flash_sale_end_at;
+      if (targetVal !== 'ALL' && v.category !== targetVal) return;
+      clearPromoFromVehicleItem(v);
+      resetCount += 1;
     });
     renderVehiclesEditor();
     setDirty(true);
-    showToast('Semua diskon & flash sale katalog direset. Klik Simpan & Publish untuk menyimpan.');
+    showToast(
+      targetVal === 'ALL'
+        ? 'Semua diskon & flash sale katalog direset. Klik Simpan & Publish untuk menyimpan.'
+        : `Promo pada ${resetCount} kendaraan kategori ${targetVal} direset. Klik Simpan & Publish untuk menyimpan.`
+    );
   });
 
   let adminBugReports = [];

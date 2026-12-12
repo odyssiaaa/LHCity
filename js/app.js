@@ -1120,13 +1120,13 @@
 
     const badges = [];
     if (basePricing.isDiscountActive) {
-      badges.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[10px] font-extrabold text-amber-300">${basePricing.isFlashSaleActive ? '⚡ FLASH SALE' : 'PROMO'} -${basePricing.discountPercent}%</span>`);
+      badges.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[10px] font-extrabold text-amber-300">${basePricing.isFlashSaleActive ? '⚡ FLASH SALE' : 'DISKON'} -${basePricing.discountPercent}%</span>`);
     }
     if (hasVoucher) {
       badges.push(`<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/40 text-[10px] font-extrabold text-indigo-200">VOUCHER ${escapeHtml(selectedVoucher.code)} (-${formatRp(selectedVoucher.discountAmount)})</span>`);
     }
     const strikePrice = hasVoucher ? (basePricing.isDiscountActive ? basePricing.effectivePrice : basePricing.originalPrice) : basePricing.originalPrice;
-    el.innerHTML = `<div class="flex flex-wrap items-center gap-1.5"><span class="text-xs line-through text-zinc-500 font-semibold">${formatRp(strikePrice)}</span>${badges.join('')}</div><div class="text-lg font-extrabold text-amber-300 tabular-nums">${formatRp(finalTotal)}</div>`;
+    el.innerHTML = `<div class="flex flex-wrap items-center gap-1.5"><span class="text-xs line-through text-zinc-500 font-semibold">${formatRp(strikePrice)}</span>${badges.join('')}</div><div class="text-lg font-bold text-amber-400 tabular-nums">${formatRp(finalTotal)}</div>`;
   }
 
   function renderVehicles() {
@@ -1171,15 +1171,15 @@
       const promoCornerBadge = pricing.isFlashSaleActive
         ? `<span class="absolute bottom-2.5 left-3 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500 text-black shadow-lg">⚡ FLASH SALE${pricing.discountPercent ? ` -${pricing.discountPercent}%` : ''}</span>`
         : pricing.isDiscountActive
-          ? `<span class="absolute bottom-2.5 left-3 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/90 text-black">HEMAT ${pricing.discountPercent}%</span>`
+          ? `<span class="absolute bottom-2.5 left-3 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-400 text-black shadow-lg">DISKON ${pricing.discountPercent}%</span>`
           : '';
       const priceBlockHtml = pricing.isDiscountActive
         ? `<div class="mt-2.5 space-y-1">
              <div class="flex flex-wrap items-center gap-2">
-               <span class="text-xs font-semibold line-through text-zinc-500">${formatRp(pricing.originalPrice)}</span>
-               <span class="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/35 text-[10px] font-extrabold text-amber-300">HEMAT ${pricing.discountPercent}%</span>
+               <span class="text-xs font-semibold line-through text-zinc-500 tabular-nums">${formatRp(pricing.originalPrice)}</span>
+               <span class="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/35 text-[10px] font-extrabold text-amber-300">${pricing.isFlashSaleActive ? `⚡ FLASH SALE -${pricing.discountPercent}%` : `DISKON ${pricing.discountPercent}%`}</span>
              </div>
-             <div class="text-2xl font-extrabold ${pricing.isFlashSaleActive ? 'text-amber-300' : 'text-emerald-300'}">${formatRp(pricing.effectivePrice)}</div>
+             <div class="text-2xl font-bold text-amber-400 tabular-nums">${formatRp(pricing.effectivePrice)}</div>
              ${pricing.isFlashSaleActive && pricing.flashSaleEndAt ? `<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/50 border border-amber-400/30 text-[10px] font-mono text-amber-200"><span>⏳</span><span data-flash-countdown="${escapeHtml(pricing.flashSaleEndAt)}">${formatFlashCountdown(pricing.remainingMs)}</span></div>` : ''}
            </div>`
         : `<div class="text-2xl font-extrabold text-indigo-300 mt-2">${formatRp(pricing.effectivePrice)}</div>`;

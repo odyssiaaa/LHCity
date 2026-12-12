@@ -320,10 +320,10 @@ export function resolveVehicleEffectivePricing(vehicle, nowMs = Date.now()) {
 
   if (Number.isFinite(rawPercent) && rawPercent > 0 && rawPercent < 100 && basePrice > 0) {
     discountPercent = Math.min(95, Math.max(1, Math.round(rawPercent)));
-    effectivePrice = Math.max(1000, Math.round((basePrice * (100 - discountPercent)) / 1000) * 1000);
-    if (effectivePrice >= basePrice) {
-      effectivePrice = Math.max(0, Math.round((basePrice * (100 - discountPercent)) / 100));
-    }
+    const roundedThousand = Math.round((basePrice * (100 - discountPercent)) / 100000) * 1000;
+    effectivePrice = roundedThousand >= 1000 && roundedThousand < basePrice
+      ? roundedThousand
+      : Math.max(0, Math.round((basePrice * (100 - discountPercent)) / 100));
   } else if (Number.isFinite(rawDiscountPrice) && rawDiscountPrice > 0 && rawDiscountPrice < basePrice) {
     effectivePrice = Math.round(rawDiscountPrice);
     discountPercent = Math.min(95, Math.max(1, Math.round(((basePrice - effectivePrice) / basePrice) * 100)));

@@ -436,8 +436,7 @@ function applyPatchOperations(baseData, operations) {
 
       case 'set_vehicle_promo': {
         if (!Array.isArray(next.vehicles)) break;
-        const targetCat = resolveVehicleCategoryAlias(op.targetCategory || op.category);
-        const vehQuery = String(op.vehicleName || op.name || '').toLowerCase().trim();
+        const matchedSet = new Set(findPromoTargetVehicles(next.vehicles, op));
         const clearPromo = Boolean(op.clearPromo) || Number(op.discountPercent) === 0;
         const pct = clearPromo ? 0 : Math.min(90, Math.max(1, Math.round(Number(op.discountPercent) || 20)));
         const isFlash = Boolean(op.isFlashSale);
@@ -446,9 +445,7 @@ function applyPatchOperations(baseData, operations) {
           flashEndAt = new Date(Date.now() + Number(op.durationHours) * 3600 * 1000).toISOString();
         }
         next.vehicles = next.vehicles.map((v) => {
-          const matchByVeh = vehQuery && String(v.name || '').toLowerCase().includes(vehQuery);
-          const matchByCat = !vehQuery && (targetCat === 'ALL' || (targetCat && v.category === targetCat));
-          if (!matchByVeh && !matchByCat) return v;
+          if (!matchedSet.has(v)) return v;
           const copy = { ...v };
           if (clearPromo) {
             delete copy.original_price;
@@ -459,11 +456,15 @@ function applyPatchOperations(baseData, operations) {
             return copy;
           }
           const base = Number(copy.original_price || copy.price) || 0;
+          const roundedDisc = Math.round((base * (100 - pct)) / 100000) * 1000;
+          const computedDiscPrice = roundedDisc >= 1000 && roundedDisc < base
+            ? roundedDisc
+            : Math.max(0, Math.round((base * (100 - pct)) / 100));
           copy.original_price = base;
           copy.discount_percent = pct;
           copy.discount_price = Number(op.discountPrice) > 0 && Number(op.discountPrice) < base
             ? Math.round(Number(op.discountPrice))
-            : Math.max(1000, Math.round((base * (100 - pct)) / 1000) * 1000);
+            : computedDiscPrice;
           copy.is_flash_sale = isFlash;
           if (isFlash && flashEndAt) copy.flash_sale_end_at = flashEndAt;
           else if (!isFlash) delete copy.flash_sale_end_at;
@@ -890,6 +891,47 @@ function resolveVehicleCategoryAlias(raw) {
   return '';
 }
 
+function findPromoTargetVehicles(vehicles = [], op = {}) {
+  const list = Array.isArray(vehicles) ? vehicles : [];
+  if (list.length === 0) return [];
+  const modelIdNum = Number(op.modelId ?? op.model_id);
+  if (Number.isFinite(modelIdNum) && modelIdNum > 0) {
+    const byId = list.filter((v) => Number(v?.modelId) === modelIdNum);
+    if (byId.length > 0) return byId;
+  }
+  const vehQuery = String(op.vehicleName || op.name || '').toLowerCase().trim();
+  if (vehQuery) {
+    const exact = list.filter((v) => String(v?.name || '').toLowerCase().trim() === vehQuery);
+    if (exact.length > 0) return exact;
+    return list.filter((v) => String(v?.name || '').toLowerCase().includes(vehQuery));
+  }
+  const catAlias = resolveVehicleCategoryAlias(op.targetCategory || op.category);
+  if (catAlias === 'ALL') return list;
+  if (catAlias) return list.filter((v) => v?.category === catAlias);
+  return [];
+}
+
+function matchSingleVehicleInText(text, vehicles = []) {
+  const lower = String(text || '').toLowerCase();
+  const list = Array.isArray(vehicles) ? vehicles : [];
+  if (!lower || list.length === 0) return null;
+  const cleanedForName = lower.replace(/\bflash\s*sale\b/gi, ' ');
+  const byLongestName = [...list].sort((a, b) => String(b?.name || '').length - String(a?.name || '').length);
+  const nameMatch = byLongestName.find((v) => {
+    const vname = String(v?.name || '').trim();
+    if (vname.length < 3) return false;
+    const esc = vname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    return new RegExp(`(^|[^a-z0-9])${esc}([^a-z0-9]|$)`, 'i').test(cleanedForName);
+  });
+  if (nameMatch) return nameMatch;
+  const idMatch = lower.match(/\b(?:id|model(?:\s*id)?)\s*[:#]?\s*(\d{3,4})\b/i);
+  if (idMatch) {
+    const targetId = Number(idMatch[1]);
+    return list.find((v) => Number(v?.modelId) === targetId) || null;
+  }
+  return null;
+}
+
 const DIRECT_CMS_ACTIONS = new Set([
   'update_global_settings',
   'set_popup_announcement',
@@ -1067,6 +1109,7 @@ function normalizeStructuredActions(parsed, siteData = null) {
           action: 'set_vehicle_promo',
           ...(raw.targetCategory || raw.category ? { targetCategory: String(raw.targetCategory || raw.category).trim() } : {}),
           ...(raw.vehicleName || raw.name ? { vehicleName: String(raw.vehicleName || raw.name).trim() } : {}),
+          ...(raw.modelId !== undefined || raw.model_id !== undefined ? { modelId: Number(raw.modelId ?? raw.model_id) } : {}),
           ...(raw.discountPercent !== undefined ? { discountPercent: Number(raw.discountPercent) } : {}),
           ...(raw.discountPrice !== undefined ? { discountPrice: Number(raw.discountPrice) } : {}),
           ...(raw.isFlashSale !== undefined ? { isFlashSale: Boolean(raw.isFlashSale) } : {}),
@@ -2137,13 +2180,14 @@ export async function buildDraftActionPreview({ db, siteData, operations, env, a
     } else if (op.action === 'set_vehicle_promo') {
       const catAlias = resolveVehicleCategoryAlias(op.targetCategory || op.category);
       const vehQ = String(op.vehicleName || op.name || '').toLowerCase().trim();
-      const matched = (siteData.vehicles || []).filter((v) =>
-        vehQ ? String(v.name || '').toLowerCase().includes(vehQ) : (catAlias === 'ALL' || (catAlias && v.category === catAlias))
-      );
+      const matched = findPromoTargetVehicles(siteData.vehicles || [], op);
       if (matched.length === 0) {
-        throw new Error(`Tidak ada kendaraan yang cocok untuk target promo "${op.vehicleName || op.targetCategory || 'Katalog'}".`);
+        throw new Error(`Tidak ada kendaraan yang cocok untuk target promo "${op.vehicleName || op.modelId || op.targetCategory || 'Katalog'}".`);
       }
-      const targetLabel = vehQ ? matched.map((v) => v.name).slice(0, 3).join(', ') : (catAlias === 'ALL' ? 'Semua Kendaraan' : catAlias);
+      const isSingleTarget = Boolean(vehQ || op.modelId) || matched.length === 1;
+      const targetLabel = isSingleTarget
+        ? matched.map((v) => `${v.name}${v.modelId ? ` (ID: ${v.modelId})` : ''}`).slice(0, 3).join(', ')
+        : (catAlias === 'ALL' ? 'Semua Kendaraan' : catAlias);
       targetId = `promo:${targetLabel}`;
       if (op.clearPromo || Number(op.discountPercent) === 0) {
         diffRows.push(
@@ -3718,23 +3762,15 @@ function parseSingleLocalAdminClause(message, siteData, env, historyMessages = [
     /\b(?:flash\s*sale|diskon|discount|promo|potongan\s*harga)\b/i.test(lower) &&
     !/\b(?:pengumuman|changelog|faq|voucher|kupon|kode\s*(?:promo|referral|streamer))\b/i.test(lower)
   ) {
-    if (/\b(?:matikan|hapus|reset|hentikan|akhiri|nonaktif(?:kan)?)\b/i.test(lower)) {
+    if (/\b(?:matikan|hapus|reset|hentikan|akhiri|nonaktif(?:kan)?|cabut|batal(?:kan)?)\b/i.test(lower)) {
       const targetCat = resolveVehicleCategoryAlias(q) || 'ALL';
-      const textForVeh = lower.replace(/\bflash\s*sale\b/gi, ' ');
-      const matchedVeh = Array.isArray(siteData.vehicles)
-        ? siteData.vehicles.find((v) => {
-            const vname = String(v?.name || '').trim();
-            if (vname.length < 3) return false;
-            const esc = vname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            return new RegExp(`(^|[^a-z0-9])${esc}([^a-z0-9]|$)`, 'i').test(textForVeh);
-          })
-        : null;
+      const matchedVeh = matchSingleVehicleInText(q, siteData.vehicles);
       return {
-        reply: `Promo & Flash Sale pada ${matchedVeh ? matchedVeh.name : targetCat === 'ALL' ? 'seluruh katalog' : targetCat} akan direset ke harga normal.`,
+        reply: `Promo & Flash Sale pada ${matchedVeh ? `${matchedVeh.name} (ID: ${matchedVeh.modelId || '-'})` : targetCat === 'ALL' ? 'seluruh katalog' : targetCat} akan direset ke harga normal.`,
         operations: [{
           action: 'set_vehicle_promo',
           clearPromo: true,
-          ...(matchedVeh ? { vehicleName: matchedVeh.name } : { targetCategory: targetCat }),
+          ...(matchedVeh ? { vehicleName: matchedVeh.name, modelId: matchedVeh.modelId } : { targetCategory: targetCat }),
         }],
       };
     }
@@ -3748,22 +3784,12 @@ function parseSingleLocalAdminClause(message, siteData, env, historyMessages = [
       : durDaysMatch
         ? Number(durDaysMatch[1]) * 24
         : (isFlashSale ? 6 : 0);
-    const matchedVeh = Array.isArray(siteData.vehicles)
-      ? (() => {
-          const textForVeh = lower.replace(/\bflash\s*sale\b/gi, ' ');
-          return siteData.vehicles.find((v) => {
-            const vname = String(v?.name || '').trim();
-            if (vname.length < 3) return false;
-            const esc = vname.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            return new RegExp(`(^|[^a-z0-9])${esc}([^a-z0-9]|$)`, 'i').test(textForVeh);
-          });
-        })()
-      : null;
-    const catAlias = resolveVehicleCategoryAlias(q) || (!matchedVeh ? 'ALL' : '');
+    const matchedVeh = matchSingleVehicleInText(q, siteData.vehicles);
+    const catAlias = matchedVeh ? '' : (resolveVehicleCategoryAlias(q) || 'ALL');
 
     if (pctMatch) {
       const pct = Math.min(90, Math.max(1, Number(pctMatch[1]) || 20));
-      const label = matchedVeh ? matchedVeh.name : (catAlias === 'ALL' ? 'Semua Kendaraan' : catAlias);
+      const label = matchedVeh ? `${matchedVeh.name} (ID: ${matchedVeh.modelId || '-'})` : (catAlias === 'ALL' ? 'Semua Kendaraan' : catAlias);
       return {
         reply: `${isFlashSale ? '⚡ Flash Sale ' : ''}Diskon ${pct}% untuk ${label}${durationHours > 0 ? ` selama ${durationHours} jam` : ''} siap diterapkan.`,
         operations: [{
@@ -3771,7 +3797,7 @@ function parseSingleLocalAdminClause(message, siteData, env, historyMessages = [
           discountPercent: pct,
           isFlashSale,
           ...(durationHours > 0 ? { durationHours } : {}),
-          ...(matchedVeh ? { vehicleName: matchedVeh.name } : { targetCategory: catAlias || 'ALL' }),
+          ...(matchedVeh ? { vehicleName: matchedVeh.name, modelId: matchedVeh.modelId } : { targetCategory: catAlias || 'ALL' }),
         }],
       };
     }
@@ -4933,7 +4959,7 @@ SMART CONTEXT ROUTING:
 SUPPORTED UNIFIED ACTION TYPES:
 1. GLOBAL_SETTINGS_UPDATE: discordInviteUrl, serverIp ("ip:port"), serverMode, serverName, heroVideoActive, heroVideoUrl, pcClientUrl, androidLauncherUrl, voicePluginUrl, bannerActive, bannerText, bannerLink, discordUpdateChannelId (1575522888981946473), discordUpdateWebhookUrl, webhookBugReport, webhookPromo.
 2. VEHICLE_UPSERT / VEHICLE_DELETE: operation ("update"|"add"|"delete"|"reset_slots"|"set_all_price"), vehicleName (or name), modelId, category ("Super Car"|"Air Vehicle"|"Boats"|"SUV & Offroad"|"Kendaraan Darat"), price, sold, maxSlot, isUnlimited, description, image.
-3. VEHICLE_BULK_PROMO: targetCategory ("Super Car"|"Air Vehicle"|"Boats"|"SUV & Offroad"|"Kendaraan Darat"|"ALL"), vehicleName (optional), discountPercent (1-90 or 0 to reset), isFlashSale (boolean), durationHours (number, e.g. 6), clearPromo (boolean).
+3. VEHICLE_BULK_PROMO: targetCategory ("Super Car"|"Air Vehicle"|"Boats"|"SUV & Offroad"|"Kendaraan Darat"|"ALL"), vehicleName (for single unit), modelId (optional numeric ID for single unit), discountPercent (1-90 or 0 to reset), isFlashSale (boolean), durationHours (number, e.g. 6), clearPromo (boolean).
 4. STAFF_UPSERT / STAFF_DELETE: operation ("upsert"|"delete"), discordId, displayName, role ("Founder"|"Lead Developer"|"Developer"|"Head Admin"|"Admin"|"Head Staff & Helper"|"Pengurus"|"Staff & Helper"|"Official Streamer"), division, extraRoles (array of roles), streamUrl.
 5. FACTION_UPDATE: factionName (or "ALL" / "Badside"), open (boolean), status, description, category, newName.
 6. CHANGELOG_CREATE / CHANGELOG_UPDATE / CHANGELOG_DELETE: id (if edit/delete), version, title, category ("Server & Gameplay"|"Website & Portal"|"Perbaikan Bug"|"Event Kota"), highlights (array of strings), is_pinned (boolean), postToDiscord (boolean, default true on create).
