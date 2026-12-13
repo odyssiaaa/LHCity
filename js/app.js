@@ -221,9 +221,9 @@
       { question: 'Di mana klaim Starterpack?', answer: 'Setelah masuk ke kota, langsung klaim Starterpack Gratis di Bandara.' },
     ],
     staff: [
-      { initials: 'AL', division: 'Founder', role: 'Founder', name: 'Allegrio', discordId: '567958892399689758', color: 'amber' },
-      { initials: 'AB', division: 'Founder', role: 'Founder', name: 'Abbasta', discordId: '855444922958479400', color: 'amber' },
-      { initials: 'OD', division: 'Founder', role: 'Founder', name: 'odyssia', discordId: '706661230835925042', color: 'amber' },
+      { initials: 'AL', division: 'Founder', role: 'Founder', name: 'Allegrio', color: 'amber' },
+      { initials: 'AB', division: 'Founder', role: 'Founder', name: 'Abbasta', color: 'amber' },
+      { initials: 'OD', division: 'Founder', role: 'Founder', name: 'odyssia', color: 'amber' },
     ],
     divisionHeads: [],
     topSpenders: [
@@ -3000,13 +3000,24 @@
         {
           id: 'act-profile',
           group: 'Aksi Cepat Warga',
-          title: userSession?.discordUser?.id ? 'Buka Pengaturan Akun (/settings)' : 'Login Discord Warga',
-          subtitle: userSession?.discordUser?.id ? 'Kelola profil, avatar frame, sesi perangkat, dan privasi' : 'Masuk dengan akun Discord resmi',
+          title: userSession?.discordUser?.id ? 'Buka Citizen Hub & Profil Akun' : 'Login Discord Warga',
+          subtitle: userSession?.discordUser?.id ? 'Kelola identitas UCP/IC, privasi Anonymous Sultan, order, & tiket bug' : 'Masuk dengan akun Discord resmi',
           badge: 'Akun',
-          keywords: 'profil profile settings pengaturan akun ucp ic donasi login',
+          keywords: 'profil profile settings pengaturan akun ucp ic donasi login citizen hub',
           run: () => {
-            if (userSession?.discordUser?.id) window.location.href = '/settings';
+            if (userSession?.discordUser?.id) openCitizenHub('identity');
             else window.location.href = '/api/auth/discord';
+          },
+        },
+        {
+          id: 'act-lhnews',
+          group: 'Aksi Cepat Warga',
+          title: 'Buka Koran Digital LHNews',
+          subtitle: 'Baca berita kota, kriminal kepolisian, otomotif & hiburan warga',
+          badge: 'LHNews',
+          keywords: 'lhnews berita koran artikel breaking news jurnalis',
+          run: () => {
+            window.location.href = '/news';
           },
         },
         {
@@ -3816,7 +3827,9 @@
     safeRun(() => loadAndRenderAllData(false, true));
     if (typeof BroadcastChannel !== 'undefined') {
       new BroadcastChannel('lhcity_cms_sync').addEventListener('message', (e) => {
-        if (e.data?.type === 'CMS_UPDATED') safeRun(() => loadAndRenderAllData(true, true));
+        if (['CMS_UPDATED', 'NEWS_UPDATED', 'EVENTS_UPDATED', 'cms_updated', 'news_updated', 'events_updated'].includes(e.data?.type)) {
+          safeRun(() => loadAndRenderAllData(true, true));
+        }
       });
     }
     window.addEventListener('storage', (e) => {

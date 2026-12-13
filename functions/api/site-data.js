@@ -4,20 +4,8 @@
  * sehingga halaman utama tidak pernah kosong meski D1 belum di-bind atau bermasalah.
  */
 
-import { isFounderDiscordId, removeSensitiveFields, verifyAdminRequestSession } from '../_auth.js';
-import { getDefaultSiteData, getSiteDataFromDb, normalizeVehicleCatalog } from '../_db.js';
-
-function noStoreJson(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-      Pragma: 'no-cache',
-      Expires: '0',
-    },
-  });
-}
+import { isFounderDiscordId, jsonResponse, removeSensitiveFields, verifyAdminRequestSession } from '../_auth.js';
+import { getDefaultSiteData, getSiteDataFromDb, normalizeVehicleCatalog, sanitizeSafeMediaUrl, stripPublicNewsFields } from '../_db.js';
 
 export async function onRequestGet({ request, env }) {
   let data = null;
@@ -75,6 +63,30 @@ export async function onRequestGet({ request, env }) {
       isFounder: isFounderDiscordId(u.id, env),
     }));
   } else if (!isAdmin) {
+    const discordAvatarLookup = new Map();
+    for (const u of Array.isArray(responsePayload.discordUsers) ? responsePayload.discordUsers : []) {
+      const did = String(u?.id || '').trim();
+      const av = sanitizeSafeMediaUrl(u?.avatar, '');
+      if (did && av) discordAvatarLookup.set(did, av);
+    }
+
+    const scrubPublicStaffEntry = (entry) => {
+      if (!entry || typeof entry !== 'object') return entry;
+      const did = String(entry.discordId || entry.discord_id || entry.id || '').trim();
+      const fallbackAv = did ? discordAvatarLookup.get(did) || '' : '';
+      const resolvedAv = sanitizeSafeMediaUrl(entry.avatar || fallbackAv, '');
+      const { discordId, discord_id, id, ...safeEntry } = entry;
+      if (resolvedAv) safeEntry.avatar = resolvedAv;
+      return safeEntry;
+    };
+
+    if (Array.isArray(responsePayload.staff)) {
+      responsePayload.staff = responsePayload.staff.map(scrubPublicStaffEntry);
+    }
+    if (Array.isArray(responsePayload.divisionHeads)) {
+      responsePayload.divisionHeads = responsePayload.divisionHeads.map(scrubPublicStaffEntry);
+    }
+
     delete responsePayload.discordUsers;
     delete responsePayload.registeredUsers;
     delete responsePayload.donationOrders;
@@ -85,18 +97,27 @@ export async function onRequestGet({ request, env }) {
       delete responsePayload.globalSettings.webhookPromo;
     }
     if (Array.isArray(responsePayload.topSpenders)) {
-      responsePayload.topSpenders = responsePayload.topSpenders.map((s) =>
-        s && s.is_anonymous
+      responsePayload.topSpenders = responsePayload.topSpenders.map((s) => {
+        if (!s || typeof s !== 'object') return s;
+        const { discord_id, ...rest } = s;
+        return rest.is_anonymous
           ? {
-              ...s,
+              ...rest,
               nama_ic: 'Anonymous Sultan',
               discord_username: '',
               avatar: '',
             }
-          : s
-      );
+          : rest;
+      });
+    }
+    if (Array.isArray(responsePayload.cityNews)) {
+      responsePayload.cityNews = responsePayload.cityNews.map(stripPublicNewsFields);
     }
   }
 
-  return noStoreJson(responsePayload, 200);
+  return jsonResponse(responsePayload, 200, {
+    'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+    Pragma: 'no-cache',
+    Expires: '0',
+  });
 }

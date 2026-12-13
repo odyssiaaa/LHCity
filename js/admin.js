@@ -6471,6 +6471,8 @@
           if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal pin event.');
           if (Array.isArray(data.events)) adminCityEvents = data.events;
           renderAdminEvents();
+          if (cmsSyncChannel) cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
+          try { localStorage.setItem('lh_cms_last_published', String(Date.now())); } catch {}
           showToast('Event dipin sebagai Event Utama!');
         } catch (err) {
           showToast(err?.message || 'Gagal pin event.', 'error');
@@ -6490,6 +6492,8 @@
           if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal menghapus event.');
           if (Array.isArray(data.events)) adminCityEvents = data.events;
           renderAdminEvents();
+          if (cmsSyncChannel) cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
+          try { localStorage.setItem('lh_cms_last_published', String(Date.now())); } catch {}
           showToast('Jadwal event dihapus.');
         } catch (err) {
           showToast(err?.message || 'Gagal menghapus event.', 'error');
@@ -6538,6 +6542,8 @@
       if (document.getElementById('admin-event-form-title')) document.getElementById('admin-event-form-title').textContent = '+ Tambah Jadwal Event';
       document.getElementById('admin-event-cancel-btn')?.classList.add('hidden');
       renderAdminEvents();
+      if (cmsSyncChannel) cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
+      try { localStorage.setItem('lh_cms_last_published', String(Date.now())); } catch {}
       loadAuditLogs().catch(() => {});
       showToast(data.message || 'Jadwal event tersimpan!');
     } catch (err) {
@@ -6681,6 +6687,7 @@
           if (!res.ok || !data?.success) throw new Error(data?.message || data?.error || 'Gagal memperbarui voucher.');
           if (Array.isArray(data.vouchers)) adminVouchers = data.vouchers;
           renderVouchersAdmin();
+          if (cmsSyncChannel) cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
           loadAuditLogs().catch(() => {});
           showToast(data.message || 'Status kode diperbarui.');
         } catch (err) {
@@ -6701,6 +6708,7 @@
           if (!res.ok || !data?.success) throw new Error(data?.message || data?.error || 'Gagal menghapus kode.');
           if (Array.isArray(data.vouchers)) adminVouchers = data.vouchers;
           renderVouchersAdmin();
+          if (cmsSyncChannel) cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
           loadAuditLogs().catch(() => {});
           showToast('Kode promo/referral dihapus.');
         } catch (err) {
@@ -6743,6 +6751,7 @@
       if (Array.isArray(data.vouchers)) adminVouchers = data.vouchers;
       resetVoucherForm();
       renderVouchersAdmin();
+      if (cmsSyncChannel) cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
       loadAuditLogs().catch(() => {});
       showToast(data.message || 'Kode promo/referral berhasil disimpan.');
     } catch (err) {

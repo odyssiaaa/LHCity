@@ -22,13 +22,7 @@ export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const limit = Number(url.searchParams.get('limit') || 50);
   const events = await getCityEventsFromDb(env.DB, { limit });
-  return new Response(JSON.stringify({ success: true, events }), {
-    status: 200,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store, no-cache, must-revalidate',
-    },
-  });
+  return jsonResponse({ success: true, events });
 }
 
 async function handleUpsert(request, env, isUpdate = false) {

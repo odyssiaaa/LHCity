@@ -1,7 +1,8 @@
-const STATIC_CACHE = 'lhc-static-v1';
-const RUNTIME_CACHE = 'lhc-runtime-v1';
+const STATIC_CACHE = 'lhc-static-v2';
+const RUNTIME_CACHE = 'lhc-runtime-v2';
 const CORE_SHELL_ASSETS = [
   '/',
+  '/news',
   '/manifest.webmanifest',
   '/css/style.css',
   '/js/shared.js',
@@ -83,7 +84,7 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response && response.ok && url.pathname === '/') {
+          if (response && response.ok && (url.pathname === '/' || url.pathname === '/news' || url.pathname === '/news.html')) {
             const copy = response.clone();
             caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy)).catch(() => null);
           }

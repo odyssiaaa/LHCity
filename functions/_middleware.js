@@ -21,6 +21,7 @@ const ipOf = (request) => request.headers.get('CF-Connecting-IP') || request.hea
 
 const staffApi = (path, method) =>
   path.startsWith('/api/staff/') ||
+  (path === '/api/events' && ['POST', 'PUT', 'DELETE'].includes(method)) ||
   (path === '/api/server-updates' && ['POST', 'PUT'].includes(method)) ||
   (path === '/api/admin/verification' && method === 'GET');
 
@@ -58,6 +59,34 @@ export async function onRequest({ request, env, next }) {
       return jsonResponse({ success: false, message: 'Terlalu banyak percobaan autentikasi. Coba lagi sebentar.' }, 429, { 'Retry-After': '60' });
     }
 
+    if (
+      path.startsWith('/api/') &&
+      ['POST', 'PUT', 'PATCH'].includes(method) &&
+      path !== '/api/media' &&
+      path !== '/api/upload-video'
+    ) {
+      const contentLength = Number(request.headers.get('Content-Length') || 0);
+      const maxPayloadBytes = path === '/api/save-cms' ? 512 * 1024 : 128 * 1024;
+      if (Number.isFinite(contentLength) && contentLength > maxPayloadBytes) {
+        return jsonResponse({ success: false, message: 'Ukuran payload melebihi batas aman server.' }, 413);
+      }
+    }
+
+    if (method === 'POST') {
+      if (path === '/api/news' && limited(`news_interact:${ip}`, 40, 60000)) {
+        return jsonResponse({ success: false, message: 'Terlalu banyak interaksi berita. Coba lagi sebentar.' }, 429, { 'Retry-After': '60' });
+      }
+      if (path === '/api/bug-reports' && limited(`bug_post:${ip}`, 15, 60000)) {
+        return jsonResponse({ success: false, message: 'Terlalu banyak permintaan tiket. Coba lagi sebentar.' }, 429, { 'Retry-After': '60' });
+      }
+      if (path === '/api/orders' && limited(`order_post:${ip}`, 15, 60000)) {
+        return jsonResponse({ success: false, message: 'Terlalu banyak percobaan order. Coba lagi sebentar.' }, 429, { 'Retry-After': '60' });
+      }
+      if (path === '/api/promo/validate' && limited(`promo_check:${ip}`, 30, 60000)) {
+        return jsonResponse({ success: false, message: 'Terlalu banyak pengecekan kode promo. Coba lagi sebentar.' }, 429, { 'Retry-After': '60' });
+      }
+    }
+
     if (path === '/helper' || path === '/helper.html' || path === '/helper/') {
       return Response.redirect(new URL('/staff', request.url), 302);
     }
@@ -76,6 +105,9 @@ export async function onRequest({ request, env, next }) {
         isAdminRoute = (await request.clone().json()).mode === 'admin';
       } catch {
         isAdminRoute = false;
+      }
+      if (!isAdminRoute && limited(`ai_public:${ip}`, 20, 60000)) {
+        return jsonResponse({ success: false, message: 'Batas pertanyaan AI sementara tercapai. Coba lagi 1 menit.' }, 429, { 'Retry-After': '60' });
       }
     }
     if (path === '/api/ai-memory' && method === 'POST') {

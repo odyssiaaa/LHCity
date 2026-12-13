@@ -30,7 +30,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="./css/style.css?v=20261213-v20" />
+  <link rel="stylesheet" href="./css/style.css?v=20261213-v21" />
 </head>
 <body class="bg-[#09090b] text-zinc-100 antialiased overflow-x-hidden selection:bg-amber-500/30 selection:text-white">
   <!-- Breaking News Ticker -->
@@ -72,6 +72,7 @@
         <div id="news-nav-user-pill" class="hidden items-center gap-2 px-2.5 py-1 rounded-xl bg-white/[0.05] border border-white/15 text-xs">
           <img id="news-nav-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar" class="w-6 h-6 rounded-full object-cover border border-white/20" />
           <span id="news-nav-username" class="hidden sm:inline font-semibold text-white max-w-[100px] truncate">Warga</span>
+          <span id="news-nav-role-badge" class="hidden">WARGA</span>
         </div>
       </div>
     </div>
@@ -158,17 +159,20 @@
 
           <!-- 3 Reaksi Cepat Warga -->
           <footer class="pt-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
-            <div class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Reaksi Warga Kota</div>
+            <div>
+              <div class="text-xs font-semibold uppercase tracking-wider text-zinc-400">Reaksi Warga Kota</div>
+              <p class="text-[11px] text-zinc-500 mt-0.5">Maksimal 1 reaksi per warga — klik lagi untuk batal atau ganti.</p>
+            </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button type="button" data-react="like" class="reader-react-btn min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-emerald-500/20 border border-white/15 text-xs font-bold text-zinc-200 cursor-pointer">
+              <button type="button" data-react="like" aria-pressed="false" class="reader-react-btn min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-emerald-500/20 border border-white/15 text-xs font-bold text-zinc-200 transition-colors cursor-pointer">
                 <span>👍 Suka</span>
                 <span id="react-count-like" class="font-mono text-emerald-300 tabular-nums">0</span>
               </button>
-              <button type="button" data-react="shock" class="reader-react-btn min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-amber-500/20 border border-white/15 text-xs font-bold text-zinc-200 cursor-pointer">
+              <button type="button" data-react="shock" aria-pressed="false" class="reader-react-btn min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-amber-500/20 border border-white/15 text-xs font-bold text-zinc-200 transition-colors cursor-pointer">
                 <span>😮 Kaget</span>
                 <span id="react-count-shock" class="font-mono text-amber-300 tabular-nums">0</span>
               </button>
-              <button type="button" data-react="laugh" class="reader-react-btn min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-indigo-500/20 border border-white/15 text-xs font-bold text-zinc-200 cursor-pointer">
+              <button type="button" data-react="laugh" aria-pressed="false" class="reader-react-btn min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-indigo-500/20 border border-white/15 text-xs font-bold text-zinc-200 transition-colors cursor-pointer">
                 <span>😂 Ngakak</span>
                 <span id="react-count-laugh" class="font-mono text-indigo-300 tabular-nums">0</span>
               </button>
@@ -180,12 +184,12 @@
   </div>
 
   <!-- Toast -->
-  <div id="toast" class="toast-container fixed bottom-6 right-6 z-[70] flex items-center gap-3 px-4 py-3 rounded-xl pro-card border-amber-400/40 shadow-2xl">
+  <div id="toast" class="toast-container fixed bottom-6 right-6 z-[80] flex items-center gap-3 px-4 py-3 rounded-xl pro-card border-amber-400/40 shadow-2xl">
     <span id="toast-icon" class="text-emerald-400 font-bold">✓</span>
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261213-v29"></script>
-  <script src="./js/news.js?v=20261213-v29"></script>
+  <script src="./js/shared.js?v=20261213-v30"></script>
+  <script src="./js/news.js?v=20261213-v30"></script>
 </body>
 </html>

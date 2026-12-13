@@ -52,21 +52,15 @@ export async function onRequestGet({ request, env }) {
     siteData = getDefaultSiteData();
   }
 
-  const ids = new Set();
+  const allowedStaffIds = new Set();
   const avatars = {};
 
-  const queryIds = String(url.searchParams.get('ids') || '')
-    .split(',')
-    .map((s) => s.trim())
-    .filter((s) => /^\d{17,20}$/.test(s));
-  queryIds.forEach((id) => ids.add(id));
-
-  (siteData.discordUsers || []).forEach((u) => {
-    const id = String(u?.id || '').trim();
+  (siteData.staff || []).forEach((s) => {
+    const id = String(s?.discordId || '').trim();
     if (/^\d{17,20}$/.test(id)) {
-      ids.add(id);
-      if (u.avatar && /^https?:\/\//i.test(String(u.avatar))) {
-        avatars[id] = String(u.avatar);
+      allowedStaffIds.add(id);
+      if (s.avatar && /^https:\/\//i.test(String(s.avatar))) {
+        avatars[id] = String(s.avatar);
       }
     }
   });
@@ -74,27 +68,28 @@ export async function onRequestGet({ request, env }) {
   (siteData.divisionHeads || []).forEach((h) => {
     const id = String(h?.discordId || '').trim();
     if (/^\d{17,20}$/.test(id)) {
-      ids.add(id);
-      if (h.avatar && /^https?:\/\//i.test(String(h.avatar)) && !avatars[id]) {
+      allowedStaffIds.add(id);
+      if (h.avatar && /^https:\/\//i.test(String(h.avatar)) && !avatars[id]) {
         avatars[id] = String(h.avatar);
       }
     }
   });
 
-  (siteData.staff || []).forEach((s) => {
-    const id = String(s?.discordId || '').trim();
-    if (/^\d{17,20}$/.test(id)) {
-      ids.add(id);
-      if (s.avatar && /^https?:\/\//i.test(String(s.avatar)) && !avatars[id]) {
-        avatars[id] = String(s.avatar);
-      }
-    }
-  });
+  const ids = new Set(allowedStaffIds);
+  const requestedIds = String(url.searchParams.get('ids') || '')
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => /^\d{17,20}$/.test(s) && allowedStaffIds.has(s))
+    .slice(0, 25);
+  if (requestedIds.length > 0) {
+    ids.clear();
+    requestedIds.forEach((id) => ids.add(id));
+  }
 
   const botToken = env.DISCORD_BOT_TOKEN;
   if (botToken && ids.size > 0) {
     await Promise.all(
-      Array.from(ids).map(async (id) => {
+      Array.from(ids).slice(0, 25).map(async (id) => {
         try {
           const uRes = await fetch(`https://discord.com/api/v10/users/${id}`, {
             headers: {

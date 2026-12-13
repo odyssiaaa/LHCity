@@ -5,6 +5,11 @@
   const escapeHtml = Shared.escapeHtml || ((s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
   const safeMediaUrl = Shared.safeMediaUrl || ((v, f = './assets/logo-fallback.svg') => v || f);
   const safeLinkUrl = Shared.safeLinkUrl || ((v, f = '#') => v || f);
+  const cmsSyncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lhcity_cms_sync') : null;
+  const broadcastStaffSync = () => {
+    try { cmsSyncChannel?.postMessage({ type: 'CMS_UPDATED', at: Date.now() }); } catch {}
+    try { localStorage.setItem('lh_cms_last_published', String(Date.now())); } catch {}
+  };
 
   let sessionUser = null;
   let staffReports = [];
@@ -635,6 +640,7 @@
           if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal mengubah status rekrutmen.');
           factionsList = Array.isArray(data.factions) ? data.factions : factionsList;
           renderFactions();
+          broadcastStaffSync();
           showToast(data.message || 'Status rekrutmen diperbarui!');
         } catch (err) {
           showToast(err?.message || 'Gagal mengubah status faction.', 'error');
@@ -738,6 +744,7 @@
       updatesList = Array.isArray(data.items) ? data.items : updatesList;
       renderUpdatesList();
       resetUpdateForm();
+      broadcastStaffSync();
       showToast(data.message || 'Catatan pembaruan tersimpan!');
     } catch (err) {
       showToast(err?.message || 'Gagal menyimpan catatan pembaruan.', 'error');
@@ -799,6 +806,7 @@
           if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal menghapus FAQ.');
           faqList = Array.isArray(data.faq) ? data.faq : faqList;
           renderFaqList();
+          broadcastStaffSync();
           showToast('FAQ berhasil dihapus.');
         } catch (err) {
           showToast(err?.message || 'Gagal menghapus FAQ.', 'error');
@@ -832,6 +840,7 @@
       faqList = Array.isArray(data.faq) ? data.faq : faqList;
       renderFaqList();
       resetFaqForm();
+      broadcastStaffSync();
       showToast(data.message || 'FAQ tersimpan!');
     } catch (err) {
       showToast(err?.message || 'Gagal menyimpan FAQ.', 'error');
@@ -1013,6 +1022,7 @@
           if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal menghapus event.');
           if (Array.isArray(data.events)) staffEventsList = data.events;
           renderStaffEvents();
+          broadcastStaffSync();
           showToast('Jadwal event dihapus.');
         } catch (err) {
           showToast(err?.message || 'Gagal menghapus event.', 'error');
@@ -1060,6 +1070,7 @@
       if (document.getElementById('staff-event-form-title')) document.getElementById('staff-event-form-title').textContent = '+ Tambah Jadwal Event';
       document.getElementById('staff-event-cancel-btn')?.classList.add('hidden');
       renderStaffEvents();
+      broadcastStaffSync();
       showToast(data.message || 'Jadwal event tersimpan.');
     } catch (err) {
       showToast(err?.message || 'Gagal menyimpan jadwal.', 'error');

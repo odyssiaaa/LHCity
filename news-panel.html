@@ -29,7 +29,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="./css/style.css?v=20261213-v20" />
+  <link rel="stylesheet" href="./css/style.css?v=20261213-v21" />
   <style>
     body { background-color: #09090b; color: #f4f4f5; }
     .np-card { background: #111116; border: 1px solid rgba(255, 255, 255, 0.08); }
@@ -126,7 +126,7 @@
 
         <div>
           <label for="np-title" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300 mb-1">Judul Headline *</label>
-          <input id="np-title" type="text" required minlength="4" maxlength="160" placeholder="Judul berita yang tegas dan informatif..." class="np-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm text-white" />
+          <input id="np-title" type="text" required minlength="4" maxlength="150" placeholder="Judul berita yang tegas dan informatif..." class="np-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm text-white" />
         </div>
 
         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -176,7 +176,7 @@
 
         <div>
           <label for="np-content" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300 mb-1">Isi Artikel Lengkap *</label>
-          <textarea id="np-content" rows="7" required minlength="15" maxlength="12000" placeholder="Tulis laporan jurnalistik lengkap di sini. Gunakan baris kosong untuk memisahkan paragraf..." class="np-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm text-white leading-relaxed"></textarea>
+          <textarea id="np-content" rows="7" required minlength="15" maxlength="25000" placeholder="Tulis laporan jurnalistik lengkap di sini. Gunakan baris kosong untuk memisahkan paragraf..." class="np-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm text-white leading-relaxed"></textarea>
         </div>
 
         <label class="flex items-center gap-2.5 p-3 rounded-xl bg-rose-500/10 border border-rose-400/25 cursor-pointer">
@@ -213,13 +213,17 @@
     </div>
   </main>
 
+  <footer class="border-t border-white/10 bg-[#070709] py-5 px-4 text-center text-xs text-zinc-500">
+    LHNews Redaksi Panel &mdash; LogHorizon City &bull; <a href="/news" class="text-amber-300 hover:text-amber-200 underline">Koran Publik</a> &bull; <a href="/" class="text-zinc-300 hover:text-white underline">Portal Utama</a>
+  </footer>
+
   <!-- Toast -->
   <div id="toast" class="toast-container fixed bottom-5 right-5 z-[80] flex items-center gap-3 px-4 py-3 rounded-xl np-card border-amber-400/40 shadow-2xl">
     <span id="toast-icon" class="text-emerald-400 font-bold">✓</span>
     <span id="toast-message" class="text-xs sm:text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261213-v29"></script>
-  <script src="./js/news-panel.js?v=20261213-v29"></script>
+  <script src="./js/shared.js?v=20261213-v30"></script>
+  <script src="./js/news-panel.js?v=20261213-v30"></script>
 </body>
 </html>

@@ -159,6 +159,8 @@ export function sanitizeNextPath(rawNext) {
   const clean = String(rawNext || '').trim().split('?')[0].split('#')[0];
   if (clean === '/admin' || clean === '/admin.html') return '/admin';
   if (clean === '/staff' || clean === '/staff.html' || clean === '/helper' || clean === '/helper.html') return '/staff';
+  if (clean === '/news-panel' || clean === '/news-panel.html') return '/news-panel';
+  if (clean === '/news' || clean === '/news.html') return '/news';
   if (clean === '/settings' || clean === '/settings.html') return '/settings';
   return '/';
 }
@@ -231,7 +233,17 @@ export async function verifyTokenPayload(token, env = {}) {
 }
 
 export function jsonResponse(data, status = 200, extraHeaders = {}) {
-  return new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...extraHeaders } });
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store, no-cache, must-revalidate',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Frame-Options': 'SAMEORIGIN',
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      ...extraHeaders,
+    },
+  });
 }
 function getCookie(request, name) {
   for (const item of (request.headers.get('Cookie') || '').split(';')) {

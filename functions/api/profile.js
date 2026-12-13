@@ -184,7 +184,7 @@ export async function onRequestPut({ request, env }) {
   const icName = String(body?.ic_name ?? '').trim();
   const factionName = String(body?.faction_name ?? '').trim().slice(0, 60);
   const platform = body?.platform === 'Android' ? 'Android' : 'PC';
-  const bio = String(body?.bio ?? '').trim().slice(0, 160);
+  const bio = String(body?.bio ?? '').trim().slice(0, 120);
   const rawBanner = String(body?.banner_preset ?? 'obsidian').trim();
   const bannerPreset = BANNER_PRESETS.has(rawBanner) ? rawBanner : 'obsidian';
   const rawAvatar = body?.custom_avatar_url !== undefined ? String(body.custom_avatar_url || '').trim() : undefined;
@@ -198,15 +198,15 @@ export async function onRequestPut({ request, env }) {
   if (rawAvatar !== undefined && rawAvatar !== '') {
     const isMediaPath = /^\/api\/media\?id=img_[A-Za-z0-9_-]{6,40}$/.test(rawAvatar);
     const isDataImg = rawAvatar.length <= 220000 && /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(rawAvatar);
-    let isHttpImg = false;
+    let isHttpsImg = false;
     if (!isMediaPath && !isDataImg) {
       try {
         const u = new URL(rawAvatar);
-        isHttpImg = (u.protocol === 'https:' || u.protocol === 'http:') && rawAvatar.length <= 400;
+        isHttpsImg = u.protocol === 'https:' && !u.username && !u.password && rawAvatar.length <= 400;
       } catch {}
     }
-    if (!isMediaPath && !isDataImg && !isHttpImg) {
-      return jsonResponse({ success: false, message: 'Format atau ukuran foto profil tidak valid (maks. WebP/PNG/JPEG terkompresi).' }, 400);
+    if (!isMediaPath && !isDataImg && !isHttpsImg) {
+      return jsonResponse({ success: false, message: 'Format atau ukuran foto profil tidak valid (wajib HTTPS, upload media, atau WebP/PNG/JPEG terkompresi).' }, 400);
     }
   }
 

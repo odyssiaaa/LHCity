@@ -8,6 +8,11 @@
   const showToast = (msg, err = false) => Shared.showToast?.(msg, err);
 
   const $ = (id) => document.getElementById(id);
+  const cmsSyncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lhcity_cms_sync') : null;
+  const broadcastNewsSync = () => {
+    try { cmsSyncChannel?.postMessage({ type: 'CMS_UPDATED', at: Date.now() }); } catch {}
+    try { localStorage.setItem('lh_cms_last_published', String(Date.now())); } catch {}
+  };
 
   let sessionUser = null;
   let isOwner = false;
@@ -145,7 +150,7 @@
     }
 
     el.innerHTML = filtered.map((a) => {
-      const canModify = isOwner || !a.author_discord_id || a.author_discord_id === currentDiscordId;
+      const canModify = isOwner || (Boolean(a.author_discord_id) && a.author_discord_id === currentDiscordId);
       const isPub = a.status === 'published';
       const safeCover = escapeHtml(safeMediaUrl(a.cover_image, './assets/vehicle-placeholder.svg'));
       const reacts = a.reactions || {};
@@ -217,6 +222,7 @@
           articlesList = Array.isArray(data.articles) ? data.articles : articlesList;
           if (data.stats) updateStats(data.stats);
           renderArticlesList();
+          broadcastNewsSync();
           showToast(data.message || 'Status artikel diperbarui.');
         } catch (err) {
           showToast(err?.message || 'Gagal memperbarui status.', true);
@@ -238,6 +244,7 @@
           if (data.stats) updateStats(data.stats);
           if (Number($('np-edit-id')?.value || 0) === id) resetEditor();
           renderArticlesList();
+          broadcastNewsSync();
           showToast('Artikel berita dihapus.');
         } catch (err) {
           showToast(err?.message || 'Gagal menghapus artikel.', true);
@@ -288,6 +295,7 @@
         if (data.stats) updateStats(data.stats);
         resetEditor();
         renderArticlesList();
+        broadcastNewsSync();
         showToast(data.message || 'Artikel berhasil disimpan!');
       } catch (err) {
         showToast(err?.message || 'Gagal menyimpan artikel.', true);

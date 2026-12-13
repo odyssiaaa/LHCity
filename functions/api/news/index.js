@@ -1,24 +1,38 @@
 /**
  * LogHorizon City — Cloudflare Pages Function: /api/news
- * API Koran Digital LHNews publik: daftar berita terbit (GET), baca artikel + views++ (GET ?slug=), & reaksi warga (POST).
+ * API Koran Digital LHNews publik: daftar berita terbit (GET), baca artikel + views terdeduplikasi (GET ?slug=), & reaksi warga anti-spam (POST).
  */
 
-import { jsonResponse } from '../../_auth.js';
+import {
+  extractTokenFromRequest,
+  isAllowedOriginRequest,
+  jsonResponse,
+  sha256Hex,
+  verifyTokenPayload,
+} from '../../_auth.js';
 import {
   getCityNewsByIdOrSlug,
   getCityNewsFromDb,
-  incrementCityNewsReaction,
-  incrementCityNewsViews,
+  getUserNewsReaction,
+  recordUniqueCityNewsView,
+  stripPublicNewsFields,
+  toggleCityNewsReaction,
 } from '../../_db.js';
 
-function noStoreJson(data, status = 200) {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      'Cache-Control': 'no-store, no-cache, must-revalidate',
-    },
-  });
+const VALID_REACTIONS = new Set(['like', 'shock', 'laugh']);
+
+async function resolveNewsActorKey(request, env) {
+  const token = extractTokenFromRequest(request);
+  if (token) {
+    const payload = await verifyTokenPayload(token, env);
+    if (payload && payload.authType === 'discord' && payload.discordId) {
+      return { userKey: `discord:${payload.discordId}`, isAuthenticated: true };
+    }
+  }
+  const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  const ua = String(request.headers.get('User-Agent') || '').slice(0, 160);
+  const hash = await sha256Hex(`lhc-news-v1|${ip}|${ua}`);
+  return { userKey: `guest:${hash.slice(0, 32)}`, isAuthenticated: false };
 }
 
 export async function onRequestGet({ request, env }) {
@@ -31,15 +45,21 @@ export async function onRequestGet({ request, env }) {
   if (slugOrId) {
     const article = await getCityNewsByIdOrSlug(env.DB, slugOrId, { onlyPublished: true });
     if (!article) {
-      return noStoreJson({ success: false, message: 'Artikel berita tidak ditemukan.' }, 404);
+      return jsonResponse({ success: false, message: 'Artikel berita tidak ditemukan.' }, 404);
     }
-    const nextViews = await incrementCityNewsViews(env.DB, article.id);
-    return noStoreJson({
+    const { userKey } = await resolveNewsActorKey(request, env);
+    const [viewRes, userReaction] = await Promise.all([
+      recordUniqueCityNewsView(env.DB, article.id, userKey),
+      getUserNewsReaction(env.DB, article.id, userKey),
+    ]);
+    return jsonResponse({
       success: true,
       article: {
-        ...article,
-        views: nextViews || article.views + 1,
+        ...stripPublicNewsFields(article),
+        views: Number.isFinite(viewRes?.views) ? viewRes.views : article.views,
+        userReaction,
       },
+      userReaction,
     });
   }
 
@@ -47,14 +67,15 @@ export async function onRequestGet({ request, env }) {
   const query = String(url.searchParams.get('q') || url.searchParams.get('search') || '').trim();
   const limit = Number(url.searchParams.get('limit') || 50);
 
-  const articles = await getCityNewsFromDb(env.DB, {
+  const rawArticles = await getCityNewsFromDb(env.DB, {
     onlyPublished: true,
     category,
     query,
     limit,
   });
+  const articles = rawArticles.map(stripPublicNewsFields);
 
-  return noStoreJson({
+  return jsonResponse({
     success: true,
     articles,
     breaking: articles.filter((a) => a.is_breaking),
@@ -62,6 +83,9 @@ export async function onRequestGet({ request, env }) {
 }
 
 export async function onRequestPost({ request, env }) {
+  if (!isAllowedOriginRequest(request)) {
+    return jsonResponse({ success: false, message: 'Origin request tidak diizinkan.' }, 403);
+  }
   if (!env.DB) {
     return jsonResponse({ success: false, message: 'Binding Database D1 (DB) belum aktif.' }, 500);
   }
@@ -78,15 +102,25 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ success: false, message: 'ID berita tidak valid.' }, 400);
   }
 
+  const { userKey } = await resolveNewsActorKey(request, env);
+
   try {
     if (action === 'view') {
-      const views = await incrementCityNewsViews(env.DB, id);
-      return noStoreJson({ success: true, views });
+      const viewRes = await recordUniqueCityNewsView(env.DB, id, userKey);
+      return jsonResponse({ success: true, views: viewRes.views, counted: Boolean(viewRes.counted) });
     }
     if (action === 'react') {
       const reaction = String(body?.reaction || '').trim().toLowerCase();
-      const reactions = await incrementCityNewsReaction(env.DB, id, reaction);
-      return noStoreJson({ success: true, reactions });
+      if (!VALID_REACTIONS.has(reaction)) {
+        return jsonResponse({ success: false, message: 'Jenis reaksi tidak valid (hanya like, shock, laugh).' }, 400);
+      }
+      const res = await toggleCityNewsReaction(env.DB, id, userKey, reaction);
+      return jsonResponse({
+        success: true,
+        reactions: res.reactions,
+        userReaction: res.userReaction,
+        message: res.userReaction ? 'Reaksi Anda dicatat.' : 'Reaksi Anda dibatalkan.',
+      });
     }
     return jsonResponse({ success: false, message: 'Aksi tidak dikenali.' }, 400);
   } catch (err) {

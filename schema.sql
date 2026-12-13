@@ -274,3 +274,18 @@ CREATE TABLE IF NOT EXISTS city_news (
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now'))
 );
+
+CREATE TABLE IF NOT EXISTS news_reactions_log (
+  news_id INTEGER NOT NULL,
+  user_key TEXT NOT NULL,
+  reaction TEXT NOT NULL,
+  updated_at TEXT DEFAULT (datetime('now')),
+  PRIMARY KEY (news_id, user_key)
+);
+
+CREATE TABLE IF NOT EXISTS news_views_log (
+  news_id INTEGER NOT NULL,
+  viewer_key TEXT NOT NULL,
+  viewed_at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (news_id, viewer_key)
+);

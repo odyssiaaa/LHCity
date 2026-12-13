@@ -250,6 +250,32 @@ export function resolveCanonicalStaffRole(rawRole, rawDivision) {
   return { role: 'Staff & Helper', division: 'Staff & Helper' };
 }
 
+export function sanitizeSafeMediaUrl(raw, fallback = './assets/vehicle-placeholder.svg') {
+  const val = String(raw ?? '').trim();
+  if (!val) return fallback;
+  if (/^\/api\/media\?id=img_[A-Za-z0-9_-]{6,40}$/.test(val)) {
+    return val;
+  }
+  const localPath = val.split(/[?#]/, 1)[0];
+  if (
+    /^(?:\/|\.\/)assets\/[A-Za-z0-9._/-]+$/.test(localPath) &&
+    !localPath.split('/').includes('..') &&
+    !/\.html?$/i.test(localPath) &&
+    /^[A-Za-z0-9._~!$&'()*+,;=:@%/?-]+$/.test(val)
+  ) {
+    return val.slice(0, 500);
+  }
+  if (val.length <= 500) {
+    try {
+      const parsed = new URL(val);
+      if (parsed.protocol === 'https:' && !parsed.username && !parsed.password) {
+        return parsed.href;
+      }
+    } catch {}
+  }
+  return fallback;
+}
+
 export function normalizeStaffCatalog(staffList) {
   return (Array.isArray(staffList) ? staffList : [])
     .filter((item) => item && typeof item === 'object')
@@ -272,14 +298,25 @@ export function normalizeStaffCatalog(staffList) {
         ...item,
         division: canonical.division,
         role: canonical.role,
+        ...(item.avatar ? { avatar: sanitizeSafeMediaUrl(item.avatar, '') } : {}),
       };
+      if (!nextItem.avatar) delete nextItem.avatar;
       if (extraRoles.length > 0) {
         nextItem.extraRoles = extraRoles;
       } else {
         delete nextItem.extraRoles;
       }
       if (streamUrl) {
-        nextItem.streamUrl = streamUrl;
+        try {
+          const parsedStream = new URL(streamUrl);
+          if (parsedStream.protocol === 'https:' && !parsedStream.username && !parsedStream.password) {
+            nextItem.streamUrl = parsedStream.href;
+          } else {
+            delete nextItem.streamUrl;
+          }
+        } catch {
+          delete nextItem.streamUrl;
+        }
       } else {
         delete nextItem.streamUrl;
       }
@@ -418,7 +455,7 @@ export function normalizeVehicleCatalog(vehicles) {
             maxSlot: normMax,
             ...(unlimited ? { isUnlimited: true } : {}),
             ...promoFields,
-            image: String(vehicle.image || './assets/vehicle-placeholder.svg').trim(),
+            image: sanitizeSafeMediaUrl(vehicle.image, './assets/vehicle-placeholder.svg'),
             _isCustom: true,
           });
         }
@@ -448,7 +485,7 @@ export function normalizeVehicleCatalog(vehicles) {
       nextOverride._descriptionOverridden = true;
     }
     if (vehicle._imageOverridden === true && String(vehicle.image || '').trim()) {
-      nextOverride.image = String(vehicle.image).trim();
+      nextOverride.image = sanitizeSafeMediaUrl(vehicle.image, './assets/vehicle-placeholder.svg');
       nextOverride._imageOverridden = true;
     }
     const promoFields = extractVehiclePromoFields(vehicle);
@@ -848,6 +885,23 @@ async function _runEnsureTables(db) {
         reactions TEXT NOT NULL DEFAULT '{"like":0,"shock":0,"laugh":0}',
         created_at TEXT DEFAULT (datetime('now')),
         updated_at TEXT DEFAULT (datetime('now'))
+      )`
+    ),
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS news_reactions_log (
+        news_id INTEGER NOT NULL,
+        user_key TEXT NOT NULL,
+        reaction TEXT NOT NULL,
+        updated_at TEXT DEFAULT (datetime('now')),
+        PRIMARY KEY (news_id, user_key)
+      )`
+    ),
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS news_views_log (
+        news_id INTEGER NOT NULL,
+        viewer_key TEXT NOT NULL,
+        viewed_at INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (news_id, viewer_key)
       )`
     ),
   ];
@@ -2324,8 +2378,16 @@ export async function saveSiteDataToDb(db, siteData) {
   const nowIso = new Date().toISOString();
   const users = Array.isArray(siteData.discordUsers) ? siteData.discordUsers : [];
   const hasTopSpenders = Array.isArray(siteData.topSpenders);
+  const safeGallery = Array.isArray(siteData.gallery)
+    ? siteData.gallery.map((g) =>
+        g && typeof g === 'object'
+          ? { ...g, image: sanitizeSafeMediaUrl(g.image, './assets/vehicle-placeholder.svg') }
+          : g
+      )
+    : siteData.gallery;
   const configPayload = syncGlobalSettings({
     ...siteData,
+    ...(safeGallery ? { gallery: safeGallery } : {}),
     vehicles: normalizeVehicleCatalog(siteData.vehicles),
     staff: normalizeStaffCatalog(siteData.staff),
     factions: sanitizeFactionsList(siteData.factions),
@@ -3621,7 +3683,7 @@ export function normalizeCityEventRow(row) {
 
 export async function ensureCityEventsSeeded(db) {
   await ensureTables(db);
-  const flag = await db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('city_events_seeded').first();
+  const flag = await db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('city_events_seeded_v2').first();
   if (flag?.value === '1') return;
   const countRow = await db.prepare('SELECT COUNT(*) AS total FROM city_events').first();
   if (Number(countRow?.total || 0) === 0) {
@@ -3677,7 +3739,7 @@ export async function ensureCityEventsSeeded(db) {
       ),
     ]);
   }
-  await db.prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)').bind('city_events_seeded', '1', new Date().toISOString()).run();
+  await db.prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)').bind('city_events_seeded_v2', '1', new Date().toISOString()).run();
 }
 
 export async function getCityEventsFromDb(db, { limit = 50 } = {}) {
@@ -3861,7 +3923,7 @@ export function normalizeNewsRow(row) {
     summary: String(row.summary || '').trim(),
     content: String(row.content || '').trim(),
     category: normalizeNewsCategory(row.category),
-    cover_image: String(row.cover_image || '').trim(),
+    cover_image: sanitizeSafeMediaUrl(row.cover_image, './assets/vehicle-placeholder.svg'),
     author_discord_id: String(row.author_discord_id || '').trim(),
     author_ic_name: String(row.author_ic_name || 'Redaksi LHNews').trim(),
     author_role_title: String(row.author_role_title || 'Jurnalis LHNews').trim(),
@@ -3872,6 +3934,12 @@ export function normalizeNewsRow(row) {
     created_at: String(row.created_at || ''),
     updated_at: String(row.updated_at || ''),
   };
+}
+
+export function stripPublicNewsFields(article) {
+  if (!article || typeof article !== 'object') return article;
+  const { author_discord_id, ...safeArticle } = article;
+  return safeArticle;
 }
 
 export async function ensureCityNewsSeeded(db) {
@@ -3977,39 +4045,124 @@ export async function getCityNewsByIdOrSlug(db, idOrSlug, { onlyPublished = true
   return normalizeNewsRow(row);
 }
 
-export async function incrementCityNewsViews(db, id) {
-  const targetId = Number(id);
-  if (!Number.isFinite(targetId) || targetId <= 0) return 0;
-  await db.prepare('UPDATE city_news SET views = views + 1 WHERE id = ?').bind(targetId).run();
-  const row = await db.prepare('SELECT views FROM city_news WHERE id = ? LIMIT 1').bind(targetId).first();
-  return Number(row?.views || 0);
+export async function getUserNewsReaction(db, newsId, userKey) {
+  const targetId = Number(newsId);
+  const key = String(userKey || '').trim().slice(0, 120);
+  if (!Number.isFinite(targetId) || targetId <= 0 || !key) return null;
+  await ensureTables(db);
+  const row = await db
+    .prepare('SELECT reaction FROM news_reactions_log WHERE news_id = ? AND user_key = ? LIMIT 1')
+    .bind(targetId, key)
+    .first();
+  const r = String(row?.reaction || '');
+  return ['like', 'shock', 'laugh'].includes(r) ? r : null;
 }
 
-export async function incrementCityNewsReaction(db, id, reactionType) {
+export async function recordUniqueCityNewsView(db, id, viewerKey, windowMs = 1800000) {
   const targetId = Number(id);
+  const key = String(viewerKey || '').trim().slice(0, 120);
+  if (!Number.isFinite(targetId) || targetId <= 0) return { views: 0, counted: false };
+  await ensureTables(db);
+  const currentRow = await db.prepare("SELECT views FROM city_news WHERE id = ? AND status = 'published' LIMIT 1").bind(targetId).first();
+  if (!currentRow) return { views: 0, counted: false };
+  const currentViews = Math.max(0, Number(currentRow.views) || 0);
+  if (!key) return { views: currentViews, counted: false };
+
+  const nowMs = Date.now();
+  const prior = await db
+    .prepare('SELECT viewed_at FROM news_views_log WHERE news_id = ? AND viewer_key = ? LIMIT 1')
+    .bind(targetId, key)
+    .first();
+  if (prior && nowMs - Number(prior.viewed_at || 0) < windowMs) {
+    return { views: currentViews, counted: false };
+  }
+
+  await db.batch([
+    db
+      .prepare('INSERT OR REPLACE INTO news_views_log (news_id, viewer_key, viewed_at) VALUES (?, ?, ?)')
+      .bind(targetId, key, nowMs),
+    db
+      .prepare("UPDATE city_news SET views = views + 1 WHERE id = ? AND status = 'published'")
+      .bind(targetId),
+  ]);
+  const updated = await db.prepare('SELECT views FROM city_news WHERE id = ? LIMIT 1').bind(targetId).first();
+  return { views: Math.max(currentViews + 1, Number(updated?.views || 0)), counted: true };
+}
+
+export async function toggleCityNewsReaction(db, id, userKey, reactionType) {
+  const targetId = Number(id);
+  const cleanKey = String(userKey || '').trim().slice(0, 120);
   const key = ['like', 'shock', 'laugh'].includes(String(reactionType)) ? String(reactionType) : null;
-  if (!Number.isFinite(targetId) || targetId <= 0 || !key) {
-    throw new Error('Reaksi atau ID berita tidak valid.');
+  if (!Number.isFinite(targetId) || targetId <= 0 || !key || !cleanKey) {
+    throw new Error('Reaksi atau identitas berita tidak valid.');
   }
   await ensureTables(db);
   const row = await db.prepare("SELECT reactions FROM city_news WHERE id = ? AND status = 'published' LIMIT 1").bind(targetId).first();
   if (!row) throw new Error('Artikel berita tidak ditemukan.');
+
   const reactions = parseNewsReactions(row.reactions);
-  reactions[key] = (reactions[key] || 0) + 1;
-  await db.prepare('UPDATE city_news SET reactions = ? WHERE id = ?').bind(JSON.stringify(reactions), targetId).run();
-  return reactions;
+  const existing = await db
+    .prepare('SELECT reaction FROM news_reactions_log WHERE news_id = ? AND user_key = ? LIMIT 1')
+    .bind(targetId, cleanKey)
+    .first();
+  const prevType = ['like', 'shock', 'laugh'].includes(String(existing?.reaction || ''))
+    ? String(existing.reaction)
+    : null;
+  const nowIso = new Date().toISOString();
+
+  let userReaction = key;
+  const stmts = [];
+
+  if (prevType === key) {
+    reactions[key] = Math.max(0, (reactions[key] || 0) - 1);
+    userReaction = null;
+    stmts.push(
+      db.prepare('DELETE FROM news_reactions_log WHERE news_id = ? AND user_key = ?').bind(targetId, cleanKey)
+    );
+  } else if (prevType) {
+    reactions[prevType] = Math.max(0, (reactions[prevType] || 0) - 1);
+    reactions[key] = (reactions[key] || 0) + 1;
+    stmts.push(
+      db
+        .prepare('UPDATE news_reactions_log SET reaction = ?, updated_at = ? WHERE news_id = ? AND user_key = ?')
+        .bind(key, nowIso, targetId, cleanKey)
+    );
+  } else {
+    reactions[key] = (reactions[key] || 0) + 1;
+    stmts.push(
+      db
+        .prepare('INSERT INTO news_reactions_log (news_id, user_key, reaction, updated_at) VALUES (?, ?, ?, ?)')
+        .bind(targetId, cleanKey, key, nowIso)
+    );
+  }
+
+  stmts.push(
+    db.prepare('UPDATE city_news SET reactions = ? WHERE id = ?').bind(JSON.stringify(reactions), targetId)
+  );
+  await db.batch(stmts);
+  return { reactions, userReaction };
+}
+
+export async function incrementCityNewsViews(db, id, viewerKey = '') {
+  const res = await recordUniqueCityNewsView(db, id, viewerKey);
+  return res.views;
+}
+
+export async function incrementCityNewsReaction(db, id, reactionType, userKey = '') {
+  const res = await toggleCityNewsReaction(db, id, userKey, reactionType);
+  return res.reactions;
 }
 
 export async function upsertCityNews(db, input = {}, actor = {}) {
   await ensureCityNewsSeeded(db);
-  const title = String(input.title || '').trim().slice(0, 160);
-  const content = String(input.content || '').trim().slice(0, 12000);
+  const title = String(input.title || '').trim().slice(0, 150);
+  const content = String(input.content || '').trim().slice(0, 25000);
   if (title.length < 4) throw new Error('Judul berita minimal 4 karakter.');
   if (content.length < 15) throw new Error('Isi artikel minimal 15 karakter.');
 
   const summary = String(input.summary || '').trim().slice(0, 320) || content.replace(/\s+/g, ' ').slice(0, 180);
   const category = normalizeNewsCategory(input.category);
-  const coverImage = String(input.cover_image || '').trim().slice(0, 500) || './assets/vehicle-placeholder.svg';
+  const coverImage = sanitizeSafeMediaUrl(input.cover_image, './assets/vehicle-placeholder.svg');
   const authorIcName = String(input.author_ic_name || actor.icName || actor.username || 'Redaksi LHNews').trim().slice(0, 60);
   const authorRoleTitle = String(input.author_role_title || 'Jurnalis LHNews').trim().slice(0, 80);
   const isBreaking = input.is_breaking === true || Number(input.is_breaking) === 1 ? 1 : 0;
@@ -4020,7 +4173,7 @@ export async function upsertCityNews(db, input = {}, actor = {}) {
   if (targetId > 0) {
     const existing = await db.prepare('SELECT id, author_discord_id FROM city_news WHERE id = ? LIMIT 1').bind(targetId).first();
     if (!existing) throw new Error('Artikel berita tidak ditemukan.');
-    if (!actor.isOwner && existing.author_discord_id && existing.author_discord_id !== String(actor.discordId || '')) {
+    if (!actor.isOwner && String(existing.author_discord_id || '') !== String(actor.discordId || '')) {
       throw new Error('Anda hanya dapat mengedit artikel yang Anda tulis sendiri.');
     }
     await db
@@ -4070,9 +4223,13 @@ export async function deleteCityNews(db, id, actor = {}) {
   if (!Number.isFinite(targetId) || targetId <= 0) throw new Error('ID berita tidak valid.');
   const existing = await db.prepare('SELECT id, author_discord_id FROM city_news WHERE id = ? LIMIT 1').bind(targetId).first();
   if (!existing) throw new Error('Artikel berita tidak ditemukan.');
-  if (!actor.isOwner && existing.author_discord_id && existing.author_discord_id !== String(actor.discordId || '')) {
+  if (!actor.isOwner && String(existing.author_discord_id || '') !== String(actor.discordId || '')) {
     throw new Error('Anda hanya dapat menghapus artikel yang Anda tulis sendiri.');
   }
-  await db.prepare('DELETE FROM city_news WHERE id = ?').bind(targetId).run();
+  await db.batch([
+    db.prepare('DELETE FROM news_reactions_log WHERE news_id = ?').bind(targetId),
+    db.prepare('DELETE FROM news_views_log WHERE news_id = ?').bind(targetId),
+    db.prepare('DELETE FROM city_news WHERE id = ?').bind(targetId),
+  ]);
   return true;
 }
