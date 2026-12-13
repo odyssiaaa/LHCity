@@ -121,7 +121,7 @@ export async function onRequest({ request, env, next }) {
       }
       if (!isPanelPage) {
         const apiRes = await next(withCookieAuth(request, auth.token));
-        if (path.startsWith('/api/') && !path.startsWith('/api/media') && apiRes && !apiRes.ok) {
+        if (path.startsWith('/api/') && !path.startsWith('/api/media') && apiRes && apiRes.status >= 400) {
           const ct = String(apiRes.headers.get('Content-Type') || '').toLowerCase();
           if (!ct.includes('application/json')) {
             return jsonResponse(
@@ -130,7 +130,7 @@ export async function onRequest({ request, env, next }) {
                 error: `HTTP ${apiRes.status}`,
                 message: `Layanan server sementara tidak tersedia (HTTP ${apiRes.status}). Silakan coba lagi.`,
               },
-              apiRes.status >= 400 ? apiRes.status : 503
+              apiRes.status
             );
           }
         }
@@ -139,7 +139,7 @@ export async function onRequest({ request, env, next }) {
     }
 
     const response = await next();
-    if (path.startsWith('/api/') && !path.startsWith('/api/media') && response && !response.ok) {
+    if (path.startsWith('/api/') && !path.startsWith('/api/media') && response && response.status >= 400) {
       const ct = String(response.headers.get('Content-Type') || '').toLowerCase();
       if (!ct.includes('application/json')) {
         return jsonResponse(
@@ -148,7 +148,7 @@ export async function onRequest({ request, env, next }) {
             error: `HTTP ${response.status}`,
             message: `Layanan API sementara tidak tersedia (HTTP ${response.status}). Silakan coba lagi.`,
           },
-          response.status >= 400 ? response.status : 503
+          response.status
         );
       }
     }
