@@ -957,6 +957,11 @@
       document.getElementById('popup-ann-message').value = cmsData.popupAnnouncement?.message || '';
       document.getElementById('popup-ann-cta-text').value = cmsData.popupAnnouncement?.ctaText || '';
       document.getElementById('popup-ann-cta-url').value = cmsData.popupAnnouncement?.ctaUrl || '';
+      const bannerEl = document.getElementById('popup-ann-banner-url');
+      if (bannerEl) {
+        bannerEl.value = cmsData.popupAnnouncement?.banner_url || cmsData.popupAnnouncement?.image_url || '';
+        popupMediaControl?.sync();
+      }
     }
     document.getElementById('dl-pc-url').value = cmsData.downloads?.pcClientUrl || '';
     document.getElementById('dl-android-url').value = cmsData.downloads?.androidLauncherUrl || '';
@@ -1008,6 +1013,7 @@
     'popup-ann-message',
     'popup-ann-cta-text',
     'popup-ann-cta-url',
+    'popup-ann-banner-url',
     'dl-pc-url',
     'dl-android-url',
     'dl-voice-url',
@@ -1988,12 +1994,15 @@
       .map((f, idx) => {
         const isOpenStatus = f.status === 'Open Recruitment';
         const isExpanded = openFactionIndices.has(idx);
+        const mediaPreview = safeMediaUrl(f.image_url || f.skinImage, '');
         return `
       <div class="rounded-xl bg-zinc-900/70 border border-white/10 overflow-hidden transition-colors hover:border-white/20">
         <div class="flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 px-4 py-3">
           <button type="button" data-fac-acc="${idx}" aria-expanded="${isExpanded}" class="fac-acc-toggle flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer min-h-[38px]">
             <svg class="w-4 h-4 text-zinc-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90 text-indigo-300' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
-            ${f.icon ? `<span class="text-base shrink-0">${escapeHtml(f.icon)}</span>` : ''}
+            ${mediaPreview
+              ? `<img src="${escapeHtml(mediaPreview)}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-cover border border-white/10 bg-[#09090d] shrink-0" />`
+              : (f.icon ? `<span class="text-base shrink-0">${escapeHtml(f.icon)}</span>` : '')}
             <div class="min-w-0">
               <div class="text-sm font-bold text-white truncate">${escapeHtml(f.name)}</div>
               <div class="text-[11px] text-zinc-400 truncate">${escapeHtml(f.category || 'Instansi & Bisnis')}</div>
@@ -2026,6 +2035,15 @@
             <label class="block text-[10px] uppercase tracking-wider text-zinc-400 mb-1">Deskripsi</label>
             <input type="text" data-fac-idx="${idx}" data-fac-field="description" value="${escapeHtml(f.description)}" class="fac-input w-full px-3 py-2 rounded-lg cms-input text-xs text-white" />
           </div>
+          <div class="grid grid-cols-1 sm:grid-cols-[1fr_140px] gap-3 items-center">
+            <div>
+              <label class="block text-[10px] uppercase tracking-wider text-zinc-400 mb-1">URL Logo / Foto Markas Faction (Opsional)</label>
+              <input type="text" data-fac-idx="${idx}" data-fac-field="image_url" value="${escapeHtml(f.image_url || '')}" placeholder="https://... atau ./assets/gallery-los-santos.jpg" class="fac-input w-full px-3 py-2 rounded-lg cms-input text-xs font-mono text-white" />
+            </div>
+            <div class="rounded-xl border border-white/10 bg-[#09090d] aspect-video overflow-hidden flex items-center justify-center">
+              <img data-fac-preview="${idx}" src="${escapeHtml(mediaPreview || './assets/logo-fallback.svg')}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Preview ${escapeHtml(f.name)}" loading="lazy" decoding="async" class="${mediaPreview ? 'w-full h-full object-cover' : 'w-8 h-8 object-contain opacity-50'}" />
+            </div>
+          </div>
         </div>
       </div>`;
       })
@@ -2046,6 +2064,14 @@
         const field = el.getAttribute('data-fac-field');
         if (cmsData.factions[idx]) {
           cmsData.factions[idx][field] = el.value;
+          if (field === 'image_url') {
+            const prevImg = container.querySelector(`[data-fac-preview="${idx}"]`);
+            if (prevImg) {
+              const safeSrc = safeMediaUrl(el.value || cmsData.factions[idx].skinImage, '');
+              prevImg.src = safeSrc || './assets/logo-fallback.svg';
+              prevImg.className = safeSrc ? 'w-full h-full object-cover' : 'w-8 h-8 object-contain opacity-50';
+            }
+          }
           setDirty(true);
         }
       });
@@ -3821,6 +3847,7 @@
           message: document.getElementById('popup-ann-message').value.trim(),
           ctaText: document.getElementById('popup-ann-cta-text').value.trim(),
           ctaUrl: document.getElementById('popup-ann-cta-url').value.trim(),
+          banner_url: document.getElementById('popup-ann-banner-url')?.value.trim() || '',
           version: cmsData.popupAnnouncement?.version || 1,
         };
       }
@@ -3904,6 +3931,7 @@
       message: document.getElementById('popup-ann-message')?.value.trim() || '',
       ctaText: document.getElementById('popup-ann-cta-text')?.value.trim() || '',
       ctaUrl: document.getElementById('popup-ann-cta-url')?.value.trim() || '',
+      banner_url: document.getElementById('popup-ann-banner-url')?.value.trim() || '',
       version: Date.now(),
     };
     const ok = await saveAndPublishCms(true);
@@ -5650,6 +5678,75 @@
   // =========================================================================
   // TAB: CATATAN PEMBARUAN KOTA (SERVER CHANGELOG)
   // =========================================================================
+  function bindMediaLivePreview({ inputId, wrapId, imgId, uploaderId, label, hint, pasteTarget }) {
+    const inputEl = document.getElementById(inputId);
+    const wrapEl = document.getElementById(wrapId);
+    const imgEl = document.getElementById(imgId);
+    const upEl = document.getElementById(uploaderId);
+
+    const sync = () => {
+      const val = String(inputEl?.value || '').trim();
+      const safeUrl = val ? safeMediaUrl(val, '') : '';
+      if (wrapEl && imgEl) {
+        if (safeUrl) {
+          imgEl.src = safeUrl;
+          wrapEl.classList.remove('hidden');
+        } else {
+          imgEl.src = './assets/vehicle-placeholder.svg';
+          wrapEl.classList.add('hidden');
+        }
+      }
+      if (upEl?._lhUploader) {
+        upEl._lhUploader.setValue(val);
+      }
+    };
+
+    if (upEl && !upEl._lhUploader && window.LHShared?.mountImageUploader) {
+      window.LHShared.mountImageUploader(upEl, {
+        inputEl: `#${inputId}`,
+        pasteTarget,
+        allowPaste: Boolean(pasteTarget),
+        compact: true,
+        label,
+        hint,
+        onChange: () => sync(),
+      });
+    }
+    inputEl?.addEventListener('input', sync);
+    inputEl?.addEventListener('change', sync);
+    sync();
+    return { sync };
+  }
+
+  const popupMediaControl = bindMediaLivePreview({
+    inputId: 'popup-ann-banner-url',
+    wrapId: 'popup-ann-banner-preview-wrap',
+    imgId: 'popup-ann-banner-preview',
+    uploaderId: 'popup-ann-banner-uploader',
+    label: 'Upload Banner Pengumuman (Auto-Kompres)',
+    hint: 'Opsional: Drag & drop atau pilih banner gambar untuk modal Pengumuman Penting',
+  });
+
+  const changelogMediaControl = bindMediaLivePreview({
+    inputId: 'cl-image-url',
+    wrapId: 'cl-image-preview-wrap',
+    imgId: 'cl-image-preview',
+    uploaderId: 'cl-image-uploader',
+    pasteTarget: '#changelog-form',
+    label: 'Upload Foto Update (Auto-Kompres)',
+    hint: 'Opsional: Drag & drop atau Ctrl+V screenshot pembaruan',
+  });
+
+  const adminEventMediaControl = bindMediaLivePreview({
+    inputId: 'admin-event-image',
+    wrapId: 'admin-event-image-preview-wrap',
+    imgId: 'admin-event-image-preview',
+    uploaderId: 'admin-event-image-uploader',
+    pasteTarget: '#admin-event-form',
+    label: 'Upload Poster Event (Auto-Kompres)',
+    hint: 'Opsional: Drag & drop atau Ctrl+V poster event kota',
+  });
+
   function resetChangelogForm() {
     const editId = document.getElementById('cl-edit-id');
     const heading = document.getElementById('cl-form-heading');
@@ -5661,6 +5758,7 @@
     if (heading) heading.textContent = 'Tambah Catatan Pembaruan';
     if (cancelBtn) cancelBtn.classList.add('hidden');
     if (submitBtn) submitBtn.textContent = 'Publikasikan ke Website';
+    changelogMediaControl?.sync();
   }
 
   function broadcastSiteSync() {
@@ -5715,11 +5813,13 @@
       .map((item) => {
         const badgeCls = catBadgeMap[item.category] || catBadgeMap['Server & Gameplay'];
         const pts = Array.isArray(item.highlights) ? item.highlights : [];
+        const thumbUrl = safeMediaUrl(item.image_url, '');
         return `
           <tr class="border-b border-white/[0.06] hover:bg-white/[0.02] transition-colors">
             <td class="py-3 px-2.5 align-top whitespace-nowrap">
               <div class="font-mono text-xs font-bold text-white">${escapeHtml(item.version)}</div>
               <div class="text-[10px] font-mono text-zinc-500 mt-0.5 tabular-nums">${escapeHtml(formatDateShortId(item.created_at))}</div>
+              ${thumbUrl ? `<img src="${escapeHtml(thumbUrl)}" onerror="this.onerror=null;this.style.display='none';" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" class="mt-2 w-16 h-11 rounded-lg object-cover border border-white/10 bg-[#09090d]" />` : ''}
             </td>
             <td class="py-3 px-2.5 align-top min-w-0 break-words">
               <div class="flex flex-wrap items-center gap-1.5 mb-1">
@@ -5753,6 +5853,7 @@
       .map((item) => {
         const badgeCls = catBadgeMap[item.category] || catBadgeMap['Server & Gameplay'];
         const pts = Array.isArray(item.highlights) ? item.highlights : [];
+        const thumbUrl = safeMediaUrl(item.image_url, '');
         return `
           <div class="rounded-xl p-4 bg-zinc-900/70 border ${item.is_pinned ? 'border-amber-500/40' : 'border-white/10'} space-y-2.5">
             <div class="flex flex-wrap items-center justify-between gap-2">
@@ -5763,6 +5864,7 @@
               </div>
               <span class="text-[11px] font-mono text-zinc-400 tabular-nums">${escapeHtml(formatDateShortId(item.created_at))}</span>
             </div>
+            ${thumbUrl ? `<img src="${escapeHtml(thumbUrl)}" onerror="this.onerror=null;this.style.display='none';" alt="${escapeHtml(item.title)}" loading="lazy" decoding="async" class="w-full aspect-video max-h-40 rounded-lg object-cover border border-white/10 bg-[#09090d]" />` : ''}
             <div class="text-sm font-bold text-white">${escapeHtml(item.title)}</div>
             ${pts.length ? `<ul class="space-y-1 text-xs text-zinc-300">${pts.map((p) => `<li class="flex items-start gap-2"><span class="text-indigo-400">•</span><span>${escapeHtml(p)}</span></li>`).join('')}</ul>` : ''}
             <div class="pt-2 border-t border-white/10 flex flex-wrap items-center gap-2">
@@ -5860,6 +5962,8 @@
         if (document.getElementById('cl-category')) document.getElementById('cl-category').value = item.category || 'Server & Gameplay';
         if (document.getElementById('cl-title')) document.getElementById('cl-title').value = item.title || '';
         if (document.getElementById('cl-highlights')) document.getElementById('cl-highlights').value = (item.highlights || []).join('\n');
+        if (document.getElementById('cl-image-url')) document.getElementById('cl-image-url').value = item.image_url || '';
+        changelogMediaControl?.sync();
         if (document.getElementById('cl-pinned')) document.getElementById('cl-pinned').checked = Boolean(item.is_pinned);
         if (document.getElementById('cl-form-heading')) document.getElementById('cl-form-heading').textContent = `Edit Pembaruan #${item.id}`;
         if (document.getElementById('cl-cancel-edit-btn')) document.getElementById('cl-cancel-edit-btn').classList.remove('hidden');
@@ -5916,6 +6020,7 @@
       .split(/\r?\n/)
       .map((line) => line.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim())
       .filter(Boolean);
+    const image_url = document.getElementById('cl-image-url')?.value?.trim() || '';
     const is_pinned = Boolean(document.getElementById('cl-pinned')?.checked);
     const postToDiscord = Boolean(document.getElementById('cl-post-discord')?.checked);
 
@@ -5939,6 +6044,7 @@
           title,
           category,
           highlights,
+          image_url,
           is_pinned,
         }),
       });
@@ -6413,18 +6519,22 @@
           ? '<span class="px-2 py-0.5 rounded-full bg-zinc-800 border border-white/10 text-[10px] font-semibold text-zinc-400">Selesai</span>'
           : '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold text-amber-300">Akan Datang</span>';
 
+      const thumbUrl = safeMediaUrl(ev.image_url, '');
       return `
         <div class="p-3.5 rounded-xl bg-black/35 border ${ev.is_featured ? 'border-amber-400/40 bg-amber-500/[0.04]' : 'border-white/10'} space-y-2">
           <div class="flex flex-wrap items-start justify-between gap-2">
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-1.5 mb-1">
-                ${ev.is_featured ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/50 text-[10px] font-extrabold text-amber-200">⭐ EVENT UTAMA</span>' : ''}
-                <span class="px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-[10px] font-bold text-indigo-200">${escapeHtml(ev.category)}</span>
-                ${statusBadge}
+            <div class="flex items-start gap-3 min-w-0 flex-1">
+              ${thumbUrl ? `<img src="${escapeHtml(thumbUrl)}" onerror="this.onerror=null;this.style.display='none';" alt="${escapeHtml(ev.title)}" loading="lazy" decoding="async" class="w-20 h-14 rounded-lg object-cover border border-white/10 bg-[#09090d] shrink-0" />` : ''}
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                  ${ev.is_featured ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/50 text-[10px] font-extrabold text-amber-200">⭐ EVENT UTAMA</span>' : ''}
+                  <span class="px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-[10px] font-bold text-indigo-200">${escapeHtml(ev.category)}</span>
+                  ${statusBadge}
+                </div>
+                <div class="text-sm font-bold text-white">${escapeHtml(ev.title)}</div>
+                <div class="text-[11px] font-mono text-indigo-300 mt-0.5">🗓️ ${escapeHtml(fmtWibLabel(ev.start_at))} • 📍 ${escapeHtml(ev.location_ic || '-')}</div>
+                ${ev.reward ? `<div class="text-[11px] text-amber-300 mt-0.5">🏆 ${escapeHtml(ev.reward)}</div>` : ''}
               </div>
-              <div class="text-sm font-bold text-white">${escapeHtml(ev.title)}</div>
-              <div class="text-[11px] font-mono text-indigo-300 mt-0.5">🗓️ ${escapeHtml(fmtWibLabel(ev.start_at))} • 📍 ${escapeHtml(ev.location_ic || '-')}</div>
-              ${ev.reward ? `<div class="text-[11px] text-amber-300 mt-0.5">🏆 ${escapeHtml(ev.reward)}</div>` : ''}
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button type="button" data-ev-edit="${ev.id}" class="adm-ev-edit-btn px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-zinc-200 cursor-pointer">Edit</button>
@@ -6449,6 +6559,8 @@
         if (document.getElementById('admin-event-end')) document.getElementById('admin-event-end').value = toWibInputValue(ev.end_at);
         if (document.getElementById('admin-event-reward')) document.getElementById('admin-event-reward').value = ev.reward || '';
         if (document.getElementById('admin-event-desc')) document.getElementById('admin-event-desc').value = ev.description || '';
+        if (document.getElementById('admin-event-image')) document.getElementById('admin-event-image').value = ev.image_url || '';
+        adminEventMediaControl?.sync();
         if (document.getElementById('admin-event-featured')) document.getElementById('admin-event-featured').checked = Boolean(ev.is_featured);
         if (document.getElementById('admin-event-form-title')) document.getElementById('admin-event-form-title').textContent = `Edit Event #${ev.id}`;
         document.getElementById('admin-event-cancel-btn')?.classList.remove('hidden');
@@ -6510,6 +6622,7 @@
     if (document.getElementById('admin-event-id')) document.getElementById('admin-event-id').value = '';
     if (document.getElementById('admin-event-form-title')) document.getElementById('admin-event-form-title').textContent = '+ Tambah Jadwal Event';
     document.getElementById('admin-event-cancel-btn')?.classList.add('hidden');
+    adminEventMediaControl?.sync();
   });
 
   document.getElementById('admin-event-form')?.addEventListener('submit', async (e) => {
@@ -6525,6 +6638,7 @@
       end_at: document.getElementById('admin-event-end')?.value || '',
       reward: document.getElementById('admin-event-reward')?.value?.trim() || '',
       description: document.getElementById('admin-event-desc')?.value?.trim() || '',
+      image_url: document.getElementById('admin-event-image')?.value?.trim() || '',
       is_featured: Boolean(document.getElementById('admin-event-featured')?.checked),
     };
     if (submitBtn) submitBtn.disabled = true;
@@ -6541,6 +6655,7 @@
       if (document.getElementById('admin-event-id')) document.getElementById('admin-event-id').value = '';
       if (document.getElementById('admin-event-form-title')) document.getElementById('admin-event-form-title').textContent = '+ Tambah Jadwal Event';
       document.getElementById('admin-event-cancel-btn')?.classList.add('hidden');
+      adminEventMediaControl?.sync();
       renderAdminEvents();
       if (cmsSyncChannel) cmsSyncChannel.postMessage({ type: 'CMS_UPDATED', updatedAt: Date.now() });
       try { localStorage.setItem('lh_cms_last_published', String(Date.now())); } catch {}

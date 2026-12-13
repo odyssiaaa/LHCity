@@ -4,7 +4,7 @@
  */
 
 import { isAllowedOriginRequest, jsonResponse, verifyStaffRequestSession } from '../../_auth.js';
-import { getDefaultSiteData, getSiteDataFromDb, recordAdminAuditLog, saveCmsSectionToDb } from '../../_db.js';
+import { getDefaultSiteData, getSiteDataFromDb, recordAdminAuditLog, saveCmsSectionToDb, validateOptionalMediaUrl } from '../../_db.js';
 
 export async function onRequestGet({ request, env }) {
   const auth = await verifyStaffRequestSession(request, env);
@@ -45,12 +45,21 @@ export async function onRequestPut({ request, env }) {
     return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
   }
 
-  const rawStatus = String(body?.status || '').trim();
-  const nextStatus = /closed|tutup/i.test(rawStatus) ? 'Closed Recruitment' : 'Open Recruitment';
+  const hasStatusUpdate = body?.status !== undefined && body?.status !== null;
+  const hasImageUpdate = body?.image_url !== undefined;
+  if (!hasStatusUpdate && !hasImageUpdate) {
+    return jsonResponse({ success: false, message: 'Tidak ada perubahan faction yang dikirim.' }, 400);
+  }
+
   const targetId = String(body?.id || '').trim();
   const targetIndex = body?.index !== undefined ? Number(body.index) : -1;
 
   try {
+    let nextImageUrl;
+    if (hasImageUpdate) {
+      nextImageUrl = validateOptionalMediaUrl(body.image_url);
+    }
+
     const siteData = (await getSiteDataFromDb(env.DB)) || getDefaultSiteData();
     const factions = Array.isArray(siteData?.factions) ? [...siteData.factions] : [];
     let idx = -1;
@@ -64,7 +73,16 @@ export async function onRequestPut({ request, env }) {
       return jsonResponse({ success: false, message: 'Faction tidak ditemukan.' }, 404);
     }
 
-    const updatedItem = { ...factions[idx], status: nextStatus };
+    const prev = factions[idx] || {};
+    const nextStatus = hasStatusUpdate
+      ? (/closed|tutup/i.test(String(body.status || '').trim()) ? 'Closed Recruitment' : 'Open Recruitment')
+      : (prev.status || 'Open Recruitment');
+
+    const updatedItem = {
+      ...prev,
+      status: nextStatus,
+      ...(hasImageUpdate ? { image_url: nextImageUrl } : {}),
+    };
     factions[idx] = updatedItem;
 
     await saveCmsSectionToDb(env.DB, 'factions', factions);
@@ -72,19 +90,23 @@ export async function onRequestPut({ request, env }) {
       actorDiscordId: auth.payload.discordId,
       actorName: auth.payload.username,
       actorRole: auth.staffProfile?.staffRole || 'Staff',
-      actionType: 'FACTION_STATUS_TOGGLE',
+      actionType: hasImageUpdate && !hasStatusUpdate ? 'FACTION_MEDIA_UPDATE' : 'FACTION_STATUS_TOGGLE',
       target: `faction:${updatedItem.id || idx}`,
-      summary: `Ubah status rekrutmen ${updatedItem.name} menjadi "${nextStatus}"`,
+      summary: hasImageUpdate && !hasStatusUpdate
+        ? `Perbarui foto/logo markas ${updatedItem.name}`
+        : `Ubah status rekrutmen ${updatedItem.name} menjadi "${nextStatus}"`,
       source: 'manual',
     });
 
     return jsonResponse({
       success: true,
-      message: `${updatedItem.name} kini berstatus ${nextStatus}.`,
+      message: hasImageUpdate && !hasStatusUpdate
+        ? `Foto/logo markas ${updatedItem.name} berhasil disimpan.`
+        : `${updatedItem.name} kini berstatus ${nextStatus}.`,
       faction: updatedItem,
       factions,
     });
   } catch (err) {
-    return jsonResponse({ success: false, message: err?.message || 'Gagal memperbarui status faction.' }, 500);
+    return jsonResponse({ success: false, message: err?.message || 'Gagal memperbarui data faction.' }, 400);
   }
 }

@@ -1422,22 +1422,37 @@
 
     grid.innerHTML = list.map((f) => {
       const open = String(f.status || 'Open Recruitment').toLowerCase().includes('open');
+      const customPhoto = f.image_url ? safeMediaUrl(f.image_url, '') : '';
       const skin = f.skinImage ? safeMediaUrl(f.skinImage, '') : '';
       const catBadge = f.category ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/10 text-indigo-300 border border-indigo-500/25 truncate max-w-[160px]">${f.icon && /[^\x00-\x7F]/.test(String(f.icon)) ? `${escapeHtml(f.icon)} ` : ''}${escapeHtml(f.category)}</span>` : '';
       return `
-      <div class="pro-card pro-card-interactive rounded-2xl p-5 flex flex-col justify-between gap-4">
+      <div class="pro-card pro-card-interactive rounded-2xl overflow-hidden flex flex-col justify-between">
         <div>
-          <div class="flex items-center justify-between gap-2 mb-3">
-            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${open ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/15 text-rose-300 border-rose-500/30'}">${escapeHtml(f.status || 'Open Recruitment')}</span>
-            ${catBadge}
+          ${customPhoto ? `
+            <div data-lightbox-src="${escapeHtml(customPhoto)}" data-lightbox-title="${escapeHtml(f.name)}" data-lightbox-caption="${escapeHtml(f.category || 'Instansi & Bisnis Kota')}" class="relative aspect-video w-full bg-[#09090d] overflow-hidden border-b border-white/10 group cursor-zoom-in">
+              <img src="${escapeHtml(customPhoto)}" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+              <div class="absolute inset-0 bg-gradient-to-t from-[#111116]/90 via-black/20 to-transparent pointer-events-none"></div>
+              <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${open ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' : 'bg-rose-500/20 text-rose-200 border-rose-400/40'}">${escapeHtml(f.status || 'Open Recruitment')}</span>
+              <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/70 border border-white/15 text-[10px] font-semibold text-zinc-200 pointer-events-none">🔍</span>
+            </div>` : ''}
+          <div class="p-5 pb-3">
+            ${!customPhoto ? `
+              <div class="flex items-center justify-between gap-2 mb-3">
+                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${open ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/15 text-rose-300 border-rose-500/30'}">${escapeHtml(f.status || 'Open Recruitment')}</span>
+                ${catBadge}
+              </div>` : `<div class="mb-2 flex items-center justify-between gap-2">${catBadge}</div>`}
+            <div class="flex items-center gap-3 mb-2">
+              ${!customPhoto && skin
+                ? `<div class="w-12 h-14 rounded-xl bg-[#0d0d12] border border-white/10 overflow-hidden shrink-0"><img src="${escapeHtml(skin)}" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.style.display='none';" class="w-full h-full object-contain p-0.5" /></div>`
+                : (!customPhoto && f.icon ? `<div class="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-lg shrink-0">${escapeHtml(f.icon)}</div>` : '')}
+              <h3 class="font-display text-lg font-bold text-white leading-tight">${escapeHtml(f.name)}</h3>
+            </div>
+            <p class="text-xs text-zinc-400 mt-1 leading-relaxed">${escapeHtml(f.description)}</p>
           </div>
-          <div class="flex items-center gap-3 mb-2">
-            ${skin ? `<div class="w-12 h-14 rounded-xl bg-[#0d0d12] border border-white/10 overflow-hidden shrink-0"><img src="${escapeHtml(skin)}" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.style.display='none';" class="w-full h-full object-contain p-0.5" /></div>` : ''}
-            <h3 class="font-display text-lg font-bold text-white leading-tight">${escapeHtml(f.name)}</h3>
-          </div>
-          <p class="text-xs text-zinc-400 mt-1 leading-relaxed">${escapeHtml(f.description)}</p>
         </div>
-        <a href="${escapeHtml(dUrl)}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full inline-flex items-center justify-center rounded-xl font-bold text-xs ${open ? 'bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-200' : 'bg-white/5 text-zinc-500 pointer-events-none'}">${open ? 'Daftar di Discord' : 'Tutup'}</a>
+        <div class="px-5 pb-5 pt-2">
+          <a href="${escapeHtml(dUrl)}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full inline-flex items-center justify-center rounded-xl font-bold text-xs ${open ? 'bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-200' : 'bg-white/5 text-zinc-500 pointer-events-none'}">${open ? 'Daftar di Discord' : 'Tutup'}</a>
+        </div>
       </div>`;
     }).join('');
   }
@@ -1829,6 +1844,7 @@
     const surfaceCls = pinned
       ? 'bg-[#13131b] border-indigo-500/35'
       : 'bg-[#111114] border-white/10 hover:border-white/20';
+    const mediaUrl = item.image_url ? safeMediaUrl(item.image_url, '') : '';
 
     return `
       <article class="relative rounded-2xl border p-4 sm:p-5 transition-colors ${surfaceCls}">
@@ -1842,6 +1858,12 @@
           <time class="text-[11px] font-mono text-zinc-400" datetime="${escapeHtml(item.created_at || '')}">${escapeHtml(dateStr)}</time>
         </div>
         <h3 class="font-display text-lg sm:text-xl font-bold text-white leading-snug">${escapeHtml(item.title || '')}</h3>
+        ${mediaUrl ? `
+          <div data-lightbox-src="${escapeHtml(mediaUrl)}" data-lightbox-title="${escapeHtml(item.title || 'Catatan Pembaruan')}" data-lightbox-caption="${escapeHtml(`${item.version || 'Update'} • ${cat.label}`)}" class="mt-3 relative aspect-video max-w-md rounded-xl overflow-hidden border border-white/10 bg-[#09090d] group cursor-zoom-in">
+            <img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(item.title || 'Foto Update')}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+            <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent pointer-events-none"></div>
+            <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/15 text-[10px] font-semibold text-zinc-200 pointer-events-none">🔍 Perbesar</span>
+          </div>` : ''}
         ${highlights.length > 0 ? `
           <ul class="mt-2.5 space-y-1.5 text-xs sm:text-sm text-zinc-300 leading-relaxed">
             ${highlights.map((pt) => `
@@ -1961,6 +1983,22 @@
     }
     if (primaryEvent) {
       const st = resolveEventStatus(primaryEvent, nowMs);
+      const primaryPoster = primaryEvent.image_url ? safeMediaUrl(primaryEvent.image_url, '') : '';
+      const bannerWrap = $('next-event-banner-wrap');
+      const bannerImg = $('next-event-banner-img');
+      if (bannerWrap && bannerImg) {
+        if (primaryPoster) {
+          bannerImg.src = primaryPoster;
+          bannerImg.alt = primaryEvent.title || 'Poster Event Utama';
+          bannerWrap.setAttribute('data-lightbox-src', primaryPoster);
+          bannerWrap.setAttribute('data-lightbox-title', primaryEvent.title || 'Event LogHorizon City');
+          bannerWrap.setAttribute('data-lightbox-caption', `${formatWibDateTime(primaryEvent.start_at)} • ${primaryEvent.location_ic || 'Balai Kota'}`);
+          bannerWrap.classList.remove('hidden');
+        } else {
+          bannerWrap.removeAttribute('data-lightbox-src');
+          bannerWrap.classList.add('hidden');
+        }
+      }
       if ($('next-event-category')) $('next-event-category').textContent = primaryEvent.category || 'Event Komunitas';
       if ($('next-event-status')) {
         $('next-event-status').textContent = st.label;
@@ -1996,17 +2034,26 @@
     emptyEl?.classList.add('hidden');
     gridEl.innerHTML = filtered.map((ev) => {
       const st = resolveEventStatus(ev, nowMs);
+      const posterUrl = ev.image_url ? safeMediaUrl(ev.image_url, '') : '';
       return `
-        <article class="pro-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3 ${ev.is_featured ? 'border-indigo-400/35 bg-indigo-950/15' : ''}">
-          <div class="space-y-2">
-            <div class="flex flex-wrap items-center justify-between gap-1.5">
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 border border-indigo-400/30 text-indigo-200">${escapeHtml(ev.category)}</span>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${st.cls}">${escapeHtml(st.label)}</span>
+        <article class="pro-card rounded-2xl overflow-hidden flex flex-col justify-between ${ev.is_featured ? 'border-indigo-400/35 bg-indigo-950/15' : ''}">
+          <div>
+            ${posterUrl ? `
+              <div data-lightbox-src="${escapeHtml(posterUrl)}" data-lightbox-title="${escapeHtml(ev.title)}" data-lightbox-caption="${escapeHtml(`${formatWibDateTime(ev.start_at)} • ${ev.location_ic || 'Los Santos'}`)}" class="relative aspect-video w-full bg-[#09090d] overflow-hidden border-b border-white/10 group cursor-zoom-in">
+                <img src="${escapeHtml(posterUrl)}" alt="${escapeHtml(ev.title)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                <div class="absolute inset-0 bg-gradient-to-t from-[#111116]/90 via-black/20 to-transparent pointer-events-none"></div>
+                <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/15 text-[10px] font-semibold text-zinc-200 pointer-events-none">🔍 Perbesar</span>
+              </div>` : ''}
+            <div class="p-4 sm:p-5 space-y-2">
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 border border-indigo-400/30 text-indigo-200">${escapeHtml(ev.category)}</span>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${st.cls}">${escapeHtml(st.label)}</span>
+              </div>
+              <h3 class="font-display text-base sm:text-lg font-bold text-white leading-snug">${escapeHtml(ev.title)}</h3>
+              <p class="text-xs text-zinc-400 leading-relaxed line-clamp-2">${escapeHtml(ev.description || '')}</p>
             </div>
-            <h3 class="font-display text-base sm:text-lg font-bold text-white leading-snug">${escapeHtml(ev.title)}</h3>
-            <p class="text-xs text-zinc-400 leading-relaxed line-clamp-2">${escapeHtml(ev.description || '')}</p>
           </div>
-          <div class="pt-3 border-t border-white/10 space-y-1 text-[11px]">
+          <div class="px-4 sm:px-5 pb-4 sm:pb-5 pt-3 border-t border-white/10 space-y-1 text-[11px]">
             <div class="font-mono text-indigo-300">🗓️ ${escapeHtml(formatWibDateTime(ev.start_at))}</div>
             <div class="text-zinc-300 truncate">📍 ${escapeHtml(ev.location_ic || 'Los Santos')}</div>
             ${ev.reward ? `<div class="text-amber-300 font-semibold truncate">🏆 ${escapeHtml(ev.reward)}</div>` : ''}
@@ -2865,6 +2912,22 @@
     const titleEl = $('popup-ann-modal-title');
     const msgEl = $('popup-ann-modal-message');
     const ctaEl = $('popup-ann-modal-cta');
+    const bannerWrap = $('popup-ann-modal-banner-wrap');
+    const bannerImg = $('popup-ann-modal-banner-img');
+    const safeBanner = safeMediaUrl(popup.banner_url || popup.image_url, '');
+    if (bannerWrap && bannerImg) {
+      if (safeBanner) {
+        bannerImg.src = safeBanner;
+        bannerImg.alt = popup.title || 'Banner Pengumuman Kota';
+        bannerWrap.setAttribute('data-lightbox-src', safeBanner);
+        bannerWrap.setAttribute('data-lightbox-title', popup.title || 'Pengumuman Kota');
+        bannerWrap.setAttribute('data-lightbox-caption', popup.badge || 'PENGUMUMAN PENTING');
+        bannerWrap.classList.remove('hidden');
+      } else {
+        bannerWrap.removeAttribute('data-lightbox-src');
+        bannerWrap.classList.add('hidden');
+      }
+    }
     if (badgeEl) badgeEl.textContent = popup.badge || 'PENGUMUMAN PENTING';
     if (titleEl) titleEl.textContent = popup.title || 'Pengumuman LogHorizon City';
     if (msgEl) msgEl.textContent = popup.message || '';
@@ -2890,7 +2953,7 @@
       }
     }
 
-    const announcementVersionKey = `${popup.version || 1}:${String(popup.title || '').trim()}:${String(popup.message || '').trim()}`;
+    const announcementVersionKey = `${popup.version || 1}:${String(popup.title || '').trim()}:${String(popup.message || '').trim()}:${safeBanner}`;
     modal.dataset.versionKey = announcementVersionKey;
     if (!modal.dataset.bound) {
       modal.dataset.bound = '1';
@@ -3575,16 +3638,30 @@
   function initBugReportModal() {
     const modal = $('citizen-hub-modal');
     if (!modal) return;
-    window.openLightboxMedia = function openPublicLightboxMedia(url, title = 'Lampiran Bukti Foto') {
+    window.openLightboxMedia = function openPublicLightboxMedia(url, title = 'Lampiran Bukti Foto', caption = 'Klik di luar atau tombol X untuk menutup preview') {
       const lb = $('gallery-lightbox-modal');
       if (!lb) return;
       if ($('gallery-lightbox-img')) $('gallery-lightbox-img').src = safeMediaUrl(url, FALLBACK_IMG);
-      if ($('gallery-lightbox-title')) $('gallery-lightbox-title').textContent = title;
-      if ($('gallery-lightbox-caption')) $('gallery-lightbox-caption').textContent = 'Klik di luar atau tombol X untuk menutup preview';
+      if ($('gallery-lightbox-title')) $('gallery-lightbox-title').textContent = title || 'Preview Media';
+      if ($('gallery-lightbox-caption')) $('gallery-lightbox-caption').textContent = caption || 'Klik di luar atau tombol X untuk menutup preview';
       lb.classList.add('open');
       lb.setAttribute('aria-hidden', 'false');
       syncBodyModalLock();
     };
+    if (!document.body.dataset.lhLightboxBound) {
+      document.body.dataset.lhLightboxBound = '1';
+      document.addEventListener('click', (e) => {
+        const trigger = e.target.closest?.('[data-lightbox-src]');
+        if (!trigger) return;
+        const src = trigger.getAttribute('data-lightbox-src');
+        if (!src) return;
+        window.openLightboxMedia(
+          src,
+          trigger.getAttribute('data-lightbox-title') || 'Preview Media Kota',
+          trigger.getAttribute('data-lightbox-caption') || 'Klik di luar atau tombol X untuk menutup preview'
+        );
+      });
+    }
     const evidenceUploader = window.LHShared?.mountImageUploader
       ? window.LHShared.mountImageUploader($('bug-evidence-uploader'), {
           inputEl: '#bug-evidence',

@@ -603,26 +603,71 @@
     grid.innerHTML = factionsList.map((f, idx) => {
       const isOpen = /open/i.test(String(f.status || ''));
       const nextStatus = isOpen ? 'Closed Recruitment' : 'Open Recruitment';
+      const thumbUrl = safeMediaUrl(f.image_url || f.skinImage, '');
       return `
         <div class="staff-card rounded-2xl p-4 flex flex-col justify-between gap-3">
           <div class="flex items-start gap-3">
-            <img src="${escapeHtml(safeMediaUrl(f.skinImage))}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="${escapeHtml(f.name)}" class="w-12 h-12 rounded-xl object-cover bg-zinc-900 border border-white/10 shrink-0" />
+            <img data-sfac-thumb="${idx}" src="${escapeHtml(thumbUrl || './assets/logo-fallback.svg')}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" class="w-14 h-14 rounded-xl object-cover bg-zinc-900 border border-white/10 shrink-0 ${thumbUrl ? '' : 'p-2 opacity-60'}" />
             <div class="min-w-0 flex-1">
               <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-300">${escapeHtml(f.category || 'Instansi')}</div>
               <h3 class="text-sm font-bold text-white leading-snug mt-0.5">${escapeHtml(f.icon || '')} ${escapeHtml(f.name)}</h3>
               <p class="text-[11px] text-zinc-400 mt-1 line-clamp-2">${escapeHtml(f.description || '')}</p>
             </div>
           </div>
-          <div class="pt-2.5 border-t border-white/10 flex items-center justify-between gap-2">
-            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${isOpen ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35' : 'bg-rose-500/15 text-rose-300 border-rose-400/35'}">
-              ${isOpen ? 'Open Recruitment' : 'Closed Recruitment'}
-            </span>
-            <button type="button" data-faction-idx="${idx}" data-next-status="${nextStatus}" class="s-faction-toggle-btn min-h-[34px] px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-colors ${isOpen ? 'bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}">
-              ${isOpen ? 'Tutup Rekrutmen' : 'Buka Rekrutmen'}
-            </button>
+          <div class="pt-2 border-t border-white/10 space-y-2">
+            <div class="flex items-center gap-1.5">
+              <input type="text" data-sfac-img-input="${idx}" value="${escapeHtml(f.image_url || '')}" placeholder="URL Foto / Logo Markas (https://...)" class="s-faction-img-input staff-input flex-1 min-w-0 px-2.5 py-1.5 rounded-lg text-[11px] font-mono text-white" />
+              <button type="button" data-sfac-save-img="${idx}" class="s-faction-save-img-btn min-h-[32px] px-2.5 py-1 rounded-lg bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-400/35 text-[11px] font-bold text-indigo-200 cursor-pointer shrink-0">Simpan Foto</button>
+            </div>
+            <div class="flex items-center justify-between gap-2 pt-1">
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-bold border ${isOpen ? 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35' : 'bg-rose-500/15 text-rose-300 border-rose-400/35'}">
+                ${isOpen ? 'Open Recruitment' : 'Closed Recruitment'}
+              </span>
+              <button type="button" data-faction-idx="${idx}" data-next-status="${nextStatus}" class="s-faction-toggle-btn min-h-[34px] px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-colors ${isOpen ? 'bg-rose-500/15 hover:bg-rose-500/25 border border-rose-400/35 text-rose-200' : 'bg-emerald-600 hover:bg-emerald-500 text-white'}">
+                ${isOpen ? 'Tutup Rekrutmen' : 'Buka Rekrutmen'}
+              </button>
+            </div>
           </div>
         </div>`;
     }).join('');
+
+    grid.querySelectorAll('.s-faction-img-input').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        const idx = Number(inp.getAttribute('data-sfac-img-input'));
+        const f = factionsList[idx];
+        const imgEl = grid.querySelector(`[data-sfac-thumb="${idx}"]`);
+        if (!imgEl || !f) return;
+        const safeSrc = safeMediaUrl(inp.value || f.skinImage, '');
+        imgEl.src = safeSrc || './assets/logo-fallback.svg';
+        imgEl.className = `w-14 h-14 rounded-xl object-cover bg-zinc-900 border border-white/10 shrink-0 ${safeSrc ? '' : 'p-2 opacity-60'}`;
+      });
+    });
+
+    grid.querySelectorAll('.s-faction-save-img-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const idx = Number(btn.getAttribute('data-sfac-save-img'));
+        const f = factionsList[idx];
+        const inp = grid.querySelector(`[data-sfac-img-input="${idx}"]`);
+        if (!f || !inp) return;
+        btn.disabled = true;
+        try {
+          const { res, data } = await apiFetch('/api/staff/factions', {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: f.id, index: idx, image_url: inp.value.trim() }),
+          });
+          if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal menyimpan foto faction.');
+          factionsList = Array.isArray(data.factions) ? data.factions : factionsList;
+          renderFactions();
+          broadcastStaffSync();
+          showToast(data.message || 'Foto faction tersimpan!');
+        } catch (err) {
+          showToast(err?.message || 'Gagal menyimpan foto faction.', 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
 
     grid.querySelectorAll('.s-faction-toggle-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -671,6 +716,49 @@
     }
   }
 
+  function bindStaffMediaPreview({ inputId, wrapId, imgId, uploaderId, label, hint, pasteTarget }) {
+    const inputEl = document.getElementById(inputId);
+    const wrapEl = document.getElementById(wrapId);
+    const imgEl = document.getElementById(imgId);
+    const upEl = document.getElementById(uploaderId);
+
+    const sync = () => {
+      const val = String(inputEl?.value || '').trim();
+      const safeUrl = val ? safeMediaUrl(val, '') : '';
+      if (wrapEl && imgEl) {
+        if (safeUrl) {
+          imgEl.src = safeUrl;
+          wrapEl.classList.remove('hidden');
+        } else {
+          imgEl.src = './assets/vehicle-placeholder.svg';
+          wrapEl.classList.add('hidden');
+        }
+      }
+      if (upEl?._lhUploader) {
+        upEl._lhUploader.setValue(val);
+      }
+    };
+
+    if (upEl && !upEl._lhUploader && Shared.mountImageUploader) {
+      Shared.mountImageUploader(upEl, {
+        inputEl: `#${inputId}`,
+        pasteTarget,
+        allowPaste: Boolean(pasteTarget),
+        compact: true,
+        label,
+        hint,
+        onChange: () => sync(),
+      });
+    }
+    inputEl?.addEventListener('input', sync);
+    inputEl?.addEventListener('change', sync);
+    sync();
+    return { sync };
+  }
+
+  let staffUpdateMediaControl = null;
+  let staffEventMediaControl = null;
+
   function renderUpdatesList() {
     const el = document.getElementById('staff-updates-list');
     if (!el) return;
@@ -678,23 +766,29 @@
       el.innerHTML = '<div class="p-4 text-center text-xs text-zinc-500">Belum ada catatan pembaruan.</div>';
       return;
     }
-    el.innerHTML = updatesList.map((u) => `
+    el.innerHTML = updatesList.map((u) => {
+      const thumbUrl = safeMediaUrl(u.image_url, '');
+      return `
       <div class="p-3.5 rounded-xl bg-black/35 border border-white/10 space-y-1.5">
         <div class="flex items-start justify-between gap-2">
-          <div class="min-w-0">
-            <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
-              <span class="px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300">${escapeHtml(u.category)}</span>
-              <span class="font-mono text-zinc-400">${escapeHtml(u.version)}</span>
-              ${u.is_pinned ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">PINNED</span>' : ''}
+          <div class="flex items-start gap-2.5 min-w-0 flex-1">
+            ${thumbUrl ? `<img src="${escapeHtml(thumbUrl)}" onerror="this.onerror=null;this.style.display='none';" alt="${escapeHtml(u.title)}" loading="lazy" decoding="async" class="w-16 h-12 rounded-lg object-cover border border-white/10 bg-[#09090d] shrink-0" />` : ''}
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
+                <span class="px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300">${escapeHtml(u.category)}</span>
+                <span class="font-mono text-zinc-400">${escapeHtml(u.version)}</span>
+                ${u.is_pinned ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">PINNED</span>' : ''}
+              </div>
+              <div class="text-xs sm:text-sm font-bold text-white mt-1">${escapeHtml(u.title)}</div>
             </div>
-            <div class="text-xs sm:text-sm font-bold text-white mt-1">${escapeHtml(u.title)}</div>
           </div>
           <button type="button" data-edit-upd="${u.id}" class="s-edit-upd-btn px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-zinc-200 shrink-0 cursor-pointer">Edit</button>
         </div>
         <ul class="text-[11px] text-zinc-300 list-disc pl-4 space-y-0.5">
           ${(u.highlights || []).map((h) => `<li>${escapeHtml(h)}</li>`).join('')}
         </ul>
-      </div>`).join('');
+      </div>`;
+    }).join('');
 
     el.querySelectorAll('.s-edit-upd-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -706,6 +800,8 @@
         document.getElementById('staff-update-category').value = item.category || 'Event Kota';
         document.getElementById('staff-update-title').value = item.title || '';
         document.getElementById('staff-update-highlights').value = (item.highlights || []).join('\n');
+        if (document.getElementById('staff-update-image')) document.getElementById('staff-update-image').value = item.image_url || '';
+        staffUpdateMediaControl?.sync();
         document.getElementById('staff-update-pinned').checked = Boolean(item.is_pinned);
         document.getElementById('staff-update-submit').textContent = 'Simpan Perubahan Update';
         document.getElementById('staff-update-reset-btn')?.classList.remove('hidden');
@@ -718,6 +814,7 @@
     document.getElementById('staff-update-edit-id').value = '';
     document.getElementById('staff-update-submit').textContent = '+ Publikasikan Update';
     document.getElementById('staff-update-reset-btn')?.classList.add('hidden');
+    staffUpdateMediaControl?.sync();
   }
   document.getElementById('staff-update-reset-btn')?.addEventListener('click', resetUpdateForm);
 
@@ -730,6 +827,7 @@
       category: document.getElementById('staff-update-category')?.value || 'Event Kota',
       title: document.getElementById('staff-update-title')?.value.trim() || '',
       highlights: document.getElementById('staff-update-highlights')?.value || '',
+      image_url: document.getElementById('staff-update-image')?.value.trim() || '',
       is_pinned: Boolean(document.getElementById('staff-update-pinned')?.checked),
     };
     const btn = document.getElementById('staff-update-submit');
@@ -971,18 +1069,22 @@
           ? 'bg-zinc-800 text-zinc-400 border-white/10'
           : 'bg-amber-500/15 text-amber-300 border-amber-400/35';
       const stTxt = nowMs >= startMs && nowMs <= endMs ? 'Berlangsung' : (nowMs > endMs ? 'Selesai' : 'Akan Datang');
+      const thumbUrl = safeMediaUrl(ev.image_url, '');
       return `
         <div class="p-3.5 rounded-xl bg-black/35 border ${ev.is_featured ? 'border-amber-400/40' : 'border-white/10'} space-y-1.5">
           <div class="flex flex-wrap items-start justify-between gap-2">
-            <div class="min-w-0">
-              <div class="flex flex-wrap items-center gap-1.5 mb-1 text-[10px] font-bold">
-                ${ev.is_featured ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200">⭐ UTAMA</span>' : ''}
-                <span class="px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-200">${escapeHtml(ev.category)}</span>
-                <span class="px-2 py-0.5 rounded-full border ${stCls}">${stTxt}</span>
+            <div class="flex items-start gap-2.5 min-w-0 flex-1">
+              ${thumbUrl ? `<img src="${escapeHtml(thumbUrl)}" onerror="this.onerror=null;this.style.display='none';" alt="${escapeHtml(ev.title)}" loading="lazy" decoding="async" class="w-16 h-12 rounded-lg object-cover border border-white/10 bg-[#09090d] shrink-0" />` : ''}
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-1.5 mb-1 text-[10px] font-bold">
+                  ${ev.is_featured ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200">⭐ UTAMA</span>' : ''}
+                  <span class="px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-200">${escapeHtml(ev.category)}</span>
+                  <span class="px-2 py-0.5 rounded-full border ${stCls}">${stTxt}</span>
+                </div>
+                <div class="text-xs sm:text-sm font-bold text-white">${escapeHtml(ev.title)}</div>
+                <div class="text-[11px] font-mono text-indigo-300">🗓️ ${escapeHtml(staffFmtWib(ev.start_at))} • 📍 ${escapeHtml(ev.location_ic || '-')}</div>
+                ${ev.reward ? `<div class="text-[11px] text-amber-300">🏆 ${escapeHtml(ev.reward)}</div>` : ''}
               </div>
-              <div class="text-xs sm:text-sm font-bold text-white">${escapeHtml(ev.title)}</div>
-              <div class="text-[11px] font-mono text-indigo-300">🗓️ ${escapeHtml(staffFmtWib(ev.start_at))} • 📍 ${escapeHtml(ev.location_ic || '-')}</div>
-              ${ev.reward ? `<div class="text-[11px] text-amber-300">🏆 ${escapeHtml(ev.reward)}</div>` : ''}
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button type="button" data-sev-edit="${ev.id}" class="s-ev-edit-btn px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-zinc-200 cursor-pointer">Edit</button>
@@ -1006,6 +1108,8 @@
         if (document.getElementById('staff-event-end')) document.getElementById('staff-event-end').value = staffToWibInput(ev.end_at);
         if (document.getElementById('staff-event-reward')) document.getElementById('staff-event-reward').value = ev.reward || '';
         if (document.getElementById('staff-event-desc')) document.getElementById('staff-event-desc').value = ev.description || '';
+        if (document.getElementById('staff-event-image')) document.getElementById('staff-event-image').value = ev.image_url || '';
+        staffEventMediaControl?.sync();
         if (document.getElementById('staff-event-featured')) document.getElementById('staff-event-featured').checked = Boolean(ev.is_featured);
         if (document.getElementById('staff-event-form-title')) document.getElementById('staff-event-form-title').textContent = `Edit Event #${ev.id}`;
         document.getElementById('staff-event-cancel-btn')?.classList.remove('hidden');
@@ -1039,6 +1143,7 @@
     if (document.getElementById('staff-event-id')) document.getElementById('staff-event-id').value = '';
     if (document.getElementById('staff-event-form-title')) document.getElementById('staff-event-form-title').textContent = '+ Tambah Jadwal Event';
     document.getElementById('staff-event-cancel-btn')?.classList.add('hidden');
+    staffEventMediaControl?.sync();
   });
 
   document.getElementById('staff-event-form')?.addEventListener('submit', async (e) => {
@@ -1054,6 +1159,7 @@
       end_at: document.getElementById('staff-event-end')?.value || '',
       reward: document.getElementById('staff-event-reward')?.value?.trim() || '',
       description: document.getElementById('staff-event-desc')?.value?.trim() || '',
+      image_url: document.getElementById('staff-event-image')?.value?.trim() || '',
       is_featured: Boolean(document.getElementById('staff-event-featured')?.checked),
     };
     if (submitBtn) submitBtn.disabled = true;
@@ -1069,6 +1175,7 @@
       if (document.getElementById('staff-event-id')) document.getElementById('staff-event-id').value = '';
       if (document.getElementById('staff-event-form-title')) document.getElementById('staff-event-form-title').textContent = '+ Tambah Jadwal Event';
       document.getElementById('staff-event-cancel-btn')?.classList.add('hidden');
+      staffEventMediaControl?.sync();
       renderStaffEvents();
       broadcastStaffSync();
       showToast(data.message || 'Jadwal event tersimpan.');
@@ -1094,6 +1201,26 @@
         hint: 'Opsional: Drag & drop, pilih foto, atau Ctrl+V di kotak balasan',
       });
     }
+
+    staffUpdateMediaControl = bindStaffMediaPreview({
+      inputId: 'staff-update-image',
+      wrapId: 'staff-update-image-preview-wrap',
+      imgId: 'staff-update-image-preview',
+      uploaderId: 'staff-update-image-uploader',
+      pasteTarget: '#staff-update-form',
+      label: 'Upload Foto Update',
+      hint: 'Opsional: Drag & drop atau Ctrl+V screenshot update',
+    });
+
+    staffEventMediaControl = bindStaffMediaPreview({
+      inputId: 'staff-event-image',
+      wrapId: 'staff-event-image-preview-wrap',
+      imgId: 'staff-event-image-preview',
+      uploaderId: 'staff-event-image-uploader',
+      pasteTarget: '#staff-event-form',
+      label: 'Upload Poster Event',
+      hint: 'Opsional: Drag & drop atau Ctrl+V poster jadwal event',
+    });
 
     await Promise.allSettled([
       loadServerStatus(),

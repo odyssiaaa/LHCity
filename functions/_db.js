@@ -276,6 +276,16 @@ export function sanitizeSafeMediaUrl(raw, fallback = './assets/vehicle-placehold
   return fallback;
 }
 
+export function validateOptionalMediaUrl(raw) {
+  const trimmed = String(raw ?? '').trim();
+  if (!trimmed) return '';
+  const safe = sanitizeSafeMediaUrl(trimmed, '');
+  if (!safe) {
+    throw new Error('URL gambar tidak valid. Gunakan protokol https://, upload media, atau path lokal ./assets/.');
+  }
+  return safe;
+}
+
 export function normalizeStaffCatalog(staffList) {
   return (Array.isArray(staffList) ? staffList : [])
     .filter((item) => item && typeof item === 'object')
@@ -768,6 +778,7 @@ async function _runEnsureTables(db) {
         title TEXT NOT NULL,
         category TEXT NOT NULL DEFAULT 'Server & Gameplay',
         highlights TEXT NOT NULL DEFAULT '[]',
+        image_url TEXT NOT NULL DEFAULT '',
         is_pinned INTEGER NOT NULL DEFAULT 0,
         created_at TEXT DEFAULT (datetime('now'))
       )`
@@ -861,6 +872,7 @@ async function _runEnsureTables(db) {
         location_ic TEXT NOT NULL DEFAULT '',
         reward TEXT NOT NULL DEFAULT '',
         description TEXT NOT NULL DEFAULT '',
+        image_url TEXT NOT NULL DEFAULT '',
         is_featured INTEGER NOT NULL DEFAULT 0,
         created_by TEXT NOT NULL DEFAULT '',
         created_at TEXT DEFAULT (datetime('now')),
@@ -1021,6 +1033,26 @@ async function _runEnsureTables(db) {
     }
   } catch (err) {
     console.warn('[D1 promo_vouchers migration warning]:', err?.message || err);
+  }
+
+  try {
+    const { results: suCols } = await db.prepare('PRAGMA table_info(server_updates)').all();
+    const suNames = new Set((Array.isArray(suCols) ? suCols : []).map((c) => c.name));
+    if (!suNames.has('image_url')) {
+      await db.prepare("ALTER TABLE server_updates ADD COLUMN image_url TEXT NOT NULL DEFAULT ''").run();
+    }
+  } catch (err) {
+    console.warn('[D1 server_updates migration warning]:', err?.message || err);
+  }
+
+  try {
+    const { results: ceCols } = await db.prepare('PRAGMA table_info(city_events)').all();
+    const ceNames = new Set((Array.isArray(ceCols) ? ceCols : []).map((c) => c.name));
+    if (!ceNames.has('image_url')) {
+      await db.prepare("ALTER TABLE city_events ADD COLUMN image_url TEXT NOT NULL DEFAULT ''").run();
+    }
+  } catch (err) {
+    console.warn('[D1 city_events migration warning]:', err?.message || err);
   }
 }
 
@@ -2003,7 +2035,13 @@ export function sanitizeFactionsList(factions) {
     .filter((f) => f && typeof f === 'object')
     .map((f) => {
       const { quota, ...rest } = f;
-      return rest;
+      const safeImage = sanitizeSafeMediaUrl(rest.image_url, '');
+      const safeSkin = sanitizeSafeMediaUrl(rest.skinImage, '');
+      return {
+        ...rest,
+        image_url: safeImage,
+        ...(safeSkin ? { skinImage: safeSkin } : {}),
+      };
     });
 }
 
@@ -2385,9 +2423,17 @@ export async function saveSiteDataToDb(db, siteData) {
           : g
       )
     : siteData.gallery;
+  const safePopupAnnouncement =
+    siteData.popupAnnouncement && typeof siteData.popupAnnouncement === 'object'
+      ? {
+          ...siteData.popupAnnouncement,
+          banner_url: sanitizeSafeMediaUrl(siteData.popupAnnouncement.banner_url ?? siteData.popupAnnouncement.image_url, ''),
+        }
+      : siteData.popupAnnouncement;
   const configPayload = syncGlobalSettings({
     ...siteData,
     ...(safeGallery ? { gallery: safeGallery } : {}),
+    ...(safePopupAnnouncement ? { popupAnnouncement: safePopupAnnouncement } : {}),
     vehicles: normalizeVehicleCatalog(siteData.vehicles),
     staff: normalizeStaffCatalog(siteData.staff),
     factions: sanitizeFactionsList(siteData.factions),
@@ -2772,6 +2818,7 @@ export function normalizeServerUpdate(item = {}) {
   const title = String(item.title ?? '').trim().slice(0, 160);
   const category = normalizeServerUpdateCategory(item.category);
   const highlights = normalizeServerUpdateHighlights(item.highlights);
+  const image_url = sanitizeSafeMediaUrl(item.image_url ?? item.banner_url, '');
   const is_pinned = Boolean(item.is_pinned === true || Number(item.is_pinned) === 1);
   const created_at = String(item.created_at || new Date().toISOString()).trim();
   return {
@@ -2782,6 +2829,7 @@ export function normalizeServerUpdate(item = {}) {
     title,
     category,
     highlights,
+    image_url,
     is_pinned,
     created_at,
   };
@@ -2830,7 +2878,7 @@ export async function getServerUpdatesFromDb(db, { category = '', limit = 50 } =
   const query = hasCatFilter
     ? db
         .prepare(
-          `SELECT id, version, title, category, highlights, is_pinned, created_at
+          `SELECT id, version, title, category, highlights, image_url, is_pinned, created_at
            FROM server_updates
            WHERE category = ?
            ORDER BY is_pinned DESC, created_at DESC, id DESC
@@ -2839,7 +2887,7 @@ export async function getServerUpdatesFromDb(db, { category = '', limit = 50 } =
         .bind(normalizedCat, safeLimit)
     : db
         .prepare(
-          `SELECT id, version, title, category, highlights, is_pinned, created_at
+          `SELECT id, version, title, category, highlights, image_url, is_pinned, created_at
            FROM server_updates
            ORDER BY is_pinned DESC, created_at DESC, id DESC
            LIMIT ?`
@@ -2852,8 +2900,10 @@ export async function getServerUpdatesFromDb(db, { category = '', limit = 50 } =
 
 export async function createServerUpdate(db, entry = {}) {
   await ensureServerUpdatesSeeded(db);
+  const validatedImageUrl = validateOptionalMediaUrl(entry.image_url ?? entry.banner_url);
   const normalized = normalizeServerUpdate({
     ...entry,
+    image_url: validatedImageUrl,
     created_at: entry.created_at || new Date().toISOString(),
   });
   if (!normalized.version) throw new Error('Versi atau label tanggal pembaruan wajib diisi.');
@@ -2862,14 +2912,15 @@ export async function createServerUpdate(db, entry = {}) {
 
   const res = await db
     .prepare(
-      `INSERT INTO server_updates (version, title, category, highlights, is_pinned, created_at)
-       VALUES (?, ?, ?, ?, ?, ?)`
+      `INSERT INTO server_updates (version, title, category, highlights, image_url, is_pinned, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`
     )
     .bind(
       normalized.version,
       normalized.title,
       normalized.category,
       JSON.stringify(normalized.highlights),
+      normalized.image_url,
       normalized.is_pinned ? 1 : 0,
       normalized.created_at
     )
@@ -2879,7 +2930,7 @@ export async function createServerUpdate(db, entry = {}) {
   await touchSiteConfigUpdatedAt(db);
   if (id > 0) {
     const row = await db
-      .prepare('SELECT id, version, title, category, highlights, is_pinned, created_at FROM server_updates WHERE id = ? LIMIT 1')
+      .prepare('SELECT id, version, title, category, highlights, image_url, is_pinned, created_at FROM server_updates WHERE id = ? LIMIT 1')
       .bind(id)
       .first();
     if (row) return normalizeServerUpdate(row);
@@ -2894,19 +2945,24 @@ export async function updateServerUpdate(db, id, patch = {}) {
     throw new Error('ID catatan pembaruan tidak valid.');
   }
   const existingRow = await db
-    .prepare('SELECT id, version, title, category, highlights, is_pinned, created_at FROM server_updates WHERE id = ? LIMIT 1')
+    .prepare('SELECT id, version, title, category, highlights, image_url, is_pinned, created_at FROM server_updates WHERE id = ? LIMIT 1')
     .bind(targetId)
     .first();
   if (!existingRow) {
     throw new Error('Catatan pembaruan tidak ditemukan.');
   }
   const existing = normalizeServerUpdate(existingRow);
+  const hasImagePatch = patch.image_url !== undefined || patch.banner_url !== undefined;
+  const validatedImageUrl = hasImagePatch
+    ? validateOptionalMediaUrl(patch.image_url ?? patch.banner_url)
+    : existing.image_url;
   const merged = normalizeServerUpdate({
     id: targetId,
     version: patch.version !== undefined ? patch.version : existing.version,
     title: patch.title !== undefined ? patch.title : existing.title,
     category: patch.category !== undefined ? patch.category : existing.category,
     highlights: patch.highlights !== undefined ? patch.highlights : existing.highlights,
+    image_url: validatedImageUrl,
     is_pinned: patch.is_pinned !== undefined ? patch.is_pinned : existing.is_pinned,
     created_at: existing.created_at,
   });
@@ -2918,7 +2974,7 @@ export async function updateServerUpdate(db, id, patch = {}) {
   await db
     .prepare(
       `UPDATE server_updates
-       SET version = ?, title = ?, category = ?, highlights = ?, is_pinned = ?
+       SET version = ?, title = ?, category = ?, highlights = ?, image_url = ?, is_pinned = ?
        WHERE id = ?`
     )
     .bind(
@@ -2926,6 +2982,7 @@ export async function updateServerUpdate(db, id, patch = {}) {
       merged.title,
       merged.category,
       JSON.stringify(merged.highlights),
+      merged.image_url,
       merged.is_pinned ? 1 : 0,
       targetId
     )
@@ -3674,6 +3731,7 @@ export function normalizeCityEventRow(row) {
     location_ic: String(row.location_ic || '').trim(),
     reward: String(row.reward || '').trim(),
     description: String(row.description || '').trim(),
+    image_url: sanitizeSafeMediaUrl(row.image_url ?? row.banner_url, ''),
     is_featured: Boolean(Number(row.is_featured) === 1 || row.is_featured === true),
     created_by: String(row.created_by || '').trim(),
     created_at: String(row.created_at || ''),
@@ -3778,6 +3836,7 @@ export async function upsertCityEvent(db, input = {}, actorName = 'Staff') {
   const locationIc = String(input.location_ic || '').trim().slice(0, 120);
   const reward = String(input.reward || '').trim().slice(0, 120);
   const description = String(input.description || '').trim().slice(0, 800);
+  const imageUrl = validateOptionalMediaUrl(input.image_url ?? input.banner_url);
   const isFeatured = input.is_featured === true || Number(input.is_featured) === 1 ? 1 : 0;
   const nowIso = new Date().toISOString();
 
@@ -3790,10 +3849,10 @@ export async function upsertCityEvent(db, input = {}, actorName = 'Staff') {
     await db
       .prepare(
         `UPDATE city_events
-         SET title = ?, category = ?, start_at = ?, end_at = ?, location_ic = ?, reward = ?, description = ?, is_featured = ?, updated_at = ?
+         SET title = ?, category = ?, start_at = ?, end_at = ?, location_ic = ?, reward = ?, description = ?, image_url = ?, is_featured = ?, updated_at = ?
          WHERE id = ?`
       )
-      .bind(title, category, startAt, endAt, locationIc, reward, description, isFeatured, nowIso, targetId)
+      .bind(title, category, startAt, endAt, locationIc, reward, description, imageUrl, isFeatured, nowIso, targetId)
       .run();
     const row = await db.prepare('SELECT * FROM city_events WHERE id = ? LIMIT 1').bind(targetId).first();
     if (!row) throw new Error('Jadwal event tidak ditemukan.');
@@ -3802,10 +3861,10 @@ export async function upsertCityEvent(db, input = {}, actorName = 'Staff') {
 
   const res = await db
     .prepare(
-      `INSERT INTO city_events (title, category, start_at, end_at, location_ic, reward, description, is_featured, created_by, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      `INSERT INTO city_events (title, category, start_at, end_at, location_ic, reward, description, image_url, is_featured, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
     )
-    .bind(title, category, startAt, endAt, locationIc, reward, description, isFeatured, String(actorName || 'Staff').slice(0, 60), nowIso, nowIso)
+    .bind(title, category, startAt, endAt, locationIc, reward, description, imageUrl, isFeatured, String(actorName || 'Staff').slice(0, 60), nowIso, nowIso)
     .run();
   const row = await db.prepare('SELECT * FROM city_events WHERE id = ? LIMIT 1').bind(res?.meta?.last_row_id).first();
   return normalizeCityEventRow(row);

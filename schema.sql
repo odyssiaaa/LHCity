@@ -40,6 +40,7 @@ CREATE TABLE IF NOT EXISTS server_updates (
   title TEXT NOT NULL,
   category TEXT NOT NULL DEFAULT 'Server & Gameplay',
   highlights TEXT NOT NULL DEFAULT '[]',
+  image_url TEXT NOT NULL DEFAULT '',
   is_pinned INTEGER NOT NULL DEFAULT 0,
   created_at TEXT DEFAULT (datetime('now'))
 );
@@ -250,6 +251,7 @@ CREATE TABLE IF NOT EXISTS city_events (
   location_ic TEXT NOT NULL DEFAULT '',
   reward TEXT NOT NULL DEFAULT '',
   description TEXT NOT NULL DEFAULT '',
+  image_url TEXT NOT NULL DEFAULT '',
   is_featured INTEGER NOT NULL DEFAULT 0,
   created_by TEXT NOT NULL DEFAULT '',
   created_at TEXT DEFAULT (datetime('now')),

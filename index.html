@@ -553,6 +553,11 @@
 
         <!-- Highlight Card: Event Utama (Next Big Event + Live Countdown) -->
         <div id="next-big-event-card" class="rounded-2xl pro-card bg-gradient-to-br from-indigo-950/35 via-[#111116] to-[#0b0b10] border border-indigo-400/35 p-5 sm:p-6 shadow-xl">
+          <div id="next-event-banner-wrap" class="hidden relative aspect-video max-h-[260px] sm:max-h-[300px] w-full rounded-xl overflow-hidden mb-5 border border-white/10 bg-[#09090d] group cursor-zoom-in">
+            <img id="next-event-banner-img" src="./assets/vehicle-placeholder.svg" onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';" alt="Poster Event Utama" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+            <div class="absolute inset-0 bg-gradient-to-t from-[#0b0b10]/90 via-black/25 to-transparent pointer-events-none"></div>
+            <span class="absolute bottom-3 right-3 px-2.5 py-1 rounded-lg bg-black/75 border border-white/15 text-[11px] font-semibold text-zinc-200 pointer-events-none">🔍 Perbesar Poster</span>
+          </div>
           <div class="grid grid-cols-1 lg:grid-cols-[1.3fr_auto] gap-5 items-center">
             <div class="space-y-2.5 min-w-0">
               <div class="flex flex-wrap items-center gap-2">
@@ -1162,6 +1167,11 @@
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
       </button>
       <div class="space-y-4">
+        <div id="popup-ann-modal-banner-wrap" class="hidden relative aspect-video max-h-56 w-full rounded-xl overflow-hidden border border-white/10 bg-[#09090d] group cursor-zoom-in">
+          <img id="popup-ann-modal-banner-img" src="./assets/vehicle-placeholder.svg" onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';" alt="Banner Pengumuman Kota" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+          <div class="absolute inset-0 bg-gradient-to-t from-[#111116]/80 via-transparent to-transparent pointer-events-none"></div>
+          <span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-black/75 border border-white/15 text-[10px] font-semibold text-zinc-200 pointer-events-none">🔍 Perbesar</span>
+        </div>
         <span id="popup-ann-modal-badge" class="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-400/40">PENGUMUMAN PENTING</span>
         <h3 id="popup-ann-modal-title" class="font-display text-2xl font-extrabold text-white pr-8">Pengumuman Kota</h3>
         <p id="popup-ann-modal-message" class="text-sm text-zinc-300 leading-relaxed whitespace-pre-line"></p>
@@ -1571,7 +1581,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261213-v30"></script>
-  <script src="./js/app.js?v=20261213-v31"></script>
+  <script src="./js/shared.js?v=20261213-v31"></script>
+  <script src="./js/app.js?v=20261213-v32"></script>
 </body>
 </html>
