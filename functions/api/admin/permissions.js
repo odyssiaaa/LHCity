@@ -36,10 +36,12 @@ function resolveEffectiveUserRow(u, { staffById, discordUserById, envAdminIds, e
 
   let effectiveRole = rawRegRole;
   let canAccessAdminPanel = Number(u.can_access_admin_panel) === 1;
+  let isLhNews = Number(u.is_lhnews) === 1;
 
   if (isOwnerEnv) {
     effectiveRole = 'owner';
     canAccessAdminPanel = true;
+    isLhNews = true;
   } else if (!isManaged) {
     const staffRoles = staffEntries.map((s) => resolveCanonicalStaffRole(s.role, s.division).role);
     const hasAdminStaff = staffRoles.some((r) =>
@@ -48,12 +50,17 @@ function resolveEffectiveUserRow(u, { staffById, discordUserById, envAdminIds, e
     if (duRole === 'founder' || staffRoles.includes('Founder')) {
       effectiveRole = 'owner';
       canAccessAdminPanel = true;
+      isLhNews = true;
     } else if (envAdminIds.includes(uid) || duRole === 'admin' || rawRegRole === 'admin' || hasAdminStaff) {
       effectiveRole = 'admin';
       canAccessAdminPanel = true;
     } else if (staffEntries.length > 0 || duRole === 'staff' || rawRegRole === 'staff') {
       effectiveRole = 'staff';
       canAccessAdminPanel = false;
+    } else if (rawRegRole === 'lhnews') {
+      effectiveRole = 'lhnews';
+      canAccessAdminPanel = false;
+      isLhNews = true;
     } else {
       effectiveRole = 'user';
       canAccessAdminPanel = false;
@@ -61,6 +68,10 @@ function resolveEffectiveUserRow(u, { staffById, discordUserById, envAdminIds, e
   } else {
     if (effectiveRole === 'owner') {
       canAccessAdminPanel = true;
+      isLhNews = true;
+    } else if (effectiveRole === 'lhnews') {
+      canAccessAdminPanel = false;
+      isLhNews = true;
     } else if (effectiveRole === 'user') {
       canAccessAdminPanel = false;
     }
@@ -74,7 +85,9 @@ function resolveEffectiveUserRow(u, { staffById, discordUserById, envAdminIds, e
         ? 'Administrator'
         : effectiveRole === 'staff'
           ? 'Staff'
-          : 'Warga';
+          : isLhNews
+            ? 'Jurnalis LHNews'
+            : 'Warga';
 
   return {
     discord_id: uid,
@@ -86,6 +99,7 @@ function resolveEffectiveUserRow(u, { staffById, discordUserById, envAdminIds, e
     role: effectiveRole,
     staff_title: staffTitle,
     can_access_admin_panel: canAccessAdminPanel ? 1 : 0,
+    is_lhnews: isLhNews ? 1 : 0,
     permission_managed: isManaged ? 1 : 0,
     is_owner: effectiveRole === 'owner' || isOwnerEnv,
     last_login_at: String(u.last_login_at || du?.lastLogin || ''),
@@ -137,7 +151,7 @@ export async function onRequestGet({ request, env }) {
     }
 
     const envAdminIds = getAdminDiscordIds(env);
-    const roleRank = { owner: 0, admin: 1, staff: 2, user: 3 };
+    const roleRank = { owner: 0, admin: 1, staff: 2, lhnews: 3, user: 4 };
     const users = regUsers
       .map((u) => resolveEffectiveUserRow(u, { staffById, discordUserById, envAdminIds, env }))
       .sort((a, b) => {
@@ -189,16 +203,23 @@ export async function onRequestPut({ request, env }) {
   }
 
   const rawRole = String(body?.role || '').trim().toLowerCase();
-  if (!['admin', 'staff', 'user'].includes(rawRole)) {
-    return jsonResponse({ success: false, message: 'Role harus berupa admin, staff, atau user.' }, 400);
+  if (!['admin', 'staff', 'lhnews', 'user'].includes(rawRole)) {
+    return jsonResponse({ success: false, message: 'Role harus berupa admin, staff, lhnews, atau user.' }, 400);
   }
 
   const rawCanAdmin = body?.can_access_admin_panel ?? body?.canAccessAdminPanel;
-  const canAccessAdminPanel = rawRole === 'user'
+  const canAccessAdminPanel = rawRole === 'user' || rawRole === 'lhnews'
     ? false
     : typeof rawCanAdmin === 'boolean'
       ? rawCanAdmin
       : Number(rawCanAdmin) === 1;
+
+  const rawLhNews = body?.is_lhnews ?? body?.isLhNews;
+  const isLhNews = rawRole === 'lhnews'
+    ? true
+    : rawLhNews !== undefined
+      ? (typeof rawLhNews === 'boolean' ? rawLhNews : Number(rawLhNews) === 1)
+      : undefined;
 
   try {
     const existing = await env.DB
@@ -213,6 +234,7 @@ export async function onRequestPut({ request, env }) {
       avatarUrl: existing?.avatar_url || '',
       role: rawRole,
       canAccessAdminPanel,
+      isLhNews,
     });
 
     await recordAdminAuditLog(env.DB, {
@@ -221,13 +243,13 @@ export async function onRequestPut({ request, env }) {
       actorRole: 'Founder / Owner',
       actionType: 'PERMISSION_UPDATE',
       target: `user:${discordId}`,
-      summary: `Ubah izin ${existing?.global_name || existing?.username || discordId}: role=${updated.role}, Admin Panel=${updated.can_access_admin_panel ? 'ON' : 'OFF'}`,
+      summary: `Ubah izin ${existing?.global_name || existing?.username || discordId}: role=${updated.role}, Admin=${updated.can_access_admin_panel ? 'ON' : 'OFF'}, LHNews=${updated.is_lhnews ? 'ON' : 'OFF'}`,
       source: 'manual',
     });
 
     return jsonResponse({
       success: true,
-      message: `Izin ${existing?.global_name || existing?.username || discordId} berhasil diperbarui (${updated.role.toUpperCase()} • Admin Panel ${updated.can_access_admin_panel ? 'ON' : 'OFF'}).`,
+      message: `Izin ${existing?.global_name || existing?.username || discordId} diperbarui (${updated.role.toUpperCase()} • Admin ${updated.can_access_admin_panel ? 'ON' : 'OFF'} • LHNews ${updated.is_lhnews ? 'ON' : 'OFF'}).`,
       user: updated,
     });
   } catch (err) {

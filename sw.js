@@ -40,6 +40,7 @@ function isBypassPath(pathname) {
     pathname.startsWith('/api/') ||
     pathname.startsWith('/admin') ||
     pathname.startsWith('/staff') ||
+    pathname.startsWith('/news-panel') ||
     pathname.startsWith('/helper')
   );
 }

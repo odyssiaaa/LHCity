@@ -4,6 +4,7 @@ import {
   isAllowedOriginRequest,
   jsonResponse,
   verifyAdminRequestSession,
+  verifyNewsroomRequestSession,
   verifyStaffRequestSession,
 } from './_auth.js';
 
@@ -63,10 +64,12 @@ export async function onRequest({ request, env, next }) {
 
     const isAdminPage = path === '/admin' || path === '/admin.html' || path === '/admin/';
     const isStaffPage = path === '/staff' || path === '/staff.html' || path === '/staff/';
-    const isPanelPage = isAdminPage || isStaffPage;
+    const isNewsPanelPage = path === '/news-panel' || path === '/news-panel.html' || path === '/news-panel/';
+    const isPanelPage = isAdminPage || isStaffPage || isNewsPanelPage;
+    const isNewsManageApi = path === '/api/news/manage';
 
     let isAdminRoute = adminApi(path, method, url);
-    let isStaffRoute = isPanelPage || staffApi(path, method);
+    let isStaffRoute = isAdminPage || isStaffPage || staffApi(path, method);
 
     if (path === '/api/ai-chat' && method === 'POST') {
       try {
@@ -83,27 +86,29 @@ export async function onRequest({ request, env, next }) {
       }
     }
 
-    if (isAdminRoute || isStaffRoute) {
+    if (isAdminRoute || isStaffRoute || isNewsPanelPage || isNewsManageApi) {
       const token = extractTokenFromRequest(request);
       if (!token) {
         if (isPanelPage) {
-          const nextParam = encodeURIComponent(isAdminPage ? '/admin' : '/staff');
-          return Response.redirect(new URL(`/api/auth/discord?next=${nextParam}`, request.url), 302);
+          const targetNext = isAdminPage ? '/admin' : isNewsPanelPage ? '/news-panel' : '/staff';
+          return Response.redirect(new URL(`/api/auth/discord?next=${encodeURIComponent(targetNext)}`, request.url), 302);
         }
         return jsonResponse({ success: false, message: 'Sesi Discord diperlukan.' }, 401);
       }
 
       const auth = isAdminRoute
         ? await verifyAdminRequestSession(request, env)
-        : await verifyStaffRequestSession(request, env);
+        : (isNewsPanelPage || isNewsManageApi)
+          ? await verifyNewsroomRequestSession(request, env)
+          : await verifyStaffRequestSession(request, env);
 
       if (!auth.ok) {
         if (isPanelPage) {
           if (auth.status === 401) {
-            const nextParam = encodeURIComponent(isAdminPage ? '/admin' : '/staff');
-            return Response.redirect(new URL(`/api/auth/discord?next=${nextParam}`, request.url), 302);
+            const targetNext = isAdminPage ? '/admin' : isNewsPanelPage ? '/news-panel' : '/staff';
+            return Response.redirect(new URL(`/api/auth/discord?next=${encodeURIComponent(targetNext)}`, request.url), 302);
           }
-          return Response.redirect(new URL('/?unauthorized=1', request.url), 302);
+          return Response.redirect(new URL(isNewsPanelPage ? '/?unauthorized=lhnews' : '/?unauthorized=1', request.url), 302);
         }
         return jsonResponse({ success: false, message: auth.message }, auth.status);
       }

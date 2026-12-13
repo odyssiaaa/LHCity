@@ -17,6 +17,12 @@
 /staff
   Cache-Control: no-store, private
 
+/news-panel.html
+  Cache-Control: no-store, private
+
+/news-panel
+  Cache-Control: no-store, private
+
 /manifest.webmanifest
   Content-Type: application/manifest+json; charset=utf-8
   Cache-Control: public, max-age=3600

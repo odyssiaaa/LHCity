@@ -342,7 +342,7 @@ export async function getStaffProfileForDiscordId(id, env = {}) {
     try {
       regRow = await env.DB
         .prepare(
-          `SELECT role, can_access_admin_panel, permission_managed, ucp_name, ic_name, faction_name,
+          `SELECT role, can_access_admin_panel, is_lhnews, permission_managed, ucp_name, ic_name, faction_name,
                   platform, avatar_url, custom_avatar_url
            FROM registered_users WHERE discord_id = ? LIMIT 1`
         )
@@ -377,8 +377,11 @@ export async function getStaffProfileForDiscordId(id, env = {}) {
     return {
       role: 'owner',
       can_access_admin_panel: 1,
+      is_lhnews: 1,
       canAccessAdminPanel: true,
       canAccessStaffPanel: true,
+      canAccessNewsPanel: true,
+      isLhNews: true,
       isOwner: true,
       isFounder: true,
       isCoreAdmin: true,
@@ -421,6 +424,10 @@ export async function getStaffProfileForDiscordId(id, env = {}) {
       resolvedRole = 'staff';
       canAccessAdminPanel = Number(regRow.can_access_admin_panel) === 1;
       canAccessStaffPanel = true;
+    } else if (regRoleRaw === 'lhnews' || regRoleRaw === 'news' || regRoleRaw === 'journalist' || regRoleRaw === 'pewarta') {
+      resolvedRole = 'lhnews';
+      canAccessAdminPanel = false;
+      canAccessStaffPanel = false;
     } else {
       resolvedRole = 'user';
       canAccessAdminPanel = false;
@@ -447,8 +454,16 @@ export async function getStaffProfileForDiscordId(id, env = {}) {
       resolvedRole = 'staff';
       canAccessAdminPanel = false;
       canAccessStaffPanel = true;
+    } else if (regRoleRaw === 'lhnews' || Number(regRow?.is_lhnews) === 1) {
+      resolvedRole = 'lhnews';
+      canAccessAdminPanel = false;
+      canAccessStaffPanel = false;
     }
   }
+
+  const isOwner = resolvedRole === 'owner';
+  const isLhNews = isOwner || resolvedRole === 'lhnews' || Number(regRow?.is_lhnews) === 1;
+  const canAccessNewsPanel = isLhNews;
 
   let staffRole = 'Warga';
   let staffDivision = '';
@@ -464,20 +479,25 @@ export async function getStaffProfileForDiscordId(id, env = {}) {
   } else if (resolvedRole === 'staff') {
     staffRole = 'Staff';
     staffDivision = 'Staff';
+  } else if (isLhNews) {
+    staffRole = 'Pewarta Berita Kota (LHNews)';
+    staffDivision = 'LHNews';
   }
 
-  const isOwner = resolvedRole === 'owner';
   const isAdmin = resolvedRole === 'owner' || resolvedRole === 'admin';
   const isAnyStaff = canAccessStaffPanel;
   const isCoreAdmin = canAccessAdminPanel;
   const isHelperOnly = canAccessStaffPanel && !canAccessAdminPanel;
-  const panelType = canAccessAdminPanel ? 'admin' : canAccessStaffPanel ? 'staff' : 'none';
+  const panelType = canAccessAdminPanel ? 'admin' : canAccessStaffPanel ? 'staff' : canAccessNewsPanel ? 'news' : 'none';
 
   return {
     role: resolvedRole,
     can_access_admin_panel: canAccessAdminPanel ? 1 : 0,
+    is_lhnews: isLhNews ? 1 : 0,
     canAccessAdminPanel,
     canAccessStaffPanel,
+    canAccessNewsPanel,
+    isLhNews,
     isOwner,
     isFounder: isOwner,
     isCoreAdmin,
@@ -537,4 +557,22 @@ export async function verifyOwnerRequestSession(request, env = {}, { body = null
     };
   }
   return auth;
+}
+
+export async function verifyNewsroomRequestSession(request, env = {}, { body = null } = {}) {
+  const token = extractTokenFromRequest(request, body);
+  if (!token) return { ok: false, status: 401, message: 'Unauthorized: Silakan Login Discord terlebih dahulu.' };
+  const payload = await verifyTokenPayload(token, env);
+  if (!payload) return { ok: false, status: 401, message: 'Unauthorized: Sesi Discord tidak valid atau sudah berakhir.' };
+  if (payload.authType !== 'discord') return { ok: false, status: 403, message: 'Akses Redaksi LHNews hanya tersedia melalui Discord OAuth.' };
+  const staffProfile = await getStaffProfileForDiscordId(payload.discordId, env);
+  if (!staffProfile.canAccessNewsPanel && !staffProfile.isOwner && !isFounderDiscordId(payload.discordId, env)) {
+    return {
+      ok: false,
+      status: 403,
+      message: 'Akses ditolak. Halaman ini khusus Jurnalis LHNews atau Founder.',
+      staffProfile,
+    };
+  }
+  return { ok: true, payload, token, staffProfile };
 }

@@ -51,7 +51,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="./css/style.css?v=20261213-v19" />
+  <link rel="stylesheet" href="./css/style.css?v=20261213-v20" />
 </head>
 <body class="bg-lh-bg text-zinc-100 antialiased overflow-x-hidden selection:bg-indigo-600/40 selection:text-white">
 
@@ -83,10 +83,11 @@
         <!-- Desktop & Tablet Nav (4 Main Links + Sliding Active Pill: Urut Top-to-Bottom) -->
         <nav id="desktop-nav" aria-label="Navigasi Utama" class="hidden md:flex md:justify-self-center items-center relative p-1 rounded-full bg-white/[0.03] border border-white/[0.06] text-[13px] font-semibold text-zinc-300 whitespace-nowrap">
           <span id="nav-active-pill" aria-hidden="true"></span>
-          <a href="#beranda" data-nav-section="beranda" class="nav-link relative z-10 px-4 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Beranda</a>
-          <a href="#cara-main" data-nav-section="cara-main" class="nav-link relative z-10 px-4 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Cara Main</a>
-          <a href="#donasi" data-nav-section="donasi" class="nav-link relative z-10 px-4 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Donasi</a>
-          <a href="#fraksi" data-nav-section="fraksi" class="nav-link relative z-10 px-4 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Fraksi</a>
+          <a href="#beranda" data-nav-section="beranda" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Beranda</a>
+          <a href="#cara-main" data-nav-section="cara-main" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Cara Main</a>
+          <a href="#donasi" data-nav-section="donasi" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Donasi</a>
+          <a href="#fraksi" data-nav-section="fraksi" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Fraksi</a>
+          <a href="/news" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap text-amber-300 hover:text-amber-200 transition-colors">LHNews</a>
         </nav>
 
         <!-- Server Chip, Command Palette, Announcements & Auth/Profile -->
@@ -243,6 +244,14 @@
                 <span>Staff Panel</span>
                 <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-[9px] font-bold uppercase text-emerald-200">Ops</span>
               </a>
+              <a
+                id="discord-news-link"
+                href="/news-panel"
+                class="hidden w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-amber-300 hover:bg-amber-500/20 hover:text-white"
+              >
+                <span>Redaksi LHNews</span>
+                <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-[9px] font-bold uppercase text-amber-200">Pers</span>
+              </a>
               <button
                 id="discord-logout-btn"
                 type="button"
@@ -293,6 +302,10 @@
         <a href="#update" class="mobile-nav-link py-3 text-base font-medium text-indigo-300 hover:text-white border-b border-white/10 flex items-center justify-between gap-2">
           <span>Update Kota</span>
           <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 border border-indigo-400/35 text-indigo-200">Terbaru</span>
+        </a>
+        <a href="/news" class="mobile-nav-link py-3 text-base font-semibold text-amber-300 hover:text-amber-200 border-b border-white/10 flex items-center justify-between gap-2">
+          <span>LHNews (Koran Kota)</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 border border-amber-400/35 text-amber-200">Berita</span>
         </a>
         <a href="#cara-main" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Cara Main</a>
         <a href="#spesifikasi" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Spesifikasi</a>
@@ -353,6 +366,9 @@
         </a>
         <a id="mobile-discord-staff" href="/staff" class="hidden min-h-[42px] w-full flex items-center justify-center rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-xs text-emerald-200 font-bold">
           Staff Panel
+        </a>
+        <a id="mobile-discord-news" href="/news-panel" class="hidden min-h-[42px] w-full flex items-center justify-center rounded-xl bg-amber-600/20 border border-amber-500/40 text-xs text-amber-200 font-bold">
+          Redaksi LHNews
         </a>
         <button id="mobile-drawer-logout" type="button" class="min-h-[42px] w-full flex items-center justify-center rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300 font-bold cursor-pointer">
           Logout
@@ -646,6 +662,25 @@
             </button>
           </div>
         </div>
+      </div>
+    </section>
+
+    <!-- ===================================================================
+         HEADLINE LHNEWS TERBARU (KORAN DIGITAL KOTA)
+         =================================================================== -->
+    <section id="lhnews-headline-section" class="scroll-mt-24 py-12 md:py-16 px-4 sm:px-6 lg:px-8 border-t border-white/5">
+      <div class="max-w-5xl mx-auto space-y-6">
+        <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+          <div>
+            <span class="text-xs font-bold tracking-[0.2em] text-amber-400 uppercase">Koran Digital Kota</span>
+            <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white mt-1">Headline LHNews Terbaru</h2>
+            <p class="text-zinc-400 mt-1 text-xs sm:text-sm">Liputan terkini Pewarta Berita Kota LOGHORIZON CITY langsung dari lapangan.</p>
+          </div>
+          <a href="/news" class="min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs sm:text-sm font-extrabold transition-colors shrink-0 self-start sm:self-auto">
+            <span>Baca Koran Lengkap &rarr;</span>
+          </a>
+        </div>
+        <div id="home-news-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
       </div>
     </section>
 
@@ -1047,6 +1082,7 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-3 sm:gap-5 text-xs text-zinc-400 shrink-0">
+        <a href="/news" class="text-amber-300 hover:text-amber-200 font-semibold transition-colors">LHNews</a>
         <a href="#update" class="hover:text-white transition-colors">Update Kota</a>
         <a href="#cara-main" class="hover:text-white transition-colors">Cara Main</a>
         <a href="#karir" class="hover:text-white transition-colors">Fraksi</a>
@@ -1549,7 +1585,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261213-v28"></script>
-  <script src="./js/app.js?v=20261213-v28"></script>
+  <script src="./js/shared.js?v=20261213-v29"></script>
+  <script src="./js/app.js?v=20261213-v29"></script>
 </body>
 </html>

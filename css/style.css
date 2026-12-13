@@ -199,11 +199,32 @@ textarea:focus-visible {
 .update-filter-btn.active,
 .platform-tab-btn.active,
 .hub-tab-btn.active,
+.news-filter-btn.active,
 .info-hub-tab-btn.active,
 .event-filter-btn.active {
   background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
   color: #ffffff;
   border-color: rgba(139, 92, 246, 0.6);
+}
+
+@keyframes lh-ticker {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+.lh-ticker-track {
+  width: max-content;
+  animation: lh-ticker 28s linear infinite;
+}
+
+.lh-ticker-track:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lh-ticker-track {
+    animation: none;
+  }
 }
 
 /* Accordion */

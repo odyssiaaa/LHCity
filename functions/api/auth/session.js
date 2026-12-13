@@ -48,8 +48,11 @@ export async function onRequestGet({ request, env, waitUntil }) {
     let staffProfile = {
       role: fallbackFounder ? 'owner' : fallbackAdmin ? 'admin' : 'user',
       can_access_admin_panel: fallbackAdmin ? 1 : 0,
+      is_lhnews: fallbackFounder ? 1 : 0,
       canAccessAdminPanel: fallbackAdmin,
       canAccessStaffPanel: fallbackAdmin,
+      canAccessNewsPanel: fallbackFounder,
+      isLhNews: fallbackFounder,
       isOwner: fallbackFounder,
       isFounder: fallbackFounder,
       isCoreAdmin: fallbackAdmin,
@@ -84,11 +87,13 @@ export async function onRequestGet({ request, env, waitUntil }) {
     const isFounder = isOwner;
     const canAccessAdminPanel = Boolean(staffProfile.canAccessAdminPanel);
     const canAccessStaffPanel = Boolean(staffProfile.canAccessStaffPanel);
+    const canAccessNewsPanel = Boolean(staffProfile.canAccessNewsPanel || isOwner);
+    const isLhNews = canAccessNewsPanel;
     const isStaff = canAccessStaffPanel;
     const isAdmin = Boolean(staffProfile.isAdmin || canAccessAdminPanel);
     const isHelperOnly = canAccessStaffPanel && !canAccessAdminPanel;
-    const panelType = canAccessAdminPanel ? 'admin' : canAccessStaffPanel ? 'staff' : 'none';
-    const panelUrl = canAccessAdminPanel ? '/admin' : canAccessStaffPanel ? '/staff' : '/';
+    const panelType = canAccessAdminPanel ? 'admin' : canAccessStaffPanel ? 'staff' : canAccessNewsPanel ? 'news' : 'none';
+    const panelUrl = canAccessAdminPanel ? '/admin' : canAccessStaffPanel ? '/staff' : canAccessNewsPanel ? '/news-panel' : '/';
     const canAccessHelperPanel = canAccessStaffPanel;
     const canAccessCoreCms = canAccessAdminPanel;
 
@@ -128,8 +133,11 @@ export async function onRequestGet({ request, env, waitUntil }) {
         authenticated: true,
         role,
         can_access_admin_panel: canAccessAdminPanel ? 1 : 0,
+        is_lhnews: isLhNews ? 1 : 0,
         canAccessAdminPanel,
         canAccessStaffPanel,
+        canAccessNewsPanel,
+        isLhNews,
         canAccessHelperPanel,
         canAccessCoreCms,
         isOwner,
@@ -157,6 +165,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
           ic_name: profileObj.ic_name || '',
           role,
           can_access_admin_panel: canAccessAdminPanel ? 1 : 0,
+          is_lhnews: isLhNews ? 1 : 0,
         },
       },
       200,

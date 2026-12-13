@@ -242,6 +242,11 @@
       { id: 2, title: 'Konvoi Akbar & Pasar Malam Warga', category: 'Event Komunitas', start_at: new Date(Date.now() + 4 * 86400000).toISOString(), end_at: new Date(Date.now() + 4 * 86400000 + 7200000).toISOString(), location_ic: 'Bandara LS → Taman Balai Kota', reward: 'Doorprize $50.000 IC & Voucher Modif', description: 'Ajang kumpul seluruh warga baru dan veteran bersama 11 bisnis resmi kota.', is_featured: false },
       { id: 3, title: 'Sidang Raya Pemerintah & Operasi Gabungan', category: 'RP Besar', start_at: new Date(Date.now() + 6 * 86400000).toISOString(), end_at: new Date(Date.now() + 6 * 86400000 + 7200000).toISOString(), location_ic: 'Balai Kota Pershing Square', reward: 'Roleplay Politik & Penghargaan Warga', description: 'Rapat terbuka Pemerintah Kota bersama instansi SAPD, EMS, serta pimpinan 11 fraksi resmi.', is_featured: false },
     ],
+    cityNews: [
+      { slug: 'grand-opening-pring-sewu-beach-club-santa-maria', title: 'Grand Opening Pring Sewu Beach Club Diserbu Ratusan Warga Pesisir Santa Maria', summary: 'Suasana malam pesisir Santa Maria Beach berubah meriah saat Pring Sewu resmi membuka panggung musik terbuka dan kuliner malam.', category: 'Hiburan & Gaya Hidup', cover_image: './assets/gallery-santa-maria.jpg', author_ic_name: 'Aira_Nadine', is_breaking: true, views: 142, created_at: new Date(Date.now() - 7200000).toISOString() },
+      { slug: 'patroli-terpadu-kepolisian-daerah-pengawasan-jalur-logistik', title: 'Kepolisian Daerah Perketat Patroli Jalur Logistik & Kawasan Pusat Kota Malam Hari', summary: 'Unit patroli Kepolisian Daerah mengerahkan personel gabungan di jalur utama kota demi memastikan keamanan pekerja malam.', category: 'Kriminal & Kepolisian', cover_image: './assets/gallery-los-santos.jpg', author_ic_name: 'Raka_Pratama', is_breaking: true, views: 198, created_at: new Date(Date.now() - 21600000).toISOString() },
+      { slug: 'geliat-modifikasi-otomotif-bengkel-jaya-abadi-driftking', title: 'Geliat Otomotif Kota: Bengkel Jaya Abadi & DriftKing Ramai Antrean Tuning Jelang Akhir Pekan', summary: 'Menjelang jadwal balap resmi kota, dua bengkel legendaris mencatat lonjakan kunjungan mekanik untuk penyetelan mesin.', category: 'Bisnis & Otomotif', cover_image: './assets/gallery-las-venturas.jpg', author_ic_name: 'Dimas_Kencana', is_breaking: false, views: 115, created_at: new Date(Date.now() - 50400000).toISOString() },
+    ],
   };
 
   const SPECS = {
@@ -334,10 +339,13 @@
         },
         role: parsed.role || u.role || (parsed.isFounder ? 'owner' : parsed.isAdmin ? 'admin' : parsed.isStaff ? 'staff' : 'user'),
         can_access_admin_panel: Number(parsed.can_access_admin_panel ?? (parsed.canAccessAdminPanel ? 1 : 0)),
+        is_lhnews: Number(parsed.is_lhnews ?? (parsed.canAccessNewsPanel || parsed.isLhNews || parsed.isFounder ? 1 : 0)),
         isAdmin: Boolean(parsed.isAdmin),
         isStaff: Boolean(parsed.isStaff),
+        isLhNews: Boolean(parsed.isLhNews || parsed.canAccessNewsPanel || parsed.isFounder),
         canAccessAdminPanel: Boolean(parsed.canAccessAdminPanel),
         canAccessStaffPanel: Boolean(parsed.canAccessStaffPanel || parsed.isStaff || parsed.isAdmin || parsed.canAccessAdminPanel),
+        canAccessNewsPanel: Boolean(parsed.canAccessNewsPanel || parsed.isLhNews || parsed.isFounder),
         isFounder: Boolean(parsed.isFounder),
         staffRole: parsed.staffRole || '',
       };
@@ -360,10 +368,13 @@
         },
         role: sessionObj.role || u.role || 'user',
         can_access_admin_panel: sessionObj.canAccessAdminPanel ? 1 : 0,
+        is_lhnews: sessionObj.canAccessNewsPanel || sessionObj.isLhNews || sessionObj.isFounder ? 1 : 0,
         isAdmin: Boolean(sessionObj.isAdmin),
         isStaff: Boolean(sessionObj.isStaff),
+        isLhNews: Boolean(sessionObj.isLhNews || sessionObj.canAccessNewsPanel || sessionObj.isFounder),
         canAccessAdminPanel: Boolean(sessionObj.canAccessAdminPanel),
         canAccessStaffPanel: Boolean(sessionObj.canAccessStaffPanel),
+        canAccessNewsPanel: Boolean(sessionObj.canAccessNewsPanel || sessionObj.isLhNews || sessionObj.isFounder),
         isFounder: Boolean(sessionObj.isFounder),
         staffRole: sessionObj.staffRole || '',
         savedAt: Date.now(),
@@ -386,6 +397,7 @@
     const isFounder = Boolean(userSession?.isFounder || role === 'owner' || role === 'founder');
     const canAdminPanel = Boolean(userSession?.canAccessAdminPanel);
     const canStaffPanel = Boolean(userSession?.canAccessStaffPanel || canAdminPanel || userSession?.isStaff);
+    const canNewsPanel = Boolean(userSession?.canAccessNewsPanel || userSession?.isLhNews || role === 'lhnews' || isFounder);
     const loginEls = document.querySelectorAll('#discord-login-btn, #mobile-discord-login, #nav-login-btn, #mobile-login-btn, [data-auth-login]');
 
     const roleBadgeShort = isFounder
@@ -394,7 +406,9 @@
         ? 'Admin'
         : canStaffPanel
           ? 'Staff'
-          : 'Warga';
+          : canNewsPanel
+            ? 'LHNews'
+            : 'Warga';
     const roleBadgeLong = isFounder
       ? '👑 OWNER / FOUNDER'
       : role === 'admin' && canAdminPanel
@@ -403,7 +417,9 @@
           ? '🛡️ ADMIN (STAFF)'
           : canStaffPanel
             ? `🛡️ ${(userSession?.staffRole || 'STAFF').toUpperCase()}`
-            : 'WARGA KOTA';
+            : canNewsPanel
+              ? '🎙️ PEWARTA LHNEWS'
+              : 'WARGA KOTA';
 
     if (u?.id) {
       loginEls.forEach((el) => {
@@ -470,6 +486,14 @@
         $('mobile-discord-staff').classList.toggle('hidden', !canStaffPanel);
         $('mobile-discord-staff').setAttribute('href', '/staff');
       }
+      if ($('discord-news-link')) {
+        $('discord-news-link').classList.toggle('hidden', !canNewsPanel);
+        $('discord-news-link').setAttribute('href', '/news-panel');
+      }
+      if ($('mobile-discord-news')) {
+        $('mobile-discord-news').classList.toggle('hidden', !canNewsPanel);
+        $('mobile-discord-news').setAttribute('href', '/news-panel');
+      }
     } else {
       loginEls.forEach((el) => {
         el.style.removeProperty('display');
@@ -482,8 +506,10 @@
       $('mobile-drawer-crown')?.classList.add('hidden');
       $('discord-admin-link')?.classList.add('hidden');
       $('discord-staff-link')?.classList.add('hidden');
+      $('discord-news-link')?.classList.add('hidden');
       $('mobile-discord-admin')?.classList.add('hidden');
       $('mobile-discord-staff')?.classList.add('hidden');
+      $('mobile-discord-news')?.classList.add('hidden');
     }
   }
 
@@ -512,14 +538,17 @@
             },
             role,
             can_access_admin_panel: canAdminPanel ? 1 : 0,
+            is_lhnews: Boolean(session.canAccessNewsPanel || session.isLhNews || session.isOwner || role === 'owner') ? 1 : 0,
             isAdmin: canAdminPanel,
             canAccessCoreCms: canAdminPanel,
             isStaff: canStaffPanel,
+            isLhNews: Boolean(session.canAccessNewsPanel || session.isLhNews || session.isOwner || role === 'owner'),
             isHelperOnly: Boolean(session.isHelperOnly),
             panelType: session.panelType || (canAdminPanel ? 'admin' : canStaffPanel ? 'staff' : 'none'),
             panelUrl: session.panelUrl || (canAdminPanel ? '/admin' : canStaffPanel ? '/staff' : '/'),
             canAccessAdminPanel: canAdminPanel,
             canAccessStaffPanel: canStaffPanel,
+            canAccessNewsPanel: Boolean(session.canAccessNewsPanel || session.isLhNews || session.isOwner || role === 'owner'),
             isFounder: Boolean(session.isOwner || session.isFounder || role === 'owner'),
             staffRole: session.staffRole || '',
           };
@@ -580,8 +609,11 @@
         const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash}`;
         window.history.replaceState({}, '', nextUrl);
       }
-      if (params.get('unauthorized') === '1') {
-        showToast('Akses panel ditolak. Role Anda hanya memiliki akses halaman publik.');
+      if (params.get('unauthorized')) {
+        const unauthType = params.get('unauthorized');
+        showToast(unauthType === 'lhnews'
+          ? 'Akses Redaksi LHNews khusus untuk Jurnalis LHNews atau Founder.'
+          : 'Akses panel ditolak. Role Anda hanya memiliki akses halaman publik.');
         params.delete('unauthorized');
         const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash}`;
         window.history.replaceState({}, '', nextUrl);
@@ -1480,6 +1512,7 @@
     renderRules();
     renderCityEvents();
     renderServerUpdates();
+    renderHomeNews();
     renderVehicles();
     renderFactions();
 
@@ -2001,6 +2034,44 @@
             ${ev.reward ? `<div class="text-amber-300 font-semibold truncate">🏆 ${escapeHtml(ev.reward)}</div>` : ''}
           </div>
         </article>`;
+    }).join('');
+  }
+
+  function renderHomeNews() {
+    const grid = $('home-news-grid');
+    if (!grid) return;
+    const articles = (Array.isArray(siteData.cityNews) && siteData.cityNews.length > 0
+      ? siteData.cityNews
+      : (EMBEDDED_DATA.cityNews || []))
+      .filter((a) => a && a.status !== 'draft')
+      .slice(0, 3);
+    if (articles.length === 0) {
+      grid.innerHTML = '<div class="md:col-span-3 p-6 rounded-2xl pro-card text-center text-xs text-zinc-400">Belum ada berita terbaru.</div>';
+      return;
+    }
+    grid.innerHTML = articles.map((a) => {
+      const safeImg = escapeHtml(safeMediaUrl(a.cover_image, FALLBACK_IMG));
+      const href = `/news?slug=${encodeURIComponent(a.slug || String(a.id || ''))}`;
+      return `
+        <a href="${href}" class="pro-card rounded-2xl overflow-hidden flex flex-col justify-between hover:border-amber-400/40 transition-colors group">
+          <div>
+            <div class="relative aspect-video bg-[#0c0c10] overflow-hidden">
+              <img src="${safeImg}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(a.title)}" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+              <div class="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5">
+                ${a.is_breaking ? '<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-extrabold uppercase">BREAKING</span>' : ''}
+                <span class="px-2 py-0.5 rounded-full bg-black/75 border border-white/15 text-[10px] font-bold text-amber-300">${escapeHtml(a.category || 'Berita')}</span>
+              </div>
+            </div>
+            <div class="p-4 space-y-1.5">
+              <h3 class="font-display text-base font-bold text-white leading-snug line-clamp-2 group-hover:text-amber-200 transition-colors">${escapeHtml(a.title)}</h3>
+              <p class="text-xs text-zinc-400 leading-relaxed line-clamp-2">${escapeHtml(a.summary || '')}</p>
+            </div>
+          </div>
+          <div class="px-4 pb-4 pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px] text-zinc-400">
+            <span class="truncate">Oleh: <strong class="text-zinc-200">${escapeHtml(a.author_ic_name || 'Redaksi')}</strong></span>
+            <span class="text-amber-300 font-semibold shrink-0">Baca &rarr;</span>
+          </div>
+        </a>`;
     }).join('');
   }
 
@@ -2705,6 +2776,7 @@
       topSpenders: recordsOrDefault(src.topSpenders, EMBEDDED_DATA.topSpenders, false),
       serverUpdates: recordsOrDefault(src.serverUpdates, EMBEDDED_DATA.serverUpdates, false),
       cityEvents: recordsOrDefault(src.cityEvents, EMBEDDED_DATA.cityEvents, false),
+      cityNews: recordsOrDefault(src.cityNews, EMBEDDED_DATA.cityNews, false),
     };
   }
 

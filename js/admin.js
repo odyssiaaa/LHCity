@@ -2600,13 +2600,19 @@
       const targetIsOwner = Boolean(u.is_owner) || u.role === 'owner';
       const canEdit = isOwner && !targetIsOwner;
       const adminOn = Number(u.can_access_admin_panel) === 1;
+      const lhnewsOn = targetIsOwner || Number(u.is_lhnews) === 1 || u.role === 'lhnews';
       const accessBadge = targetIsOwner
         ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40">👑 Owner (Akses Penuh)</span>'
         : u.role === 'admin' && adminOn
           ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/20 text-purple-200 border border-purple-400/40">Admin + Staff Panel</span>'
           : (u.role === 'admin' || u.role === 'staff')
             ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">Staff Panel Saja</span>'
-            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-800 text-zinc-400 border border-white/10">Warga Publik</span>';
+            : u.role === 'lhnews'
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/40">🎙️ Jurnalis LHNews</span>'
+              : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-800 text-zinc-400 border border-white/10">Warga Publik</span>';
+      const lhnewsBadge = !targetIsOwner && lhnewsOn && u.role !== 'lhnews'
+        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-200 border border-amber-400/35">🎙️ LHNews</span>'
+        : '';
 
       return `
         <div class="p-3.5 sm:p-4 rounded-xl bg-black/35 border ${targetIsOwner ? 'border-amber-400/35 bg-amber-500/[0.04]' : 'border-white/10'} flex flex-col lg:flex-row lg:items-center justify-between gap-3">
@@ -2616,15 +2622,16 @@
               <div class="flex flex-wrap items-center gap-2">
                 <span class="text-sm font-bold text-white truncate">${escapeHtml(u.global_name || u.username)}</span>
                 ${accessBadge}
+                ${lhnewsBadge}
               </div>
               <div class="text-[11px] font-mono text-zinc-400 truncate">@${escapeHtml(u.username || '-')} • ID: ${escapeHtml(u.discord_id)}</div>
               <div class="text-[11px] text-zinc-400 truncate">UCP: <span class="text-zinc-200">${escapeHtml(u.ucp_name || '-')}</span> • IC: <span class="text-zinc-200">${escapeHtml(u.ic_name || '-')}</span></div>
             </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-3 shrink-0">
+          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
             ${targetIsOwner ? `
-              <span class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-xs font-bold text-amber-200">Permanen (Owner)</span>
+              <span class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-xs font-bold text-amber-200">Permanen (Owner + Redaksi)</span>
             ` : `
               <select
                 data-perm-role="${escapeHtml(u.discord_id)}"
@@ -2634,20 +2641,34 @@
               >
                 <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
                 <option value="staff" ${u.role === 'staff' ? 'selected' : ''}>Staff</option>
+                <option value="lhnews" ${u.role === 'lhnews' ? 'selected' : ''}>Jurnalis LHNews</option>
                 <option value="user" ${u.role === 'user' ? 'selected' : ''}>Cabut Akses / Warga</option>
               </select>
 
-              <label class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 ${canEdit && u.role !== 'user' ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}">
-                <span class="text-[11px] font-semibold text-zinc-200">Izin Admin Panel</span>
+              <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 ${canEdit && (u.role === 'admin' || u.role === 'staff') ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}">
+                <span class="text-[11px] font-semibold text-zinc-200">Admin Panel</span>
                 <input
                   type="checkbox"
                   data-perm-toggle="${escapeHtml(u.discord_id)}"
                   ${adminOn ? 'checked' : ''}
-                  ${canEdit && u.role !== 'user' ? '' : 'disabled'}
+                  ${canEdit && (u.role === 'admin' || u.role === 'staff') ? '' : 'disabled'}
                   class="perm-admin-toggle sr-only peer"
                 />
                 <span class="relative w-9 h-5 rounded-full bg-zinc-700 peer-checked:bg-indigo-600 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4"></span>
                 <span class="text-[11px] font-mono font-bold ${adminOn ? 'text-indigo-300' : 'text-zinc-400'}">${adminOn ? 'ON' : 'OFF'}</span>
+              </label>
+
+              <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/[0.05] border border-amber-400/20 ${canEdit ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}">
+                <span class="text-[11px] font-semibold text-amber-200">Pewarta Berita (LHNews)</span>
+                <input
+                  type="checkbox"
+                  data-perm-lhnews="${escapeHtml(u.discord_id)}"
+                  ${lhnewsOn ? 'checked' : ''}
+                  ${canEdit ? '' : 'disabled'}
+                  class="perm-lhnews-toggle sr-only peer"
+                />
+                <span class="relative w-9 h-5 rounded-full bg-zinc-700 peer-checked:bg-amber-500 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4"></span>
+                <span class="text-[11px] font-mono font-bold ${lhnewsOn ? 'text-amber-300' : 'text-zinc-400'}">${lhnewsOn ? 'ON' : 'OFF'}</span>
               </label>
             `}
           </div>
@@ -2656,7 +2677,7 @@
 
     if (!isOwner) return;
 
-    const savePermission = async (discordId, nextRole, nextAdminAccess) => {
+    const savePermission = async (discordId, nextRole, nextAdminAccess, nextLhNews) => {
       try {
         const { res, data } = await safeApiFetch('/api/admin/permissions', {
           method: 'PUT',
@@ -2665,6 +2686,7 @@
             discord_id: discordId,
             role: nextRole,
             can_access_admin_panel: nextAdminAccess ? 1 : 0,
+            is_lhnews: nextLhNews ? 1 : 0,
           }),
         });
         if (!res.ok || !data?.success) {
@@ -2684,9 +2706,10 @@
         const userObj = permissionUsers.find((x) => String(x.discord_id) === String(did));
         if (!did || !userObj) return;
         const nextRole = sel.value;
-        const nextAdmin = nextRole === 'admin' ? true : nextRole === 'staff' ? false : false;
+        const nextAdmin = nextRole === 'admin';
+        const nextLhNews = nextRole === 'lhnews' ? true : nextRole === 'user' ? false : Number(userObj.is_lhnews) === 1;
         sel.disabled = true;
-        savePermission(did, nextRole, nextAdmin);
+        savePermission(did, nextRole, nextAdmin, nextLhNews);
       });
     });
 
@@ -2696,7 +2719,17 @@
         const userObj = permissionUsers.find((x) => String(x.discord_id) === String(did));
         if (!did || !userObj) return;
         chk.disabled = true;
-        savePermission(did, userObj.role, chk.checked);
+        savePermission(did, userObj.role, chk.checked, Number(userObj.is_lhnews) === 1);
+      });
+    });
+
+    listEl.querySelectorAll('.perm-lhnews-toggle').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        const did = chk.getAttribute('data-perm-lhnews');
+        const userObj = permissionUsers.find((x) => String(x.discord_id) === String(did));
+        if (!did || !userObj) return;
+        chk.disabled = true;
+        savePermission(did, userObj.role, Number(userObj.can_access_admin_panel) === 1, chk.checked);
       });
     });
   }

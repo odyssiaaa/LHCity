@@ -116,6 +116,7 @@ CREATE TABLE IF NOT EXISTS registered_users (
   session_version INTEGER NOT NULL DEFAULT 1,
   role TEXT NOT NULL DEFAULT 'user',
   can_access_admin_panel INTEGER NOT NULL DEFAULT 0,
+  is_lhnews INTEGER NOT NULL DEFAULT 0,
   permission_managed INTEGER NOT NULL DEFAULT 0,
   session_token TEXT DEFAULT '',
   session_expires_at TEXT DEFAULT '',
@@ -251,6 +252,25 @@ CREATE TABLE IF NOT EXISTS city_events (
   description TEXT NOT NULL DEFAULT '',
   is_featured INTEGER NOT NULL DEFAULT 0,
   created_by TEXT NOT NULL DEFAULT '',
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS city_news (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  slug TEXT NOT NULL UNIQUE,
+  title TEXT NOT NULL,
+  summary TEXT DEFAULT '',
+  content TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'Breaking News',
+  cover_image TEXT DEFAULT '',
+  author_discord_id TEXT DEFAULT '',
+  author_ic_name TEXT DEFAULT '',
+  author_role_title TEXT DEFAULT 'Jurnalis LHNews',
+  is_breaking INTEGER NOT NULL DEFAULT 0,
+  status TEXT NOT NULL DEFAULT 'published',
+  views INTEGER NOT NULL DEFAULT 0,
+  reactions TEXT NOT NULL DEFAULT '{"like":0,"shock":0,"laugh":0}',
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now'))
 );

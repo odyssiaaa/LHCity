@@ -688,7 +688,7 @@ async function _runEnsureTables(db) {
     ),
     db.prepare("CREATE TABLE IF NOT EXISTS discord_users (id TEXT PRIMARY KEY, username TEXT NOT NULL, avatar TEXT, role TEXT DEFAULT 'member', last_login TEXT DEFAULT (datetime('now')))"),
     db.prepare("CREATE TABLE IF NOT EXISTS top_spenders (id INTEGER PRIMARY KEY AUTOINCREMENT, nama_ic TEXT NOT NULL, discord_id TEXT DEFAULT '', discord_username TEXT DEFAULT '', total_donasi INTEGER NOT NULL DEFAULT 0, badge_title TEXT DEFAULT '🥉 Bronze Citizen', periode TEXT NOT NULL DEFAULT 'monthly', month_key TEXT DEFAULT '', is_anonymous INTEGER NOT NULL DEFAULT 0, avatar TEXT DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"),
-    db.prepare("CREATE TABLE IF NOT EXISTS registered_users (discord_id TEXT PRIMARY KEY, username TEXT NOT NULL, global_name TEXT DEFAULT '', avatar_url TEXT DEFAULT '', custom_avatar_url TEXT DEFAULT '', banner_preset TEXT DEFAULT 'obsidian', avatar_frame TEXT DEFAULT 'default', ucp_name TEXT DEFAULT '', ic_name TEXT DEFAULT '', faction_name TEXT DEFAULT '', platform TEXT DEFAULT 'PC', bio TEXT DEFAULT '', is_anonymous_spender INTEGER NOT NULL DEFAULT 0, show_online_status INTEGER NOT NULL DEFAULT 1, notify_popup INTEGER NOT NULL DEFAULT 1, notify_sound INTEGER NOT NULL DEFAULT 1, compact_mobile_ui INTEGER NOT NULL DEFAULT 0, session_version INTEGER NOT NULL DEFAULT 1, role TEXT NOT NULL DEFAULT 'user', can_access_admin_panel INTEGER NOT NULL DEFAULT 0, permission_managed INTEGER NOT NULL DEFAULT 0, session_token TEXT DEFAULT '', session_expires_at TEXT DEFAULT '', total_donated INTEGER NOT NULL DEFAULT 0, last_login_at TEXT DEFAULT (datetime('now')))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS registered_users (discord_id TEXT PRIMARY KEY, username TEXT NOT NULL, global_name TEXT DEFAULT '', avatar_url TEXT DEFAULT '', custom_avatar_url TEXT DEFAULT '', banner_preset TEXT DEFAULT 'obsidian', avatar_frame TEXT DEFAULT 'default', ucp_name TEXT DEFAULT '', ic_name TEXT DEFAULT '', faction_name TEXT DEFAULT '', platform TEXT DEFAULT 'PC', bio TEXT DEFAULT '', is_anonymous_spender INTEGER NOT NULL DEFAULT 0, show_online_status INTEGER NOT NULL DEFAULT 1, notify_popup INTEGER NOT NULL DEFAULT 1, notify_sound INTEGER NOT NULL DEFAULT 1, compact_mobile_ui INTEGER NOT NULL DEFAULT 0, session_version INTEGER NOT NULL DEFAULT 1, role TEXT NOT NULL DEFAULT 'user', can_access_admin_panel INTEGER NOT NULL DEFAULT 0, is_lhnews INTEGER NOT NULL DEFAULT 0, permission_managed INTEGER NOT NULL DEFAULT 0, session_token TEXT DEFAULT '', session_expires_at TEXT DEFAULT '', total_donated INTEGER NOT NULL DEFAULT 0, last_login_at TEXT DEFAULT (datetime('now')))"),
     db.prepare(
       `CREATE TABLE IF NOT EXISTS user_sessions (
         session_id TEXT PRIMARY KEY,
@@ -830,6 +830,26 @@ async function _runEnsureTables(db) {
         updated_at TEXT DEFAULT (datetime('now'))
       )`
     ),
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS city_news (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        slug TEXT NOT NULL UNIQUE,
+        title TEXT NOT NULL,
+        summary TEXT DEFAULT '',
+        content TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'Breaking News',
+        cover_image TEXT DEFAULT '',
+        author_discord_id TEXT DEFAULT '',
+        author_ic_name TEXT DEFAULT '',
+        author_role_title TEXT DEFAULT 'Jurnalis LHNews',
+        is_breaking INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'published',
+        views INTEGER NOT NULL DEFAULT 0,
+        reactions TEXT NOT NULL DEFAULT '{"like":0,"shock":0,"laugh":0}',
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now'))
+      )`
+    ),
   ];
 
   if (typeof db.batch === 'function') {
@@ -880,6 +900,7 @@ async function _runEnsureTables(db) {
       ['session_version', 'INTEGER NOT NULL DEFAULT 1'],
       ['role', "TEXT NOT NULL DEFAULT 'user'"],
       ['can_access_admin_panel', 'INTEGER NOT NULL DEFAULT 0'],
+      ['is_lhnews', 'INTEGER NOT NULL DEFAULT 0'],
       ['permission_managed', 'INTEGER NOT NULL DEFAULT 0'],
       ['session_token', "TEXT DEFAULT ''"],
       ['session_expires_at', "TEXT DEFAULT ''"],
@@ -1236,6 +1257,7 @@ export function normalizeRegisteredRole(rawRole) {
   if (r === 'owner' || r === 'founder') return 'owner';
   if (r === 'admin') return 'admin';
   if (r === 'staff' || r === 'helper') return 'staff';
+  if (r === 'lhnews' || r === 'news' || r === 'journalist' || r === 'pewarta') return 'lhnews';
   return 'user';
 }
 
@@ -1248,6 +1270,7 @@ export async function upsertRegisteredUser(
     avatarUrl,
     role = undefined,
     canAccessAdminPanel = undefined,
+    isLhNews = undefined,
     sessionTokenHash = '',
     sessionExpiresAt = '',
     forceOwner = false,
@@ -1257,23 +1280,30 @@ export async function upsertRegisteredUser(
   await ensureTables(db);
   const nowIso = new Date().toISOString();
   const existing = await db
-    .prepare('SELECT role, can_access_admin_panel, permission_managed FROM registered_users WHERE discord_id = ? LIMIT 1')
+    .prepare('SELECT role, can_access_admin_panel, is_lhnews, permission_managed FROM registered_users WHERE discord_id = ? LIMIT 1')
     .bind(String(discordId))
     .first();
 
   const isManaged = Number(existing?.permission_managed) === 1;
   let nextRole = existing ? normalizeRegisteredRole(existing.role) : 'user';
   let nextCanAdmin = existing ? (Number(existing.can_access_admin_panel) === 1 ? 1 : 0) : 0;
+  let nextIsLhNews = existing ? (Number(existing.is_lhnews) === 1 ? 1 : 0) : 0;
 
   if (forceOwner) {
     nextRole = 'owner';
     nextCanAdmin = 1;
+    nextIsLhNews = 1;
   } else if (!isManaged && role !== undefined) {
     nextRole = normalizeRegisteredRole(role);
     if (nextRole === 'owner') {
       nextCanAdmin = 1;
+      nextIsLhNews = 1;
     } else if (nextRole === 'user') {
       nextCanAdmin = 0;
+      if (isLhNews !== undefined) nextIsLhNews = isLhNews ? 1 : 0;
+    } else if (nextRole === 'lhnews') {
+      nextCanAdmin = 0;
+      nextIsLhNews = 1;
     } else if (canAccessAdminPanel !== undefined) {
       nextCanAdmin = canAccessAdminPanel ? 1 : 0;
     } else {
@@ -1287,16 +1317,17 @@ export async function upsertRegisteredUser(
   await db
     .prepare(
       `INSERT INTO registered_users (
-         discord_id, username, global_name, avatar_url, role, can_access_admin_panel,
+         discord_id, username, global_name, avatar_url, role, can_access_admin_panel, is_lhnews,
          session_token, session_expires_at, last_login_at
        )
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(discord_id) DO UPDATE SET
          username = excluded.username,
          global_name = excluded.global_name,
          avatar_url = excluded.avatar_url,
          role = ?,
          can_access_admin_panel = ?,
+         is_lhnews = ?,
          session_token = CASE WHEN ? != '' THEN ? ELSE registered_users.session_token END,
          session_expires_at = CASE WHEN ? != '' THEN ? ELSE registered_users.session_expires_at END,
          last_login_at = excluded.last_login_at`
@@ -1308,11 +1339,13 @@ export async function upsertRegisteredUser(
       String(avatarUrl || ''),
       nextRole,
       nextCanAdmin,
+      nextIsLhNews,
       nextTokenHash,
       nextExpiresAt,
       nowIso,
       nextRole,
       nextCanAdmin,
+      nextIsLhNews,
       nextTokenHash,
       nextTokenHash,
       nextExpiresAt,
@@ -1323,24 +1356,32 @@ export async function upsertRegisteredUser(
 
 export async function updateUserPermissionInDb(
   db,
-  { discordId, username = '', globalName = '', avatarUrl = '', role = 'user', canAccessAdminPanel = false }
+  { discordId, username = '', globalName = '', avatarUrl = '', role = 'user', canAccessAdminPanel = false, isLhNews = undefined }
 ) {
   const uid = String(discordId || '').trim();
   if (!/^\d{17,20}$/.test(uid)) throw new Error('Discord ID tidak valid.');
   await ensureTables(db);
   const normRole = normalizeRegisteredRole(role);
-  const canAdminInt = normRole === 'owner' ? 1 : normRole === 'user' ? 0 : canAccessAdminPanel ? 1 : 0;
+  const canAdminInt = normRole === 'owner' ? 1 : (normRole === 'admin' || normRole === 'staff') ? (canAccessAdminPanel ? 1 : 0) : 0;
+  let isLhNewsInt = normRole === 'owner' || normRole === 'lhnews' ? 1 : 0;
+  if (isLhNews !== undefined && normRole !== 'owner') {
+    isLhNewsInt = isLhNews ? 1 : 0;
+  } else if (isLhNews === undefined && normRole !== 'owner' && normRole !== 'lhnews') {
+    const existingRow = await db.prepare('SELECT is_lhnews FROM registered_users WHERE discord_id = ? LIMIT 1').bind(uid).first();
+    isLhNewsInt = Number(existingRow?.is_lhnews) === 1 ? 1 : 0;
+  }
   const nowIso = new Date().toISOString();
 
   await db
     .prepare(
       `INSERT INTO registered_users (
-         discord_id, username, global_name, avatar_url, role, can_access_admin_panel, permission_managed, last_login_at
+         discord_id, username, global_name, avatar_url, role, can_access_admin_panel, is_lhnews, permission_managed, last_login_at
        )
-       VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+       VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
        ON CONFLICT(discord_id) DO UPDATE SET
          role = excluded.role,
          can_access_admin_panel = excluded.can_access_admin_panel,
+         is_lhnews = excluded.is_lhnews,
          permission_managed = 1`
     )
     .bind(
@@ -1350,6 +1391,7 @@ export async function updateUserPermissionInDb(
       String(avatarUrl || ''),
       normRole,
       canAdminInt,
+      isLhNewsInt,
       nowIso
     )
     .run();
@@ -1368,6 +1410,7 @@ export async function updateUserPermissionInDb(
     discord_id: uid,
     role: normRole,
     can_access_admin_panel: canAdminInt,
+    is_lhnews: isLhNewsInt,
     permission_managed: 1,
   };
 }
@@ -1441,7 +1484,7 @@ export async function getRegisteredUsersFromDb(db) {
   const { results } = await db
     .prepare(
       `SELECT discord_id, username, global_name, avatar_url, custom_avatar_url, ucp_name, ic_name, faction_name,
-              platform, bio, is_anonymous_spender, notify_popup, notify_sound, role, can_access_admin_panel,
+              platform, bio, is_anonymous_spender, notify_popup, notify_sound, role, can_access_admin_panel, is_lhnews,
               permission_managed, session_expires_at, total_donated, last_login_at
        FROM registered_users
        ORDER BY last_login_at DESC`
@@ -1451,6 +1494,7 @@ export async function getRegisteredUsersFromDb(db) {
     ...row,
     role: normalizeRegisteredRole(row.role),
     can_access_admin_panel: Number(row.can_access_admin_panel) === 1 ? 1 : 0,
+    is_lhnews: Number(row.is_lhnews) === 1 ? 1 : 0,
     permission_managed: Number(row.permission_managed) === 1 ? 1 : 0,
     is_anonymous_spender: Boolean(row.is_anonymous_spender),
     notify_popup: row.notify_popup === undefined || row.notify_popup === null ? true : Boolean(row.notify_popup),
@@ -1467,7 +1511,7 @@ export async function getRegisteredUserById(db, discordId) {
     .prepare(
       `SELECT discord_id, username, global_name, avatar_url, custom_avatar_url, banner_preset, avatar_frame,
               ucp_name, ic_name, faction_name, platform, bio, is_anonymous_spender, show_online_status,
-              notify_popup, notify_sound, compact_mobile_ui, session_version, role, can_access_admin_panel,
+              notify_popup, notify_sound, compact_mobile_ui, session_version, role, can_access_admin_panel, is_lhnews,
               permission_managed, session_expires_at, total_donated, last_login_at
        FROM registered_users WHERE discord_id = ? LIMIT 1`
     )
@@ -1482,6 +1526,7 @@ export async function getRegisteredUserById(db, discordId) {
     faction_name: String(row.faction_name || ''),
     role: normalizeRegisteredRole(row.role),
     can_access_admin_panel: Number(row.can_access_admin_panel) === 1 ? 1 : 0,
+    is_lhnews: Number(row.is_lhnews) === 1 ? 1 : 0,
     permission_managed: Number(row.permission_managed) === 1 ? 1 : 0,
     is_anonymous_spender: Boolean(row.is_anonymous_spender),
     show_online_status: row.show_online_status === undefined || row.show_online_status === null ? true : Boolean(row.show_online_status),
@@ -2263,6 +2308,7 @@ export async function getSiteDataFromDb(db) {
     parsed.topSpenders = await getTopSpendersFromDb(db, null, { currentMonthOnly: true });
     parsed.serverUpdates = await getServerUpdatesFromDb(db, { limit: 50 });
     parsed.cityEvents = await getCityEventsFromDb(db, { limit: 50 });
+    parsed.cityNews = await getCityNewsFromDb(db, { onlyPublished: true, limit: 6 });
     parsed._currentMonthKey = getJakartaMonthKey();
     parsed._updatedAt = row.updatedAt;
     return parsed;
@@ -2291,6 +2337,7 @@ export async function saveSiteDataToDb(db, siteData) {
   delete configPayload.topSpenders;
   delete configPayload.serverUpdates;
   delete configPayload.cityEvents;
+  delete configPayload.cityNews;
   delete configPayload._preferGlobalSettings;
   delete configPayload._currentMonthKey;
   delete configPayload._updatedAt;
@@ -3756,4 +3803,276 @@ export async function getUploadedImageById(db, id) {
     .bind(cleanId)
     .first();
   return row || null;
+}
+
+// =========================================================================
+// LHNEWS — KORAN DIGITAL KOTA (PEWARTA BERITA KOTA LOGHORIZON CITY)
+// =========================================================================
+const OFFICIAL_NEWS_CATEGORIES = new Set([
+  'Breaking News',
+  'Kriminal & Kepolisian',
+  'Bisnis & Otomotif',
+  'Hiburan & Gaya Hidup',
+  'Gosip Warga',
+]);
+
+export function normalizeNewsCategory(raw) {
+  const txt = String(raw || '').trim();
+  if (OFFICIAL_NEWS_CATEGORIES.has(txt)) return txt;
+  const low = txt.toLowerCase();
+  if (/kriminal|polisi|sapd|perampok|baku\s*tembak|penangkapan/.test(low)) return 'Kriminal & Kepolisian';
+  if (/bisnis|otomotif|bengkel|modif|mobil|showroom|ekonomi/.test(low)) return 'Bisnis & Otomotif';
+  if (/hibur|club|resto|musik|pantai|event|gaya/.test(low)) return 'Hiburan & Gaya Hidup';
+  if (/gosip|warga|unik|viral|kabar/.test(low)) return 'Gosip Warga';
+  return 'Breaking News';
+}
+
+export function slugifyNewsTitle(raw) {
+  const base = String(raw || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, ' ')
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .slice(0, 72);
+  return base || `berita-${Date.now()}`;
+}
+
+export function parseNewsReactions(raw) {
+  const base = { like: 0, shock: 0, laugh: 0 };
+  if (!raw) return base;
+  try {
+    const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+    if (obj && typeof obj === 'object') {
+      base.like = Math.max(0, Math.round(Number(obj.like) || 0));
+      base.shock = Math.max(0, Math.round(Number(obj.shock) || 0));
+      base.laugh = Math.max(0, Math.round(Number(obj.laugh) || 0));
+    }
+  } catch {}
+  return base;
+}
+
+export function normalizeNewsRow(row) {
+  if (!row || typeof row !== 'object') return null;
+  return {
+    id: Number(row.id) || 0,
+    slug: String(row.slug || ''),
+    title: String(row.title || '').trim(),
+    summary: String(row.summary || '').trim(),
+    content: String(row.content || '').trim(),
+    category: normalizeNewsCategory(row.category),
+    cover_image: String(row.cover_image || '').trim(),
+    author_discord_id: String(row.author_discord_id || '').trim(),
+    author_ic_name: String(row.author_ic_name || 'Redaksi LHNews').trim(),
+    author_role_title: String(row.author_role_title || 'Jurnalis LHNews').trim(),
+    is_breaking: Boolean(Number(row.is_breaking) === 1 || row.is_breaking === true),
+    status: row.status === 'draft' ? 'draft' : 'published',
+    views: Math.max(0, Math.round(Number(row.views) || 0)),
+    reactions: parseNewsReactions(row.reactions),
+    created_at: String(row.created_at || ''),
+    updated_at: String(row.updated_at || ''),
+  };
+}
+
+export async function ensureCityNewsSeeded(db) {
+  await ensureTables(db);
+  const flag = await db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('city_news_seeded').first();
+  if (flag?.value === '1') return;
+  const countRow = await db.prepare('SELECT COUNT(*) AS total FROM city_news').first();
+  if (Number(countRow?.total || 0) === 0) {
+    const now = Date.now();
+    const t1 = new Date(now - 2 * 3600 * 1000).toISOString();
+    const t2 = new Date(now - 6 * 3600 * 1000).toISOString();
+    const t3 = new Date(now - 14 * 3600 * 1000).toISOString();
+    await db.batch([
+      db.prepare(
+        `INSERT OR IGNORE INTO city_news (slug, title, summary, content, category, cover_image, author_discord_id, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'published', 142, '{"like":24,"shock":6,"laugh":3}', ?, ?)`
+      ).bind(
+        'grand-opening-pring-sewu-beach-club-santa-maria',
+        'Grand Opening Pring Sewu Beach Club Diserbu Ratusan Warga Pesisir Santa Maria',
+        'Suasana malam pesisir Santa Maria Beach berubah meriah saat Pring Sewu resmi membuka panggung musik terbuka dan kuliner malam untuk seluruh warga kota.',
+        'SANTA MARIA BEACH — Ratusan warga LogHorizon City memadati kawasan pesisir Santa Maria sejak pukul 19.30 WIB untuk menghadiri peresmian Pring Sewu Beach Club.\n\nAcara dibuka dengan iring-iringan kendaraan klasik dan modern di sepanjang promenade pantai, diikuti sajian musik DJ serta menu hidangan khas yang disiapkan pengelola bisnis resmi kota.\n\nPengelola mengajak warga menjaga ketertiban lalu lintas di area parkir agar suasana hiburan malam kota tetap aman, nyaman, dan ramah bagi warga baru maupun veteran.',
+        'Hiburan & Gaya Hidup',
+        './assets/gallery-santa-maria.jpg',
+        '',
+        'Aira_Nadine',
+        'Pewarta Berita Kota LOGHORIZON CITY',
+        t1,
+        t1
+      ),
+      db.prepare(
+        `INSERT OR IGNORE INTO city_news (slug, title, summary, content, category, cover_image, author_discord_id, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'published', 198, '{"like":31,"shock":14,"laugh":2}', ?, ?)`
+      ).bind(
+        'patroli-terpadu-kepolisian-daerah-pengawasan-jalur-logistik',
+        'Kepolisian Daerah Perketat Patroli Jalur Logistik & Kawasan Pusat Kota Malam Hari',
+        'Unit patroli Kepolisian Daerah mengerahkan personel gabungan di jalur utama kota demi menekan aksi kejahatan jalanan dan memastikan keamanan pekerja malam.',
+        'DOWNTOWN LOS SANTOS — Aparat Kepolisian Daerah LogHorizon City resmi meningkatkan intensitas patroli terpadu di persimpangan utama, kawasan bank, dan jalur angkutan trucker pada jam rawan malam.\n\nKepala Regu Patroli menyampaikan bahwa pemeriksaan surat kendaraan serta kesiapan medis bersama tim Paramedis berjalan tertib dengan respons cepat melalui layanan darurat kota.\n\nWarga diimbau segera melapor apabila menemukan aktivitas mencurigakan serta selalu mematuhi batas kecepatan di area padat.',
+        'Kriminal & Kepolisian',
+        './assets/gallery-los-santos.jpg',
+        '',
+        'Raka_Pratama',
+        'Koresponden Kriminal LHNews',
+        t2,
+        t2
+      ),
+      db.prepare(
+        `INSERT OR IGNORE INTO city_news (slug, title, summary, content, category, cover_image, author_discord_id, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'published', 115, '{"like":19,"shock":3,"laugh":7}', ?, ?)`
+      ).bind(
+        'geliat-modifikasi-otomotif-bengkel-jaya-abadi-driftking',
+        'Geliat Otomotif Kota: Bengkel Jaya Abadi & DriftKing Ramai Antrean Tuning Jelang Akhir Pekan',
+        'Menjelang jadwal balap resmi kota, dua bengkel legendaris mencatat lonjakan kunjungan mekanik untuk servis mesin dan penyetelan kaki-kaki.',
+        'LAS VENTURAS STRIP — Deru mesin sport terdengar bersahutan sejak sore di bengkel resmi kota seiring persiapan para pembalap menghadapi agenda balap akhir pekan.\n\nPara mekanik Bengkel Jaya Abadi dan DriftKing Workshop mengaku sibuk menangani pengecekan mesin, perbaikan bodi, hingga konsultasi setelan suspensi agar kendaraan siap tampil prima.\n\nPengunjung juga memanfaatkan layanan katering setempat sambil berdiskusi mengenai teknik berkendara aman di jalan raya.',
+        'Bisnis & Otomotif',
+        './assets/gallery-las-venturas.jpg',
+        '',
+        'Dimas_Kencana',
+        'Jurnalis Otomotif LHNews',
+        t3,
+        t3
+      ),
+    ]);
+  }
+  await db.prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)').bind('city_news_seeded', '1', new Date().toISOString()).run();
+}
+
+export async function getCityNewsFromDb(db, { onlyPublished = true, category = '', query = '', limit = 50 } = {}) {
+  await ensureCityNewsSeeded(db);
+  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
+  const conds = [];
+  const binds = [];
+  if (onlyPublished) {
+    conds.push("status = 'published'");
+  }
+  if (category && category !== 'Semua') {
+    conds.push('category = ?');
+    binds.push(normalizeNewsCategory(category));
+  }
+  const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
+  const { results } = await db
+    .prepare(`SELECT * FROM city_news ${where} ORDER BY is_breaking DESC, created_at DESC, id DESC LIMIT ?`)
+    .bind(...binds, safeLimit)
+    .all();
+
+  const items = (Array.isArray(results) ? results : []).map(normalizeNewsRow).filter(Boolean);
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return items;
+  return items.filter((a) =>
+    `${a.title} ${a.summary} ${a.category} ${a.author_ic_name}`.toLowerCase().includes(q)
+  );
+}
+
+export async function getCityNewsByIdOrSlug(db, idOrSlug, { onlyPublished = true } = {}) {
+  await ensureCityNewsSeeded(db);
+  const raw = String(idOrSlug || '').trim();
+  if (!raw) return null;
+  const isNum = /^\d+$/.test(raw);
+  const pubClause = onlyPublished ? "AND status = 'published'" : '';
+  const row = await db
+    .prepare(`SELECT * FROM city_news WHERE ${isNum ? 'id = ?' : 'slug = ?'} ${pubClause} LIMIT 1`)
+    .bind(isNum ? Number(raw) : raw)
+    .first();
+  return normalizeNewsRow(row);
+}
+
+export async function incrementCityNewsViews(db, id) {
+  const targetId = Number(id);
+  if (!Number.isFinite(targetId) || targetId <= 0) return 0;
+  await db.prepare('UPDATE city_news SET views = views + 1 WHERE id = ?').bind(targetId).run();
+  const row = await db.prepare('SELECT views FROM city_news WHERE id = ? LIMIT 1').bind(targetId).first();
+  return Number(row?.views || 0);
+}
+
+export async function incrementCityNewsReaction(db, id, reactionType) {
+  const targetId = Number(id);
+  const key = ['like', 'shock', 'laugh'].includes(String(reactionType)) ? String(reactionType) : null;
+  if (!Number.isFinite(targetId) || targetId <= 0 || !key) {
+    throw new Error('Reaksi atau ID berita tidak valid.');
+  }
+  await ensureTables(db);
+  const row = await db.prepare("SELECT reactions FROM city_news WHERE id = ? AND status = 'published' LIMIT 1").bind(targetId).first();
+  if (!row) throw new Error('Artikel berita tidak ditemukan.');
+  const reactions = parseNewsReactions(row.reactions);
+  reactions[key] = (reactions[key] || 0) + 1;
+  await db.prepare('UPDATE city_news SET reactions = ? WHERE id = ?').bind(JSON.stringify(reactions), targetId).run();
+  return reactions;
+}
+
+export async function upsertCityNews(db, input = {}, actor = {}) {
+  await ensureCityNewsSeeded(db);
+  const title = String(input.title || '').trim().slice(0, 160);
+  const content = String(input.content || '').trim().slice(0, 12000);
+  if (title.length < 4) throw new Error('Judul berita minimal 4 karakter.');
+  if (content.length < 15) throw new Error('Isi artikel minimal 15 karakter.');
+
+  const summary = String(input.summary || '').trim().slice(0, 320) || content.replace(/\s+/g, ' ').slice(0, 180);
+  const category = normalizeNewsCategory(input.category);
+  const coverImage = String(input.cover_image || '').trim().slice(0, 500) || './assets/vehicle-placeholder.svg';
+  const authorIcName = String(input.author_ic_name || actor.icName || actor.username || 'Redaksi LHNews').trim().slice(0, 60);
+  const authorRoleTitle = String(input.author_role_title || 'Jurnalis LHNews').trim().slice(0, 80);
+  const isBreaking = input.is_breaking === true || Number(input.is_breaking) === 1 ? 1 : 0;
+  const status = input.status === 'draft' ? 'draft' : 'published';
+  const nowIso = new Date().toISOString();
+
+  const targetId = Number(input.id || 0);
+  if (targetId > 0) {
+    const existing = await db.prepare('SELECT id, author_discord_id FROM city_news WHERE id = ? LIMIT 1').bind(targetId).first();
+    if (!existing) throw new Error('Artikel berita tidak ditemukan.');
+    if (!actor.isOwner && existing.author_discord_id && existing.author_discord_id !== String(actor.discordId || '')) {
+      throw new Error('Anda hanya dapat mengedit artikel yang Anda tulis sendiri.');
+    }
+    await db
+      .prepare(
+        `UPDATE city_news
+         SET title = ?, summary = ?, content = ?, category = ?, cover_image = ?, author_ic_name = ?, author_role_title = ?, is_breaking = ?, status = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .bind(title, summary, content, category, coverImage, authorIcName, authorRoleTitle, isBreaking, status, nowIso, targetId)
+      .run();
+    const updated = await db.prepare('SELECT * FROM city_news WHERE id = ? LIMIT 1').bind(targetId).first();
+    return normalizeNewsRow(updated);
+  }
+
+  let slug = slugifyNewsTitle(title);
+  const dup = await db.prepare('SELECT id FROM city_news WHERE slug = ? LIMIT 1').bind(slug).first();
+  if (dup) slug = `${slug.slice(0, 58)}-${Date.now().toString(36).slice(-5)}`;
+
+  const res = await db
+    .prepare(
+      `INSERT INTO city_news (slug, title, summary, content, category, cover_image, author_discord_id, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '{"like":0,"shock":0,"laugh":0}', ?, ?)`
+    )
+    .bind(
+      slug,
+      title,
+      summary,
+      content,
+      category,
+      coverImage,
+      String(actor.discordId || ''),
+      authorIcName,
+      authorRoleTitle,
+      isBreaking,
+      status,
+      nowIso,
+      nowIso
+    )
+    .run();
+  const inserted = await db.prepare('SELECT * FROM city_news WHERE id = ? LIMIT 1').bind(res?.meta?.last_row_id).first();
+  return normalizeNewsRow(inserted);
+}
+
+export async function deleteCityNews(db, id, actor = {}) {
+  await ensureTables(db);
+  const targetId = Number(id);
+  if (!Number.isFinite(targetId) || targetId <= 0) throw new Error('ID berita tidak valid.');
+  const existing = await db.prepare('SELECT id, author_discord_id FROM city_news WHERE id = ? LIMIT 1').bind(targetId).first();
+  if (!existing) throw new Error('Artikel berita tidak ditemukan.');
+  if (!actor.isOwner && existing.author_discord_id && existing.author_discord_id !== String(actor.discordId || '')) {
+    throw new Error('Anda hanya dapat menghapus artikel yang Anda tulis sendiri.');
+  }
+  await db.prepare('DELETE FROM city_news WHERE id = ?').bind(targetId).run();
+  return true;
 }

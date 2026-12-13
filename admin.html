@@ -25,7 +25,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="./css/style.css?v=20261213-v19" />
+  <link rel="stylesheet" href="./css/style.css?v=20261213-v20" />
   <style>
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -270,10 +270,16 @@
 
       <!-- Sidebar Footer -->
       <div class="p-3 border-t border-white/10 space-y-2 shrink-0">
-        <a href="/staff" class="w-full min-h-[36px] flex items-center justify-center gap-1.5 px-2.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-bold text-emerald-200 transition-colors">
-          <span>Buka Staff Panel</span>
-          <span aria-hidden="true">↗</span>
-        </a>
+        <div class="grid grid-cols-2 gap-1.5">
+          <a href="/staff" class="min-h-[36px] flex items-center justify-center gap-1 px-2 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-[11px] font-bold text-emerald-200 transition-colors">
+            <span>Staff</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+          <a href="/news-panel" class="min-h-[36px] flex items-center justify-center gap-1 px-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-[11px] font-bold text-amber-200 transition-colors">
+            <span>LHNews</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+        </div>
         <div class="grid grid-cols-2 gap-2">
           <a href="/" class="min-h-[38px] flex items-center justify-center gap-1.5 px-2.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-semibold text-zinc-200 transition-colors">
             <svg class="size-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"/></svg>
@@ -1231,6 +1237,7 @@
                 <option value="owner">Owner / Founder</option>
                 <option value="admin">Admin</option>
                 <option value="staff">Staff</option>
+                <option value="lhnews">Jurnalis LHNews</option>
                 <option value="user">Warga</option>
               </select>
             </div>
@@ -2197,7 +2204,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261213-v28"></script>
-  <script src="./js/admin.js?v=20261213-v28"></script>
+  <script src="./js/shared.js?v=20261213-v29"></script>
+  <script src="./js/admin.js?v=20261213-v29"></script>
 </body>
 </html>
