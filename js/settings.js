@@ -609,7 +609,7 @@
     }
 
     try {
-      const authRes = await fetch('/api/auth/me', { credentials: 'include', cache: 'no-store' });
+      const authRes = await fetch('/api/me', { credentials: 'include', cache: 'no-store' });
       if (authRes.status === 401) {
         handleUnauthorized();
         return;
@@ -623,11 +623,17 @@
         return;
       }
 
-      if (authState.isAdmin || authState.isStaff || authState.canAccessAdminPanel) {
+      if (authState.canAccessAdminPanel || authState.canAccessStaffPanel || authState.isStaff) {
         const admBtn = $('settings-admin-btn');
         if (admBtn) {
           admBtn.classList.remove('hidden');
-          if (!authState.isAdmin && authState.isStaff) admBtn.textContent = 'Panel Staff';
+          if (authState.canAccessAdminPanel) {
+            admBtn.setAttribute('href', '/admin');
+            admBtn.textContent = 'Admin Panel';
+          } else {
+            admBtn.setAttribute('href', '/staff');
+            admBtn.textContent = 'Staff Panel';
+          }
         }
       }
 

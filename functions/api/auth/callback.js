@@ -1,12 +1,15 @@
-/** Discord OAuth2 callback: validate state, exchange code server-side, and issue a signed HttpOnly session. */
+/** Discord OAuth2 callback: validate state, exchange code server-side, persist user & issue a signed HttpOnly session. */
 import {
   SESSION_TTL_MS,
   buildAdminCookieHeader,
+  clearOAuthNextCookieHeader,
   clearOAuthStateCookieHeader,
   getAdminDiscordIds,
   getDiscordRedirectUri,
-  isDiscordAdmin,
+  getStaffProfileForDiscordId,
   isFounderDiscordId,
+  sanitizeNextPath,
+  sha256Hex,
   signToken,
 } from '../../_auth.js';
 import {
@@ -21,21 +24,24 @@ function cookie(request, name) {
   for (const part of (request.headers.get('Cookie') || '').split(';')) {
     const i = part.indexOf('=');
     if (i >= 0 && part.slice(0, i).trim() === name) {
-      try { return decodeURIComponent(part.slice(i + 1).trim()); } catch { return ''; }
+      try {
+        return decodeURIComponent(part.slice(i + 1).trim());
+      } catch {
+        return '';
+      }
     }
   }
   return '';
 }
 
 function failure(url, code, request) {
-  return new Response(null, {
-    status: 302,
-    headers: {
-      Location: new URL(`/?auth_error=${encodeURIComponent(code)}`, url.origin).toString(),
-      'Cache-Control': 'no-store',
-      'Set-Cookie': clearOAuthStateCookieHeader(request.url),
-    },
+  const headers = new Headers({
+    Location: new URL(`/?auth_error=${encodeURIComponent(code)}`, url.origin).toString(),
+    'Cache-Control': 'no-store',
   });
+  headers.append('Set-Cookie', clearOAuthStateCookieHeader(request.url));
+  headers.append('Set-Cookie', clearOAuthNextCookieHeader(request.url));
+  return new Response(null, { status: 302, headers });
 }
 
 function avatarUrl(user) {
@@ -119,61 +125,109 @@ export async function onRequestGet({ request, env }) {
 
     const id = String(user.id);
     const displayName = String(user.global_name || user.username || 'Discord User').slice(0, 100);
+    const rawUsername = String(user.username || displayName).slice(0, 100);
     const avatar = avatarUrl(user);
+    const isFounder = isFounderDiscordId(id, env);
     const envAdmin = getAdminDiscordIds(env).includes(id);
+
+    let profile = null;
+    try {
+      profile = await getStaffProfileForDiscordId(id, env);
+    } catch (err) {
+      console.warn('[Discord OAuth] Staff profile check degraded:', err?.message || err);
+    }
+
+    const resolvedRole = isFounder
+      ? 'owner'
+      : profile?.role && profile.role !== 'user'
+        ? profile.role
+        : envAdmin
+          ? 'admin'
+          : 'user';
+    const resolvedCanAdmin = isFounder
+      ? 1
+      : profile
+        ? profile.canAccessAdminPanel
+          ? 1
+          : 0
+        : envAdmin
+          ? 1
+          : 0;
+    const resolvedCanStaff = isFounder || resolvedCanAdmin === 1 || Boolean(profile?.canAccessStaffPanel) || resolvedRole === 'staff' || resolvedRole === 'admin';
+
+    const sessionId = crypto.randomUUID();
+    const sessionVersion = env.DB ? await getUserSessionVersion(env.DB, id) : 1;
+    const nowMs = Date.now();
+    const expMs = nowMs + SESSION_TTL_MS;
+    const sessionExpiresAt = new Date(expMs).toISOString();
+
+    const token = await signToken(
+      {
+        username: displayName,
+        discordId: id,
+        avatarUrl: avatar,
+        authType: 'discord',
+        role: resolvedRole,
+        sid: sessionId,
+        sv: sessionVersion,
+        iat: nowMs,
+        exp: expMs,
+      },
+      env
+    );
 
     if (env.DB) {
       try {
+        const sessionTokenHash = await sha256Hex(token);
         await upsertDiscordUser(env.DB, {
           id,
           username: displayName,
           avatar,
-          role: envAdmin ? 'admin' : 'member',
-          forceAdmin: envAdmin,
+          role: resolvedRole === 'owner' ? 'founder' : resolvedRole === 'admin' ? 'admin' : resolvedRole === 'staff' ? 'staff' : 'member',
+          forceAdmin: isFounder || envAdmin,
         });
         await upsertRegisteredUser(env.DB, {
           discordId: id,
-          username: user.username || displayName,
+          username: rawUsername,
           globalName: displayName,
           avatarUrl: avatar,
+          role: resolvedRole,
+          canAccessAdminPanel: resolvedCanAdmin === 1,
+          sessionTokenHash,
+          sessionExpiresAt,
+          forceOwner: isFounder,
         });
-      } catch (error) {
-        console.error('[Discord OAuth] D1 user upsert failed; continuing with signed session:', error?.message || error);
-      }
-    }
-
-    const isAdmin = envAdmin || await isDiscordAdmin(id, env);
-    const isFounder = isFounderDiscordId(id, env);
-    const sessionId = crypto.randomUUID();
-    const sessionVersion = env.DB ? await getUserSessionVersion(env.DB, id) : 1;
-    if (env.DB) {
-      try {
         await upsertUserSession(env.DB, {
           sessionId,
           discordId: id,
           userAgent: request.headers.get('User-Agent') || '',
           ipHint: maskIpHint(request.headers.get('CF-Connecting-IP') || ''),
         });
-      } catch (err) {
-        console.warn('[Discord OAuth] Failed to record user session:', err?.message || err);
+      } catch (error) {
+        console.error('[Discord OAuth] D1 user/session upsert failed; continuing with signed session:', error?.message || error);
       }
     }
-    const token = await signToken({
-      username: displayName,
-      discordId: id,
-      avatarUrl: avatar,
-      authType: 'discord',
-      role: isFounder ? 'founder' : isAdmin ? 'admin' : 'member',
-      sid: sessionId,
-      sv: sessionVersion,
-      iat: Date.now(),
-      exp: Date.now() + SESSION_TTL_MS,
-    }, env);
+
+    const nextCookie = sanitizeNextPath(cookie(request, 'lh_oauth_next'));
+    let redirectLocation = '/?login=success';
+    if (nextCookie === '/admin') {
+      redirectLocation = resolvedCanAdmin === 1
+        ? '/admin'
+        : resolvedCanStaff
+          ? '/staff?notice=admin_access_disabled'
+          : '/?unauthorized=1';
+    } else if (nextCookie === '/staff') {
+      redirectLocation = resolvedCanStaff ? '/staff' : '/?unauthorized=1';
+    } else if (nextCookie === '/settings') {
+      redirectLocation = '/settings';
+    }
+
     const headers = new Headers({
-      Location: new URL('/', url.origin).toString(),
+      Location: new URL(redirectLocation, url.origin).toString(),
       'Cache-Control': 'no-store',
     });
     headers.append('Set-Cookie', clearOAuthStateCookieHeader(request.url));
+    headers.append('Set-Cookie', clearOAuthNextCookieHeader(request.url));
     headers.append('Set-Cookie', buildAdminCookieHeader(token, request.url));
     return new Response(null, { status: 302, headers });
   } catch (error) {

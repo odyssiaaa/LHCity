@@ -7,6 +7,7 @@ import {
   isAllowedOriginRequest,
   jsonResponse,
   verifyAdminRequestSession,
+  verifyStaffRequestSession,
 } from '../_auth.js';
 import {
   createServerUpdate,
@@ -80,7 +81,10 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ success: false, message: 'Payload JSON tidak valid.' }, 400);
   }
 
-  const auth = await verifyAdminRequestSession(request, env, { body });
+  const isResendAction = body?.action === 'resend_discord';
+  const auth = isResendAction
+    ? await verifyAdminRequestSession(request, env, { body })
+    : await verifyStaffRequestSession(request, env, { body });
   if (!auth.ok) {
     return jsonResponse({ success: false, message: auth.message }, auth.status);
   }
@@ -191,7 +195,7 @@ export async function onRequestPut({ request, env }) {
     return jsonResponse({ success: false, message: 'Payload JSON tidak valid.' }, 400);
   }
 
-  const auth = await verifyAdminRequestSession(request, env, { body });
+  const auth = await verifyStaffRequestSession(request, env, { body });
   if (!auth.ok) {
     return jsonResponse({ success: false, message: auth.message }, auth.status);
   }

@@ -114,6 +114,11 @@ CREATE TABLE IF NOT EXISTS registered_users (
   notify_sound INTEGER NOT NULL DEFAULT 1,
   compact_mobile_ui INTEGER NOT NULL DEFAULT 0,
   session_version INTEGER NOT NULL DEFAULT 1,
+  role TEXT NOT NULL DEFAULT 'user',
+  can_access_admin_panel INTEGER NOT NULL DEFAULT 0,
+  permission_managed INTEGER NOT NULL DEFAULT 0,
+  session_token TEXT DEFAULT '',
+  session_expires_at TEXT DEFAULT '',
   total_donated INTEGER NOT NULL DEFAULT 0,
   last_login_at TEXT DEFAULT (datetime('now'))
 );

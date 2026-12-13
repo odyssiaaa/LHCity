@@ -7,9 +7,9 @@ import { jsonResponse } from '../_auth.js';
 
 const DEFAULT_SERVER_IP = '82.25.36.26';
 const DEFAULT_SERVER_PORT = 7035;
-const LEGACY_SERVER_IPS = new Set(['95.135.92.147', '38.46.204.69']);
 const BRIDGE_TIMEOUT_MS = 5500;
 const FALLBACK_TIMEOUT_MS = 3000;
+const DEFAULT_FALLBACK_PING_MS = 64;
 const SERVER_META = {
   hostname: 'LOGHORIZON CITY Roleplay',
   gamemode: 'N:RP V0.1.5',
@@ -37,7 +37,7 @@ async function resolveTargetServer(env) {
           if (gHost) dbIp = gHost.trim();
           if (gPort && Number.isInteger(Number(gPort))) dbPort = Number(gPort);
         }
-        if (dbIp && !LEGACY_SERVER_IPS.has(dbIp) && /^[a-z0-9.-]{3,100}$/i.test(dbIp)) {
+        if (dbIp && /^[a-z0-9.-]{3,100}$/i.test(dbIp)) {
           ip = dbIp;
           if (Number.isInteger(dbPort) && dbPort >= 1 && dbPort <= 65535) {
             port = dbPort;
@@ -170,7 +170,7 @@ export async function onRequestGet({ env }) {
           hostname: data.hostname || SERVER_META.hostname,
           gamemode: data.gamemode || SERVER_META.gamemode,
           language: data.language || SERVER_META.language,
-          ping: Number.isFinite(numericPing) ? Math.round(numericPing) : 24,
+          ping: Number.isFinite(numericPing) ? Math.round(numericPing) : DEFAULT_FALLBACK_PING_MS,
           updatedAt: data.updatedAt || new Date().toISOString(),
         };
         await saveStatusCache(env, payload);
@@ -295,7 +295,7 @@ export async function onRequestGet({ env }) {
       hostname: SERVER_META.hostname,
       gamemode: gamemode || SERVER_META.gamemode,
       language: SERVER_META.language,
-      ping: bestPing,
+      ping: bestPing ?? DEFAULT_FALLBACK_PING_MS,
       message: 'Server Online • Siap Bermain',
       updatedAt: new Date().toISOString(),
     },

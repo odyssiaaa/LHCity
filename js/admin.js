@@ -259,11 +259,16 @@
         : `Koneksi server sementara terganggu, mencoba ulang (${attempt + 1}/3)...`
     );
     try {
-      const { res: response, data: session, isHtml } = await safeApiFetch('/api/auth/me', {
+      const { res: response, data: session, isHtml } = await safeApiFetch(`/api/me?t=${Date.now()}`, {
         credentials: 'include',
         cache: 'no-store',
       });
-      if (response.status === 401 || response.status === 403) {
+      if (response.status === 401) {
+        serverSession = null;
+        window.location.replace('/api/auth/discord?next=/admin');
+        return;
+      }
+      if (response.status === 403) {
         serverSession = null;
         window.location.replace('/?unauthorized=1');
         return;
@@ -285,18 +290,22 @@
         showToast('Gagal memverifikasi sesi dari server. Periksa koneksi Anda lalu muat ulang halaman.', 'error');
         return;
       }
-      const canPanel = Boolean(session?.canAccessAdminPanel || session?.isAdmin || session?.isStaff);
-      const canCore = Boolean(session?.canAccessCoreCms ?? session?.isAdmin);
+      const canPanel = Boolean(session?.canAccessAdminPanel);
+      const canStaffPanel = Boolean(session?.canAccessStaffPanel || session?.isStaff);
+      const isOwner = Boolean(session?.isOwner || session?.isFounder || session?.role === 'owner');
       if (session?.authenticated && canPanel && session.user?.id) {
         serverSession = {
           username: session.user.displayName || session.user.username || 'Admin',
           discordId: session.user.id,
-          isFounder: Boolean(session.isFounder),
-          isStaff: Boolean(session.isStaff),
-          isAdmin: canCore,
-          canAccessCoreCms: canCore,
+          role: session.role || (isOwner ? 'owner' : 'admin'),
+          isOwner,
+          isFounder: isOwner,
+          isStaff: canStaffPanel,
+          isAdmin: canPanel,
+          canAccessCoreCms: canPanel,
           canAccessAdminPanel: canPanel,
-          staffRole: session.staffRole || (session.isFounder ? 'Founder / Owner' : canCore ? 'Administrator' : 'Staff & Helper'),
+          canAccessStaffPanel: canStaffPanel,
+          staffRole: session.staffRole || (isOwner ? 'Founder / Owner' : 'Administrator'),
           canAccessFinance: Boolean(session.canAccessFinance),
           isFinanceApprover: Boolean(session.isFinanceApprover),
           isFinanceSubmitter: Boolean(session.isFinanceSubmitter),
@@ -308,15 +317,23 @@
           localStorage.setItem(USER_SESSION_KEY, JSON.stringify({
             discordUser: {
               ...session.user,
-              role: session.isFounder ? 'founder' : canCore ? 'admin' : 'staff',
+              role: serverSession.role,
+              can_access_admin_panel: 1,
             },
-            isAdmin: canCore,
-            isStaff: Boolean(session.isStaff),
-            canAccessAdminPanel: canPanel,
-            isFounder: Boolean(session.isFounder),
+            role: serverSession.role,
+            can_access_admin_panel: 1,
+            isAdmin: true,
+            isStaff: canStaffPanel,
+            canAccessAdminPanel: true,
+            canAccessStaffPanel: canStaffPanel,
+            isFounder: isOwner,
             savedAt: Date.now(),
           }));
         } catch {}
+      } else if (session?.authenticated && canStaffPanel) {
+        serverSession = null;
+        window.location.replace('/staff?notice=admin_access_disabled');
+        return;
       } else {
         serverSession = null;
         window.location.replace('/?unauthorized=1');
@@ -376,9 +393,9 @@
       roleLabel.classList.toggle('text-amber-300', Boolean(session.isFounder));
     }
 
-    const canCoreCms = Boolean(session.canAccessCoreCms ?? session.isAdmin);
-    if (!canCoreCms || session.isHelperOnly) {
-      window.location.replace('/helper');
+    const canCoreCms = Boolean(session.canAccessAdminPanel);
+    if (!canCoreCms) {
+      window.location.replace('/staff?notice=admin_access_disabled');
       return;
     }
     document.querySelectorAll('.cms-tab-btn').forEach((btn) => {
@@ -422,6 +439,7 @@
       loadServerUpdates().catch(() => {});
       loadVouchers().catch(() => {});
       loadAuditLogs().catch(() => {});
+      loadPermissionsPanel().catch(() => {});
       if (session.canAccessFinance) {
         loadFinanceData().catch(() => {});
       }
@@ -495,7 +513,7 @@
     catalog: 'Katalog Kendaraan',
     'top-spenders': 'Top Spender',
     finance: 'Keuangan Kas',
-    'discord-users': 'Staff & Role Discord',
+    'discord-users': 'Staff & Izin Panel',
     verification: 'Verification Panel',
   };
 
@@ -552,6 +570,8 @@
           loadAuditLogs();
         } else if (target === 'bug-reports') {
           loadBugReports();
+        } else if (target === 'discord-users') {
+          loadPermissionsPanel();
         }
       }
     });
@@ -2524,6 +2544,160 @@
 
   document.getElementById('warga-directory-search')?.addEventListener('input', renderRegisteredUsersDirectory);
 
+  let permissionUsers = [];
+  let permissionRequesterIsOwner = false;
+
+  async function loadPermissionsPanel() {
+    const listEl = document.getElementById('admin-permissions-list');
+    if (!listEl) return;
+    try {
+      const { res, data } = await safeApiFetch(`/api/admin/permissions?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || 'Gagal memuat daftar izin panel.');
+      }
+      permissionUsers = Array.isArray(data.users) ? data.users : [];
+      permissionRequesterIsOwner = Boolean(data.requesterIsOwner);
+      renderPermissionsPanel();
+    } catch (err) {
+      listEl.innerHTML = `<div class="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">${escapeHtml(err?.message || 'Gagal memuat daftar izin panel.')}</div>`;
+    }
+  }
+
+  function renderPermissionsPanel() {
+    const listEl = document.getElementById('admin-permissions-list');
+    const lockBanner = document.getElementById('permissions-owner-lock-banner');
+    if (!listEl) return;
+
+    const session = getSession();
+    const isOwner = Boolean(permissionRequesterIsOwner || session?.isOwner || session?.isFounder);
+    if (lockBanner) lockBanner.classList.toggle('hidden', isOwner);
+
+    const q = (document.getElementById('perm-search-input')?.value || '').trim().toLowerCase();
+    const roleFilter = document.getElementById('perm-role-filter')?.value || 'ALL';
+
+    const filtered = permissionUsers.filter((u) => {
+      if (roleFilter !== 'ALL' && u.role !== roleFilter) return false;
+      if (q) {
+        const hay = `${u.username || ''} ${u.global_name || ''} ${u.discord_id || ''} ${u.ucp_name || ''} ${u.ic_name || ''} ${u.staff_title || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<div class="p-6 rounded-xl bg-black/35 border border-white/10 text-center text-xs text-zinc-400">Tidak ada akun sesuai filter pencarian.</div>';
+      return;
+    }
+
+    listEl.innerHTML = filtered.map((u) => {
+      const targetIsOwner = Boolean(u.is_owner) || u.role === 'owner';
+      const canEdit = isOwner && !targetIsOwner;
+      const adminOn = Number(u.can_access_admin_panel) === 1;
+      const accessBadge = targetIsOwner
+        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40">👑 Owner (Akses Penuh)</span>'
+        : u.role === 'admin' && adminOn
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/20 text-purple-200 border border-purple-400/40">Admin + Staff Panel</span>'
+          : (u.role === 'admin' || u.role === 'staff')
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">Staff Panel Saja</span>'
+            : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-800 text-zinc-400 border border-white/10">Warga Publik</span>';
+
+      return `
+        <div class="p-3.5 sm:p-4 rounded-xl bg-black/35 border ${targetIsOwner ? 'border-amber-400/35 bg-amber-500/[0.04]' : 'border-white/10'} flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <img src="${escapeHtml(safeMediaUrl(u.avatar_url))}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="${escapeHtml(u.global_name || u.username)}" class="w-11 h-11 rounded-full object-cover border border-white/15 shrink-0" />
+            <div class="min-w-0 space-y-0.5">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="text-sm font-bold text-white truncate">${escapeHtml(u.global_name || u.username)}</span>
+                ${accessBadge}
+              </div>
+              <div class="text-[11px] font-mono text-zinc-400 truncate">@${escapeHtml(u.username || '-')} • ID: ${escapeHtml(u.discord_id)}</div>
+              <div class="text-[11px] text-zinc-400 truncate">UCP: <span class="text-zinc-200">${escapeHtml(u.ucp_name || '-')}</span> • IC: <span class="text-zinc-200">${escapeHtml(u.ic_name || '-')}</span></div>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-3 shrink-0">
+            ${targetIsOwner ? `
+              <span class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-xs font-bold text-amber-200">Permanen (Owner)</span>
+            ` : `
+              <select
+                data-perm-role="${escapeHtml(u.discord_id)}"
+                ${canEdit ? '' : 'disabled'}
+                aria-label="Ubah role ${escapeHtml(u.global_name || u.username)}"
+                class="perm-role-select cms-input px-3 py-2 rounded-xl text-xs font-bold text-white bg-[#0d0d14] ${canEdit ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}"
+              >
+                <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
+                <option value="staff" ${u.role === 'staff' ? 'selected' : ''}>Staff</option>
+                <option value="user" ${u.role === 'user' ? 'selected' : ''}>Cabut Akses / Warga</option>
+              </select>
+
+              <label class="inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 ${canEdit && u.role !== 'user' ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}">
+                <span class="text-[11px] font-semibold text-zinc-200">Izin Admin Panel</span>
+                <input
+                  type="checkbox"
+                  data-perm-toggle="${escapeHtml(u.discord_id)}"
+                  ${adminOn ? 'checked' : ''}
+                  ${canEdit && u.role !== 'user' ? '' : 'disabled'}
+                  class="perm-admin-toggle sr-only peer"
+                />
+                <span class="relative w-9 h-5 rounded-full bg-zinc-700 peer-checked:bg-indigo-600 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4"></span>
+                <span class="text-[11px] font-mono font-bold ${adminOn ? 'text-indigo-300' : 'text-zinc-400'}">${adminOn ? 'ON' : 'OFF'}</span>
+              </label>
+            `}
+          </div>
+        </div>`;
+    }).join('');
+
+    if (!isOwner) return;
+
+    const savePermission = async (discordId, nextRole, nextAdminAccess) => {
+      try {
+        const { res, data } = await safeApiFetch('/api/admin/permissions', {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            discord_id: discordId,
+            role: nextRole,
+            can_access_admin_panel: nextAdminAccess ? 1 : 0,
+          }),
+        });
+        if (!res.ok || !data?.success) {
+          throw new Error(data?.message || 'Gagal memperbarui izin panel.');
+        }
+        showToast(data.message || 'Izin panel diperbarui!');
+        await loadPermissionsPanel();
+      } catch (err) {
+        showToast(err?.message || 'Gagal memperbarui izin panel.', 'error');
+        renderPermissionsPanel();
+      }
+    };
+
+    listEl.querySelectorAll('.perm-role-select').forEach((sel) => {
+      sel.addEventListener('change', () => {
+        const did = sel.getAttribute('data-perm-role');
+        const userObj = permissionUsers.find((x) => String(x.discord_id) === String(did));
+        if (!did || !userObj) return;
+        const nextRole = sel.value;
+        const nextAdmin = nextRole === 'admin' ? true : nextRole === 'staff' ? false : false;
+        sel.disabled = true;
+        savePermission(did, nextRole, nextAdmin);
+      });
+    });
+
+    listEl.querySelectorAll('.perm-admin-toggle').forEach((chk) => {
+      chk.addEventListener('change', () => {
+        const did = chk.getAttribute('data-perm-toggle');
+        const userObj = permissionUsers.find((x) => String(x.discord_id) === String(did));
+        if (!did || !userObj) return;
+        chk.disabled = true;
+        savePermission(did, userObj.role, chk.checked);
+      });
+    });
+  }
+
+  document.getElementById('perm-refresh-btn')?.addEventListener('click', loadPermissionsPanel);
+  document.getElementById('perm-search-input')?.addEventListener('input', renderPermissionsPanel);
+  document.getElementById('perm-role-filter')?.addEventListener('change', renderPermissionsPanel);
+
   function renderDiscordUsersEditor() {
     const container = document.getElementById('admin-discord-users-list');
     const lockBanner = document.getElementById('discord-role-lock-banner');
@@ -2601,7 +2775,7 @@
       btn.addEventListener('click', () => {
         const idx = Number(btn.getAttribute('data-du-toggle'));
         const target = cmsData.discordUsers[idx];
-        if (target && !DEFAULT_ADMIN_DISCORD_IDS.includes(String(target.id || ''))) {
+        if (target && !target.isFounder && target.role !== 'founder' && target.role !== 'owner') {
           target.role = target.role === 'admin' ? 'member' : 'admin';
           setDirty(true);
           renderDiscordUsersEditor();
@@ -2613,7 +2787,7 @@
       btn.addEventListener('click', () => {
         const idx = Number(btn.getAttribute('data-du-del'));
         const target = cmsData.discordUsers[idx];
-        if (target && !DEFAULT_ADMIN_DISCORD_IDS.includes(String(target.id || ''))) {
+        if (target && !target.isFounder && target.role !== 'founder' && target.role !== 'owner') {
           cmsData.discordUsers.splice(idx, 1);
           setDirty(true);
           renderDiscordUsersEditor();

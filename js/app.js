@@ -332,11 +332,14 @@
           username: u.username || u.displayName || 'Warga',
           displayName: u.displayName || u.username || 'Warga',
           avatarUrl: u.avatarUrl || '',
-          role: u.role || (parsed.isAdmin ? (parsed.isFounder ? 'founder' : 'admin') : 'member'),
+          role: parsed.role || u.role || (parsed.isFounder ? 'owner' : parsed.isAdmin ? 'admin' : parsed.isStaff ? 'staff' : 'user'),
         },
+        role: parsed.role || u.role || (parsed.isFounder ? 'owner' : parsed.isAdmin ? 'admin' : parsed.isStaff ? 'staff' : 'user'),
+        can_access_admin_panel: Number(parsed.can_access_admin_panel ?? (parsed.canAccessAdminPanel ? 1 : 0)),
         isAdmin: Boolean(parsed.isAdmin),
         isStaff: Boolean(parsed.isStaff),
-        canAccessAdminPanel: Boolean(parsed.canAccessAdminPanel || parsed.isAdmin || parsed.isStaff),
+        canAccessAdminPanel: Boolean(parsed.canAccessAdminPanel),
+        canAccessStaffPanel: Boolean(parsed.canAccessStaffPanel || parsed.isStaff || parsed.isAdmin || parsed.canAccessAdminPanel),
         isFounder: Boolean(parsed.isFounder),
         staffRole: parsed.staffRole || '',
       };
@@ -355,11 +358,14 @@
           username: u.username || u.displayName || 'Warga',
           displayName: u.displayName || u.username || 'Warga',
           avatarUrl: u.avatarUrl || '',
-          role: u.role || (sessionObj.isAdmin ? (sessionObj.isFounder ? 'founder' : 'admin') : 'member'),
+          role: sessionObj.role || u.role || 'user',
         },
+        role: sessionObj.role || u.role || 'user',
+        can_access_admin_panel: sessionObj.canAccessAdminPanel ? 1 : 0,
         isAdmin: Boolean(sessionObj.isAdmin),
         isStaff: Boolean(sessionObj.isStaff),
-        canAccessAdminPanel: Boolean(sessionObj.canAccessAdminPanel || sessionObj.isAdmin || sessionObj.isStaff),
+        canAccessAdminPanel: Boolean(sessionObj.canAccessAdminPanel),
+        canAccessStaffPanel: Boolean(sessionObj.canAccessStaffPanel),
         isFounder: Boolean(sessionObj.isFounder),
         staffRole: sessionObj.staffRole || '',
         savedAt: Date.now(),
@@ -378,11 +384,28 @@
 
   function applyAuthUIState() {
     const u = userSession?.discordUser;
-    const isAdmin = Boolean(userSession?.isAdmin);
-    const isStaff = Boolean(userSession?.isStaff);
-    const isFounder = Boolean(userSession?.isFounder);
-    const canPanel = Boolean(userSession?.canAccessAdminPanel || isAdmin || isStaff);
+    const role = userSession?.role || u?.role || 'user';
+    const isFounder = Boolean(userSession?.isFounder || role === 'owner' || role === 'founder');
+    const canAdminPanel = Boolean(userSession?.canAccessAdminPanel);
+    const canStaffPanel = Boolean(userSession?.canAccessStaffPanel || canAdminPanel || userSession?.isStaff);
     const loginEls = document.querySelectorAll('#discord-login-btn, #mobile-discord-login, #nav-login-btn, #mobile-login-btn, [data-auth-login]');
+
+    const roleBadgeShort = isFounder
+      ? 'Owner'
+      : role === 'admin'
+        ? 'Admin'
+        : canStaffPanel
+          ? 'Staff'
+          : 'Warga';
+    const roleBadgeLong = isFounder
+      ? '👑 OWNER / FOUNDER'
+      : role === 'admin' && canAdminPanel
+        ? '⭐ ADMIN'
+        : role === 'admin' && !canAdminPanel
+          ? '🛡️ ADMIN (STAFF)'
+          : canStaffPanel
+            ? `🛡️ ${(userSession?.staffRole || 'STAFF').toUpperCase()}`
+            : 'WARGA KOTA';
 
     if (u?.id) {
       loginEls.forEach((el) => {
@@ -407,32 +430,52 @@
         $('discord-nav-name').textContent = u.displayName || u.username || 'Warga';
         $('discord-nav-name').classList.toggle('founder-name-gold', isFounder);
       }
+      if ($('discord-nav-role-badge')) {
+        $('discord-nav-role-badge').textContent = roleBadgeShort;
+        $('discord-nav-role-badge').className = 'hidden lg:inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider ' + (
+          isFounder
+            ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
+            : role === 'admin'
+              ? 'bg-purple-500/20 text-purple-200 border border-purple-400/35'
+              : canStaffPanel
+                ? 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'
+                : 'bg-white/10 text-zinc-300'
+        );
+      }
+      if ($('discord-dropdown-role-label')) {
+        $('discord-dropdown-role-label').textContent = roleBadgeLong;
+        $('discord-dropdown-role-label').className = 'font-bold ' + (
+          isFounder ? 'text-amber-300' : role === 'admin' ? 'text-purple-300' : canStaffPanel ? 'text-emerald-300' : 'text-zinc-200'
+        );
+      }
       if ($('mobile-drawer-avatar')) {
         $('mobile-drawer-avatar').src = safeMediaUrl(u.avatarUrl, './assets/logo-fallback.svg');
         $('mobile-drawer-avatar').classList.toggle('founder-avatar-ring', isFounder);
       }
       $('mobile-drawer-crown')?.classList.toggle('hidden', !isFounder);
       if ($('mobile-drawer-role-badge')) {
-        $('mobile-drawer-role-badge').textContent = isFounder ? '👑 FOUNDER / OWNER' : isStaff ? (userSession?.staffRole || 'STAFF') : 'TERHUBUNG DISCORD';
+        $('mobile-drawer-role-badge').textContent = roleBadgeLong;
         $('mobile-drawer-role-badge').classList.toggle('text-amber-300', isFounder);
       }
       if ($('mobile-drawer-name')) {
         $('mobile-drawer-name').textContent = u.displayName || u.username || 'Warga';
         $('mobile-drawer-name').classList.toggle('founder-name-gold', isFounder);
       }
-      const isAdmin = Boolean(userSession?.canAccessCoreCms ?? userSession?.isAdmin);
-      const isStaff = Boolean(userSession?.isStaff);
-      const canPanel = Boolean(userSession?.canAccessAdminPanel || isAdmin || isStaff);
-      const panelUrl = userSession?.panelUrl || (isAdmin ? '/admin' : '/helper');
       if ($('discord-admin-link')) {
-        $('discord-admin-link').classList.toggle('hidden', !canPanel);
-        $('discord-admin-link').setAttribute('href', panelUrl);
-        $('discord-admin-link').textContent = isAdmin ? 'Admin Panel' : 'Panel Khusus Helper';
+        $('discord-admin-link').classList.toggle('hidden', !canAdminPanel);
+        $('discord-admin-link').setAttribute('href', '/admin');
+      }
+      if ($('discord-staff-link')) {
+        $('discord-staff-link').classList.toggle('hidden', !canStaffPanel);
+        $('discord-staff-link').setAttribute('href', '/staff');
       }
       if ($('mobile-discord-admin')) {
-        $('mobile-discord-admin').classList.toggle('hidden', !canPanel);
-        $('mobile-discord-admin').setAttribute('href', panelUrl);
-        $('mobile-discord-admin').textContent = isAdmin ? 'Buka Admin Panel' : 'Buka Panel Khusus Helper';
+        $('mobile-discord-admin').classList.toggle('hidden', !canAdminPanel);
+        $('mobile-discord-admin').setAttribute('href', '/admin');
+      }
+      if ($('mobile-discord-staff')) {
+        $('mobile-discord-staff').classList.toggle('hidden', !canStaffPanel);
+        $('mobile-discord-staff').setAttribute('href', '/staff');
       }
     } else {
       loginEls.forEach((el) => {
@@ -445,7 +488,9 @@
       $('discord-dropdown-founder-banner')?.classList.add('hidden');
       $('mobile-drawer-crown')?.classList.add('hidden');
       $('discord-admin-link')?.classList.add('hidden');
+      $('discord-staff-link')?.classList.add('hidden');
       $('mobile-discord-admin')?.classList.add('hidden');
+      $('mobile-discord-staff')?.classList.add('hidden');
     }
   }
 
@@ -460,23 +505,29 @@
 
     lastAuthCheckAt = Date.now();
     try {
-      const response = await fetch('/api/auth/me', { credentials: 'include', cache: 'no-store' });
+      const response = await fetch(`/api/me?t=${Date.now()}`, { credentials: 'include', cache: 'no-store' });
       if (response.ok) {
         const session = await response.json();
         if (session?.authenticated && session.user?.id) {
+          const role = session.role || (session.isFounder ? 'owner' : session.isAdmin ? 'admin' : session.isStaff ? 'staff' : 'user');
+          const canAdminPanel = Boolean(session.canAccessAdminPanel);
+          const canStaffPanel = Boolean(session.canAccessStaffPanel || canAdminPanel || session.isStaff);
           userSession = {
             discordUser: {
               ...session.user,
-              role: session.isFounder ? 'founder' : session.isAdmin ? 'admin' : session.isStaff ? 'staff' : 'member',
+              role,
             },
-            isAdmin: Boolean(session.canAccessCoreCms ?? session.isAdmin),
-            canAccessCoreCms: Boolean(session.canAccessCoreCms ?? session.isAdmin),
-            isStaff: Boolean(session.isStaff),
+            role,
+            can_access_admin_panel: canAdminPanel ? 1 : 0,
+            isAdmin: canAdminPanel,
+            canAccessCoreCms: canAdminPanel,
+            isStaff: canStaffPanel,
             isHelperOnly: Boolean(session.isHelperOnly),
-            panelType: session.panelType || (session.isAdmin ? 'admin' : session.isStaff ? 'helper' : 'none'),
-            panelUrl: session.panelUrl || (session.isAdmin ? '/admin' : session.isStaff ? '/helper' : '/'),
-            canAccessAdminPanel: Boolean(session.canAccessAdminPanel || session.isAdmin || session.isStaff),
-            isFounder: Boolean(session.isFounder),
+            panelType: session.panelType || (canAdminPanel ? 'admin' : canStaffPanel ? 'staff' : 'none'),
+            panelUrl: session.panelUrl || (canAdminPanel ? '/admin' : canStaffPanel ? '/staff' : '/'),
+            canAccessAdminPanel: canAdminPanel,
+            canAccessStaffPanel: canStaffPanel,
+            isFounder: Boolean(session.isOwner || session.isFounder || role === 'owner'),
             staffRole: session.staffRole || '',
           };
           writeCachedSession(userSession);
@@ -511,21 +562,44 @@
   }
 
   function initAuthUI() {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('login') === 'success') {
+        clearCachedSession();
+        showToast('Berhasil login dengan akun Discord!');
+        params.delete('login');
+        const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+      }
+      if (params.get('auth_error')) {
+        const errCode = params.get('auth_error');
+        const errMessages = {
+          oauth_cancelled: 'Login Discord dibatalkan.',
+          invalid_oauth_state: 'Sesi OAuth kedaluwarsa atau state tidak cocok. Silakan klik Login kembali.',
+          discord_not_configured: 'Konfigurasi Discord OAuth belum aktif di server.',
+          invalid_redirect_uri: 'Redirect URI Discord OAuth tidak valid.',
+          token_exchange_failed: 'Gagal menukar kode otorisasi dengan Discord. Silakan coba lagi.',
+          user_fetch_failed: 'Gagal mengambil profil akun dari Discord API.',
+          callback_internal_error: 'Terjadi gangguan internal saat memproses login Discord.',
+        };
+        showToast(errMessages[errCode] || `Login Discord gagal (${errCode}).`);
+        params.delete('auth_error');
+        const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+      }
+      if (params.get('unauthorized') === '1') {
+        showToast('Akses panel ditolak. Role Anda hanya memiliki akses halaman publik.');
+        params.delete('unauthorized');
+        const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash}`;
+        window.history.replaceState({}, '', nextUrl);
+      }
+    } catch {}
     syncAuthUI();
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden && Date.now() - lastAuthCheckAt > 5 * 60 * 1000) {
         syncAuthUI();
       }
     });
-    try {
-      const params = new URLSearchParams(window.location.search);
-      if (params.get('unauthorized') === '1') {
-        showToast('Akses Admin Panel ditolak. Role Anda hanya untuk halaman publik.');
-        params.delete('unauthorized');
-        const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}${window.location.hash}`;
-        window.history.replaceState({}, '', nextUrl);
-      }
-    } catch {}
     $('discord-profile-btn')?.addEventListener('click', (e) => { e.stopPropagation(); $('discord-nav-dropdown')?.classList.toggle('hidden'); });
     $('discord-nav-dropdown')?.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => $('discord-nav-dropdown')?.classList.add('hidden')));
     document.addEventListener('click', () => $('discord-nav-dropdown')?.classList.add('hidden'));
@@ -997,9 +1071,9 @@
         if (lbl) { lbl.textContent = ipPort; lbl.className = 'font-mono font-semibold text-emerald-400 tracking-wide'; }
         if (ply) ply.textContent = `${pCount} / ${pMax} Pemain`;
         if (data.standby) {
-          if (png) png.textContent = data.ping != null ? `${data.ping} ms` : 'Online';
+          if (png) png.textContent = `${data.ping ?? 64} ms`;
         } else {
-          if (png) png.textContent = `${data.ping ?? 24} ms`;
+          if (png) png.textContent = `${data.ping ?? 64} ms`;
           try { localStorage.setItem('lh_last_server_status', JSON.stringify({ ...data, ip: ipPort, savedAt: Date.now() })); } catch {}
         }
         if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
@@ -1015,7 +1089,7 @@
         if (String(c.ip || '') === ipPort && Date.now() - (c.savedAt || 0) < 2 * 60 * 1000) {
           if (lbl) { lbl.textContent = ipPort; lbl.className = 'font-mono font-semibold text-emerald-400 tracking-wide'; }
           if (ply) ply.textContent = `${c.players ?? 0} / ${c.maxPlayers ?? 100} Pemain`;
-          if (png) png.textContent = `${c.ping ?? 24} ms`;
+          if (png) png.textContent = `${c.ping ?? 64} ms`;
           if (gm) gm.textContent = `${c.gamemode || defaultMode} • ${c.language || 'Indonesia'}`;
           if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
           if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
@@ -1026,7 +1100,7 @@
 
     if (lbl) { lbl.textContent = ipPort; lbl.className = 'font-mono font-semibold text-emerald-400 tracking-wide'; }
     if (ply) ply.textContent = `0 / 100 Pemain`;
-    if (png) png.textContent = 'Ready';
+    if (png) png.textContent = '64 ms';
     if (gm) gm.textContent = `${defaultMode} • Indonesia`;
     if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
     if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
@@ -2784,19 +2858,26 @@
         });
       }
 
-      if (userSession?.canAccessAdminPanel || userSession?.isAdmin || userSession?.isStaff) {
-        const isCoreAdminUser = Boolean(userSession?.canAccessCoreCms ?? userSession?.isAdmin);
-        const panelTarget = userSession?.panelUrl || (isCoreAdminUser ? '/admin' : '/helper');
+      if (userSession?.canAccessAdminPanel) {
         items.push({
           id: 'act-admin',
           group: 'Aksi Cepat Warga',
-          title: isCoreAdminUser ? 'Buka Admin Panel CMS' : 'Buka Panel Khusus Helper',
-          subtitle: isCoreAdminUser
-            ? 'Kelola katalog, 11 fraksi, staff, laporan bug, & AI Copilot'
-            : 'Tanggapi tiket laporan bug, cek verifikasi, & panduan warga',
-          badge: isCoreAdminUser ? 'Admin' : 'Helper',
-          keywords: 'admin panel dashboard cms staff helper copilot bug',
-          run: () => { window.location.href = panelTarget; },
+          title: 'Buka Admin Panel CMS',
+          subtitle: 'Kelola katalog, 11 fraksi, staff & izin panel, laporan bug, & AI Copilot',
+          badge: 'Admin',
+          keywords: 'admin panel dashboard cms staff copilot bug',
+          run: () => { window.location.href = '/admin'; },
+        });
+      }
+      if (userSession?.canAccessStaffPanel || userSession?.canAccessAdminPanel || userSession?.isStaff) {
+        items.push({
+          id: 'act-staff',
+          group: 'Aksi Cepat Warga',
+          title: 'Buka Staff Panel',
+          subtitle: 'Tangani tiket bug, status rekrutmen 11 faction, update & FAQ warga',
+          badge: 'Staff',
+          keywords: 'staff panel tiket bug faction ucp warga',
+          run: () => { window.location.href = '/staff'; },
         });
       }
 

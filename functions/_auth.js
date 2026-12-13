@@ -79,6 +79,11 @@ export async function getUserFinancePermission(id, env = {}) {
     return { canAccess: true, isFinanceApprover: true, isFinanceSubmitter: true, roleLabel: 'Founder' };
   }
 
+  const staffProfile = await getStaffProfileForDiscordId(uid, env);
+  if (!staffProfile.canAccessAdminPanel) {
+    return denied;
+  }
+
   let matchedStaff = [];
   if (env.DB) {
     try {
@@ -107,25 +112,12 @@ export async function getUserFinancePermission(id, env = {}) {
     return { canAccess: true, isFinanceApprover: false, isFinanceSubmitter: true, roleLabel: submitterRole };
   }
 
-  // If user is explicitly listed in staff with a non-finance role (e.g. Head Staff & Helper), deny finance access.
   if (allRoles.length > 0) {
     return denied;
   }
 
-  if (getAdminDiscordIds(env).includes(uid)) {
-    return { canAccess: true, isFinanceApprover: true, isFinanceSubmitter: true, roleLabel: 'Administrator' };
-  }
-
-  if (env.DB) {
-    try {
-      const row = await env.DB.prepare('SELECT role FROM discord_users WHERE id = ? LIMIT 1').bind(uid).first();
-      if (row?.role === 'founder') {
-        return { canAccess: true, isFinanceApprover: true, isFinanceSubmitter: true, roleLabel: 'Founder' };
-      }
-      if (row?.role === 'admin') {
-        return { canAccess: true, isFinanceApprover: false, isFinanceSubmitter: true, roleLabel: 'Admin' };
-      }
-    } catch {}
+  if (getAdminDiscordIds(env).includes(uid) || staffProfile.role === 'admin') {
+    return { canAccess: true, isFinanceApprover: false, isFinanceSubmitter: true, roleLabel: 'Admin' };
   }
 
   return denied;
@@ -150,7 +142,35 @@ export function isTokenFounder(payload, env = {}) {
 }
 export function getDiscordRedirectUri(requestUrl, env = {}) {
   const configured = String(env.DISCORD_REDIRECT_URI || '').trim();
-  return configured || `${new URL(requestUrl).origin}/api/auth/callback`;
+  if (configured) return configured;
+  const parsed = new URL(requestUrl);
+  if (['logcity.web.id', 'www.logcity.web.id'].includes(parsed.hostname.toLowerCase())) {
+    return 'https://logcity.web.id/api/auth/callback';
+  }
+  return `${parsed.origin}/api/auth/callback`;
+}
+
+export async function sha256Hex(input) {
+  const digest = await crypto.subtle.digest('SHA-256', encoder.encode(String(input || '')));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+export function sanitizeNextPath(rawNext) {
+  const clean = String(rawNext || '').trim().split('?')[0].split('#')[0];
+  if (clean === '/admin' || clean === '/admin.html') return '/admin';
+  if (clean === '/staff' || clean === '/staff.html' || clean === '/helper' || clean === '/helper.html') return '/staff';
+  if (clean === '/settings' || clean === '/settings.html') return '/settings';
+  return '/';
+}
+
+export function buildOAuthNextCookieHeader(nextPath, requestUrl) {
+  const secure = isSecureRequest(requestUrl) ? '; Secure' : '';
+  return `lh_oauth_next=${encodeURIComponent(sanitizeNextPath(nextPath))}; Path=/; HttpOnly${secure}; SameSite=Lax; Max-Age=600`;
+}
+
+export function clearOAuthNextCookieHeader(requestUrl) {
+  const secure = isSecureRequest(requestUrl) ? '; Secure' : '';
+  return `lh_oauth_next=; Path=/; HttpOnly${secure}; SameSite=Lax; Max-Age=0`;
 }
 
 function toBase64Url(bytes) {
@@ -277,25 +297,28 @@ export async function isDiscordStaff(id, env = {}) {
 export async function isDiscordAdmin(id, env = {}) {
   const uid = String(id || '');
   if (!/^\d{17,20}$/.test(uid)) return false;
-  if (getAdminDiscordIds(env).includes(uid)) return true;
-  if (env.DB) {
-    try {
-      const row = await env.DB.prepare('SELECT role FROM discord_users WHERE id = ? LIMIT 1').bind(uid).first();
-      if (row && ['admin', 'founder'].includes(row.role)) return true;
-    } catch (error) {
-      console.warn('[Auth] Unable to check D1 admin role:', error?.message || error);
-    }
-  }
-  return isDiscordStaff(uid, env);
+  const profile = await getStaffProfileForDiscordId(uid, env);
+  return Boolean(profile.canAccessAdminPanel);
 }
+
 export async function getStaffProfileForDiscordId(id, env = {}) {
   const uid = String(id || '').trim();
   const baseProfile = {
+    role: 'user',
+    can_access_admin_panel: 0,
+    canAccessAdminPanel: false,
+    canAccessStaffPanel: false,
+    isOwner: false,
     isFounder: false,
     isCoreAdmin: false,
+    isAdmin: false,
     isAnyStaff: false,
+    isHelperOnly: false,
+    panelType: 'none',
     staffRole: 'Warga',
     staffDivision: '',
+    staffAvatar: '',
+    profile: null,
   };
   if (!/^\d{17,20}$/.test(uid)) return baseProfile;
 
@@ -314,6 +337,62 @@ export async function getStaffProfileForDiscordId(id, env = {}) {
     } catch {}
   }
 
+  let regRow = null;
+  if (env.DB) {
+    try {
+      regRow = await env.DB
+        .prepare(
+          `SELECT role, can_access_admin_panel, permission_managed, ucp_name, ic_name, faction_name,
+                  platform, avatar_url, custom_avatar_url
+           FROM registered_users WHERE discord_id = ? LIMIT 1`
+        )
+        .bind(uid)
+        .first();
+    } catch {
+      try {
+        regRow = await env.DB
+          .prepare('SELECT ucp_name, ic_name, faction_name, platform, avatar_url, custom_avatar_url FROM registered_users WHERE discord_id = ? LIMIT 1')
+          .bind(uid)
+          .first();
+      } catch {}
+    }
+  }
+
+  const profileMeta = regRow
+    ? {
+        ucp_name: String(regRow.ucp_name || ''),
+        ic_name: String(regRow.ic_name || ''),
+        faction_name: String(regRow.faction_name || ''),
+        platform: String(regRow.platform || 'PC'),
+        avatar_url: String(regRow.avatar_url || ''),
+        custom_avatar_url: String(regRow.custom_avatar_url || ''),
+      }
+    : null;
+
+  const allRoles = matchedStaff.flatMap(getStaffCanonicalRoles);
+  const rawRoleStrings = matchedStaff.map((s) => `${String(s?.role || '')} ${String(s?.division || '')}`.trim());
+  const staffAvatar = String(matchedStaff[0]?.avatarUrl || matchedStaff[0]?.avatar || regRow?.avatar_url || '').trim();
+
+  if (isFounderDiscordId(uid, env)) {
+    return {
+      role: 'owner',
+      can_access_admin_panel: 1,
+      canAccessAdminPanel: true,
+      canAccessStaffPanel: true,
+      isOwner: true,
+      isFounder: true,
+      isCoreAdmin: true,
+      isAdmin: true,
+      isAnyStaff: true,
+      isHelperOnly: false,
+      panelType: 'admin',
+      staffRole: 'Founder / Owner',
+      staffDivision: 'Founder',
+      staffAvatar,
+      profile: profileMeta,
+    };
+  }
+
   let dbRole = '';
   if (env.DB) {
     try {
@@ -322,41 +401,94 @@ export async function getStaffProfileForDiscordId(id, env = {}) {
     } catch {}
   }
 
-  const allRoles = matchedStaff.flatMap(getStaffCanonicalRoles);
-  const rawRoleStrings = matchedStaff.map((s) => `${String(s?.role || '')} ${String(s?.division || '')}`.trim());
-  const isFounder = isFounderDiscordId(uid, env) || dbRole === 'founder' || allRoles.includes('Founder');
-  const isEnvAdmin = getAdminDiscordIds(env).includes(uid);
-  const hasCoreRole =
-    allRoles.some((r) => ADMIN_PANEL_ALLOWED_ROLES.has(r)) ||
-    rawRoleStrings.some((txt) => isAdminLevelRoleLabel(txt));
-  const isCoreAdmin = isFounder || isEnvAdmin || dbRole === 'admin' || hasCoreRole;
-  const isAnyStaff = isCoreAdmin || matchedStaff.length > 0;
-  const isHelperOnly = isAnyStaff && !isCoreAdmin;
-  const panelType = isCoreAdmin ? 'admin' : isAnyStaff ? 'helper' : 'none';
+  const regRoleRaw = String(regRow?.role || '').trim().toLowerCase();
+  const isManaged = Number(regRow?.permission_managed) === 1;
+
+  let resolvedRole = 'user';
+  let canAccessAdminPanel = false;
+  let canAccessStaffPanel = false;
+
+  if (regRow && isManaged) {
+    if (regRoleRaw === 'owner' || regRoleRaw === 'founder') {
+      resolvedRole = 'owner';
+      canAccessAdminPanel = true;
+      canAccessStaffPanel = true;
+    } else if (regRoleRaw === 'admin') {
+      resolvedRole = 'admin';
+      canAccessAdminPanel = Number(regRow.can_access_admin_panel) === 1;
+      canAccessStaffPanel = true;
+    } else if (regRoleRaw === 'staff' || regRoleRaw === 'helper') {
+      resolvedRole = 'staff';
+      canAccessAdminPanel = Number(regRow.can_access_admin_panel) === 1;
+      canAccessStaffPanel = true;
+    } else {
+      resolvedRole = 'user';
+      canAccessAdminPanel = false;
+      canAccessStaffPanel = false;
+    }
+  } else {
+    const isEnvAdmin = getAdminDiscordIds(env).includes(uid);
+    const hasCoreRole =
+      allRoles.some((r) => ADMIN_PANEL_ALLOWED_ROLES.has(r)) ||
+      rawRoleStrings.some((txt) => isAdminLevelRoleLabel(txt));
+    const hasAdmin = isEnvAdmin || dbRole === 'founder' || dbRole === 'admin' || regRoleRaw === 'admin' || hasCoreRole;
+    const hasStaff = hasAdmin || matchedStaff.length > 0 || dbRole === 'staff' || regRoleRaw === 'staff';
+    if (dbRole === 'founder' || allRoles.includes('Founder')) {
+      resolvedRole = 'owner';
+      canAccessAdminPanel = true;
+      canAccessStaffPanel = true;
+    } else if (hasAdmin) {
+      resolvedRole = 'admin';
+      canAccessAdminPanel = regRow && regRow.can_access_admin_panel !== undefined && isManaged
+        ? Number(regRow.can_access_admin_panel) === 1
+        : true;
+      canAccessStaffPanel = true;
+    } else if (hasStaff) {
+      resolvedRole = 'staff';
+      canAccessAdminPanel = false;
+      canAccessStaffPanel = true;
+    }
+  }
 
   let staffRole = 'Warga';
   let staffDivision = '';
-  let staffAvatar = String(matchedStaff[0]?.avatarUrl || matchedStaff[0]?.avatar || '').trim();
-  if (isFounder) {
+  if (resolvedRole === 'owner') {
     staffRole = 'Founder / Owner';
     staffDivision = 'Founder';
-  } else if (allRoles.length > 0) {
+  } else if (allRoles.length > 0 && resolvedRole !== 'user') {
     staffRole = allRoles[0];
     staffDivision = String(matchedStaff[0]?.division || allRoles[0] || '');
-  } else if (isCoreAdmin) {
+  } else if (resolvedRole === 'admin') {
     staffRole = 'Administrator';
     staffDivision = 'Admin';
+  } else if (resolvedRole === 'staff') {
+    staffRole = 'Staff';
+    staffDivision = 'Staff';
   }
 
+  const isOwner = resolvedRole === 'owner';
+  const isAdmin = resolvedRole === 'owner' || resolvedRole === 'admin';
+  const isAnyStaff = canAccessStaffPanel;
+  const isCoreAdmin = canAccessAdminPanel;
+  const isHelperOnly = canAccessStaffPanel && !canAccessAdminPanel;
+  const panelType = canAccessAdminPanel ? 'admin' : canAccessStaffPanel ? 'staff' : 'none';
+
   return {
-    isFounder,
+    role: resolvedRole,
+    can_access_admin_panel: canAccessAdminPanel ? 1 : 0,
+    canAccessAdminPanel,
+    canAccessStaffPanel,
+    isOwner,
+    isFounder: isOwner,
     isCoreAdmin,
+    isAdmin,
     isAnyStaff,
     isHelperOnly,
     panelType,
     staffRole,
     staffDivision,
     staffAvatar,
+    profile: profileMeta,
   };
 }
 
@@ -367,7 +499,7 @@ export async function verifyStaffRequestSession(request, env = {}, { body = null
   if (!payload) return { ok: false, status: 401, message: 'Unauthorized: Sesi Discord tidak valid atau sudah berakhir.' };
   if (payload.authType !== 'discord') return { ok: false, status: 403, message: 'Akses panel staff hanya tersedia melalui Discord OAuth.' };
   const staffProfile = await getStaffProfileForDiscordId(payload.discordId, env);
-  if (!staffProfile.isAnyStaff) {
+  if (!staffProfile.canAccessStaffPanel) {
     return { ok: false, status: 403, message: 'Akses ditolak. Akun Anda tidak terdaftar sebagai jajaran Staff LogHorizon City.' };
   }
   return { ok: true, payload, token, staffProfile };
@@ -379,6 +511,30 @@ export async function verifyAdminRequestSession(request, env = {}, { body = null
   const payload = await verifyTokenPayload(token, env);
   if (!payload) return { ok: false, status: 401, message: 'Unauthorized: Sesi Discord tidak valid atau sudah berakhir.' };
   if (payload.authType !== 'discord') return { ok: false, status: 403, message: 'Akses admin hanya tersedia melalui Discord OAuth.' };
-  if (!(await isDiscordAdmin(payload.discordId, env))) return { ok: false, status: 403, message: 'Akses ditolak. Role Anda tidak memiliki izin masuk ke Admin Panel.' };
-  return { ok: true, payload, token };
+  const staffProfile = await getStaffProfileForDiscordId(payload.discordId, env);
+  if (!staffProfile.canAccessAdminPanel) {
+    return {
+      ok: false,
+      status: 403,
+      message: staffProfile.canAccessStaffPanel
+        ? 'Akses Admin Panel Anda sedang dinonaktifkan oleh Owner. Silakan gunakan Staff Panel.'
+        : 'Akses ditolak. Role Anda tidak memiliki izin masuk ke Admin Panel.',
+      staffProfile,
+    };
+  }
+  return { ok: true, payload, token, staffProfile };
+}
+
+export async function verifyOwnerRequestSession(request, env = {}, { body = null } = {}) {
+  const auth = await verifyAdminRequestSession(request, env, { body });
+  if (!auth.ok) return auth;
+  if (!auth.staffProfile?.isOwner && !isFounderDiscordId(auth.payload.discordId, env)) {
+    return {
+      ok: false,
+      status: 403,
+      message: 'Akses ditolak. Hanya Owner / Founder yang memiliki izin untuk tindakan ini.',
+      staffProfile: auth.staffProfile,
+    };
+  }
+  return auth;
 }

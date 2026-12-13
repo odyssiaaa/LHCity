@@ -18,7 +18,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
     const token = extractTokenFromRequest(request);
     const payload = await verifyTokenPayload(token, env);
     if (!payload || payload.authType !== 'discord') {
-      return jsonResponse({ authenticated: false, isAdmin: false }, 401);
+      return jsonResponse({ authenticated: false, isAdmin: false, role: 'user', can_access_admin_panel: 0 }, 401);
     }
 
     let dbSv = 1;
@@ -28,7 +28,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
         dbSv = await getUserSessionVersion(env.DB, payload.discordId);
         const tokenSv = Number(payload.sv) || 1;
         if (tokenSv < dbSv) {
-          return jsonResponse({ authenticated: false, isAdmin: false, revoked: true }, 401);
+          return jsonResponse({ authenticated: false, isAdmin: false, revoked: true, role: 'user', can_access_admin_panel: 0 }, 401);
         }
         const touchPromise = env.DB
           .prepare('UPDATE user_sessions SET last_active_at = ? WHERE session_id = ?')
@@ -46,13 +46,20 @@ export async function onRequestGet({ request, env, waitUntil }) {
     const fallbackFounder = isFounderDiscordId(payload.discordId, env);
     const fallbackAdmin = fallbackFounder || getAdminDiscordIds(env).includes(String(payload.discordId || ''));
     let staffProfile = {
+      role: fallbackFounder ? 'owner' : fallbackAdmin ? 'admin' : 'user',
+      can_access_admin_panel: fallbackAdmin ? 1 : 0,
+      canAccessAdminPanel: fallbackAdmin,
+      canAccessStaffPanel: fallbackAdmin,
+      isOwner: fallbackFounder,
       isFounder: fallbackFounder,
       isCoreAdmin: fallbackAdmin,
+      isAdmin: fallbackAdmin,
       isAnyStaff: fallbackAdmin,
       isHelperOnly: false,
       panelType: fallbackAdmin ? 'admin' : 'none',
       staffRole: fallbackFounder ? 'Founder / Owner' : fallbackAdmin ? 'Administrator' : 'Warga',
       staffDivision: fallbackFounder ? 'Founder' : fallbackAdmin ? 'Admin' : '',
+      profile: null,
     };
     try {
       staffProfile = await getStaffProfileForDiscordId(payload.discordId, env);
@@ -72,63 +79,97 @@ export async function onRequestGet({ request, env, waitUntil }) {
       console.warn('[Auth] Finance permission lookup degraded cleanly:', err?.message || err);
     }
 
-    const isFounder = Boolean(staffProfile.isFounder);
-    const isStaff = Boolean(staffProfile.isAnyStaff);
-    const isAdmin = Boolean(staffProfile.isCoreAdmin);
-    const isHelperOnly = Boolean(staffProfile.isHelperOnly);
-    const panelType = staffProfile.panelType || (isAdmin ? 'admin' : isStaff ? 'helper' : 'none');
-    const panelUrl = isAdmin ? '/admin' : isStaff ? '/helper' : '/';
-    const canAccessAdminPanel = isAdmin;
-    const canAccessHelperPanel = isStaff;
-    const canAccessCoreCms = isAdmin;
+    const role = staffProfile.role || 'user';
+    const isOwner = Boolean(staffProfile.isOwner || staffProfile.isFounder);
+    const isFounder = isOwner;
+    const canAccessAdminPanel = Boolean(staffProfile.canAccessAdminPanel);
+    const canAccessStaffPanel = Boolean(staffProfile.canAccessStaffPanel);
+    const isStaff = canAccessStaffPanel;
+    const isAdmin = Boolean(staffProfile.isAdmin || canAccessAdminPanel);
+    const isHelperOnly = canAccessStaffPanel && !canAccessAdminPanel;
+    const panelType = canAccessAdminPanel ? 'admin' : canAccessStaffPanel ? 'staff' : 'none';
+    const panelUrl = canAccessAdminPanel ? '/admin' : canAccessStaffPanel ? '/staff' : '/';
+    const canAccessHelperPanel = canAccessStaffPanel;
+    const canAccessCoreCms = canAccessAdminPanel;
+
     const extraHeaders = {};
     try {
       const now = Date.now();
-      const refreshedToken = await signToken({
-        username: payload.username,
-        discordId: payload.discordId,
-        avatarUrl: payload.avatarUrl || '',
-        authType: 'discord',
-        role: isFounder ? 'founder' : isAdmin ? 'admin' : isStaff ? 'staff' : 'member',
-        sid: sessionId,
-        sv: dbSv,
-        iat: now,
-        exp: now + SESSION_TTL_MS,
-      }, env);
+      const refreshedToken = await signToken(
+        {
+          username: payload.username,
+          discordId: payload.discordId,
+          avatarUrl: payload.avatarUrl || '',
+          authType: 'discord',
+          role,
+          sid: sessionId,
+          sv: dbSv,
+          iat: now,
+          exp: now + SESSION_TTL_MS,
+        },
+        env
+      );
       extraHeaders['Set-Cookie'] = buildAdminCookieHeader(refreshedToken, request.url);
     } catch (err) {
       console.warn('[Auth] Sliding session refresh skipped:', err?.message || err);
     }
-    return jsonResponse({
-      authenticated: true,
-      isAdmin,
-      isStaff,
-      isFounder,
-      isHelperOnly,
-      panelType,
-      panelUrl,
-      canAccessAdminPanel,
-      canAccessHelperPanel,
-      canAccessCoreCms,
-      staffRole: staffProfile.staffRole,
-      staffDivision: staffProfile.staffDivision,
-      canAccessFinance: Boolean(financePerm.canAccess),
-      isFinanceApprover: Boolean(financePerm.isFinanceApprover),
-      isFinanceSubmitter: Boolean(financePerm.isFinanceSubmitter),
-      financeRoleLabel: financePerm.roleLabel || '',
-      user: {
-        id: payload.discordId,
-        username: payload.username,
-        displayName: payload.username,
-        avatarUrl: payload.avatarUrl || '',
+
+    const profileObj = staffProfile.profile || {
+      ucp_name: '',
+      ic_name: '',
+      faction_name: '',
+      platform: 'PC',
+      avatar_url: payload.avatarUrl || '',
+      custom_avatar_url: '',
+    };
+
+    return jsonResponse(
+      {
+        authenticated: true,
+        role,
+        can_access_admin_panel: canAccessAdminPanel ? 1 : 0,
+        canAccessAdminPanel,
+        canAccessStaffPanel,
+        canAccessHelperPanel,
+        canAccessCoreCms,
+        isOwner,
+        isFounder,
+        isAdmin,
+        isStaff,
+        isHelperOnly,
+        panelType,
+        panelUrl,
+        staffRole: staffProfile.staffRole,
+        staffDivision: staffProfile.staffDivision,
+        canAccessFinance: Boolean(financePerm.canAccess),
+        isFinanceApprover: Boolean(financePerm.isFinanceApprover),
+        isFinanceSubmitter: Boolean(financePerm.isFinanceSubmitter),
+        financeRoleLabel: financePerm.roleLabel || '',
+        profile: profileObj,
+        user: {
+          id: payload.discordId,
+          username: payload.username,
+          global_name: payload.username,
+          displayName: payload.username,
+          avatarUrl: profileObj.custom_avatar_url || payload.avatarUrl || '',
+          discordAvatarUrl: payload.avatarUrl || '',
+          ucp_name: profileObj.ucp_name || '',
+          ic_name: profileObj.ic_name || '',
+          role,
+          can_access_admin_panel: canAccessAdminPanel ? 1 : 0,
+        },
       },
-    }, 200, extraHeaders);
+      200,
+      extraHeaders
+    );
   } catch (err) {
     console.error('[auth/session] Unhandled error:', err);
     return jsonResponse(
       {
         authenticated: false,
         isAdmin: false,
+        role: 'user',
+        can_access_admin_panel: 0,
         error: err?.message || 'Auth verification error',
         message: 'Gagal memverifikasi sesi dari server.',
       },

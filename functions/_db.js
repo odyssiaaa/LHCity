@@ -688,7 +688,7 @@ async function _runEnsureTables(db) {
     ),
     db.prepare("CREATE TABLE IF NOT EXISTS discord_users (id TEXT PRIMARY KEY, username TEXT NOT NULL, avatar TEXT, role TEXT DEFAULT 'member', last_login TEXT DEFAULT (datetime('now')))"),
     db.prepare("CREATE TABLE IF NOT EXISTS top_spenders (id INTEGER PRIMARY KEY AUTOINCREMENT, nama_ic TEXT NOT NULL, discord_id TEXT DEFAULT '', discord_username TEXT DEFAULT '', total_donasi INTEGER NOT NULL DEFAULT 0, badge_title TEXT DEFAULT '🥉 Bronze Citizen', periode TEXT NOT NULL DEFAULT 'monthly', month_key TEXT DEFAULT '', is_anonymous INTEGER NOT NULL DEFAULT 0, avatar TEXT DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"),
-    db.prepare("CREATE TABLE IF NOT EXISTS registered_users (discord_id TEXT PRIMARY KEY, username TEXT NOT NULL, global_name TEXT DEFAULT '', avatar_url TEXT DEFAULT '', custom_avatar_url TEXT DEFAULT '', banner_preset TEXT DEFAULT 'obsidian', avatar_frame TEXT DEFAULT 'default', ucp_name TEXT DEFAULT '', ic_name TEXT DEFAULT '', faction_name TEXT DEFAULT '', platform TEXT DEFAULT 'PC', bio TEXT DEFAULT '', is_anonymous_spender INTEGER NOT NULL DEFAULT 0, show_online_status INTEGER NOT NULL DEFAULT 1, notify_popup INTEGER NOT NULL DEFAULT 1, notify_sound INTEGER NOT NULL DEFAULT 1, compact_mobile_ui INTEGER NOT NULL DEFAULT 0, session_version INTEGER NOT NULL DEFAULT 1, total_donated INTEGER NOT NULL DEFAULT 0, last_login_at TEXT DEFAULT (datetime('now')))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS registered_users (discord_id TEXT PRIMARY KEY, username TEXT NOT NULL, global_name TEXT DEFAULT '', avatar_url TEXT DEFAULT '', custom_avatar_url TEXT DEFAULT '', banner_preset TEXT DEFAULT 'obsidian', avatar_frame TEXT DEFAULT 'default', ucp_name TEXT DEFAULT '', ic_name TEXT DEFAULT '', faction_name TEXT DEFAULT '', platform TEXT DEFAULT 'PC', bio TEXT DEFAULT '', is_anonymous_spender INTEGER NOT NULL DEFAULT 0, show_online_status INTEGER NOT NULL DEFAULT 1, notify_popup INTEGER NOT NULL DEFAULT 1, notify_sound INTEGER NOT NULL DEFAULT 1, compact_mobile_ui INTEGER NOT NULL DEFAULT 0, session_version INTEGER NOT NULL DEFAULT 1, role TEXT NOT NULL DEFAULT 'user', can_access_admin_panel INTEGER NOT NULL DEFAULT 0, permission_managed INTEGER NOT NULL DEFAULT 0, session_token TEXT DEFAULT '', session_expires_at TEXT DEFAULT '', total_donated INTEGER NOT NULL DEFAULT 0, last_login_at TEXT DEFAULT (datetime('now')))"),
     db.prepare(
       `CREATE TABLE IF NOT EXISTS user_sessions (
         session_id TEXT PRIMARY KEY,
@@ -860,6 +860,11 @@ async function _runEnsureTables(db) {
       ['show_online_status', 'INTEGER NOT NULL DEFAULT 1'],
       ['compact_mobile_ui', 'INTEGER NOT NULL DEFAULT 0'],
       ['session_version', 'INTEGER NOT NULL DEFAULT 1'],
+      ['role', "TEXT NOT NULL DEFAULT 'user'"],
+      ['can_access_admin_panel', 'INTEGER NOT NULL DEFAULT 0'],
+      ['permission_managed', 'INTEGER NOT NULL DEFAULT 0'],
+      ['session_token', "TEXT DEFAULT ''"],
+      ['session_expires_at', "TEXT DEFAULT ''"],
     ];
     for (const [col, def] of ruAdditions) {
       if (!ruColNames.has(col)) {
@@ -970,46 +975,40 @@ export function normalizeTopSpender(item = {}) {
 
 export async function ensureTopSpendersSeeded(db) {
   await ensureTables(db);
-  const flag = await db
-    .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
-    .bind('top_spenders_seeded')
-    .first();
-  if (flag && flag.value === '1') return;
-
   const countRow = await db.prepare('SELECT COUNT(*) AS cnt FROM top_spenders').first();
   const count = Number(countRow?.cnt || 0);
-  if (count === 0) {
-    const seedData = getDefaultSiteData();
-    const initialSpenders = Array.isArray(seedData?.topSpenders) ? seedData.topSpenders : [];
-    const nowIso = new Date().toISOString();
-    for (const raw of initialSpenders) {
-      const s = normalizeTopSpender(raw);
-      await db
-        .prepare(
-          `INSERT INTO top_spenders (nama_ic, discord_id, discord_username, total_donasi, badge_title, periode, month_key, is_anonymous, avatar, sort_order, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        )
-        .bind(
-          s.nama_ic,
-          s.discord_id,
-          s.discord_username,
-          s.total_donasi,
-          s.badge_title,
-          s.periode,
-          s.month_key,
-          s.is_anonymous ? 1 : 0,
-          s.avatar,
-          s.sort_order,
-          nowIso,
-          nowIso
-        )
-        .run();
-    }
+  if (count > 0) return;
+
+  const seedData = getDefaultSiteData();
+  const initialSpenders = Array.isArray(seedData?.topSpenders) ? seedData.topSpenders : [];
+  const nowIso = new Date().toISOString();
+  for (const raw of initialSpenders) {
+    const s = normalizeTopSpender(raw);
+    await db
+      .prepare(
+        `INSERT INTO top_spenders (nama_ic, discord_id, discord_username, total_donasi, badge_title, periode, month_key, is_anonymous, avatar, sort_order, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        s.nama_ic,
+        s.discord_id,
+        s.discord_username,
+        s.total_donasi,
+        s.badge_title,
+        s.periode,
+        s.month_key,
+        s.is_anonymous ? 1 : 0,
+        s.avatar,
+        s.sort_order,
+        nowIso,
+        nowIso
+      )
+      .run();
   }
 
   await db
     .prepare("INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, '1', ?)")
-    .bind('top_spenders_seeded', new Date().toISOString())
+    .bind('top_spenders_seeded', nowIso)
     .run();
 }
 
@@ -1202,18 +1201,74 @@ export async function getDonationHistoryFromDb(db, { discordId = null, limit = 3
   return Array.isArray(results) ? results : [];
 }
 
-export async function upsertRegisteredUser(db, { discordId, username, globalName, avatarUrl }) {
+export function normalizeRegisteredRole(rawRole) {
+  const r = String(rawRole || '').trim().toLowerCase();
+  if (r === 'owner' || r === 'founder') return 'owner';
+  if (r === 'admin') return 'admin';
+  if (r === 'staff' || r === 'helper') return 'staff';
+  return 'user';
+}
+
+export async function upsertRegisteredUser(
+  db,
+  {
+    discordId,
+    username,
+    globalName,
+    avatarUrl,
+    role = undefined,
+    canAccessAdminPanel = undefined,
+    sessionTokenHash = '',
+    sessionExpiresAt = '',
+    forceOwner = false,
+  }
+) {
   if (!db || !/^\d{17,20}$/.test(String(discordId || ''))) return;
   await ensureTables(db);
   const nowIso = new Date().toISOString();
+  const existing = await db
+    .prepare('SELECT role, can_access_admin_panel, permission_managed FROM registered_users WHERE discord_id = ? LIMIT 1')
+    .bind(String(discordId))
+    .first();
+
+  const isManaged = Number(existing?.permission_managed) === 1;
+  let nextRole = existing ? normalizeRegisteredRole(existing.role) : 'user';
+  let nextCanAdmin = existing ? (Number(existing.can_access_admin_panel) === 1 ? 1 : 0) : 0;
+
+  if (forceOwner) {
+    nextRole = 'owner';
+    nextCanAdmin = 1;
+  } else if (!isManaged && role !== undefined) {
+    nextRole = normalizeRegisteredRole(role);
+    if (nextRole === 'owner') {
+      nextCanAdmin = 1;
+    } else if (nextRole === 'user') {
+      nextCanAdmin = 0;
+    } else if (canAccessAdminPanel !== undefined) {
+      nextCanAdmin = canAccessAdminPanel ? 1 : 0;
+    } else {
+      nextCanAdmin = nextRole === 'admin' ? 1 : 0;
+    }
+  }
+
+  const nextTokenHash = String(sessionTokenHash || '');
+  const nextExpiresAt = String(sessionExpiresAt || '');
+
   await db
     .prepare(
-      `INSERT INTO registered_users (discord_id, username, global_name, avatar_url, last_login_at)
-       VALUES (?, ?, ?, ?, ?)
+      `INSERT INTO registered_users (
+         discord_id, username, global_name, avatar_url, role, can_access_admin_panel,
+         session_token, session_expires_at, last_login_at
+       )
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(discord_id) DO UPDATE SET
          username = excluded.username,
          global_name = excluded.global_name,
          avatar_url = excluded.avatar_url,
+         role = ?,
+         can_access_admin_panel = ?,
+         session_token = CASE WHEN ? != '' THEN ? ELSE registered_users.session_token END,
+         session_expires_at = CASE WHEN ? != '' THEN ? ELSE registered_users.session_expires_at END,
          last_login_at = excluded.last_login_at`
     )
     .bind(
@@ -1221,9 +1276,70 @@ export async function upsertRegisteredUser(db, { discordId, username, globalName
       String(username || 'User'),
       String(globalName || username || 'User'),
       String(avatarUrl || ''),
+      nextRole,
+      nextCanAdmin,
+      nextTokenHash,
+      nextExpiresAt,
+      nowIso,
+      nextRole,
+      nextCanAdmin,
+      nextTokenHash,
+      nextTokenHash,
+      nextExpiresAt,
+      nextExpiresAt
+    )
+    .run();
+}
+
+export async function updateUserPermissionInDb(
+  db,
+  { discordId, username = '', globalName = '', avatarUrl = '', role = 'user', canAccessAdminPanel = false }
+) {
+  const uid = String(discordId || '').trim();
+  if (!/^\d{17,20}$/.test(uid)) throw new Error('Discord ID tidak valid.');
+  await ensureTables(db);
+  const normRole = normalizeRegisteredRole(role);
+  const canAdminInt = normRole === 'owner' ? 1 : normRole === 'user' ? 0 : canAccessAdminPanel ? 1 : 0;
+  const nowIso = new Date().toISOString();
+
+  await db
+    .prepare(
+      `INSERT INTO registered_users (
+         discord_id, username, global_name, avatar_url, role, can_access_admin_panel, permission_managed, last_login_at
+       )
+       VALUES (?, ?, ?, ?, ?, ?, 1, ?)
+       ON CONFLICT(discord_id) DO UPDATE SET
+         role = excluded.role,
+         can_access_admin_panel = excluded.can_access_admin_panel,
+         permission_managed = 1`
+    )
+    .bind(
+      uid,
+      String(username || `User_${uid.slice(-4)}`),
+      String(globalName || username || `User_${uid.slice(-4)}`),
+      String(avatarUrl || ''),
+      normRole,
+      canAdminInt,
       nowIso
     )
     .run();
+
+  const duRole = normRole === 'owner' ? 'founder' : normRole === 'admin' ? 'admin' : normRole === 'staff' ? 'staff' : 'member';
+  await db
+    .prepare(
+      `INSERT INTO discord_users (id, username, avatar, role, last_login)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(id) DO UPDATE SET role = excluded.role`
+    )
+    .bind(uid, String(globalName || username || `User_${uid.slice(-4)}`), String(avatarUrl || ''), duRole, nowIso)
+    .run();
+
+  return {
+    discord_id: uid,
+    role: normRole,
+    can_access_admin_panel: canAdminInt,
+    permission_managed: 1,
+  };
 }
 
 export async function backfillRegisteredUsers(db, staffList = []) {
@@ -1294,13 +1410,18 @@ export async function getRegisteredUsersFromDb(db) {
   await ensureTables(db);
   const { results } = await db
     .prepare(
-      `SELECT discord_id, username, global_name, avatar_url, ucp_name, ic_name, platform, bio, is_anonymous_spender, notify_popup, notify_sound, total_donated, last_login_at
+      `SELECT discord_id, username, global_name, avatar_url, custom_avatar_url, ucp_name, ic_name, faction_name,
+              platform, bio, is_anonymous_spender, notify_popup, notify_sound, role, can_access_admin_panel,
+              permission_managed, session_expires_at, total_donated, last_login_at
        FROM registered_users
        ORDER BY last_login_at DESC`
     )
     .all();
   return (Array.isArray(results) ? results : []).map((row) => ({
     ...row,
+    role: normalizeRegisteredRole(row.role),
+    can_access_admin_panel: Number(row.can_access_admin_panel) === 1 ? 1 : 0,
+    permission_managed: Number(row.permission_managed) === 1 ? 1 : 0,
     is_anonymous_spender: Boolean(row.is_anonymous_spender),
     notify_popup: row.notify_popup === undefined || row.notify_popup === null ? true : Boolean(row.notify_popup),
     notify_sound: row.notify_sound === undefined || row.notify_sound === null ? true : Boolean(row.notify_sound),
@@ -1316,7 +1437,8 @@ export async function getRegisteredUserById(db, discordId) {
     .prepare(
       `SELECT discord_id, username, global_name, avatar_url, custom_avatar_url, banner_preset, avatar_frame,
               ucp_name, ic_name, faction_name, platform, bio, is_anonymous_spender, show_online_status,
-              notify_popup, notify_sound, compact_mobile_ui, session_version, total_donated, last_login_at
+              notify_popup, notify_sound, compact_mobile_ui, session_version, role, can_access_admin_panel,
+              permission_managed, session_expires_at, total_donated, last_login_at
        FROM registered_users WHERE discord_id = ? LIMIT 1`
     )
     .bind(uid)
@@ -1328,6 +1450,9 @@ export async function getRegisteredUserById(db, discordId) {
     banner_preset: String(row.banner_preset || 'obsidian'),
     avatar_frame: String(row.avatar_frame || 'default'),
     faction_name: String(row.faction_name || ''),
+    role: normalizeRegisteredRole(row.role),
+    can_access_admin_panel: Number(row.can_access_admin_panel) === 1 ? 1 : 0,
+    permission_managed: Number(row.permission_managed) === 1 ? 1 : 0,
     is_anonymous_spender: Boolean(row.is_anonymous_spender),
     show_online_status: row.show_online_status === undefined || row.show_online_status === null ? true : Boolean(row.show_online_status),
     notify_popup: row.notify_popup === undefined || row.notify_popup === null ? true : Boolean(row.notify_popup),
@@ -1827,9 +1952,20 @@ function healMissingSiteSections(parsed, defaults) {
     }
   }
 
-  for (const arrKey of ['gallery', 'faq', 'joinSteps', 'staff']) {
+  for (const arrKey of ['gallery', 'faq', 'joinSteps', 'staff', 'vehicles']) {
     if (!Array.isArray(target[arrKey]) || target[arrKey].length === 0) {
       target[arrKey] = JSON.parse(JSON.stringify(defaults[arrKey] || []));
+      healed = true;
+    }
+  }
+  if (target.server && typeof target.server === 'object') {
+    if (!target.server.mode) {
+      target.server.mode = defaults.server?.mode || 'N:RP V0.1.5';
+      healed = true;
+    }
+    if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(String(target.server.ip || ''))) {
+      target.server.ip = '82.25.36.26';
+      target.server.port = 7035;
       healed = true;
     }
   }
@@ -1882,29 +2018,9 @@ export async function ensureSchemaAndSeed(db) {
         .bind('server_ip_migration_v3')
         .first();
       if (ipMigration?.value !== '82.25.36.26:7035') {
-        if (!parsed.server.ip || parsed.server.ip === '95.135.92.147' || parsed.server.ip === '38.46.204.69') {
-          parsed.server.ip = '82.25.36.26';
-          parsed.server.port = 7035;
-        }
-        const activeIpPort = `${parsed.server.ip}:${parsed.server.port || 7035}`;
-        if (Array.isArray(parsed.joinSteps)) {
-          parsed.joinSteps = parsed.joinSteps.map((step) => {
-            if (!step || typeof step.description !== 'string') return step;
-            let desc = step.description;
-            if (desc.includes('95.135.92.147:5032')) desc = desc.replaceAll('95.135.92.147:5032', activeIpPort);
-            if (desc.includes('38.46.204.69:7035')) desc = desc.replaceAll('38.46.204.69:7035', activeIpPort);
-            return desc !== step.description ? { ...step, description: desc } : step;
-          });
-        }
-        if (Array.isArray(parsed.faq)) {
-          parsed.faq = parsed.faq.map((item) => {
-            if (!item || typeof item.answer !== 'string') return item;
-            let ans = item.answer;
-            if (ans.includes('95.135.92.147:5032')) ans = ans.replaceAll('95.135.92.147:5032', activeIpPort);
-            if (ans.includes('38.46.204.69:7035')) ans = ans.replaceAll('38.46.204.69:7035', activeIpPort);
-            return ans !== item.answer ? { ...item, answer: ans } : item;
-          });
-        }
+        parsed.server.ip = '82.25.36.26';
+        parsed.server.port = 7035;
+        parsed.server.mode = parsed.server.mode || 'N:RP V0.1.5';
         needsWrite = true;
         updatedAt = new Date().toISOString();
         await db
@@ -2532,35 +2648,29 @@ export function normalizeServerUpdate(item = {}) {
 
 export async function ensureServerUpdatesSeeded(db) {
   await ensureTables(db);
-  const flag = await db
-    .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
-    .bind('server_updates_seeded_v1')
-    .first();
-  if (flag && flag.value === '1') return;
-
   const countRow = await db.prepare('SELECT COUNT(*) AS cnt FROM server_updates').first();
   const count = Number(countRow?.cnt || 0);
-  if (count === 0) {
-    const seedData = getDefaultSiteData();
-    const initialUpdates = Array.isArray(seedData?.serverUpdates) ? seedData.serverUpdates : [];
-    for (const raw of initialUpdates) {
-      const u = normalizeServerUpdate(raw);
-      if (!u.version || !u.title) continue;
-      await db
-        .prepare(
-          `INSERT INTO server_updates (version, title, category, highlights, is_pinned, created_at)
-           VALUES (?, ?, ?, ?, ?, ?)`
-        )
-        .bind(
-          u.version,
-          u.title,
-          u.category,
-          JSON.stringify(u.highlights),
-          u.is_pinned ? 1 : 0,
-          u.created_at || new Date().toISOString()
-        )
-        .run();
-    }
+  if (count > 0) return;
+
+  const seedData = getDefaultSiteData();
+  const initialUpdates = Array.isArray(seedData?.serverUpdates) ? seedData.serverUpdates : [];
+  for (const raw of initialUpdates) {
+    const u = normalizeServerUpdate(raw);
+    if (!u.version || !u.title) continue;
+    await db
+      .prepare(
+        `INSERT INTO server_updates (version, title, category, highlights, is_pinned, created_at)
+         VALUES (?, ?, ?, ?, ?, ?)`
+      )
+      .bind(
+        u.version,
+        u.title,
+        u.category,
+        JSON.stringify(u.highlights),
+        u.is_pinned ? 1 : 0,
+        u.created_at || new Date().toISOString()
+      )
+      .run();
   }
 
   await db

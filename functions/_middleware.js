@@ -1,15 +1,28 @@
-/** Cloudflare Pages middleware: enforce server-side admin access before serving admin assets/APIs. */
-import { clearAdminCookieHeader, extractTokenFromRequest, getAdminDiscordIds, isDiscordAdmin, isAllowedOriginRequest, jsonResponse, verifyAdminRequestSession, verifyStaffRequestSession, verifyTokenPayload } from './_auth.js';
+/** Cloudflare Pages middleware: enforce server-side admin/staff access before serving panel assets/APIs. */
+import {
+  extractTokenFromRequest,
+  isAllowedOriginRequest,
+  jsonResponse,
+  verifyAdminRequestSession,
+  verifyStaffRequestSession,
+} from './_auth.js';
 
 const buckets = new Map();
 function limited(key, max, windowMs) {
-  const now = Date.now(); const prior = buckets.get(key);
+  const now = Date.now();
+  const prior = buckets.get(key);
   const next = !prior || now - prior.start >= windowMs ? { start: now, count: 1 } : { ...prior, count: prior.count + 1 };
   buckets.set(key, next);
   if (buckets.size > 5000) for (const [k, v] of buckets) if (now - v.start > 3600000) buckets.delete(k);
   return next.count > max;
 }
 const ipOf = (request) => request.headers.get('CF-Connecting-IP') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+
+const staffApi = (path, method) =>
+  path.startsWith('/api/staff/') ||
+  (path === '/api/server-updates' && ['POST', 'PUT'].includes(method)) ||
+  (path === '/api/admin/verification' && method === 'GET');
+
 const adminApi = (path, method, url) =>
   (path === '/api/save-cms' && method === 'POST') ||
   (path === '/api/upload-video' && method === 'POST') ||
@@ -19,12 +32,14 @@ const adminApi = (path, method, url) =>
   (path === '/api/top-spenders' && ['POST', 'PUT', 'DELETE'].includes(method)) ||
   (path === '/api/finance' && ['GET', 'POST', 'PUT', 'DELETE'].includes(method)) ||
   (path === '/api/orders' && ['GET', 'PUT', 'DELETE'].includes(method)) ||
-  (path === '/api/server-updates' && ['POST', 'PUT', 'DELETE'].includes(method)) ||
+  (path === '/api/server-updates' && method === 'DELETE') ||
   (path === '/api/vouchers' && (method !== 'GET' || url.searchParams.get('scope') === 'admin')) ||
   (path === '/api/discord-user' && ['GET', 'POST'].includes(method)) ||
   (path === '/api/admin/users' && method === 'GET') ||
   (path === '/api/admin/audit-logs' && method === 'GET') ||
+  (path === '/api/admin/permissions') ||
   (path === '/api/admin/verification' && method === 'POST');
+
 function withCookieAuth(request, token) {
   const headers = new Headers(request.headers);
   headers.set('Authorization', `Bearer ${token}`);
@@ -32,7 +47,9 @@ function withCookieAuth(request, token) {
 }
 
 export async function onRequest({ request, env, next }) {
-  const url = new URL(request.url); const path = url.pathname; const method = request.method.toUpperCase();
+  const url = new URL(request.url);
+  const path = url.pathname;
+  const method = request.method.toUpperCase();
   const ip = ipOf(request);
 
   try {
@@ -40,36 +57,63 @@ export async function onRequest({ request, env, next }) {
       return jsonResponse({ success: false, message: 'Terlalu banyak percobaan autentikasi. Coba lagi sebentar.' }, 429, { 'Retry-After': '60' });
     }
 
-    const isAdminPage = path === '/admin' || path === '/admin.html' || path === '/admin/';
-    const isHelperPage = path === '/helper' || path === '/helper.html' || path === '/helper/';
-    const isPanelPage = isAdminPage || isHelperPage;
-    const isStaffAllowedRoute = isPanelPage || (path === '/api/admin/verification' && method === 'GET');
-    let requiresAdmin = isStaffAllowedRoute || adminApi(path, method, url);
-    if (path === '/api/ai-chat' && method === 'POST') {
-      try { requiresAdmin = (await request.clone().json()).mode === 'admin'; } catch { requiresAdmin = false; }
-    }
-    if (path === '/api/ai-memory' && method === 'POST') {
-      try { requiresAdmin = (await request.clone().json()).action !== 'feedback'; } catch { requiresAdmin = true; }
+    if (path === '/helper' || path === '/helper.html' || path === '/helper/') {
+      return Response.redirect(new URL('/staff', request.url), 302);
     }
 
-    if (requiresAdmin) {
-      if (!request.headers.get('Cookie')?.split(';').some((part) => part.trim().startsWith('lh_admin_token='))) {
-        return isPanelPage
-          ? Response.redirect(new URL('/?unauthorized=1', request.url), 302)
-          : jsonResponse({ success: false, message: 'Sesi Discord diperlukan.' }, 401);
+    const isAdminPage = path === '/admin' || path === '/admin.html' || path === '/admin/';
+    const isStaffPage = path === '/staff' || path === '/staff.html' || path === '/staff/';
+    const isPanelPage = isAdminPage || isStaffPage;
+
+    let isAdminRoute = adminApi(path, method, url);
+    let isStaffRoute = isPanelPage || staffApi(path, method);
+
+    if (path === '/api/ai-chat' && method === 'POST') {
+      try {
+        isAdminRoute = (await request.clone().json()).mode === 'admin';
+      } catch {
+        isAdminRoute = false;
       }
-      const auth = isStaffAllowedRoute
-        ? await verifyStaffRequestSession(request, env)
-        : await verifyAdminRequestSession(request, env);
+    }
+    if (path === '/api/ai-memory' && method === 'POST') {
+      try {
+        isAdminRoute = (await request.clone().json()).action !== 'feedback';
+      } catch {
+        isAdminRoute = true;
+      }
+    }
+
+    if (isAdminRoute || isStaffRoute) {
+      const token = extractTokenFromRequest(request);
+      if (!token) {
+        if (isPanelPage) {
+          const nextParam = encodeURIComponent(isAdminPage ? '/admin' : '/staff');
+          return Response.redirect(new URL(`/api/auth/discord?next=${nextParam}`, request.url), 302);
+        }
+        return jsonResponse({ success: false, message: 'Sesi Discord diperlukan.' }, 401);
+      }
+
+      const auth = isAdminRoute
+        ? await verifyAdminRequestSession(request, env)
+        : await verifyStaffRequestSession(request, env);
+
       if (!auth.ok) {
-        return isPanelPage
-          ? Response.redirect(new URL('/?unauthorized=1', request.url), 302)
-          : jsonResponse({ success: false, message: auth.message }, auth.status);
+        if (isPanelPage) {
+          if (auth.status === 401) {
+            const nextParam = encodeURIComponent(isAdminPage ? '/admin' : '/staff');
+            return Response.redirect(new URL(`/api/auth/discord?next=${nextParam}`, request.url), 302);
+          }
+          return Response.redirect(new URL('/?unauthorized=1', request.url), 302);
+        }
+        return jsonResponse({ success: false, message: auth.message }, auth.status);
       }
-      if (isAdminPage && !auth.staffProfile?.isCoreAdmin) {
-        return Response.redirect(new URL('/helper', request.url), 302);
+
+      if (isAdminPage && !auth.staffProfile?.canAccessAdminPanel) {
+        return Response.redirect(new URL('/staff?notice=admin_access_disabled', request.url), 302);
       }
-      if (!isPanelPage && method !== 'GET' && (!isAllowedOriginRequest(request) || request.headers.get('Sec-Fetch-Site') === 'cross-site')) {
+
+      const usingBearer = (request.headers.get('Authorization') || '').startsWith('Bearer ');
+      if (!isPanelPage && method !== 'GET' && !usingBearer && (!isAllowedOriginRequest(request) || request.headers.get('Sec-Fetch-Site') === 'cross-site')) {
         return jsonResponse({ success: false, message: 'Permintaan CSRF ditolak.' }, 403);
       }
       if (!isPanelPage && method !== 'GET' && limited(`write:${auth.payload.discordId}:${ip}`, 60, 60000)) {
@@ -94,7 +138,6 @@ export async function onRequest({ request, env, next }) {
       }
     }
 
-    // Remove historic hard-coded IDs from legacy bundles; UI authorization comes from /api/auth/me.
     const response = await next();
     if (path.startsWith('/api/') && !path.startsWith('/api/media') && response && !response.ok) {
       const ct = String(response.headers.get('Content-Type') || '').toLowerCase();
@@ -112,7 +155,8 @@ export async function onRequest({ request, env, next }) {
     if ((path === '/js/app.js' || path === '/js/admin.js') && response.ok) {
       let source = await response.text();
       for (const id of ['706661230835925042', '567958892399689758', '855444922958479400']) source = source.replaceAll(id, '');
-      const headers = new Headers(response.headers); headers.delete('Content-Length');
+      const headers = new Headers(response.headers);
+      headers.delete('Content-Length');
       return new Response(source, { status: response.status, statusText: response.statusText, headers });
     }
     return response;
