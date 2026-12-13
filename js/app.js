@@ -237,6 +237,11 @@
       { id: 8, nama_ic: 'Marcus_Veloce', discord_username: 'marcus_v', total_donasi: 1480000, badge_title: 'Imperial Donatur', periode: 'all_time', is_anonymous: false, sort_order: 0 },
       { id: 9, nama_ic: 'Anonymous Sultan', discord_username: 'Disamarkan', total_donasi: 920000, badge_title: 'Elite Supporter', periode: 'all_time', is_anonymous: true, sort_order: 0 },
     ],
+    cityEvents: [
+      { id: 1, title: 'Grand Prix Street Racing Los Santos', category: 'Balap Resmi', start_at: new Date(Date.now() + 2 * 86400000).toISOString(), end_at: new Date(Date.now() + 2 * 86400000 + 7200000).toISOString(), location_ic: 'Sirkuit Santa Maria Beach → Pier', reward: 'Uang IC $250.000 + Trofi Juara Kota', description: 'Kompetisi balap jalanan legal kelas Sport & Super Car dengan pengamanan Kepolisian & Paramedis.', is_featured: true },
+      { id: 2, title: 'Konvoi Akbar & Pasar Malam Warga', category: 'Event Komunitas', start_at: new Date(Date.now() + 4 * 86400000).toISOString(), end_at: new Date(Date.now() + 4 * 86400000 + 7200000).toISOString(), location_ic: 'Bandara LS → Taman Balai Kota', reward: 'Doorprize $50.000 IC & Voucher Modif', description: 'Ajang kumpul seluruh warga baru dan veteran bersama 11 bisnis resmi kota.', is_featured: false },
+      { id: 3, title: 'Sidang Raya Pemerintah & Operasi Gabungan', category: 'RP Besar', start_at: new Date(Date.now() + 6 * 86400000).toISOString(), end_at: new Date(Date.now() + 6 * 86400000 + 7200000).toISOString(), location_ic: 'Balai Kota Pershing Square', reward: 'Roleplay Politik & Penghargaan Warga', description: 'Rapat terbuka Pemerintah Kota bersama instansi SAPD, EMS, serta pimpinan 11 fraksi resmi.', is_featured: false },
+    ],
   };
 
   const SPECS = {
@@ -1235,7 +1240,7 @@
     const el = $('modal-vehicle-price');
     if (!el || !selectedVehicle) return;
     const basePricing = resolveVehPricing(selectedVehicle);
-    const hasVoucher = Boolean(selectedVoucher && selectedVoucher.valid && Number(selectedVoucher.discountAmount) > 0);
+    const hasVoucher = Boolean(selectedVoucher && selectedVoucher.valid);
     const voucherCut = hasVoucher ? Number(selectedVoucher.discountAmount) || 0 : 0;
     const finalTotal = Math.max(0, hasVoucher ? Number(selectedVoucher.finalPrice ?? Math.max(0, basePricing.effectivePrice - voucherCut)) : basePricing.effectivePrice);
     const totalSaved = Math.max(0, basePricing.originalPrice - finalTotal);
@@ -1253,9 +1258,11 @@
       badges.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[10px] font-extrabold text-amber-300">${promoBadgeText}</span>`);
     }
     if (hasVoucher) {
-      badges.push(`<span class="px-1.5 py-0.5 rounded bg-indigo-500/20 border border-indigo-400/40 text-[10px] font-extrabold text-indigo-200">VOUCHER ${escapeHtml(selectedVoucher.code)} (-${formatRp(voucherCut)})</span>`);
+      const bonusTxt = selectedVoucher.voucher?.bonus_item ? ` + ${selectedVoucher.voucher.bonus_item}` : '';
+      const discPart = voucherCut > 0 ? ` (-${formatRp(voucherCut)})` : '';
+      badges.push(`<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-extrabold text-emerald-200">KODE ${escapeHtml(selectedVoucher.code)}${escapeHtml(discPart)}${escapeHtml(bonusTxt)}</span>`);
     }
-    el.innerHTML = `<div class="flex flex-wrap items-center gap-1.5"><span class="text-sm line-through text-zinc-500 font-semibold tabular-nums">${formatRp(basePricing.originalPrice)}</span>${badges.join('')}</div><div class="text-xl font-bold text-amber-400 tabular-nums">${formatRp(finalTotal)}</div>${totalSaved > 0 ? `<div class="text-[11px] font-semibold text-emerald-300 tabular-nums">Total Hemat: ${formatRp(totalSaved)}</div>` : ''}`;
+    el.innerHTML = `${totalSaved > 0 ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-sm line-through text-zinc-500 font-semibold tabular-nums">${formatRp(basePricing.originalPrice)}</span>${badges.join('')}</div>` : `<div class="flex flex-wrap items-center gap-1.5 mb-1">${badges.join('')}</div>`}<div class="text-xl font-bold text-amber-400 tabular-nums">${formatRp(finalTotal)}</div>${totalSaved > 0 ? `<div class="text-[11px] font-semibold text-emerald-300 tabular-nums">Total Hemat: ${formatRp(totalSaved)}</div>` : ''}`;
   }
 
   function renderVehicles() {
@@ -1471,6 +1478,7 @@
     }
 
     renderRules();
+    renderCityEvents();
     renderServerUpdates();
     renderVehicles();
     renderFactions();
@@ -1843,6 +1851,159 @@
     if (lblEl) lblEl.textContent = latest.title || 'Update Terbaru';
   }
 
+  let activeEventFilter = 'Semua';
+  let eventCountdownTimerId = null;
+
+  function formatWibDateTime(isoStr) {
+    const ms = Date.parse(String(isoStr || ''));
+    if (!Number.isFinite(ms)) return '-';
+    try {
+      return new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        weekday: 'short',
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date(ms)) + ' WIB';
+    } catch {
+      return String(isoStr);
+    }
+  }
+
+  function resolveEventStatus(ev, nowMs = Date.now()) {
+    const startMs = Date.parse(String(ev?.start_at || ''));
+    const endMs = ev?.end_at ? Date.parse(String(ev.end_at)) : (Number.isFinite(startMs) ? startMs + 2 * 3600 * 1000 : NaN);
+    if (!Number.isFinite(startMs)) return { code: 'upcoming', label: 'Akan Datang', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-400/35' };
+    if (nowMs >= startMs && Number.isFinite(endMs) && nowMs <= endMs) {
+      return { code: 'live', label: 'Sedang Berlangsung', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40' };
+    }
+    if (Number.isFinite(endMs) && nowMs > endMs) {
+      return { code: 'ended', label: 'Selesai', cls: 'bg-zinc-800 text-zinc-400 border-white/10' };
+    }
+    return { code: 'upcoming', label: 'Akan Datang', cls: 'bg-amber-500/15 text-amber-300 border-amber-400/35' };
+  }
+
+  function updateEventCountdownDom(targetEvent) {
+    const dEl = $('cd-days'), hEl = $('cd-hours'), mEl = $('cd-mins'), sEl = $('cd-secs');
+    const labelEl = $('next-event-countdown-label');
+    if (!dEl || !hEl || !mEl || !sEl) return;
+    if (!targetEvent?.start_at) {
+      dEl.textContent = hEl.textContent = mEl.textContent = sEl.textContent = '00';
+      return;
+    }
+    const nowMs = Date.now();
+    const startMs = Date.parse(targetEvent.start_at);
+    const endMs = targetEvent.end_at ? Date.parse(targetEvent.end_at) : startMs + 2 * 3600 * 1000;
+    let diffMs = Math.max(0, startMs - nowMs);
+    if (nowMs >= startMs && Number.isFinite(endMs) && nowMs < endMs) {
+      diffMs = endMs - nowMs;
+      if (labelEl) labelEl.textContent = 'Berakhir Dalam (Sedang Berlangsung)';
+    } else if (nowMs >= endMs) {
+      diffMs = 0;
+      if (labelEl) labelEl.textContent = 'Event Telah Selesai';
+    } else if (labelEl) {
+      labelEl.textContent = 'Hitung Mundur (WIB)';
+    }
+
+    const totalSec = Math.floor(diffMs / 1000);
+    const days = Math.floor(totalSec / 86400);
+    const hours = Math.floor((totalSec % 86400) / 3600);
+    const mins = Math.floor((totalSec % 3600) / 60);
+    const secs = totalSec % 60;
+    dEl.textContent = String(days).padStart(2, '0');
+    hEl.textContent = String(hours).padStart(2, '0');
+    mEl.textContent = String(mins).padStart(2, '0');
+    sEl.textContent = String(secs).padStart(2, '0');
+  }
+
+  function renderCityEvents() {
+    const gridEl = $('city-events-grid');
+    const emptyEl = $('city-events-empty');
+    const heroCard = $('next-big-event-card');
+    const events = Array.isArray(siteData.cityEvents) && siteData.cityEvents.length > 0
+      ? siteData.cityEvents
+      : (EMBEDDED_DATA.cityEvents || []);
+
+    if (eventCountdownTimerId) {
+      clearInterval(eventCountdownTimerId);
+      eventCountdownTimerId = null;
+    }
+
+    const nowMs = Date.now();
+    const sorted = [...events].sort((a, b) => {
+      const sa = resolveEventStatus(a, nowMs).code === 'ended' ? 1 : 0;
+      const sb = resolveEventStatus(b, nowMs).code === 'ended' ? 1 : 0;
+      if (sa !== sb) return sa - sb;
+      if (Boolean(a.is_featured) !== Boolean(b.is_featured)) return a.is_featured ? -1 : 1;
+      return (Date.parse(a.start_at || '') || 0) - (Date.parse(b.start_at || '') || 0);
+    });
+
+    const primaryEvent =
+      sorted.find((e) => e.is_featured && resolveEventStatus(e, nowMs).code !== 'ended') ||
+      sorted.find((e) => resolveEventStatus(e, nowMs).code !== 'ended') ||
+      sorted[0] ||
+      null;
+
+    if (heroCard) {
+      heroCard.classList.toggle('hidden', !primaryEvent);
+    }
+    if (primaryEvent) {
+      const st = resolveEventStatus(primaryEvent, nowMs);
+      if ($('next-event-category')) $('next-event-category').textContent = primaryEvent.category || 'Event Komunitas';
+      if ($('next-event-status')) {
+        $('next-event-status').textContent = st.label;
+        $('next-event-status').className = `px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${st.cls}`;
+      }
+      if ($('next-event-title')) $('next-event-title').textContent = primaryEvent.title || 'Event LogHorizon City';
+      if ($('next-event-desc')) $('next-event-desc').textContent = primaryEvent.description || '';
+      if ($('next-event-time')) $('next-event-time').textContent = `🗓️ ${formatWibDateTime(primaryEvent.start_at)}`;
+      if ($('next-event-location')) $('next-event-location').textContent = `📍 ${primaryEvent.location_ic || 'Balai Kota'}`;
+      if ($('next-event-reward')) {
+        $('next-event-reward').textContent = primaryEvent.reward ? `🏆 ${primaryEvent.reward}` : '';
+        $('next-event-reward').classList.toggle('hidden', !primaryEvent.reward);
+      }
+      updateEventCountdownDom(primaryEvent);
+      eventCountdownTimerId = setInterval(() => {
+        if (!document.hidden) updateEventCountdownDom(primaryEvent);
+      }, 1000);
+    }
+
+    if (!gridEl) return;
+    const filtered = activeEventFilter === 'Semua'
+      ? sorted
+      : sorted.filter((ev) => ev.category === activeEventFilter);
+
+    if (filtered.length === 0) {
+      gridEl.innerHTML = '';
+      gridEl.classList.add('hidden');
+      emptyEl?.classList.remove('hidden');
+      return;
+    }
+
+    gridEl.classList.remove('hidden');
+    emptyEl?.classList.add('hidden');
+    gridEl.innerHTML = filtered.map((ev) => {
+      const st = resolveEventStatus(ev, nowMs);
+      return `
+        <article class="pro-card rounded-2xl p-4 sm:p-5 flex flex-col justify-between gap-3 ${ev.is_featured ? 'border-indigo-400/35 bg-indigo-950/15' : ''}">
+          <div class="space-y-2">
+            <div class="flex flex-wrap items-center justify-between gap-1.5">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 border border-indigo-400/30 text-indigo-200">${escapeHtml(ev.category)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${st.cls}">${escapeHtml(st.label)}</span>
+            </div>
+            <h3 class="font-display text-base sm:text-lg font-bold text-white leading-snug">${escapeHtml(ev.title)}</h3>
+            <p class="text-xs text-zinc-400 leading-relaxed line-clamp-2">${escapeHtml(ev.description || '')}</p>
+          </div>
+          <div class="pt-3 border-t border-white/10 space-y-1 text-[11px]">
+            <div class="font-mono text-indigo-300">🗓️ ${escapeHtml(formatWibDateTime(ev.start_at))}</div>
+            <div class="text-zinc-300 truncate">📍 ${escapeHtml(ev.location_ic || 'Los Santos')}</div>
+            ${ev.reward ? `<div class="text-amber-300 font-semibold truncate">🏆 ${escapeHtml(ev.reward)}</div>` : ''}
+          </div>
+        </article>`;
+    }).join('');
+  }
+
   function renderServerUpdates() {
     const timelineEl = $('server-updates-timeline');
     const emptyEl = $('server-updates-empty');
@@ -1863,7 +2024,7 @@
     });
 
     if (countPill) {
-      countPill.textContent = `${filtered.length} Update`;
+      countPill.textContent = String(filtered.length);
     }
 
     if (filtered.length === 0) {
@@ -2129,6 +2290,27 @@
       renderFactions();
     }));
 
+    document.querySelectorAll('.info-hub-tab-btn').forEach((b) => b.addEventListener('click', () => {
+      const target = b.getAttribute('data-info-tab') === 'updates' ? 'updates' : 'events';
+      document.querySelectorAll('.info-hub-tab-btn').forEach((x) => {
+        const active = x === b;
+        x.classList.toggle('active', active);
+        x.setAttribute('aria-selected', active ? 'true' : 'false');
+        x.classList.toggle('font-bold', active);
+        x.classList.toggle('font-semibold', !active);
+        x.classList.toggle('text-zinc-300', !active);
+      });
+      $('info-panel-events')?.classList.toggle('hidden', target !== 'events');
+      $('info-panel-updates')?.classList.toggle('hidden', target !== 'updates');
+    }));
+
+    document.querySelectorAll('.event-filter-btn').forEach((b) => b.addEventListener('click', () => {
+      activeEventFilter = b.getAttribute('data-event-filter') || 'Semua';
+      document.querySelectorAll('.event-filter-btn').forEach((x) => { x.classList.remove('active'); x.classList.add('text-zinc-300'); });
+      b.classList.add('active'); b.classList.remove('text-zinc-300');
+      renderCityEvents();
+    }));
+
     document.querySelectorAll('.update-filter-btn').forEach((b) => b.addEventListener('click', () => {
       activeUpdateFilter = b.getAttribute('data-update-filter') || 'Semua';
       document.querySelectorAll('.update-filter-btn').forEach((x) => { x.classList.remove('active'); x.classList.add('text-zinc-300'); });
@@ -2250,21 +2432,23 @@
       const basePr = resolveVehPricing(selectedVehicle);
       if (applyBtn) applyBtn.disabled = true;
       try {
-        const res = await fetch(`/api/vouchers?code=${encodeURIComponent(rawCode)}&price=${basePr.effectivePrice}`, { cache: 'no-store' });
+        const res = await fetch(`/api/promo/validate?code=${encodeURIComponent(rawCode)}&price=${basePr.effectivePrice}`, { cache: 'no-store' });
         const data = await res.json().catch(() => null);
         if (!res.ok || !data?.valid) {
           selectedVoucher = null;
-          if (statusEl) { statusEl.textContent = data?.message || 'Kode voucher tidak valid.'; statusEl.className = 'mt-1.5 text-[11px] font-medium text-rose-400'; statusEl.classList.remove('hidden'); }
+          if (statusEl) { statusEl.textContent = data?.message || 'Kode promo / referral tidak valid.'; statusEl.className = 'mt-1.5 text-[11px] font-medium text-rose-400'; statusEl.classList.remove('hidden'); }
           if (clearBtn) clearBtn.classList.add('hidden');
         } else {
           selectedVoucher = { ...data, code: data.voucher?.code || rawCode };
           if (codeInput) codeInput.value = selectedVoucher.code;
-          if (statusEl) { statusEl.textContent = `${data.message} Potongan: -${formatRp(data.discountAmount)}`; statusEl.className = 'mt-1.5 text-[11px] font-semibold text-emerald-300'; statusEl.classList.remove('hidden'); }
+          const cutTxt = Number(data.discountAmount) > 0 ? ` • Potongan -${formatRp(data.discountAmount)}` : '';
+          const bonusTxt = data.voucher?.bonus_item ? ` • Bonus: ${data.voucher.bonus_item}` : '';
+          if (statusEl) { statusEl.textContent = `${data.message}${cutTxt}${bonusTxt}`; statusEl.className = 'mt-1.5 text-[11px] font-semibold text-emerald-300'; statusEl.classList.remove('hidden'); }
           if (clearBtn) clearBtn.classList.remove('hidden');
         }
       } catch {
         selectedVoucher = null;
-        if (statusEl) { statusEl.textContent = 'Gagal memvalidasi kode voucher.'; statusEl.className = 'mt-1.5 text-[11px] font-medium text-rose-400'; statusEl.classList.remove('hidden'); }
+        if (statusEl) { statusEl.textContent = 'Gagal memvalidasi kode promo.'; statusEl.className = 'mt-1.5 text-[11px] font-medium text-rose-400'; statusEl.classList.remove('hidden'); }
       } finally {
         if (applyBtn) applyBtn.disabled = false;
         refreshOrderModalPriceDisplay();
@@ -2332,6 +2516,7 @@
       const vCode = serverPricing?.voucherCode || (selectedVoucher?.valid ? selectedVoucher.code : '');
       const vDisc = Number(serverPricing?.voucherDiscount ?? (selectedVoucher?.valid ? selectedVoucher.discountAmount : 0));
       const vStreamer = serverPricing?.voucherStreamer || selectedVoucher?.voucher?.streamer_name || '';
+      const vBonusItem = serverPricing?.voucherBonusItem || selectedVoucher?.voucher?.bonus_item || '';
 
       const priceLines = [];
       const totalSaved = Math.max(0, orderPricing.originalPrice - netPrice);
@@ -2344,8 +2529,11 @@
       } else {
         priceLines.push(`Harga Katalog: ${formatRp(orderPricing.effectivePrice)}`);
       }
-      if (vCode && vDisc > 0) {
-        priceLines.push(`Kode Voucher${vStreamer ? ` (Streamer ${vStreamer})` : ''}: ${vCode} (-${formatRp(vDisc)})`);
+      if (vCode) {
+        const streamerTag = vStreamer ? ` (Streamer/Owner: ${vStreamer})` : '';
+        const discTag = vDisc > 0 ? ` (-${formatRp(vDisc)})` : '';
+        priceLines.push(`Kode Promo/Referral: ${vCode}${streamerTag}${discTag}`);
+        if (vBonusItem) priceLines.push(`Bonus Referral/Promo: ${vBonusItem}`);
         priceLines.push(`Total Akhir: ${formatRp(netPrice)}`);
       }
       if (totalSaved > 0) {
@@ -2516,6 +2704,7 @@
       divisionHeads: recordsOrDefault(src.divisionHeads, EMBEDDED_DATA.divisionHeads, true),
       topSpenders: recordsOrDefault(src.topSpenders, EMBEDDED_DATA.topSpenders, false),
       serverUpdates: recordsOrDefault(src.serverUpdates, EMBEDDED_DATA.serverUpdates, false),
+      cityEvents: recordsOrDefault(src.cityEvents, EMBEDDED_DATA.cityEvents, false),
     };
   }
 

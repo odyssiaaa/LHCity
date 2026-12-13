@@ -95,6 +95,7 @@
       tickets: 'Pusat Tiket & Bug Tracker Warga',
       factions: 'Manajemen Rekrutmen 11 Faction',
       'updates-faq': 'Catatan Pembaruan, Event & FAQ Warga',
+      events: 'Kalender Event & Jadwal Kota',
       citizens: 'Direktori Warga & Bantuan UCP',
     };
     const titleEl = document.getElementById('staff-topbar-title');
@@ -905,6 +906,168 @@
   document.getElementById('staff-citizens-refresh')?.addEventListener('click', loadCitizens);
   document.getElementById('staff-citizens-search')?.addEventListener('input', renderCitizens);
 
+  // =========================================================================
+  // KALENDER EVENT & JADWAL KOTA (STAFF PANEL)
+  // =========================================================================
+  let staffEventsList = [];
+
+  function staffToWibInput(isoStr) {
+    const ms = Date.parse(String(isoStr || ''));
+    if (!Number.isFinite(ms)) return '';
+    return new Date(ms + 7 * 3600 * 1000).toISOString().slice(0, 16);
+  }
+
+  function staffFmtWib(isoStr) {
+    const ms = Date.parse(String(isoStr || ''));
+    if (!Number.isFinite(ms)) return '-';
+    try {
+      return new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date(ms)) + ' WIB';
+    } catch {
+      return String(isoStr);
+    }
+  }
+
+  async function loadStaffEvents() {
+    const { ok, data } = await apiFetch(`/api/events?t=${Date.now()}`, { cache: 'no-store' });
+    if (ok && Array.isArray(data?.events)) {
+      staffEventsList = data.events;
+      renderStaffEvents();
+    }
+  }
+
+  function renderStaffEvents() {
+    const el = document.getElementById('staff-events-list');
+    const badge = document.getElementById('staff-events-count-badge');
+    if (badge) badge.textContent = String(staffEventsList.length);
+    if (!el) return;
+
+    if (staffEventsList.length === 0) {
+      el.innerHTML = '<div class="p-6 text-center text-xs text-zinc-500">Belum ada jadwal event kota.</div>';
+      return;
+    }
+
+    const nowMs = Date.now();
+    el.innerHTML = staffEventsList.map((ev) => {
+      const startMs = Date.parse(ev.start_at || '');
+      const endMs = ev.end_at ? Date.parse(ev.end_at) : startMs + 7200000;
+      const stCls = nowMs >= startMs && nowMs <= endMs
+        ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35'
+        : nowMs > endMs
+          ? 'bg-zinc-800 text-zinc-400 border-white/10'
+          : 'bg-amber-500/15 text-amber-300 border-amber-400/35';
+      const stTxt = nowMs >= startMs && nowMs <= endMs ? 'Berlangsung' : (nowMs > endMs ? 'Selesai' : 'Akan Datang');
+      return `
+        <div class="p-3.5 rounded-xl bg-black/35 border ${ev.is_featured ? 'border-amber-400/40' : 'border-white/10'} space-y-1.5">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1 text-[10px] font-bold">
+                ${ev.is_featured ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200">⭐ UTAMA</span>' : ''}
+                <span class="px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-200">${escapeHtml(ev.category)}</span>
+                <span class="px-2 py-0.5 rounded-full border ${stCls}">${stTxt}</span>
+              </div>
+              <div class="text-xs sm:text-sm font-bold text-white">${escapeHtml(ev.title)}</div>
+              <div class="text-[11px] font-mono text-indigo-300">🗓️ ${escapeHtml(staffFmtWib(ev.start_at))} • 📍 ${escapeHtml(ev.location_ic || '-')}</div>
+              ${ev.reward ? `<div class="text-[11px] text-amber-300">🏆 ${escapeHtml(ev.reward)}</div>` : ''}
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-sev-edit="${ev.id}" class="s-ev-edit-btn px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-zinc-200 cursor-pointer">Edit</button>
+              <button type="button" data-sev-del="${ev.id}" class="s-ev-del-btn px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/25 text-[11px] font-semibold text-rose-300 cursor-pointer">Hapus</button>
+            </div>
+          </div>
+          ${ev.description ? `<p class="text-[11px] text-zinc-400 leading-relaxed">${escapeHtml(ev.description)}</p>` : ''}
+        </div>`;
+    }).join('');
+
+    el.querySelectorAll('.s-ev-edit-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.getAttribute('data-sev-edit'));
+        const ev = staffEventsList.find((x) => Number(x.id) === id);
+        if (!ev) return;
+        if (document.getElementById('staff-event-id')) document.getElementById('staff-event-id').value = String(ev.id);
+        if (document.getElementById('staff-event-title')) document.getElementById('staff-event-title').value = ev.title || '';
+        if (document.getElementById('staff-event-category')) document.getElementById('staff-event-category').value = ev.category || 'Event Komunitas';
+        if (document.getElementById('staff-event-location')) document.getElementById('staff-event-location').value = ev.location_ic || '';
+        if (document.getElementById('staff-event-start')) document.getElementById('staff-event-start').value = staffToWibInput(ev.start_at);
+        if (document.getElementById('staff-event-end')) document.getElementById('staff-event-end').value = staffToWibInput(ev.end_at);
+        if (document.getElementById('staff-event-reward')) document.getElementById('staff-event-reward').value = ev.reward || '';
+        if (document.getElementById('staff-event-desc')) document.getElementById('staff-event-desc').value = ev.description || '';
+        if (document.getElementById('staff-event-featured')) document.getElementById('staff-event-featured').checked = Boolean(ev.is_featured);
+        if (document.getElementById('staff-event-form-title')) document.getElementById('staff-event-form-title').textContent = `Edit Event #${ev.id}`;
+        document.getElementById('staff-event-cancel-btn')?.classList.remove('hidden');
+      });
+    });
+
+    el.querySelectorAll('.s-ev-del-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-sev-del'));
+        if (!id || !confirm('Hapus jadwal event ini?')) return;
+        btn.disabled = true;
+        try {
+          const { res, data } = await apiFetch(`/api/events?id=${id}`, { method: 'DELETE' });
+          if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal menghapus event.');
+          if (Array.isArray(data.events)) staffEventsList = data.events;
+          renderStaffEvents();
+          showToast('Jadwal event dihapus.');
+        } catch (err) {
+          showToast(err?.message || 'Gagal menghapus event.', 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
+  document.getElementById('staff-events-refresh')?.addEventListener('click', loadStaffEvents);
+  document.getElementById('staff-event-cancel-btn')?.addEventListener('click', () => {
+    document.getElementById('staff-event-form')?.reset();
+    if (document.getElementById('staff-event-id')) document.getElementById('staff-event-id').value = '';
+    if (document.getElementById('staff-event-form-title')) document.getElementById('staff-event-form-title').textContent = '+ Tambah Jadwal Event';
+    document.getElementById('staff-event-cancel-btn')?.classList.add('hidden');
+  });
+
+  document.getElementById('staff-event-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const editId = Number(document.getElementById('staff-event-id')?.value || 0);
+    const submitBtn = document.getElementById('staff-event-submit-btn');
+    const payload = {
+      ...(editId > 0 ? { id: editId } : {}),
+      title: document.getElementById('staff-event-title')?.value?.trim() || '',
+      category: document.getElementById('staff-event-category')?.value || 'Event Komunitas',
+      location_ic: document.getElementById('staff-event-location')?.value?.trim() || '',
+      start_at: document.getElementById('staff-event-start')?.value || '',
+      end_at: document.getElementById('staff-event-end')?.value || '',
+      reward: document.getElementById('staff-event-reward')?.value?.trim() || '',
+      description: document.getElementById('staff-event-desc')?.value?.trim() || '',
+      is_featured: Boolean(document.getElementById('staff-event-featured')?.checked),
+    };
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const { res, data } = await apiFetch('/api/events', {
+        method: editId > 0 ? 'PUT' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal menyimpan jadwal.');
+      if (Array.isArray(data.events)) staffEventsList = data.events;
+      document.getElementById('staff-event-form')?.reset();
+      if (document.getElementById('staff-event-id')) document.getElementById('staff-event-id').value = '';
+      if (document.getElementById('staff-event-form-title')) document.getElementById('staff-event-form-title').textContent = '+ Tambah Jadwal Event';
+      document.getElementById('staff-event-cancel-btn')?.classList.add('hidden');
+      renderStaffEvents();
+      showToast(data.message || 'Jadwal event tersimpan.');
+    } catch (err) {
+      showToast(err?.message || 'Gagal menyimpan jadwal.', 'error');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+
   async function init() {
     handleQueryNotice();
     const ok = await verifySession();
@@ -926,6 +1089,7 @@
       loadBugReports(),
       loadFactions(),
       loadUpdatesAndFaq(),
+      loadStaffEvents(),
       loadCitizens(),
     ]);
 

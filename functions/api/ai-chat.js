@@ -25,6 +25,7 @@ import {
   deleteVoucher,
   getBugReportByIdOrCode,
   getBugReportsFromDb,
+  getCityEventsFromDb,
   getDefaultSiteData,
   getFinanceSummaryFromDb,
   getFinanceTransactionsFromDb,
@@ -1393,10 +1394,14 @@ function normalizeStructuredActions(parsed, siteData = null) {
           action: 'upsert_voucher',
           ...(targetId > 0 ? { id: targetId } : {}),
           code: normalizeVoucherCode(raw.code || ''),
-          streamer_name: String(raw.streamer_name || raw.streamerName || '').trim(),
+          promo_type: raw.promo_type === 'streamer' || raw.type === 'streamer' ? 'streamer' : (raw.promo_type === 'promo' || raw.type === 'promo' ? 'promo' : ''),
+          streamer_name: String(raw.streamer_name || raw.streamerName || raw.owner_name || '').trim(),
           label: String(raw.label || '').trim(),
+          bonus_item: String(raw.bonus_item || raw.bonusItem || '').trim(),
           discount_type: raw.discount_type === 'fixed' || raw.discountType === 'fixed' ? 'fixed' : 'percent',
-          discount_value: Number(raw.discount_value ?? raw.discountValue ?? raw.discountPercent ?? 10) || 10,
+          discount_value: raw.discount_value !== undefined || raw.discountValue !== undefined
+            ? Number(raw.discount_value ?? raw.discountValue ?? 0)
+            : (Number(raw.discountPercent ?? 10) || 10),
           max_uses: Number(raw.max_uses ?? raw.maxUses ?? 0) || 0,
           is_active: raw.is_active === false || raw.isActive === false ? false : true,
           expires_at: String(raw.expires_at || raw.expiresAt || '').trim(),
@@ -2307,16 +2312,21 @@ export async function buildDraftActionPreview({ db, siteData, operations, env, a
         summaryParts.push(`Ubah Status ${ticket.ticket_code} → ${nextStatus}`);
       }
     } else if (op.action === 'upsert_voucher') {
-      const valText = op.discount_type === 'fixed'
-        ? `Rp ${Number(op.discount_value || 0).toLocaleString('id-ID')}`
-        : `${Number(op.discount_value || 10)}%`;
+      const valText = Number(op.discount_value || 0) === 0 && op.bonus_item
+        ? `Tanpa potongan (${op.bonus_item})`
+        : op.discount_type === 'fixed'
+          ? `Rp ${Number(op.discount_value || 0).toLocaleString('id-ID')}`
+          : `${Number(op.discount_value || 10)}%`;
       targetId = `voucher:${op.code}`;
       diffRows.push(
-        { label: 'Kode Voucher', before: 'D1 Voucher', after: op.code || '-' },
+        { label: 'Kode Voucher', before: 'D1 Voucher', after: `${op.code || '-'} (${op.promo_type === 'streamer' ? 'Referral Streamer' : 'Promo Kota'})` },
         { label: 'Potongan', before: '—', after: valText }
       );
       if (op.streamer_name) {
-        diffRows.push({ label: 'Streamer Referral', before: '—', after: op.streamer_name });
+        diffRows.push({ label: 'Streamer / Event', before: '—', after: op.streamer_name });
+      }
+      if (op.bonus_item) {
+        diffRows.push({ label: 'Bonus In-Game', before: '—', after: op.bonus_item });
       }
       summaryParts.push(`Simpan Voucher ${op.code} (${valText})`);
     } else if (op.action === 'delete_voucher') {
@@ -3895,27 +3905,38 @@ function parseSingleLocalAdminClause(message, siteData, env, historyMessages = [
     }
   }
 
-  // 12. Kode Voucher / Referral Streamer ("buat kode voucher SORA15 diskon 15% untuk streamer Sora")
-  if (/\b(?:voucher|kupon|kode\s*promo|kode\s*referral|kode\s*streamer)\b/i.test(lower) && /\b(?:buat|bikin|tambah(?:kan)?|ubah|set|atur|aktif(?:kan)?)\b/i.test(lower)) {
-    const codeMatch = q.match(/(?:kode\s*(?:voucher|kupon|promo|referral|streamer)|voucher|kupon|kode)\s+([A-Za-z0-9_-]{3,24})/i);
+  // 12. Kode Voucher / Referral Streamer ("buat kode streamer RENDY diskon 10%" / "buat kode promo LHRP2026 diskon 15% bonus Sticker")
+  if (/\b(?:voucher|kupon|kode\s*(?:promo|referral|streamer)|referral)\b/i.test(lower) && /\b(?:buat|bikin|tambah(?:kan)?|ubah|set|atur|aktif(?:kan)?)\b/i.test(lower)) {
+    const codeMatch = q.match(/(?:kode\s*(?:voucher|kupon|promo|referral|streamer)|voucher|kupon|referral|kode)\s+([A-Za-z0-9_-]{3,24})/i);
     const pctMatch = lower.match(/(\d+(?:[.,]\d+)?)\s*%/);
-    const streamerMatch = q.match(/(?:streamer|milik|untuk\s*streamer)\s+([A-Za-z0-9_ .-]{2,40})/i);
-    const fixedMatch = !pctMatch ? lower.match(/(\d+(?:[.,]\d+)*\s*(?:rb|ribu|k|jt|juta)|\d{4,})/i) : null;
-    if (codeMatch && codeMatch[1] && !/^(?:diskon|untuk|yang|baru|voucher|kupon)$/i.test(codeMatch[1])) {
+    const streamerMatch = q.match(/(?:untuk\s*streamer|milik\s*streamer|milik|streamer)\s+([A-Za-z0-9_ .-]{2,40}?)(?=\s+(?:diskon|potongan|bonus|kuota|maks|max|sebesar|dengan|\d)|$)/i);
+    const fixedMatch = !pctMatch ? lower.match(/(?:diskon|potongan)\s*(?:rp\.?\s*)?(\d+(?:[.,]\d+)*\s*(?:rb|ribu|k|jt|juta)|\d{4,})/i) : null;
+    const bonusMatch = q.match(/\bbonus\s+([^,\n;]+?)(?=\s+(?:kuota|maks|max|diskon|potongan)\b|$)/i);
+    const quotaMatch = lower.match(/\b(?:kuota|maks(?:imal)?|max)\s*(?:pakai|penggunaan)?\s*(\d{1,5})\b/i);
+    if (codeMatch && codeMatch[1] && !/^(?:diskon|untuk|yang|baru|voucher|kupon|promo|streamer|referral)$/i.test(codeMatch[1])) {
       const code = normalizeVoucherCode(codeMatch[1]);
+      const isStreamer = /\b(?:streamer|referral)\b/i.test(lower);
       const isFixed = Boolean(fixedMatch);
+      const bonusItem = bonusMatch ? bonusMatch[1].trim().slice(0, 120) : '';
       const val = pctMatch
         ? Math.min(80, Math.max(1, Number(pctMatch[1]) || 10))
-        : (isFixed ? (parseRupiahAmount(fixedMatch[1]) || 10000) : 10);
-      const streamerName = streamerMatch ? streamerMatch[1].trim() : '';
+        : (isFixed ? (parseRupiahAmount(fixedMatch[1]) || 10000) : (bonusItem ? 0 : 10));
+      const streamerNameRaw = streamerMatch ? streamerMatch[1].trim() : '';
+      const streamerName = streamerNameRaw && streamerNameRaw.toUpperCase() !== code
+        ? streamerNameRaw
+        : (isStreamer ? code : '');
+      const maxUses = quotaMatch ? Math.max(0, Number(quotaMatch[1]) || 0) : 0;
       return {
-        reply: `Draf Kode Voucher ${code} (${isFixed ? `Rp ${val.toLocaleString('id-ID')}` : `${val}%`}) siap ditinjau.`,
+        reply: `Draf Kode ${isStreamer ? 'Referral Streamer' : 'Promo'} ${code} (${val === 0 && bonusItem ? bonusItem : isFixed ? `Rp ${val.toLocaleString('id-ID')}` : `${val}%`}) siap ditinjau.`,
         operations: [{
           action: 'upsert_voucher',
           code,
+          promo_type: isStreamer ? 'streamer' : 'promo',
           discount_type: isFixed ? 'fixed' : 'percent',
           discount_value: val,
           streamer_name: streamerName,
+          bonus_item: bonusItem,
+          max_uses: maxUses,
           is_active: true,
         }],
       };
@@ -4250,13 +4271,16 @@ function computeDetailedChanges(oldData, newData) {
 }
 
 async function buildLiveDatabaseSnapshot({ db, siteData, financeContext = null, knowledgeRows = [], vouchers = null, bugReports = null }) {
-  const [liveVouchers, liveBugReports] = await Promise.all([
+  const [liveVouchers, liveBugReports, liveCityEvents] = await Promise.all([
     Array.isArray(vouchers)
       ? Promise.resolve(vouchers)
       : (db ? getVouchersFromDb(db).catch(() => []) : Promise.resolve([])),
     Array.isArray(bugReports)
       ? Promise.resolve(bugReports)
       : (db ? getBugReportsFromDb(db, { limit: 30 }).catch(() => []) : Promise.resolve([])),
+    Array.isArray(siteData.cityEvents) && siteData.cityEvents.length > 0
+      ? Promise.resolve(siteData.cityEvents)
+      : (db ? getCityEventsFromDb(db, { limit: 20 }).catch(() => []) : Promise.resolve([])),
   ]);
 
   const gs = siteData.globalSettings || {};
@@ -4358,13 +4382,24 @@ async function buildLiveDatabaseSnapshot({ db, siteData, financeContext = null, 
       is_pinned: Boolean(u.is_pinned),
       created_at: u.created_at || '',
     })),
+    cityEvents: (Array.isArray(liveCityEvents) ? liveCityEvents : []).slice(0, 15).map((ev) => ({
+      id: ev.id,
+      title: ev.title,
+      category: ev.category,
+      start_at: ev.start_at,
+      location_ic: ev.location_ic || '',
+      reward: ev.reward || '',
+      is_featured: Boolean(ev.is_featured),
+    })),
     vouchers: liveVouchers.slice(0, 25).map((v) => ({
       id: v.id,
       code: v.code,
+      promo_type: v.promo_type || 'promo',
       streamer_name: v.streamer_name || '',
       label: v.label || '',
       discount_type: v.discount_type,
       discount_value: v.discount_value,
+      bonus_item: v.bonus_item || '',
       used_count: v.used_count,
       max_uses: v.max_uses,
       is_active: Boolean(v.is_active),
@@ -5019,7 +5054,7 @@ SUPPORTED UNIFIED ACTION TYPES:
 6. CHANGELOG_CREATE / CHANGELOG_UPDATE / CHANGELOG_DELETE: id (if edit/delete), version, title, category ("Server & Gameplay"|"Website & Portal"|"Perbaikan Bug"|"Event Kota"), highlights (array of strings), is_pinned (boolean), postToDiscord (boolean, default true on create).
 7. ANNOUNCEMENT_UPDATE: target ("popup"|"banner"), active (boolean), badge, title, message (or text), ctaText, ctaUrl, link.
 8. TOP_SPENDER_UPSERT: operation ("add"|"set"|"delete"|"remove_examples"|"clear_all"), nama_ic, discordId, amount, period ("monthly"|"all_time").
-9. VOUCHER_UPSERT: operation ("upsert"|"delete"), id (if delete), code, streamer_name, discount_type ("percent"|"fixed"), discount_value, max_uses, is_active (boolean), expires_at.
+9. VOUCHER_UPSERT: operation ("upsert"|"delete"), id (if delete), code, promo_type ("streamer"|"promo"), streamer_name, discount_type ("percent"|"fixed"), discount_value, bonus_item, max_uses, is_active (boolean), expires_at.
 10. BUG_REPORT_ACTION: ticketCode ("RPT-1001" or "ALL" with operation:"bulk_close"), status ("OPEN"|"IN_PROGRESS"|"ESCALATED_TO_DEV"|"RESOLVED"|"REJECTED"), priority ("Normal"|"Penting"|"Kritis"), assignTo (staff name/ID), claim (boolean), filterStatus, filterCategory, message / replyMessage.
 11. CONTENT_FAQ_RULES_UPDATE: target ("faq"|"cityRules"|"criminalRules"|"rpGlossary"|"gallery"|"knowledge"), operation ("upsert"|"delete"), (faq: question & answer | rules/glossary: code, title, description | gallery: id, title, caption, image, tag | knowledge: id, topic, content, category).
 ${financePerm.canAccess ? '12. FINANCE_RECORD: type ("income"|"expense"), category, title, amount, description.' : ''}${activeDraftContext}

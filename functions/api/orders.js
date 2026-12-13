@@ -68,6 +68,9 @@ export async function onRequestPost({ request, env }) {
   const siteData = (await getSiteDataFromDb(env.DB)) || getDefaultSiteData();
   const vehicles = Array.isArray(siteData?.vehicles) ? siteData.vehicles : [];
   const vehicle =
+    (vehicleId === 'custom-property'
+      ? { id: 'custom-property', name: 'Rumah & Properti Custom', modelId: 0, category: 'Properti Eksklusif', price: 0 }
+      : null) ||
     vehicles.find((v) => String(v.id || '') === vehicleId) ||
     vehicles.find((v) => Number(v.modelId) === Number(body?.model_id));
 
@@ -115,7 +118,9 @@ export async function onRequestPost({ request, env }) {
     pricing: {
       ...pricing,
       voucherCode: appliedVoucher?.code || '',
+      voucherType: appliedVoucher?.promo_type || 'promo',
       voucherStreamer: appliedVoucher?.streamer_name || '',
+      voucherBonusItem: appliedVoucher?.bonus_item || '',
       voucherDiscount,
       finalPrice,
     },

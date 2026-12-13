@@ -226,14 +226,31 @@ CREATE TABLE IF NOT EXISTS admin_audit_logs (
 CREATE TABLE IF NOT EXISTS promo_vouchers (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   code TEXT NOT NULL UNIQUE,
+  promo_type TEXT NOT NULL DEFAULT 'promo',
   label TEXT NOT NULL DEFAULT '',
   streamer_name TEXT NOT NULL DEFAULT '',
   discount_type TEXT NOT NULL DEFAULT 'percent',
   discount_value INTEGER NOT NULL DEFAULT 10,
+  bonus_item TEXT NOT NULL DEFAULT '',
   max_uses INTEGER NOT NULL DEFAULT 0,
   used_count INTEGER NOT NULL DEFAULT 0,
   is_active INTEGER NOT NULL DEFAULT 1,
   expires_at TEXT NOT NULL DEFAULT '',
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS city_events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  title TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'Event Komunitas',
+  start_at TEXT NOT NULL,
+  end_at TEXT NOT NULL DEFAULT '',
+  location_ic TEXT NOT NULL DEFAULT '',
+  reward TEXT NOT NULL DEFAULT '',
+  description TEXT NOT NULL DEFAULT '',
+  is_featured INTEGER NOT NULL DEFAULT 0,
+  created_by TEXT NOT NULL DEFAULT '',
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now'))
 );

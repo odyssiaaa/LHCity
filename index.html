@@ -51,7 +51,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="./css/style.css?v=20261213-v18" />
+  <link rel="stylesheet" href="./css/style.css?v=20261213-v19" />
 </head>
 <body class="bg-lh-bg text-zinc-100 antialiased overflow-x-hidden selection:bg-indigo-600/40 selection:text-white">
 
@@ -528,56 +528,123 @@
     </section>
 
     <!-- ===================================================================
-         CATATAN PEMBARUAN KOTA (SERVER CHANGELOG + FILTER LANGSUNG)
+         KALENDER EVENT KOTA (LIVE COUNTDOWN) & CATATAN PEMBARUAN TERPADU
          =================================================================== -->
+    <div id="event-kota" class="scroll-mt-24" aria-hidden="true"></div>
     <section id="update" class="scroll-mt-24 py-14 md:py-20 px-4 sm:px-6 lg:px-8 border-t border-white/5">
-      <div class="max-w-5xl mx-auto">
-        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-6">
+      <div class="max-w-5xl mx-auto space-y-6">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
           <div>
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-bold tracking-[0.2em] text-indigo-400 uppercase">Catatan Pembaruan</span>
-              <span id="update-count-pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/5 border border-white/10 text-zinc-300">0 Update</span>
-            </div>
-            <h2 class="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold text-white mt-1.5">Catatan Pembaruan Kota</h2>
-            <p class="text-zinc-400 mt-1.5 text-sm sm:text-base">Rangkuman update server, portal warga, perbaikan bug, dan agenda event terbaru.</p>
+            <span class="text-xs font-bold tracking-[0.2em] text-indigo-400 uppercase">Agenda &amp; Info Kota</span>
+            <h2 class="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold text-white mt-1.5">Kalender Event &amp; Pembaruan Kota</h2>
+            <p class="text-zinc-400 mt-1 text-sm sm:text-base">Pantau hitung mundur event besar berikutnya (WIB), jadwal kota, dan pembaruan terbaru.</p>
           </div>
+          <div class="inline-grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#111114] border border-white/10 self-start md:self-auto shrink-0" role="tablist" aria-label="Pilih Tab Informasi Kota">
+            <button type="button" role="tab" aria-selected="true" data-info-tab="events" class="info-hub-tab-btn active min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">
+              Kalender Event
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-info-tab="updates" class="info-hub-tab-btn min-h-[38px] px-3.5 py-1.5 rounded-lg text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer transition-colors">
+              Catatan Update (<span id="update-count-pill">0</span>)
+            </button>
+          </div>
+        </div>
 
-          <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+        <!-- Highlight Card: Event Utama (Next Big Event + Live Countdown) -->
+        <div id="next-big-event-card" class="rounded-2xl pro-card bg-gradient-to-br from-indigo-950/35 via-[#111116] to-[#0b0b10] border border-indigo-400/35 p-5 sm:p-6 shadow-xl">
+          <div class="grid grid-cols-1 lg:grid-cols-[1.3fr_auto] gap-5 items-center">
+            <div class="space-y-2.5 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/40">NEXT BIG EVENT</span>
+                <span id="next-event-category" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-indigo-500/20 text-indigo-200 border border-indigo-400/35">Event Komunitas</span>
+                <span id="next-event-status" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">Akan Datang</span>
+              </div>
+              <h3 id="next-event-title" class="font-display text-xl sm:text-2xl font-extrabold text-white leading-tight">Memuat Jadwal Event...</h3>
+              <p id="next-event-desc" class="text-xs sm:text-sm text-zinc-300 leading-relaxed line-clamp-2"></p>
+              <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-zinc-300 pt-1">
+                <span id="next-event-time" class="font-mono text-indigo-300">-</span>
+                <span id="next-event-location" class="text-zinc-200">📍 -</span>
+                <span id="next-event-reward" class="text-amber-300 font-semibold">🏆 -</span>
+              </div>
+            </div>
+
+            <!-- Live Countdown -->
+            <div class="shrink-0">
+              <div id="next-event-countdown-label" class="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-2 lg:text-right">Hitung Mundur (WIB)</div>
+              <div class="grid grid-cols-4 gap-2 text-center">
+                <div class="min-w-[58px] px-2.5 py-2 rounded-xl bg-black/50 border border-white/10">
+                  <div id="cd-days" class="font-display text-xl sm:text-2xl font-extrabold text-white tabular-nums">00</div>
+                  <div class="text-[9px] font-semibold uppercase tracking-wider text-zinc-400">Hari</div>
+                </div>
+                <div class="min-w-[58px] px-2.5 py-2 rounded-xl bg-black/50 border border-white/10">
+                  <div id="cd-hours" class="font-display text-xl sm:text-2xl font-extrabold text-white tabular-nums">00</div>
+                  <div class="text-[9px] font-semibold uppercase tracking-wider text-zinc-400">Jam</div>
+                </div>
+                <div class="min-w-[58px] px-2.5 py-2 rounded-xl bg-black/50 border border-white/10">
+                  <div id="cd-mins" class="font-display text-xl sm:text-2xl font-extrabold text-white tabular-nums">00</div>
+                  <div class="text-[9px] font-semibold uppercase tracking-wider text-zinc-400">Menit</div>
+                </div>
+                <div class="min-w-[58px] px-2.5 py-2 rounded-xl bg-black/50 border border-amber-400/30">
+                  <div id="cd-secs" class="font-display text-xl sm:text-2xl font-extrabold text-amber-300 tabular-nums">00</div>
+                  <div class="text-[9px] font-semibold uppercase tracking-wider text-amber-300/80">Detik</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Tab 1: Kalender & Jadwal Mendatang -->
+        <div id="info-panel-events" class="info-hub-panel space-y-4">
+          <div id="event-filter-bar" class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter Kategori Event">
+            <button type="button" class="event-filter-btn active min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold cursor-pointer" data-event-filter="Semua">Semua</button>
+            <button type="button" class="event-filter-btn min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-event-filter="Balap Resmi">Balap Resmi</button>
+            <button type="button" class="event-filter-btn min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-event-filter="Event Komunitas">Event Komunitas</button>
+            <button type="button" class="event-filter-btn min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-event-filter="RP Besar">RP Besar</button>
+            <button type="button" class="event-filter-btn min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-event-filter="Maintenance">Maintenance</button>
+          </div>
+          <div id="city-events-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
+          <div id="city-events-empty" class="hidden text-center py-8 rounded-2xl bg-[#111114] border border-white/10 text-sm text-zinc-400">
+            Belum ada jadwal event untuk kategori ini.
+          </div>
+        </div>
+
+        <!-- Tab 2: Catatan Pembaruan Kota -->
+        <div id="info-panel-updates" class="info-hub-panel hidden space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
             <input
               id="update-search-input"
               type="search"
               autocomplete="off"
               spellcheck="false"
               placeholder="Cari versi atau isi update..."
-              class="w-full sm:w-52 px-3.5 py-2 rounded-xl bg-[#111114] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs text-white placeholder-zinc-500"
+              class="w-full sm:w-56 px-3.5 py-2 rounded-xl bg-[#111114] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs text-white placeholder-zinc-500"
             />
             <div id="update-filter-bar" class="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter Kategori Pembaruan">
-              <button type="button" class="update-filter-btn active min-h-[38px] px-3 py-1.5 rounded-xl pro-card text-xs font-semibold cursor-pointer" data-update-filter="Semua">Semua</button>
-              <button type="button" class="update-filter-btn min-h-[38px] px-3 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Server &amp; Gameplay">Server</button>
-              <button type="button" class="update-filter-btn min-h-[38px] px-3 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Website &amp; Portal">Website</button>
-              <button type="button" class="update-filter-btn min-h-[38px] px-3 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Perbaikan Bug">Bug Fix</button>
-              <button type="button" class="update-filter-btn min-h-[38px] px-3 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Event Kota">Event</button>
+              <button type="button" class="update-filter-btn active min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold cursor-pointer" data-update-filter="Semua">Semua</button>
+              <button type="button" class="update-filter-btn min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Server &amp; Gameplay">Server</button>
+              <button type="button" class="update-filter-btn min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Website &amp; Portal">Website</button>
+              <button type="button" class="update-filter-btn min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Perbaikan Bug">Bug Fix</button>
+              <button type="button" class="update-filter-btn min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Event Kota">Event</button>
             </div>
           </div>
-        </div>
 
-        <div id="server-updates-timeline" class="relative border-l border-white/10 ml-2 sm:ml-3 pl-5 sm:pl-7 space-y-4">
-          <div class="rounded-2xl pro-card p-5 space-y-3 skeleton-shimmer min-h-[120px]"></div>
-          <div class="rounded-2xl pro-card p-5 space-y-3 skeleton-shimmer min-h-[120px]"></div>
-        </div>
+          <div id="server-updates-timeline" class="relative border-l border-white/10 ml-2 sm:ml-3 pl-5 sm:pl-7 space-y-4">
+            <div class="rounded-2xl pro-card p-5 space-y-3 skeleton-shimmer min-h-[120px]"></div>
+            <div class="rounded-2xl pro-card p-5 space-y-3 skeleton-shimmer min-h-[120px]"></div>
+          </div>
 
-        <div id="server-updates-empty" class="hidden text-center py-10 rounded-2xl bg-[#111114] border border-white/10 text-sm text-zinc-400">
-          Belum ada catatan pembaruan yang cocok dengan filter ini.
-        </div>
+          <div id="server-updates-empty" class="hidden text-center py-10 rounded-2xl bg-[#111114] border border-white/10 text-sm text-zinc-400">
+            Belum ada catatan pembaruan yang cocok dengan filter ini.
+          </div>
 
-        <div id="server-updates-toggle-wrap" class="hidden mt-6 text-center">
-          <button
-            id="toggle-all-updates-btn"
-            type="button"
-            class="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#111114] hover:bg-white/[0.06] border border-white/10 hover:border-indigo-400/40 text-xs sm:text-sm font-bold text-indigo-200 hover:text-white transition-colors cursor-pointer"
-          >
-            <span>Lihat Semua Pembaruan</span>
-          </button>
+          <div id="server-updates-toggle-wrap" class="hidden mt-6 text-center">
+            <button
+              id="toggle-all-updates-btn"
+              type="button"
+              class="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#111114] hover:bg-white/[0.06] border border-white/10 hover:border-indigo-400/40 text-xs sm:text-sm font-bold text-indigo-200 hover:text-white transition-colors cursor-pointer"
+            >
+              <span>Lihat Semua Pembaruan</span>
+            </button>
+          </div>
         </div>
       </div>
     </section>
@@ -1050,9 +1117,9 @@
           <input type="text" id="character-name" required placeholder="Format Firstname_Lastname" class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-indigo-500 focus:outline-none text-sm text-white" />
         </div>
         <div>
-          <label for="order-voucher-code" class="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Kode Voucher / Streamer (Opsional)</label>
+          <label for="order-voucher-code" class="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Kode Promo / Referral Streamer (Opsional)</label>
           <div class="flex items-center gap-2">
-            <input type="text" id="order-voucher-code" maxlength="24" placeholder="Contoh: SORA15" class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-indigo-500 focus:outline-none text-sm text-white font-mono uppercase" />
+            <input type="text" id="order-voucher-code" maxlength="24" placeholder="Contoh: BUDI10 / LHRP2026" class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-indigo-500 focus:outline-none text-sm text-white font-mono uppercase" />
             <button id="apply-voucher-btn" type="button" class="min-h-[42px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-indigo-600/35 border border-white/15 text-xs font-bold text-white cursor-pointer shrink-0">Cek Kode</button>
             <button id="clear-voucher-btn" type="button" class="hidden min-h-[42px] px-3 py-2 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 text-xs font-semibold text-zinc-300 cursor-pointer shrink-0">Reset</button>
           </div>
@@ -1482,7 +1549,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261213-v27"></script>
-  <script src="./js/app.js?v=20261213-v27"></script>
+  <script src="./js/shared.js?v=20261213-v28"></script>
+  <script src="./js/app.js?v=20261213-v28"></script>
 </body>
 </html>

@@ -25,7 +25,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="./css/style.css?v=20261213-v18" />
+  <link rel="stylesheet" href="./css/style.css?v=20261213-v19" />
   <style>
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -196,6 +196,14 @@
             <span id="nav-count-changelogs" class="px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-white/10 text-zinc-300 shrink-0">0</span>
           </button>
 
+          <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-transparent text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-white/[0.04] transition-colors cursor-pointer" data-cms-tab="events">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <svg class="size-4 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+              <span class="truncate">Kalender Event &amp; Jadwal</span>
+            </span>
+            <span id="nav-count-events" class="px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-white/10 text-zinc-300 shrink-0">0</span>
+          </button>
+
           <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-transparent text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-white/[0.04] transition-colors cursor-pointer" data-cms-tab="factions">
             <span class="flex items-center gap-2.5 min-w-0">
               <svg class="size-4 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
@@ -219,6 +227,14 @@
               <span class="truncate">Katalog Kendaraan</span>
             </span>
             <span id="nav-count-catalog" class="px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-white/10 text-zinc-300 shrink-0">0</span>
+          </button>
+
+          <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-transparent text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-white/[0.04] transition-colors cursor-pointer" data-cms-tab="promos">
+            <span class="flex items-center gap-2.5 min-w-0">
+              <svg class="size-4 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z"/></svg>
+              <span class="truncate">Kode Promo &amp; Streamer</span>
+            </span>
+            <span id="nav-count-promos" class="px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-white/10 text-zinc-300 shrink-0">0</span>
           </button>
 
           <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-transparent text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-white/[0.04] transition-colors cursor-pointer" data-cms-tab="top-spenders">
@@ -420,8 +436,8 @@
               <button type="button" class="ai-copilot-example px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-500/30 text-[11px] font-semibold text-cyan-200 transition-colors cursor-pointer" data-cmd="Bikin changelog versi v0.1.6 soal perbaikan job mekanik dan penyesuaian gaji trucker">
                 + Changelog
               </button>
-              <button type="button" class="ai-copilot-example px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[11px] font-semibold text-emerald-200 transition-colors cursor-pointer" data-cmd="Buat kode voucher STREAMER10 diskon 10% untuk streamer">
-                + Voucher
+              <button type="button" class="ai-copilot-example px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-[11px] font-semibold text-emerald-200 transition-colors cursor-pointer" data-cmd="Buat kode streamer RENDY diskon 10%">
+                + Kode Streamer
               </button>
             </div>
 
@@ -954,6 +970,81 @@
         </section>
 
         <!-- ===============================================================
+             TAB: KALENDER EVENT & JADWAL KOTA
+             =============================================================== -->
+        <section id="cms-tab-events" class="cms-tab-panel hidden space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="font-display text-2xl sm:text-3xl font-bold text-white">Kalender Event &amp; Jadwal Kota</h1>
+              <p class="text-xs sm:text-sm text-gray-400 mt-0.5">Atur jadwal event resmi kota dengan zona waktu WIB &amp; countdown otomatis di halaman utama.</p>
+            </div>
+            <span id="admin-events-count" class="text-xs font-mono text-indigo-300">0 event</span>
+          </div>
+
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            <form id="admin-event-form" class="xl:col-span-5 cms-card rounded-2xl p-5 space-y-3.5">
+              <input type="hidden" id="admin-event-id" value="" />
+              <div class="flex items-center justify-between gap-2">
+                <h2 id="admin-event-form-title" class="font-display text-lg font-bold text-white">+ Tambah Jadwal Event</h2>
+                <button id="admin-event-cancel-btn" type="button" class="hidden text-xs font-semibold text-zinc-400 hover:text-white cursor-pointer">Batal Edit</button>
+              </div>
+              <div>
+                <label for="admin-event-title" class="block text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Judul Event *</label>
+                <input id="admin-event-title" type="text" required minlength="3" maxlength="120" placeholder="Grand Prix Street Racing Los Santos" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-xs sm:text-sm text-white" />
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="admin-event-category" class="block text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Kategori</label>
+                  <select id="admin-event-category" class="cms-input w-full px-3 py-2.5 rounded-xl text-xs text-white bg-[#0d0d14]">
+                    <option value="Balap Resmi">Balap Resmi</option>
+                    <option value="Event Komunitas">Event Komunitas</option>
+                    <option value="RP Besar">RP Besar</option>
+                    <option value="Maintenance">Maintenance</option>
+                  </select>
+                </div>
+                <div>
+                  <label for="admin-event-location" class="block text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Lokasi IC</label>
+                  <input id="admin-event-location" type="text" maxlength="120" placeholder="Sirkuit Santa Maria Beach" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-xs text-white" />
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label for="admin-event-start" class="block text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Mulai (WIB) *</label>
+                  <input id="admin-event-start" type="datetime-local" required class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white" />
+                </div>
+                <div>
+                  <label for="admin-event-end" class="block text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Selesai (WIB Opsional)</label>
+                  <input id="admin-event-end" type="datetime-local" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white" />
+                </div>
+              </div>
+              <div>
+                <label for="admin-event-reward" class="block text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Hadiah / Benefit</label>
+                <input id="admin-event-reward" type="text" maxlength="120" placeholder="Uang IC $250.000 + Trofi Juara" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-xs text-white" />
+              </div>
+              <div>
+                <label for="admin-event-desc" class="block text-[11px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Deskripsi Singkat</label>
+                <textarea id="admin-event-desc" rows="3" maxlength="800" placeholder="Detail singkat rute, persyaratan kendaraan, atau pengamanan instansi..." class="cms-input w-full px-3.5 py-2.5 rounded-xl text-xs text-white"></textarea>
+              </div>
+              <label class="flex items-center gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-400/25 cursor-pointer">
+                <input id="admin-event-featured" type="checkbox" class="w-4 h-4 accent-amber-500" />
+                <span class="text-xs font-semibold text-amber-200">Pin sebagai Event Utama (Next Big Event + Countdown)</span>
+              </label>
+              <button id="admin-event-submit-btn" type="submit" class="w-full min-h-[42px] py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold cursor-pointer">
+                Simpan Jadwal Event
+              </button>
+            </form>
+
+            <div class="xl:col-span-7 cms-card rounded-2xl p-5 space-y-3">
+              <div class="flex items-center justify-between">
+                <h2 class="font-display text-lg font-bold text-white">Daftar Agenda Kota</h2>
+                <button id="admin-events-refresh-btn" type="button" class="px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-semibold text-zinc-200 cursor-pointer">↻ Refresh</button>
+              </div>
+              <div id="admin-events-list" class="space-y-3 max-h-[620px] overflow-y-auto pr-1"></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
              TAB 3: KATALOG KENDARAAN & SLOT
              =============================================================== -->
         <section id="cms-tab-catalog" class="cms-tab-panel hidden space-y-5">
@@ -1052,46 +1143,6 @@
                 <select id="bulk-promo-vehicle-select" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white bg-[#0d0d14]"></select>
               </div>
             </div>
-          </div>
-
-          <!-- Kode Voucher & Referral Streamer -->
-          <div id="admin-vouchers-card" class="cms-card rounded-2xl p-4 sm:p-5 border-indigo-500/25 space-y-4">
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 class="font-display text-base sm:text-lg font-bold text-white">Kode Voucher &amp; Referral Streamer</h2>
-                <p class="text-xs text-gray-400">Kelola kode diskon khusus atau referral Official Streamer untuk modal Order Donasi via Discord.</p>
-              </div>
-              <span id="admin-voucher-count" class="text-xs font-mono text-zinc-400 tabular-nums">0 kode</span>
-            </div>
-            <form id="voucher-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5 items-end">
-              <div>
-                <label for="voucher-code-input" class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Kode *</label>
-                <input id="voucher-code-input" type="text" required maxlength="24" placeholder="SORA15" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white font-mono uppercase" />
-              </div>
-              <div>
-                <label for="voucher-streamer-input" class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Nama Streamer (Opsional)</label>
-                <input id="voucher-streamer-input" type="text" maxlength="50" placeholder="SoraLive" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white" />
-              </div>
-              <div>
-                <label for="voucher-type-select" class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Tipe</label>
-                <select id="voucher-type-select" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white bg-[#0d0d14]">
-                  <option value="percent">Persen (%)</option>
-                  <option value="fixed">Nominal (Rp)</option>
-                </select>
-              </div>
-              <div>
-                <label for="voucher-value-input" class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Nilai Potongan *</label>
-                <input id="voucher-value-input" type="number" required min="1" value="15" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white font-mono tabular-nums" />
-              </div>
-              <div>
-                <label for="voucher-max-uses-input" class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Kuota (0 = Unl.)</label>
-                <input id="voucher-max-uses-input" type="number" min="0" value="0" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white font-mono tabular-nums" />
-              </div>
-              <button id="voucher-submit-btn" type="submit" class="h-[38px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer">
-                + Simpan Voucher
-              </button>
-            </form>
-            <div id="admin-vouchers-list" class="space-y-2"></div>
           </div>
 
           <div id="admin-vehicles-list" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
@@ -1270,6 +1321,123 @@
               🔒 Hanya Owner / Founder (odyssia, Allegrio, Abbasta) yang dapat mengubah hak akses Admin.
             </div>
             <div id="admin-discord-users-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+          </div>
+        </section>
+
+        <!-- ===============================================================
+             TAB: KODE PROMO & REFERRAL STREAMER (ADMIN-ONLY)
+             =============================================================== -->
+        <section id="cms-tab-promos" class="cms-tab-panel hidden space-y-6">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h1 class="font-display text-2xl sm:text-3xl font-bold text-white">Kode Promo &amp; Referral Streamer</h1>
+              <p class="text-xs sm:text-sm text-gray-400 mt-0.5">Buat kode diskon atau kode referral Official Streamer, atur bonus in-game, dan pantau papan statistik transaksi per kode.</p>
+            </div>
+            <span id="admin-voucher-count" class="text-xs font-mono text-indigo-300 tabular-nums">0 kode</span>
+          </div>
+
+          <!-- Papan Statistik KPI Ringkas -->
+          <div id="streamer-stats-summary" class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+            <div class="cms-card rounded-xl p-3.5">
+              <div class="text-[10px] font-bold uppercase text-zinc-400">Kode Aktif</div>
+              <div id="promo-stat-active" class="font-display text-xl font-bold text-emerald-300 tabular-nums mt-0.5">0</div>
+            </div>
+            <div class="cms-card rounded-xl p-3.5">
+              <div class="text-[10px] font-bold uppercase text-zinc-400">Kode Streamer</div>
+              <div id="promo-stat-streamers" class="font-display text-xl font-bold text-rose-300 tabular-nums mt-0.5">0</div>
+            </div>
+            <div class="cms-card rounded-xl p-3.5">
+              <div class="text-[10px] font-bold uppercase text-zinc-400">Total Penggunaan</div>
+              <div id="promo-stat-uses" class="font-display text-xl font-bold text-indigo-300 tabular-nums mt-0.5">0x</div>
+            </div>
+            <div class="cms-card rounded-xl p-3.5">
+              <div class="text-[10px] font-bold uppercase text-zinc-400">Nilai Order Referral</div>
+              <div id="promo-stat-revenue" class="font-display text-xl font-bold text-amber-300 tabular-nums mt-0.5">Rp 0</div>
+            </div>
+          </div>
+
+          <!-- Form Buat / Edit Kode -->
+          <div id="admin-vouchers-card" class="cms-card rounded-2xl p-5 border-indigo-500/25 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 id="voucher-form-title" class="font-display text-lg font-bold text-white">+ Buat / Edit Kode Promo &amp; Streamer</h2>
+              <button id="voucher-cancel-edit-btn" type="button" class="hidden text-xs font-semibold text-zinc-400 hover:text-white cursor-pointer">Batal Edit</button>
+            </div>
+            <form id="voucher-form" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end">
+              <input type="hidden" id="voucher-edit-id" value="" />
+              <div>
+                <label for="voucher-code-input" class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Kode (Huruf Kapital) *</label>
+                <input id="voucher-code-input" type="text" required maxlength="24" placeholder="BUDI10 / LHRP2026" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white font-mono uppercase" />
+              </div>
+              <div>
+                <label for="voucher-promo-type-select" class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Jenis Kode</label>
+                <select id="voucher-promo-type-select" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white bg-[#0d0d14]">
+                  <option value="streamer">Referral Streamer</option>
+                  <option value="promo">Kode Promo Kota</option>
+                </select>
+              </div>
+              <div>
+                <label for="voucher-streamer-input" class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Nama Streamer / Event</label>
+                <input id="voucher-streamer-input" type="text" maxlength="50" placeholder="BudiLive / Event Opening" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white" />
+              </div>
+              <div>
+                <label for="voucher-bonus-input" class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Bonus In-Game (Opsional)</label>
+                <input id="voucher-bonus-input" type="text" maxlength="120" placeholder="Bonus $5.000 + Sticker Eksklusif" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white" />
+              </div>
+              <div>
+                <label for="voucher-type-select" class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Tipe Potongan</label>
+                <select id="voucher-type-select" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white bg-[#0d0d14]">
+                  <option value="percent">Persen (%)</option>
+                  <option value="fixed">Nominal (Rp)</option>
+                </select>
+              </div>
+              <div>
+                <label for="voucher-value-input" class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Nilai Potongan (0 = Bonus Saja)</label>
+                <input id="voucher-value-input" type="number" min="0" value="10" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white font-mono tabular-nums" />
+              </div>
+              <div>
+                <label for="voucher-max-uses-input" class="block text-[10px] font-semibold uppercase text-gray-400 mb-1">Kuota Maks (0 = Unlimited)</label>
+                <input id="voucher-max-uses-input" type="number" min="0" value="0" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white font-mono tabular-nums" />
+              </div>
+              <div class="flex items-center gap-2">
+                <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-black/35 border border-white/10 cursor-pointer shrink-0">
+                  <input id="voucher-active-checkbox" type="checkbox" checked class="w-4 h-4 accent-emerald-500" />
+                  <span class="text-xs font-semibold text-zinc-200">Aktif</span>
+                </label>
+                <button id="voucher-submit-btn" type="submit" class="flex-1 h-[38px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer">
+                  + Simpan Kode
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Papan Statistik Penggunaan Kode Streamer & Promo -->
+          <div class="cms-card rounded-2xl p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 class="font-display text-lg font-bold text-white">Papan Statistik Penggunaan Kode &amp; Streamer</h2>
+                <p class="text-xs text-gray-400">Hitung total pemakaian dan akumulasi nilai order donasi per kode untuk apresiasi bulanan Official Streamer.</p>
+              </div>
+              <select id="voucher-filter-type" aria-label="Filter jenis kode" class="cms-input px-3 py-2 rounded-xl text-xs font-semibold text-white bg-[#0d0d14]">
+                <option value="ALL">Semua Kode</option>
+                <option value="streamer">Referral Streamer Saja</option>
+                <option value="promo">Promo Kota Saja</option>
+              </select>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="border-b border-white/10 text-[10px] font-bold uppercase text-zinc-400">
+                    <th class="py-2.5 px-3">Kode</th>
+                    <th class="py-2.5 px-3">Jenis &amp; Owner / Streamer</th>
+                    <th class="py-2.5 px-3">Potongan / Bonus</th>
+                    <th class="py-2.5 px-3 text-right">Dipakai</th>
+                    <th class="py-2.5 px-3 text-right">Nilai Transaksi</th>
+                    <th class="py-2.5 px-3 text-right">Aksi</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-vouchers-list" class="divide-y divide-white/[0.06]"></tbody>
+              </table>
+            </div>
           </div>
         </section>
 
@@ -2029,7 +2197,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261213-v27"></script>
-  <script src="./js/admin.js?v=20261213-v27"></script>
+  <script src="./js/shared.js?v=20261213-v28"></script>
+  <script src="./js/admin.js?v=20261213-v28"></script>
 </body>
 </html>

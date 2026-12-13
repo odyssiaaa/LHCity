@@ -198,7 +198,9 @@ textarea:focus-visible {
 .faction-filter-btn.active,
 .update-filter-btn.active,
 .platform-tab-btn.active,
-.hub-tab-btn.active {
+.hub-tab-btn.active,
+.info-hub-tab-btn.active,
+.event-filter-btn.active {
   background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
   color: #ffffff;
   border-color: rgba(139, 92, 246, 0.6);

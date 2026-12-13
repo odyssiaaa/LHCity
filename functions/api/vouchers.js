@@ -10,7 +10,7 @@ import {
 } from '../_auth.js';
 import {
   deleteVoucher,
-  getVouchersFromDb,
+  getVouchersWithStatsFromDb,
   recordAdminAuditLog,
   upsertVoucher,
   validateVoucherCode,
@@ -29,7 +29,7 @@ export async function onRequestGet({ request, env }) {
     if (!auth.ok) {
       return jsonResponse({ success: false, message: auth.message }, auth.status);
     }
-    const vouchers = await getVouchersFromDb(env.DB);
+    const vouchers = await getVouchersWithStatsFromDb(env.DB);
     return jsonResponse({ success: true, vouchers });
   }
 
@@ -67,7 +67,7 @@ export async function onRequestPost({ request, env }) {
 
   try {
     const voucher = await upsertVoucher(env.DB, body);
-    const vouchers = await getVouchersFromDb(env.DB);
+    const vouchers = await getVouchersWithStatsFromDb(env.DB);
     await recordAdminAuditLog(env.DB, {
       actorDiscordId: auth.payload?.discordId,
       actorName: auth.payload?.username,
@@ -109,7 +109,7 @@ export async function onRequestPut({ request, env }) {
 
   try {
     const voucher = await upsertVoucher(env.DB, body);
-    const vouchers = await getVouchersFromDb(env.DB);
+    const vouchers = await getVouchersWithStatsFromDb(env.DB);
     await recordAdminAuditLog(env.DB, {
       actorDiscordId: auth.payload?.discordId,
       actorName: auth.payload?.username,
@@ -153,7 +153,7 @@ export async function onRequestDelete({ request, env }) {
   const id = Number(url.searchParams.get('id') || body?.id);
   try {
     await deleteVoucher(env.DB, id);
-    const vouchers = await getVouchersFromDb(env.DB);
+    const vouchers = await getVouchersWithStatsFromDb(env.DB);
     await recordAdminAuditLog(env.DB, {
       actorDiscordId: auth.payload?.discordId,
       actorName: auth.payload?.username,

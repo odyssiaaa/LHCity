@@ -30,7 +30,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="./css/style.css?v=20261213-v18" />
+  <link rel="stylesheet" href="./css/style.css?v=20261213-v19" />
   <style>
     body {
       background-color: #09090b;
@@ -160,6 +160,14 @@
       <button type="button" data-staff-tab="updates-faq" class="staff-nav-btn w-full min-h-[42px] px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center gap-2.5 border border-transparent text-zinc-300 hover:bg-white/[0.05] cursor-pointer">
         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
         <span class="truncate">Update, Event &amp; FAQ</span>
+      </button>
+
+      <button type="button" data-staff-tab="events" class="staff-nav-btn w-full min-h-[42px] px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center justify-between gap-2 border border-transparent text-zinc-300 hover:bg-white/[0.05] cursor-pointer">
+        <span class="flex items-center gap-2.5 min-w-0">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          <span class="truncate">Kalender Event &amp; Jadwal</span>
+        </span>
+        <span id="staff-events-count-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-indigo-500/15 text-indigo-300 shrink-0">0</span>
       </button>
 
       <button type="button" data-staff-tab="citizens" class="staff-nav-btn w-full min-h-[42px] px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center gap-2.5 border border-transparent text-zinc-300 hover:bg-white/[0.05] cursor-pointer">
@@ -508,6 +516,78 @@
         </div>
       </section>
 
+      <!-- TAB: KALENDER EVENT & JADWAL KOTA -->
+      <section id="staff-tab-events" class="staff-tab-panel hidden space-y-5">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h1 class="font-display text-2xl font-bold text-white">Kalender Event &amp; Jadwal Kota</h1>
+            <p class="text-xs text-zinc-400 mt-0.5">Kelola jadwal balap resmi, event komunitas, RP besar, dan agenda kota (zona waktu WIB).</p>
+          </div>
+          <button id="staff-events-refresh" type="button" class="min-h-[40px] px-4 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-white shrink-0 cursor-pointer">
+            ↻ Refresh Event
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+          <form id="staff-event-form" class="lg:col-span-5 staff-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <input type="hidden" id="staff-event-id" value="" />
+            <div class="flex items-center justify-between">
+              <h2 id="staff-event-form-title" class="font-display text-lg font-bold text-white">+ Tambah Jadwal Event</h2>
+              <button id="staff-event-cancel-btn" type="button" class="hidden text-xs font-semibold text-zinc-400 hover:text-white cursor-pointer">Batal</button>
+            </div>
+            <div>
+              <label for="staff-event-title" class="block text-[11px] font-semibold text-zinc-300 mb-1">Judul Event *</label>
+              <input id="staff-event-title" type="text" required minlength="3" maxlength="120" placeholder="Konvoi Akbar LogHorizon City" class="staff-input w-full px-3 py-2 rounded-xl text-xs text-white" />
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="staff-event-category" class="block text-[11px] font-semibold text-zinc-300 mb-1">Kategori</label>
+                <select id="staff-event-category" class="staff-input w-full px-3 py-2 rounded-xl text-xs text-white bg-[#0d0d14]">
+                  <option value="Balap Resmi">Balap Resmi</option>
+                  <option value="Event Komunitas">Event Komunitas</option>
+                  <option value="RP Besar">RP Besar</option>
+                  <option value="Maintenance">Maintenance</option>
+                </select>
+              </div>
+              <div>
+                <label for="staff-event-location" class="block text-[11px] font-semibold text-zinc-300 mb-1">Lokasi IC</label>
+                <input id="staff-event-location" type="text" maxlength="120" placeholder="Bandara LS / Pier" class="staff-input w-full px-3 py-2 rounded-xl text-xs text-white" />
+              </div>
+            </div>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label for="staff-event-start" class="block text-[11px] font-semibold text-zinc-300 mb-1">Mulai (WIB) *</label>
+                <input id="staff-event-start" type="datetime-local" required class="staff-input w-full px-3 py-2 rounded-xl text-xs text-white" />
+              </div>
+              <div>
+                <label for="staff-event-end" class="block text-[11px] font-semibold text-zinc-300 mb-1">Selesai (WIB)</label>
+                <input id="staff-event-end" type="datetime-local" class="staff-input w-full px-3 py-2 rounded-xl text-xs text-white" />
+              </div>
+            </div>
+            <div>
+              <label for="staff-event-reward" class="block text-[11px] font-semibold text-zinc-300 mb-1">Hadiah / Benefit</label>
+              <input id="staff-event-reward" type="text" maxlength="120" placeholder="Doorprize $50.000 IC" class="staff-input w-full px-3 py-2 rounded-xl text-xs text-white" />
+            </div>
+            <div>
+              <label for="staff-event-desc" class="block text-[11px] font-semibold text-zinc-300 mb-1">Deskripsi Singkat</label>
+              <textarea id="staff-event-desc" rows="3" maxlength="800" placeholder="Detail lokasi kumpul, syarat peserta, & agenda acara..." class="staff-input w-full px-3 py-2 rounded-xl text-xs text-white"></textarea>
+            </div>
+            <label class="flex items-center gap-2.5 p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/25 cursor-pointer">
+              <input id="staff-event-featured" type="checkbox" class="w-4 h-4 accent-amber-500" />
+              <span class="text-xs font-semibold text-amber-200">Pin sebagai Event Utama</span>
+            </label>
+            <button id="staff-event-submit-btn" type="submit" class="w-full min-h-[40px] py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer">
+              Simpan Jadwal Event
+            </button>
+          </form>
+
+          <div class="lg:col-span-7 staff-card rounded-2xl p-4 sm:p-5 space-y-3">
+            <h2 class="font-display text-lg font-bold text-white">Daftar Jadwal Event Aktif</h2>
+            <div id="staff-events-list" class="space-y-2.5 max-h-[560px] overflow-y-auto pr-1"></div>
+          </div>
+        </div>
+      </section>
+
       <!-- TAB 5: DIREKTORI WARGA & BANTUAN UCP -->
       <section id="staff-tab-citizens" class="staff-tab-panel hidden space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -547,7 +627,7 @@
     <span id="staff-toast-msg">Berhasil</span>
   </div>
 
-  <script src="./js/shared.js?v=20261213-v27"></script>
-  <script src="./js/staff.js?v=20261213-v27"></script>
+  <script src="./js/shared.js?v=20261213-v28"></script>
+  <script src="./js/staff.js?v=20261213-v28"></script>
 </body>
 </html>

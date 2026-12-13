@@ -800,14 +800,32 @@ async function _runEnsureTables(db) {
       `CREATE TABLE IF NOT EXISTS promo_vouchers (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         code TEXT NOT NULL UNIQUE,
+        promo_type TEXT NOT NULL DEFAULT 'promo',
         label TEXT NOT NULL DEFAULT '',
         streamer_name TEXT NOT NULL DEFAULT '',
         discount_type TEXT NOT NULL DEFAULT 'percent',
         discount_value INTEGER NOT NULL DEFAULT 10,
+        bonus_item TEXT NOT NULL DEFAULT '',
         max_uses INTEGER NOT NULL DEFAULT 0,
         used_count INTEGER NOT NULL DEFAULT 0,
         is_active INTEGER NOT NULL DEFAULT 1,
         expires_at TEXT NOT NULL DEFAULT '',
+        created_at TEXT DEFAULT (datetime('now')),
+        updated_at TEXT DEFAULT (datetime('now'))
+      )`
+    ),
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS city_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL DEFAULT 'Event Komunitas',
+        start_at TEXT NOT NULL,
+        end_at TEXT NOT NULL DEFAULT '',
+        location_ic TEXT NOT NULL DEFAULT '',
+        reward TEXT NOT NULL DEFAULT '',
+        description TEXT NOT NULL DEFAULT '',
+        is_featured INTEGER NOT NULL DEFAULT 0,
+        created_by TEXT NOT NULL DEFAULT '',
         created_at TEXT DEFAULT (datetime('now')),
         updated_at TEXT DEFAULT (datetime('now'))
       )`
@@ -915,6 +933,19 @@ async function _runEnsureTables(db) {
     }
   } catch (err) {
     console.warn('[D1 donation_orders migration warning]:', err?.message || err);
+  }
+
+  try {
+    const { results: pvCols } = await db.prepare('PRAGMA table_info(promo_vouchers)').all();
+    const pvNames = new Set((Array.isArray(pvCols) ? pvCols : []).map((c) => c.name));
+    if (!pvNames.has('promo_type')) {
+      await db.prepare("ALTER TABLE promo_vouchers ADD COLUMN promo_type TEXT NOT NULL DEFAULT 'promo'").run();
+    }
+    if (!pvNames.has('bonus_item')) {
+      await db.prepare("ALTER TABLE promo_vouchers ADD COLUMN bonus_item TEXT NOT NULL DEFAULT ''").run();
+    }
+  } catch (err) {
+    console.warn('[D1 promo_vouchers migration warning]:', err?.message || err);
   }
 }
 
@@ -2231,6 +2262,7 @@ export async function getSiteDataFromDb(db) {
     parsed.donationHistory = await getDonationHistoryFromDb(db, { limit: 300 });
     parsed.topSpenders = await getTopSpendersFromDb(db, null, { currentMonthOnly: true });
     parsed.serverUpdates = await getServerUpdatesFromDb(db, { limit: 50 });
+    parsed.cityEvents = await getCityEventsFromDb(db, { limit: 50 });
     parsed._currentMonthKey = getJakartaMonthKey();
     parsed._updatedAt = row.updatedAt;
     return parsed;
@@ -2258,6 +2290,7 @@ export async function saveSiteDataToDb(db, siteData) {
   delete configPayload.donationHistory;
   delete configPayload.topSpenders;
   delete configPayload.serverUpdates;
+  delete configPayload.cityEvents;
   delete configPayload._preferGlobalSettings;
   delete configPayload._currentMonthKey;
   delete configPayload._updatedAt;
@@ -3259,13 +3292,29 @@ export function normalizeVoucherCode(raw) {
 
 export function normalizeVoucherRow(row) {
   if (!row || typeof row !== 'object') return null;
+  const streamerName = String(row.streamer_name ?? row.owner_name ?? '').trim();
+  const explicitType = String(row.promo_type ?? row.type ?? '').trim().toLowerCase();
+  const promoType = explicitType === 'streamer' || explicitType === 'promo'
+    ? explicitType
+    : (streamerName && !/^(promo|event|opening)/i.test(streamerName) ? 'streamer' : 'promo');
+  const discountType = row.discount_type === 'fixed' ? 'fixed' : 'percent';
+  const rawVal = Math.max(0, Math.round(Number(row.discount_value) || 0));
+  const bonusItem = String(row.bonus_item || '').trim();
+  const discountValue = rawVal === 0 && bonusItem ? 0 : Math.max(1, rawVal);
+
   return {
     id: Number(row.id) || 0,
     code: normalizeVoucherCode(row.code),
+    type: promoType,
+    promo_type: promoType,
+    owner_name: streamerName,
+    streamer_name: streamerName,
     label: String(row.label || '').trim(),
-    streamer_name: String(row.streamer_name || '').trim(),
-    discount_type: row.discount_type === 'fixed' ? 'fixed' : 'percent',
-    discount_value: Math.max(1, Math.round(Number(row.discount_value) || 0)),
+    discount_type: discountType,
+    discount_value: discountValue,
+    discount_percent: discountType === 'percent' ? discountValue : 0,
+    discount_flat: discountType === 'fixed' ? discountValue : 0,
+    bonus_item: bonusItem,
     max_uses: Math.max(0, Math.round(Number(row.max_uses) || 0)),
     used_count: Math.max(0, Math.round(Number(row.used_count) || 0)),
     is_active: Boolean(Number(row.is_active) === 1 || row.is_active === true),
@@ -3275,8 +3324,29 @@ export function normalizeVoucherRow(row) {
   };
 }
 
-export async function getVouchersFromDb(db, { onlyActive = false } = {}) {
+export async function ensurePromoVouchersSeeded(db) {
   await ensureTables(db);
+  const flag = await db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('promo_vouchers_seeded').first();
+  if (flag?.value === '1') return;
+  const existingCount = await db.prepare('SELECT COUNT(*) AS total FROM promo_vouchers').first();
+  if (Number(existingCount?.total || 0) === 0) {
+    const nowIso = new Date().toISOString();
+    await db.batch([
+      db.prepare(
+        `INSERT OR IGNORE INTO promo_vouchers (code, promo_type, label, streamer_name, discount_type, discount_value, bonus_item, max_uses, used_count, is_active, expires_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1, '', ?, ?)`
+      ).bind('BUDI10', 'streamer', 'Referral Streamer BudiLive', 'BudiLive', 'percent', 10, 'Bonus $5.000 In-Game + Sticker Eksklusif', 0, nowIso, nowIso),
+      db.prepare(
+        `INSERT OR IGNORE INTO promo_vouchers (code, promo_type, label, streamer_name, discount_type, discount_value, bonus_item, max_uses, used_count, is_active, expires_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1, '', ?, ?)`
+      ).bind('LHRP2026', 'promo', 'Promo Resmi LogHorizon City', 'Event Kota LHRP', 'percent', 10, 'Bonus $5.000 In-Game', 100, nowIso, nowIso),
+    ]);
+  }
+  await db.prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)').bind('promo_vouchers_seeded', '1', new Date().toISOString()).run();
+}
+
+export async function getVouchersFromDb(db, { onlyActive = false } = {}) {
+  await ensurePromoVouchersSeeded(db);
   const where = onlyActive ? 'WHERE is_active = 1' : '';
   const { results } = await db
     .prepare(`SELECT * FROM promo_vouchers ${where} ORDER BY is_active DESC, id DESC LIMIT 100`)
@@ -3284,33 +3354,71 @@ export async function getVouchersFromDb(db, { onlyActive = false } = {}) {
   return (Array.isArray(results) ? results : []).map(normalizeVoucherRow).filter(Boolean);
 }
 
+export async function getVouchersWithStatsFromDb(db) {
+  const vouchers = await getVouchersFromDb(db);
+  const { results: orderRows } = await db
+    .prepare(
+      `SELECT UPPER(voucher_code) AS code,
+              COUNT(*) AS total_orders,
+              SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved_orders,
+              SUM(price) AS total_order_value,
+              SUM(CASE WHEN status = 'approved' THEN price ELSE 0 END) AS approved_revenue
+       FROM donation_orders
+       WHERE TRIM(voucher_code) != ''
+       GROUP BY UPPER(voucher_code)`
+    )
+    .all();
+
+  const statsMap = new Map();
+  for (const row of Array.isArray(orderRows) ? orderRows : []) {
+    const codeKey = normalizeVoucherCode(row.code);
+    if (!codeKey) continue;
+    statsMap.set(codeKey, {
+      totalOrders: Number(row.total_orders || 0),
+      approvedOrders: Number(row.approved_orders || 0),
+      totalOrderValue: Number(row.total_order_value || 0),
+      approvedRevenue: Number(row.approved_revenue || 0),
+    });
+  }
+
+  return vouchers.map((v) => ({
+    ...v,
+    stats: statsMap.get(v.code) || {
+      totalOrders: 0,
+      approvedOrders: 0,
+      totalOrderValue: 0,
+      approvedRevenue: 0,
+    },
+  }));
+}
+
 export async function validateVoucherCode(db, rawCode, basePrice = 0) {
-  await ensureTables(db);
+  await ensurePromoVouchersSeeded(db);
   const code = normalizeVoucherCode(rawCode);
   if (!code || code.length < 3) {
-    return { valid: false, message: 'Kode voucher minimal 3 karakter.' };
+    return { valid: false, message: 'Kode promo / referral minimal 3 karakter.' };
   }
   const row = await db.prepare('SELECT * FROM promo_vouchers WHERE UPPER(code) = ? LIMIT 1').bind(code).first();
   const voucher = normalizeVoucherRow(row);
   if (!voucher) {
-    return { valid: false, message: `Kode voucher "${code}" tidak ditemukan.` };
+    return { valid: false, message: `Kode "${code}" tidak ditemukan.` };
   }
   if (!voucher.is_active) {
-    return { valid: false, message: `Kode voucher "${code}" sedang nonaktif.` };
+    return { valid: false, message: `Kode "${code}" sedang nonaktif.` };
   }
   if (voucher.expires_at) {
     const expMs = Date.parse(voucher.expires_at);
     if (Number.isFinite(expMs) && expMs <= Date.now()) {
-      return { valid: false, message: `Kode voucher "${code}" sudah kedaluwarsa.` };
+      return { valid: false, message: `Kode "${code}" sudah kedaluwarsa.` };
     }
   }
   if (voucher.max_uses > 0 && voucher.used_count >= voucher.max_uses) {
-    return { valid: false, message: `Kuota pemakaian kode "${code}" sudah habis.` };
+    return { valid: false, message: `Kuota pemakaian kode "${code}" sudah habis (${voucher.used_count}/${voucher.max_uses}).` };
   }
 
   const price = Math.max(0, Math.round(Number(basePrice) || 0));
   let discountAmount = 0;
-  if (price > 0) {
+  if (price > 0 && voucher.discount_value > 0) {
     if (voucher.discount_type === 'fixed') {
       discountAmount = Math.min(Math.max(0, price - 1000), voucher.discount_value);
     } else {
@@ -3321,11 +3429,14 @@ export async function validateVoucherCode(db, rawCode, basePrice = 0) {
   }
   const finalPrice = Math.max(0, price - discountAmount);
 
+  const ownerTxt = voucher.streamer_name
+    ? (voucher.promo_type === 'streamer' ? `Referral Streamer ${voucher.streamer_name}` : `${voucher.streamer_name}`)
+    : 'Promo Kota';
+  const bonusTxt = voucher.bonus_item ? ` + ${voucher.bonus_item}` : '';
+
   return {
     valid: true,
-    message: voucher.streamer_name
-      ? `Kode Streamer ${voucher.streamer_name} (${voucher.code}) aktif!`
-      : `Kode voucher ${voucher.code} diterapkan!`,
+    message: `${ownerTxt} (${voucher.code}) aktif!${discountAmount > 0 ? ` Hemat Rp ${discountAmount.toLocaleString('id-ID')}` : ''}${bonusTxt}`,
     voucher,
     discountAmount,
     finalPrice,
@@ -3333,18 +3444,33 @@ export async function validateVoucherCode(db, rawCode, basePrice = 0) {
 }
 
 export async function upsertVoucher(db, input = {}) {
-  await ensureTables(db);
+  await ensurePromoVouchersSeeded(db);
   const code = normalizeVoucherCode(input.code);
   if (code.length < 3) {
-    throw new Error('Kode voucher wajib diisi (minimal 3 karakter huruf/angka).');
+    throw new Error('Kode promo wajib diisi (minimal 3 karakter huruf/angka).');
   }
-  const discountType = input.discount_type === 'fixed' ? 'fixed' : 'percent';
-  const rawVal = Math.round(Number(input.discount_value) || 0);
-  const discountValue = discountType === 'percent' ? Math.min(80, Math.max(1, rawVal || 10)) : Math.min(5000000, Math.max(1000, rawVal || 10000));
+  const streamerName = String(input.streamer_name ?? input.owner_name ?? '').trim().slice(0, 60);
+  const bonusItem = String(input.bonus_item ?? '').trim().slice(0, 120);
+  const rawType = String(input.promo_type ?? input.type ?? '').trim().toLowerCase();
+  const promoType = rawType === 'streamer' || rawType === 'promo'
+    ? rawType
+    : (streamerName ? 'streamer' : 'promo');
+
+  const rawDiscType = input.discount_type === 'fixed' || (Number(input.discount_flat) > 0 && !Number(input.discount_percent))
+    ? 'fixed'
+    : 'percent';
+  const rawVal = Math.max(0, Math.round(Number(
+    rawDiscType === 'fixed'
+      ? (input.discount_value ?? input.discount_flat ?? 0)
+      : (input.discount_value ?? input.discount_percent ?? 0)
+  ) || 0));
+
+  const discountValue = rawVal === 0 && bonusItem
+    ? 0
+    : (rawDiscType === 'percent' ? Math.min(80, Math.max(1, rawVal || 10)) : Math.min(5000000, Math.max(1000, rawVal || 10000)));
   const maxUses = Math.max(0, Math.round(Number(input.max_uses) || 0));
   const isActive = input.is_active === false || input.is_active === 0 ? 0 : 1;
-  const label = String(input.label || (input.streamer_name ? `Kode Referral ${input.streamer_name}` : `Promo ${code}`)).trim().slice(0, 80);
-  const streamerName = String(input.streamer_name || '').trim().slice(0, 60);
+  const label = String(input.label || (streamerName ? `Kode ${promoType === 'streamer' ? 'Referral' : 'Promo'} ${streamerName}` : `Promo ${code}`)).trim().slice(0, 80);
   const expiresAt = String(input.expires_at || '').trim().slice(0, 40);
   const nowIso = new Date().toISOString();
 
@@ -3357,10 +3483,10 @@ export async function upsertVoucher(db, input = {}) {
     await db
       .prepare(
         `UPDATE promo_vouchers
-         SET code = ?, label = ?, streamer_name = ?, discount_type = ?, discount_value = ?, max_uses = ?, is_active = ?, expires_at = ?, updated_at = ?
+         SET code = ?, promo_type = ?, label = ?, streamer_name = ?, discount_type = ?, discount_value = ?, bonus_item = ?, max_uses = ?, is_active = ?, expires_at = ?, updated_at = ?
          WHERE id = ?`
       )
-      .bind(code, label, streamerName, discountType, discountValue, maxUses, isActive, expiresAt, nowIso, existingByCode.id)
+      .bind(code, promoType, label, streamerName, rawDiscType, discountValue, bonusItem, maxUses, isActive, expiresAt, nowIso, existingByCode.id)
       .run();
     const row = await db.prepare('SELECT * FROM promo_vouchers WHERE id = ? LIMIT 1').bind(existingByCode.id).first();
     return normalizeVoucherRow(row);
@@ -3368,10 +3494,10 @@ export async function upsertVoucher(db, input = {}) {
 
   const res = await db
     .prepare(
-      `INSERT INTO promo_vouchers (code, label, streamer_name, discount_type, discount_value, max_uses, used_count, is_active, expires_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
+      `INSERT INTO promo_vouchers (code, promo_type, label, streamer_name, discount_type, discount_value, bonus_item, max_uses, used_count, is_active, expires_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
     )
-    .bind(code, label, streamerName, discountType, discountValue, maxUses, isActive, expiresAt, nowIso, nowIso)
+    .bind(code, promoType, label, streamerName, rawDiscType, discountValue, bonusItem, maxUses, isActive, expiresAt, nowIso, nowIso)
     .run();
   const row = await db.prepare('SELECT * FROM promo_vouchers WHERE id = ? LIMIT 1').bind(res?.meta?.last_row_id).first();
   return normalizeVoucherRow(row);
@@ -3397,6 +3523,194 @@ export async function deleteVoucher(db, id) {
   const res = await db.prepare('DELETE FROM promo_vouchers WHERE id = ?').bind(targetId).run();
   if (!res?.meta?.changes) {
     throw new Error('Kode voucher tidak ditemukan.');
+  }
+  return true;
+}
+
+// =========================================================================
+// CITY EVENTS & SCHEDULE CALENDAR (WIB / Asia/Jakarta)
+// =========================================================================
+const OFFICIAL_EVENT_CATEGORIES = new Set(['Balap Resmi', 'Event Komunitas', 'RP Besar', 'Maintenance']);
+
+export function normalizeCityEventCategory(raw) {
+  const txt = String(raw || '').trim();
+  if (OFFICIAL_EVENT_CATEGORIES.has(txt)) return txt;
+  const low = txt.toLowerCase();
+  if (/balap|race|drift|drag|touring/.test(low)) return 'Balap Resmi';
+  if (/rp\s*besar|gang|faction|sidang|operasi/.test(low)) return 'RP Besar';
+  if (/maint|perbaikan|patch|restart/.test(low)) return 'Maintenance';
+  return 'Event Komunitas';
+}
+
+function buildWibIsoDaysFromNow(daysOffset = 2, hourWib = 20, minuteWib = 0) {
+  const jakartaMs = Date.now() + 7 * 3600 * 1000 + daysOffset * 86400 * 1000;
+  const d = new Date(jakartaMs);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  const hh = String(hourWib).padStart(2, '0');
+  const mm = String(minuteWib).padStart(2, '0');
+  return `${y}-${m}-${day}T${hh}:${mm}:00+07:00`;
+}
+
+export function normalizeCityEventRow(row) {
+  if (!row || typeof row !== 'object') return null;
+  const startAt = String(row.start_at || '').trim();
+  return {
+    id: Number(row.id) || 0,
+    title: String(row.title || '').trim(),
+    category: normalizeCityEventCategory(row.category),
+    start_at: startAt,
+    end_at: String(row.end_at || '').trim(),
+    location_ic: String(row.location_ic || '').trim(),
+    reward: String(row.reward || '').trim(),
+    description: String(row.description || '').trim(),
+    is_featured: Boolean(Number(row.is_featured) === 1 || row.is_featured === true),
+    created_by: String(row.created_by || '').trim(),
+    created_at: String(row.created_at || ''),
+    updated_at: String(row.updated_at || ''),
+  };
+}
+
+export async function ensureCityEventsSeeded(db) {
+  await ensureTables(db);
+  const flag = await db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('city_events_seeded').first();
+  if (flag?.value === '1') return;
+  const countRow = await db.prepare('SELECT COUNT(*) AS total FROM city_events').first();
+  if (Number(countRow?.total || 0) === 0) {
+    const nowIso = new Date().toISOString();
+    await db.batch([
+      db.prepare(
+        `INSERT INTO city_events (title, category, start_at, end_at, location_ic, reward, description, is_featured, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        'Grand Prix Street Racing Los Santos',
+        'Balap Resmi',
+        buildWibIsoDaysFromNow(2, 20, 0),
+        buildWibIsoDaysFromNow(2, 22, 0),
+        'Sirkuit Santa Maria Beach → Pier',
+        'Uang IC $250.000 + Trofi Juara Kota',
+        'Kompetisi balap jalanan legal kelas Sport & Super Car yang diawasi Kepolisian & Paramedis LogHorizon City.',
+        1,
+        'System Seed',
+        nowIso,
+        nowIso
+      ),
+      db.prepare(
+        `INSERT INTO city_events (title, category, start_at, end_at, location_ic, reward, description, is_featured, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        'Konvoi Akbar & Pasar Malam Warga',
+        'Event Komunitas',
+        buildWibIsoDaysFromNow(4, 19, 30),
+        buildWibIsoDaysFromNow(4, 21, 30),
+        'Bandara LS → Taman Balai Kota',
+        'Doorprize $50.000 IC & Voucher Modifikasi Bengkel',
+        'Ajang kumpul seluruh warga baru dan veteran, konvoi kendaraan keliling kota, serta bazar kuliner 11 bisnis resmi.',
+        0,
+        'System Seed',
+        nowIso,
+        nowIso
+      ),
+      db.prepare(
+        `INSERT INTO city_events (title, category, start_at, end_at, location_ic, reward, description, is_featured, created_by, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      ).bind(
+        'Sidang Raya Pemerintah & Operasi Gabungan',
+        'RP Besar',
+        buildWibIsoDaysFromNow(6, 21, 0),
+        buildWibIsoDaysFromNow(6, 23, 0),
+        'Balai Kota Pershing Square',
+        'Roleplay Politik, Pajak Bisnis & Penghargaan Warga Teladan',
+        'Rapat terbuka Pemerintah Kota bersama instansi SAPD, EMS, serta pimpinan 11 fraksi & bisnis resmi.',
+        0,
+        'System Seed',
+        nowIso,
+        nowIso
+      ),
+    ]);
+  }
+  await db.prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)').bind('city_events_seeded', '1', new Date().toISOString()).run();
+}
+
+export async function getCityEventsFromDb(db, { limit = 50 } = {}) {
+  await ensureCityEventsSeeded(db);
+  const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
+  const { results } = await db
+    .prepare('SELECT * FROM city_events ORDER BY is_featured DESC, start_at ASC, id DESC LIMIT ?')
+    .bind(safeLimit)
+    .all();
+  return (Array.isArray(results) ? results : []).map(normalizeCityEventRow).filter(Boolean);
+}
+
+function normalizeWibDateTimeInput(raw) {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  if (/(?:Z|[+-]\d{2}:\d{2})$/i.test(s)) return s;
+  if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?$/.test(s)) {
+    return `${s.length === 16 ? `${s}:00` : s}+07:00`;
+  }
+  const parsed = Date.parse(s);
+  return Number.isFinite(parsed) ? new Date(parsed).toISOString() : '';
+}
+
+export async function upsertCityEvent(db, input = {}, actorName = 'Staff') {
+  await ensureCityEventsSeeded(db);
+  const title = String(input.title || '').trim().slice(0, 120);
+  if (title.length < 3) {
+    throw new Error('Judul event wajib diisi minimal 3 karakter.');
+  }
+  const startAt = normalizeWibDateTimeInput(input.start_at);
+  if (!startAt) {
+    throw new Error('Tanggal & jam mulai event (WIB) wajib valid.');
+  }
+  const endAt = input.end_at ? normalizeWibDateTimeInput(input.end_at) : '';
+  const category = normalizeCityEventCategory(input.category);
+  const locationIc = String(input.location_ic || '').trim().slice(0, 120);
+  const reward = String(input.reward || '').trim().slice(0, 120);
+  const description = String(input.description || '').trim().slice(0, 800);
+  const isFeatured = input.is_featured === true || Number(input.is_featured) === 1 ? 1 : 0;
+  const nowIso = new Date().toISOString();
+
+  if (isFeatured === 1) {
+    await db.prepare('UPDATE city_events SET is_featured = 0 WHERE is_featured = 1').run();
+  }
+
+  const targetId = Number(input.id || 0);
+  if (targetId > 0) {
+    await db
+      .prepare(
+        `UPDATE city_events
+         SET title = ?, category = ?, start_at = ?, end_at = ?, location_ic = ?, reward = ?, description = ?, is_featured = ?, updated_at = ?
+         WHERE id = ?`
+      )
+      .bind(title, category, startAt, endAt, locationIc, reward, description, isFeatured, nowIso, targetId)
+      .run();
+    const row = await db.prepare('SELECT * FROM city_events WHERE id = ? LIMIT 1').bind(targetId).first();
+    if (!row) throw new Error('Jadwal event tidak ditemukan.');
+    return normalizeCityEventRow(row);
+  }
+
+  const res = await db
+    .prepare(
+      `INSERT INTO city_events (title, category, start_at, end_at, location_ic, reward, description, is_featured, created_by, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    )
+    .bind(title, category, startAt, endAt, locationIc, reward, description, isFeatured, String(actorName || 'Staff').slice(0, 60), nowIso, nowIso)
+    .run();
+  const row = await db.prepare('SELECT * FROM city_events WHERE id = ? LIMIT 1').bind(res?.meta?.last_row_id).first();
+  return normalizeCityEventRow(row);
+}
+
+export async function deleteCityEvent(db, id) {
+  await ensureTables(db);
+  const targetId = Number(id);
+  if (!Number.isFinite(targetId) || targetId <= 0) {
+    throw new Error('ID event tidak valid.');
+  }
+  const res = await db.prepare('DELETE FROM city_events WHERE id = ?').bind(targetId).run();
+  if (!res?.meta?.changes) {
+    throw new Error('Jadwal event tidak ditemukan.');
   }
   return true;
 }

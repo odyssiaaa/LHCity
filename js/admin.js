@@ -437,6 +437,7 @@
     if (canCoreCms) {
       await loadCmsData();
       loadServerUpdates().catch(() => {});
+      loadAdminEvents().catch(() => {});
       loadVouchers().catch(() => {});
       loadAuditLogs().catch(() => {});
       loadPermissionsPanel().catch(() => {});
@@ -508,9 +509,11 @@
     'audit-logs': 'Admin Activity Audit Log',
     server: 'Server & Video Hero',
     changelogs: 'Update Kota',
+    events: 'Kalender Event & Jadwal',
     factions: 'Karir & Badside',
     rules: 'Peraturan, Galeri & FAQ',
     catalog: 'Katalog Kendaraan',
+    promos: 'Kode Promo & Referral Streamer',
     'top-spenders': 'Top Spender',
     finance: 'Keuangan Kas',
     'discord-users': 'Staff & Izin Panel',
@@ -564,7 +567,11 @@
           loadVerificationPanel();
         } else if (target === 'changelogs') {
           loadServerUpdates();
+        } else if (target === 'events') {
+          loadAdminEvents();
         } else if (target === 'catalog') {
+          renderAllTabs();
+        } else if (target === 'promos') {
           loadVouchers();
         } else if (target === 'audit-logs') {
           loadAuditLogs();
@@ -4106,6 +4113,7 @@
           await Promise.allSettled([
             loadCmsData(),
             loadServerUpdates(),
+            loadAdminEvents(),
             loadVouchers(),
             loadBugReports(),
             loadAuditLogs(),
@@ -6307,10 +6315,204 @@
   });
 
   // =========================================================================
-  // KODE VOUCHER / REFERRAL STREAMER & ADMIN AUDIT LOG
   // =========================================================================
+  // KALENDER EVENT & JADWAL KOTA, KODE PROMO & STREAMER STATS, & AUDIT LOG
+  // =========================================================================
+  let adminCityEvents = [];
   let adminVouchers = [];
   let adminAuditLogs = [];
+
+  function toWibInputValue(isoStr) {
+    const ms = Date.parse(String(isoStr || ''));
+    if (!Number.isFinite(ms)) return '';
+    const d = new Date(ms + 7 * 3600 * 1000);
+    return d.toISOString().slice(0, 16);
+  }
+
+  function fmtWibLabel(isoStr) {
+    const ms = Date.parse(String(isoStr || ''));
+    if (!Number.isFinite(ms)) return '-';
+    try {
+      return new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date(ms)) + ' WIB';
+    } catch {
+      return String(isoStr);
+    }
+  }
+
+  async function loadAdminEvents() {
+    try {
+      const { res, data } = await safeApiFetch(`/api/events?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      if (data?.success && Array.isArray(data.events)) {
+        adminCityEvents = data.events;
+        renderAdminEvents();
+      }
+    } catch {}
+  }
+
+  function renderAdminEvents() {
+    const listEl = document.getElementById('admin-events-list');
+    const countEl = document.getElementById('admin-events-count');
+    const navBadge = document.getElementById('nav-count-events');
+    if (countEl) countEl.textContent = `${adminCityEvents.length} event`;
+    if (navBadge) navBadge.textContent = String(adminCityEvents.length);
+    if (!listEl) return;
+
+    if (adminCityEvents.length === 0) {
+      listEl.innerHTML = '<div class="p-6 text-center text-xs text-zinc-500">Belum ada jadwal event kota.</div>';
+      return;
+    }
+
+    const nowMs = Date.now();
+    listEl.innerHTML = adminCityEvents.map((ev) => {
+      const startMs = Date.parse(ev.start_at || '');
+      const endMs = ev.end_at ? Date.parse(ev.end_at) : startMs + 7200000;
+      const statusBadge = nowMs >= startMs && nowMs <= endMs
+        ? '<span class="px-2 py-0.5 rounded-full bg-emerald-500/20 border border-emerald-400/35 text-[10px] font-bold text-emerald-300">Sedang Berlangsung</span>'
+        : nowMs > endMs
+          ? '<span class="px-2 py-0.5 rounded-full bg-zinc-800 border border-white/10 text-[10px] font-semibold text-zinc-400">Selesai</span>'
+          : '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold text-amber-300">Akan Datang</span>';
+
+      return `
+        <div class="p-3.5 rounded-xl bg-black/35 border ${ev.is_featured ? 'border-amber-400/40 bg-amber-500/[0.04]' : 'border-white/10'} space-y-2">
+          <div class="flex flex-wrap items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                ${ev.is_featured ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/25 border border-amber-400/50 text-[10px] font-extrabold text-amber-200">⭐ EVENT UTAMA</span>' : ''}
+                <span class="px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-[10px] font-bold text-indigo-200">${escapeHtml(ev.category)}</span>
+                ${statusBadge}
+              </div>
+              <div class="text-sm font-bold text-white">${escapeHtml(ev.title)}</div>
+              <div class="text-[11px] font-mono text-indigo-300 mt-0.5">🗓️ ${escapeHtml(fmtWibLabel(ev.start_at))} • 📍 ${escapeHtml(ev.location_ic || '-')}</div>
+              ${ev.reward ? `<div class="text-[11px] text-amber-300 mt-0.5">🏆 ${escapeHtml(ev.reward)}</div>` : ''}
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" data-ev-edit="${ev.id}" class="adm-ev-edit-btn px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-zinc-200 cursor-pointer">Edit</button>
+              <button type="button" data-ev-pin="${ev.id}" class="adm-ev-pin-btn px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-[11px] font-semibold text-amber-200 cursor-pointer">${ev.is_featured ? 'Utama' : 'Pin'}</button>
+              <button type="button" data-ev-del="${ev.id}" class="adm-ev-del-btn px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/25 text-[11px] font-semibold text-rose-300 cursor-pointer">Hapus</button>
+            </div>
+          </div>
+          ${ev.description ? `<p class="text-xs text-zinc-400 leading-relaxed">${escapeHtml(ev.description)}</p>` : ''}
+        </div>`;
+    }).join('');
+
+    listEl.querySelectorAll('.adm-ev-edit-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.getAttribute('data-ev-edit'));
+        const ev = adminCityEvents.find((x) => Number(x.id) === id);
+        if (!ev) return;
+        if (document.getElementById('admin-event-id')) document.getElementById('admin-event-id').value = String(ev.id);
+        if (document.getElementById('admin-event-title')) document.getElementById('admin-event-title').value = ev.title || '';
+        if (document.getElementById('admin-event-category')) document.getElementById('admin-event-category').value = ev.category || 'Event Komunitas';
+        if (document.getElementById('admin-event-location')) document.getElementById('admin-event-location').value = ev.location_ic || '';
+        if (document.getElementById('admin-event-start')) document.getElementById('admin-event-start').value = toWibInputValue(ev.start_at);
+        if (document.getElementById('admin-event-end')) document.getElementById('admin-event-end').value = toWibInputValue(ev.end_at);
+        if (document.getElementById('admin-event-reward')) document.getElementById('admin-event-reward').value = ev.reward || '';
+        if (document.getElementById('admin-event-desc')) document.getElementById('admin-event-desc').value = ev.description || '';
+        if (document.getElementById('admin-event-featured')) document.getElementById('admin-event-featured').checked = Boolean(ev.is_featured);
+        if (document.getElementById('admin-event-form-title')) document.getElementById('admin-event-form-title').textContent = `Edit Event #${ev.id}`;
+        document.getElementById('admin-event-cancel-btn')?.classList.remove('hidden');
+      });
+    });
+
+    listEl.querySelectorAll('.adm-ev-pin-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-ev-pin'));
+        const ev = adminCityEvents.find((x) => Number(x.id) === id);
+        if (!ev) return;
+        btn.disabled = true;
+        try {
+          const { res, data } = await safeApiFetch('/api/events', {
+            method: 'PUT',
+            credentials: 'include',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ...ev, is_featured: true }),
+          });
+          if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal pin event.');
+          if (Array.isArray(data.events)) adminCityEvents = data.events;
+          renderAdminEvents();
+          showToast('Event dipin sebagai Event Utama!');
+        } catch (err) {
+          showToast(err?.message || 'Gagal pin event.', 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+
+    listEl.querySelectorAll('.adm-ev-del-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-ev-del'));
+        if (!id || !confirm('Hapus jadwal event ini?')) return;
+        btn.disabled = true;
+        try {
+          const { res, data } = await safeApiFetch(`/api/events?id=${id}`, { method: 'DELETE', credentials: 'include' });
+          if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal menghapus event.');
+          if (Array.isArray(data.events)) adminCityEvents = data.events;
+          renderAdminEvents();
+          showToast('Jadwal event dihapus.');
+        } catch (err) {
+          showToast(err?.message || 'Gagal menghapus event.', 'error');
+        } finally {
+          btn.disabled = false;
+        }
+      });
+    });
+  }
+
+  document.getElementById('admin-events-refresh-btn')?.addEventListener('click', loadAdminEvents);
+  document.getElementById('admin-event-cancel-btn')?.addEventListener('click', () => {
+    document.getElementById('admin-event-form')?.reset();
+    if (document.getElementById('admin-event-id')) document.getElementById('admin-event-id').value = '';
+    if (document.getElementById('admin-event-form-title')) document.getElementById('admin-event-form-title').textContent = '+ Tambah Jadwal Event';
+    document.getElementById('admin-event-cancel-btn')?.classList.add('hidden');
+  });
+
+  document.getElementById('admin-event-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const editId = Number(document.getElementById('admin-event-id')?.value || 0);
+    const submitBtn = document.getElementById('admin-event-submit-btn');
+    const payload = {
+      ...(editId > 0 ? { id: editId } : {}),
+      title: document.getElementById('admin-event-title')?.value?.trim() || '',
+      category: document.getElementById('admin-event-category')?.value || 'Event Komunitas',
+      location_ic: document.getElementById('admin-event-location')?.value?.trim() || '',
+      start_at: document.getElementById('admin-event-start')?.value || '',
+      end_at: document.getElementById('admin-event-end')?.value || '',
+      reward: document.getElementById('admin-event-reward')?.value?.trim() || '',
+      description: document.getElementById('admin-event-desc')?.value?.trim() || '',
+      is_featured: Boolean(document.getElementById('admin-event-featured')?.checked),
+    };
+    if (submitBtn) submitBtn.disabled = true;
+    try {
+      const { res, data } = await safeApiFetch('/api/events', {
+        method: editId > 0 ? 'PUT' : 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal menyimpan event.');
+      if (Array.isArray(data.events)) adminCityEvents = data.events;
+      document.getElementById('admin-event-form')?.reset();
+      if (document.getElementById('admin-event-id')) document.getElementById('admin-event-id').value = '';
+      if (document.getElementById('admin-event-form-title')) document.getElementById('admin-event-form-title').textContent = '+ Tambah Jadwal Event';
+      document.getElementById('admin-event-cancel-btn')?.classList.add('hidden');
+      renderAdminEvents();
+      loadAuditLogs().catch(() => {});
+      showToast(data.message || 'Jadwal event tersimpan!');
+    } catch (err) {
+      showToast(err?.message || 'Gagal menyimpan event.', 'error');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
 
   async function loadVouchers() {
     try {
@@ -6323,38 +6525,112 @@
     } catch {}
   }
 
+  function resetVoucherForm() {
+    document.getElementById('voucher-form')?.reset();
+    if (document.getElementById('voucher-edit-id')) document.getElementById('voucher-edit-id').value = '';
+    if (document.getElementById('voucher-value-input')) document.getElementById('voucher-value-input').value = '10';
+    if (document.getElementById('voucher-active-checkbox')) document.getElementById('voucher-active-checkbox').checked = true;
+    if (document.getElementById('voucher-form-title')) document.getElementById('voucher-form-title').textContent = '+ Buat / Edit Kode Promo & Streamer';
+    document.getElementById('voucher-cancel-edit-btn')?.classList.add('hidden');
+  }
+
   function renderVouchersAdmin() {
     const listEl = document.getElementById('admin-vouchers-list');
     const countEl = document.getElementById('admin-voucher-count');
+    const navBadge = document.getElementById('nav-count-promos');
+    const filterType = document.getElementById('voucher-filter-type')?.value || 'ALL';
+
     if (countEl) countEl.textContent = `${adminVouchers.length} kode`;
+    if (navBadge) navBadge.textContent = String(adminVouchers.length);
+
+    const activeCount = adminVouchers.filter((v) => v.is_active).length;
+    const streamerCount = adminVouchers.filter((v) => v.promo_type === 'streamer').length;
+    const totalUses = adminVouchers.reduce((sum, v) => sum + (Number(v.used_count) || 0), 0);
+    const totalReferralRev = adminVouchers.reduce((sum, v) => sum + (Number(v.stats?.totalOrderValue) || 0), 0);
+    if (document.getElementById('promo-stat-active')) document.getElementById('promo-stat-active').textContent = String(activeCount);
+    if (document.getElementById('promo-stat-streamers')) document.getElementById('promo-stat-streamers').textContent = String(streamerCount);
+    if (document.getElementById('promo-stat-uses')) document.getElementById('promo-stat-uses').textContent = `${totalUses}x`;
+    if (document.getElementById('promo-stat-revenue')) document.getElementById('promo-stat-revenue').textContent = formatRupiah(totalReferralRev);
+
     if (!listEl) return;
 
-    if (adminVouchers.length === 0) {
-      listEl.innerHTML = '<div class="text-xs text-zinc-500 py-2">Belum ada kode voucher atau kode referral streamer.</div>';
+    const filtered = filterType === 'ALL'
+      ? adminVouchers
+      : adminVouchers.filter((v) => (v.promo_type || 'promo') === filterType);
+
+    if (filtered.length === 0) {
+      listEl.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-xs text-zinc-500">Belum ada kode promo atau kode referral streamer untuk filter ini.</td></tr>';
       return;
     }
 
-    listEl.innerHTML = adminVouchers.map((v) => {
-      const valTxt = v.discount_type === 'fixed' ? formatRupiah(v.discount_value) : `${v.discount_value}%`;
-      const quotaTxt = v.max_uses > 0 ? `${v.used_count}/${v.max_uses} dipakai` : `${v.used_count} dipakai (Unl.)`;
+    listEl.innerHTML = filtered.map((v) => {
+      const discTxt = Number(v.discount_value) === 0
+        ? 'Tanpa Potongan'
+        : (v.discount_type === 'fixed' ? `-${formatRupiah(v.discount_value)}` : `-${v.discount_value}%`);
+      const quotaTxt = v.max_uses > 0 ? `${v.used_count} / ${v.max_uses}` : `${v.used_count} / Unl.`;
+      const stOrders = Number(v.stats?.totalOrders || 0);
+      const stApproved = Number(v.stats?.approvedOrders || 0);
+      const stTotalVal = Number(v.stats?.totalOrderValue || 0);
+      const stApprovedRev = Number(v.stats?.approvedRevenue || 0);
+      const isStreamer = v.promo_type === 'streamer';
+
       return `
-        <div class="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl bg-black/30 border border-white/10">
-          <div class="flex flex-wrap items-center gap-2 min-w-0">
+        <tr class="hover:bg-white/[0.02]">
+          <td class="py-3 px-3 align-top">
             <span class="px-2.5 py-0.5 rounded-md bg-indigo-500/20 border border-indigo-400/35 font-mono text-xs font-bold text-indigo-200">${escapeHtml(v.code)}</span>
-            <span class="text-xs font-bold text-emerald-300 tabular-nums">-${escapeHtml(valTxt)}</span>
-            ${v.streamer_name ? `<span class="px-2 py-0.5 rounded-full bg-rose-500/15 border border-rose-400/30 text-[10px] font-semibold text-rose-200">Streamer: ${escapeHtml(v.streamer_name)}</span>` : ''}
-            <span class="text-[11px] text-zinc-400 tabular-nums">${escapeHtml(quotaTxt)}</span>
-          </div>
-          <div class="flex items-center gap-1.5 shrink-0">
-            <button type="button" data-vch-toggle="${v.id}" class="vch-toggle-btn px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${v.is_active ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300' : 'bg-zinc-800 border-white/15 text-zinc-400'}">
-              ${v.is_active ? 'Aktif' : 'Nonaktif'}
-            </button>
-            <button type="button" data-vch-del="${v.id}" class="vch-del-btn px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/25 text-[11px] font-semibold text-rose-300 cursor-pointer">
-              Hapus
-            </button>
-          </div>
-        </div>`;
+          </td>
+          <td class="py-3 px-3 align-top">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${isStreamer ? 'bg-rose-500/15 border-rose-400/30 text-rose-200' : 'bg-amber-500/15 border-amber-400/30 text-amber-200'}">
+                ${isStreamer ? 'Referral Streamer' : 'Promo Kota'}
+              </span>
+              <span class="font-semibold text-white">${escapeHtml(v.streamer_name || v.label || '-')}</span>
+            </div>
+          </td>
+          <td class="py-3 px-3 align-top">
+            <div class="font-bold text-emerald-300 tabular-nums">${escapeHtml(discTxt)}</div>
+            ${v.bonus_item ? `<div class="text-[11px] text-amber-200 mt-0.5">+ ${escapeHtml(v.bonus_item)}</div>` : ''}
+          </td>
+          <td class="py-3 px-3 text-right align-top font-mono tabular-nums text-zinc-200">
+            <div>${escapeHtml(quotaTxt)}</div>
+            <div class="text-[10px] text-zinc-500">${stApproved}/${stOrders} order ACC</div>
+          </td>
+          <td class="py-3 px-3 text-right align-top font-mono tabular-nums">
+            <div class="font-bold text-amber-300">${formatRupiah(stTotalVal)}</div>
+            <div class="text-[10px] text-emerald-300">ACC: ${formatRupiah(stApprovedRev)}</div>
+          </td>
+          <td class="py-3 px-3 text-right align-top">
+            <div class="inline-flex flex-wrap items-center justify-end gap-1.5">
+              <button type="button" data-vch-edit="${v.id}" class="vch-edit-btn px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-zinc-200 cursor-pointer">Edit</button>
+              <button type="button" data-vch-toggle="${v.id}" class="vch-toggle-btn px-2.5 py-1 rounded-lg border text-[11px] font-semibold cursor-pointer ${v.is_active ? 'bg-emerald-500/15 border-emerald-500/35 text-emerald-300' : 'bg-zinc-800 border-white/15 text-zinc-400'}">
+                ${v.is_active ? 'ON' : 'OFF'}
+              </button>
+              <button type="button" data-vch-del="${v.id}" class="vch-del-btn px-2.5 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/25 text-[11px] font-semibold text-rose-300 cursor-pointer">
+                Hapus
+              </button>
+            </div>
+          </td>
+        </tr>`;
     }).join('');
+
+    listEl.querySelectorAll('.vch-edit-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = Number(btn.getAttribute('data-vch-edit'));
+        const item = adminVouchers.find((x) => Number(x.id) === id);
+        if (!item) return;
+        if (document.getElementById('voucher-edit-id')) document.getElementById('voucher-edit-id').value = String(item.id);
+        if (document.getElementById('voucher-code-input')) document.getElementById('voucher-code-input').value = item.code || '';
+        if (document.getElementById('voucher-promo-type-select')) document.getElementById('voucher-promo-type-select').value = item.promo_type === 'streamer' ? 'streamer' : 'promo';
+        if (document.getElementById('voucher-streamer-input')) document.getElementById('voucher-streamer-input').value = item.streamer_name || '';
+        if (document.getElementById('voucher-bonus-input')) document.getElementById('voucher-bonus-input').value = item.bonus_item || '';
+        if (document.getElementById('voucher-type-select')) document.getElementById('voucher-type-select').value = item.discount_type === 'fixed' ? 'fixed' : 'percent';
+        if (document.getElementById('voucher-value-input')) document.getElementById('voucher-value-input').value = String(item.discount_value ?? 0);
+        if (document.getElementById('voucher-max-uses-input')) document.getElementById('voucher-max-uses-input').value = String(item.max_uses ?? 0);
+        if (document.getElementById('voucher-active-checkbox')) document.getElementById('voucher-active-checkbox').checked = Boolean(item.is_active);
+        if (document.getElementById('voucher-form-title')) document.getElementById('voucher-form-title').textContent = `Edit Kode: ${item.code}`;
+        document.getElementById('voucher-cancel-edit-btn')?.classList.remove('hidden');
+      });
+    });
 
     listEl.querySelectorAll('.vch-toggle-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -6373,9 +6649,9 @@
           if (Array.isArray(data.vouchers)) adminVouchers = data.vouchers;
           renderVouchersAdmin();
           loadAuditLogs().catch(() => {});
-          showToast(data.message || 'Status voucher diperbarui.');
+          showToast(data.message || 'Status kode diperbarui.');
         } catch (err) {
-          showToast(err?.message || 'Gagal memperbarui voucher.', 'error');
+          showToast(err?.message || 'Gagal memperbarui kode.', 'error');
         } finally {
           btn.disabled = false;
         }
@@ -6385,17 +6661,17 @@
     listEl.querySelectorAll('.vch-del-btn').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = Number(btn.getAttribute('data-vch-del'));
-        if (!id || !confirm('Hapus kode voucher ini?')) return;
+        if (!id || !confirm('Hapus kode promo/referral ini?')) return;
         btn.disabled = true;
         try {
           const { res, data } = await safeApiFetch(`/api/vouchers?id=${id}`, { method: 'DELETE', credentials: 'include' });
-          if (!res.ok || !data?.success) throw new Error(data?.message || data?.error || 'Gagal menghapus voucher.');
+          if (!res.ok || !data?.success) throw new Error(data?.message || data?.error || 'Gagal menghapus kode.');
           if (Array.isArray(data.vouchers)) adminVouchers = data.vouchers;
           renderVouchersAdmin();
           loadAuditLogs().catch(() => {});
-          showToast('Kode voucher dihapus.');
+          showToast('Kode promo/referral dihapus.');
         } catch (err) {
-          showToast(err?.message || 'Gagal menghapus voucher.', 'error');
+          showToast(err?.message || 'Gagal menghapus kode.', 'error');
         } finally {
           btn.disabled = false;
         }
@@ -6403,35 +6679,41 @@
     });
   }
 
+  document.getElementById('voucher-filter-type')?.addEventListener('change', renderVouchersAdmin);
+  document.getElementById('voucher-cancel-edit-btn')?.addEventListener('click', resetVoucherForm);
+
   document.getElementById('voucher-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const editId = Number(document.getElementById('voucher-edit-id')?.value || 0);
     const submitBtn = document.getElementById('voucher-submit-btn');
     const payload = {
+      ...(editId > 0 ? { id: editId } : {}),
       code: document.getElementById('voucher-code-input')?.value?.trim() || '',
+      promo_type: document.getElementById('voucher-promo-type-select')?.value === 'streamer' ? 'streamer' : 'promo',
       streamer_name: document.getElementById('voucher-streamer-input')?.value?.trim() || '',
+      bonus_item: document.getElementById('voucher-bonus-input')?.value?.trim() || '',
       discount_type: document.getElementById('voucher-type-select')?.value === 'fixed' ? 'fixed' : 'percent',
-      discount_value: Number(document.getElementById('voucher-value-input')?.value || 10),
+      discount_value: Number(document.getElementById('voucher-value-input')?.value ?? 10),
       max_uses: Number(document.getElementById('voucher-max-uses-input')?.value || 0),
-      is_active: true,
+      is_active: Boolean(document.getElementById('voucher-active-checkbox')?.checked ?? true),
     };
     if (!payload.code) return;
     if (submitBtn) submitBtn.disabled = true;
     try {
       const { res, data } = await safeApiFetch('/api/vouchers', {
-        method: 'POST',
+        method: editId > 0 ? 'PUT' : 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      if (!res.ok || !data?.success) throw new Error(data?.message || data?.error || 'Gagal menyimpan voucher.');
+      if (!res.ok || !data?.success) throw new Error(data?.message || data?.error || 'Gagal menyimpan kode.');
       if (Array.isArray(data.vouchers)) adminVouchers = data.vouchers;
-      document.getElementById('voucher-form')?.reset();
-      if (document.getElementById('voucher-value-input')) document.getElementById('voucher-value-input').value = '15';
+      resetVoucherForm();
       renderVouchersAdmin();
       loadAuditLogs().catch(() => {});
-      showToast(data.message || 'Kode voucher berhasil disimpan.');
+      showToast(data.message || 'Kode promo/referral berhasil disimpan.');
     } catch (err) {
-      showToast(err?.message || 'Gagal menyimpan kode voucher.', 'error');
+      showToast(err?.message || 'Gagal menyimpan kode.', 'error');
     } finally {
       if (submitBtn) submitBtn.disabled = false;
     }
