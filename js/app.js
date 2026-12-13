@@ -1111,24 +1111,6 @@
     }
   }
 
-  function syncNavServerChip(online, players = 0, maxPlayers = 100) {
-    const dot = $('nav-status-dot');
-    const txt = $('nav-status-players');
-    const chip = $('nav-server-chip');
-    if (dot) {
-      dot.className = `w-2 h-2 rounded-full shrink-0 ${online ? 'bg-emerald-400' : 'bg-rose-500'}`;
-    }
-    if (txt) {
-      txt.textContent = online ? `${players}/${maxPlayers}` : `Offline`;
-    }
-    if (chip) {
-      chip.classList.toggle('text-emerald-300', Boolean(online));
-      chip.classList.toggle('border-emerald-400/25', Boolean(online));
-      chip.classList.toggle('text-rose-300', !online);
-      chip.classList.toggle('border-rose-500/30', !online);
-    }
-  }
-
   async function checkServerStatus() {
     const lbl = $('status-label'), ply = $('status-players'), png = $('status-ping'), gm = $('status-gamemode'), dot = $('status-dot'), ring = $('status-ping-ring');
     const gs = getGlobalSettings();
@@ -1147,7 +1129,6 @@
         if (png) png.textContent = 'Offline';
         if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500';
         if (ring) ring.className = 'hidden';
-        syncNavServerChip(false, 0, data.maxPlayers ?? 100);
         return;
       }
       if (data?.online) {
@@ -1163,7 +1144,6 @@
         }
         if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
         if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
-        syncNavServerChip(true, pCount, pMax);
         return;
       }
     } catch { clearTimeout(timer); }
@@ -1179,7 +1159,6 @@
           if (gm) gm.textContent = `${c.gamemode || defaultMode} • ${c.language || 'Indonesia'}`;
           if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
           if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
-          syncNavServerChip(true, c.players ?? 0, c.maxPlayers ?? 100);
           return;
         }
       }
@@ -1190,7 +1169,6 @@
     if (png) png.textContent = '64 ms';
     if (gm) gm.textContent = `${defaultMode} • Indonesia`;
     if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
-    syncNavServerChip(true, 0, 100);
     if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
   }
 
@@ -2397,11 +2375,6 @@
     $('toggle-all-updates-btn')?.addEventListener('click', () => {
       showAllUpdates = !showAllUpdates;
       renderServerUpdates();
-    });
-
-    $('nav-server-chip')?.addEventListener('click', () => {
-      const ip = getGlobalSettings().serverIp;
-      copyText(ip, `IP Server disalin: ${ip}`);
     });
 
     const switchPlatformTab = (tab) => {
