@@ -25,7 +25,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="./css/style.css?v=20261213-v21" />
+  <link rel="stylesheet" href="./css/style.css?v=20261214-v22" />
   <style>
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -120,9 +120,9 @@
           id="admin-sidebar-close-btn"
           type="button"
           aria-label="Tutup menu sidebar"
-          class="lg:hidden size-9 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white cursor-pointer shrink-0"
+          class="lg:hidden min-w-[44px] min-h-[44px] rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-zinc-300 hover:text-white cursor-pointer shrink-0"
         >
-          <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          <svg class="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
 
@@ -307,7 +307,7 @@
             id="admin-mobile-sidebar-btn"
             type="button"
             aria-label="Buka menu navigasi"
-            class="lg:hidden size-10 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-zinc-200 shrink-0 cursor-pointer"
+            class="lg:hidden min-w-[44px] min-h-[44px] rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 flex items-center justify-center text-zinc-200 shrink-0 cursor-pointer"
           >
             <svg class="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
           </button>
@@ -354,7 +354,7 @@
       <button id="logout-btn-mobile" type="button" class="hidden" aria-hidden="true"></button>
 
       <!-- MAIN CONTENT AREA -->
-      <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 flex-1 min-w-0">
+      <main class="max-w-7xl w-full mx-auto px-3 sm:px-6 lg:px-8 py-4 sm:py-6 flex-1 min-w-0 overflow-x-clip">
         <!-- Executive Summary Compact KPI Strip -->
         <div id="admin-kpi-strip" class="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-5 gap-2.5 mb-5">
           <div class="cms-card rounded-xl p-3.5">
@@ -1455,8 +1455,8 @@
                 <option value="promo">Promo Kota Saja</option>
               </select>
             </div>
-            <div class="overflow-x-auto">
-              <table class="w-full text-left border-collapse text-xs">
+            <div class="overflow-x-auto max-w-full">
+              <table class="w-full min-w-[600px] text-left border-collapse text-xs">
                 <thead>
                   <tr class="border-b border-white/10 text-[10px] font-bold uppercase text-zinc-400">
                     <th class="py-2.5 px-3">Kode</th>
@@ -2044,13 +2044,13 @@
   </div>
 
     <!-- Modal Input Transaksi Keuangan Kas -->
-    <div id="finance-tx-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md overscroll-contain">
-      <div class="w-full max-w-lg rounded-2xl bg-[#111118] border border-white/15 shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col">
-        <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between shrink-0">
-          <h3 class="font-display text-lg font-bold text-white">Catat Transaksi Kas</h3>
-          <button id="close-finance-modal-btn" type="button" class="w-8 h-8 rounded-lg bg-white/5 hover:bg-white/10 text-gray-300 flex items-center justify-center cursor-pointer">✕</button>
+    <div id="finance-tx-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/85 backdrop-blur-md overscroll-contain">
+      <div class="modal-panel w-[95vw] sm:w-full max-w-lg rounded-2xl bg-[#111118] border border-white/15 shadow-2xl overflow-hidden max-h-[88dvh] sm:max-h-[90dvh] flex flex-col">
+        <div class="sticky top-0 z-10 bg-[#111118] px-4 sm:px-6 py-3.5 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+          <h3 class="font-display text-lg font-bold text-white truncate">Catat Transaksi Kas</h3>
+          <button id="close-finance-modal-btn" type="button" aria-label="Tutup modal transaksi" class="min-w-[44px] min-h-[44px] rounded-xl bg-white/5 hover:bg-white/10 text-gray-300 flex items-center justify-center cursor-pointer shrink-0">✕</button>
         </div>
-        <form id="finance-tx-form" class="p-6 space-y-4 overflow-y-auto overscroll-contain flex-1">
+        <form id="finance-tx-form" class="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1">
           <!-- Toggle Pemasukan vs Pengeluaran -->
           <div class="grid grid-cols-2 gap-3">
             <button type="button" id="fin-type-income-btn" class="fin-type-toggle py-3 px-4 rounded-xl border text-sm font-bold transition-all cursor-pointer">
@@ -2120,19 +2120,19 @@
     </div>
 
     <!-- Modal Edit Kendaraan Katalog & Promo -->
-    <div id="vehicle-edit-modal" role="dialog" aria-modal="true" aria-labelledby="v-modal-heading" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm overscroll-contain">
-      <div class="w-full max-w-lg rounded-2xl bg-[#111116] border border-white/15 shadow-2xl overflow-hidden max-h-[90dvh] flex flex-col">
-        <div class="px-6 py-4 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+    <div id="vehicle-edit-modal" role="dialog" aria-modal="true" aria-labelledby="v-modal-heading" class="hidden fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4 bg-black/80 backdrop-blur-sm overscroll-contain">
+      <div class="modal-panel w-[95vw] sm:w-full max-w-lg rounded-2xl bg-[#111116] border border-white/15 shadow-2xl overflow-hidden max-h-[88dvh] sm:max-h-[90dvh] flex flex-col">
+        <div class="sticky top-0 z-10 bg-[#111116] px-4 sm:px-6 py-3.5 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
           <div class="min-w-0">
             <h3 id="v-modal-heading" class="font-display text-lg font-bold text-white truncate">Edit Kendaraan Katalog</h3>
             <p id="v-modal-sub" class="text-[11px] font-mono text-zinc-400">Model ID: -</p>
           </div>
-          <button id="close-vehicle-modal-btn" type="button" aria-label="Tutup modal edit kendaraan" class="size-9 rounded-lg bg-white/5 hover:bg-white/10 text-zinc-300 flex items-center justify-center cursor-pointer shrink-0">
-            <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+          <button id="close-vehicle-modal-btn" type="button" aria-label="Tutup modal edit kendaraan" class="min-w-[44px] min-h-[44px] rounded-xl bg-white/5 hover:bg-white/10 text-zinc-300 flex items-center justify-center cursor-pointer shrink-0">
+            <svg class="size-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
           </button>
         </div>
 
-        <form id="vehicle-edit-form" class="p-6 space-y-4 overflow-y-auto overscroll-contain flex-1">
+        <form id="vehicle-edit-form" class="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1">
           <input type="hidden" id="v-edit-idx" value="-1" />
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
@@ -2229,7 +2229,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261214-v33"></script>
-  <script src="./js/admin.js?v=20261214-v33"></script>
+  <script src="./js/shared.js?v=20261214-v34"></script>
+  <script src="./js/admin.js?v=20261214-v34"></script>
 </body>
 </html>

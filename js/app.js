@@ -1039,6 +1039,7 @@
       }, 300);
     };
 
+    $('navbar-mobile-menu-btn')?.addEventListener('click', openDrawer);
     $('mobile-dock-menu-btn')?.addEventListener('click', openDrawer);
     $('mobile-menu-close')?.addEventListener('click', closeDrawer);
     drawer?.querySelectorAll('a').forEach((a) => a.addEventListener('click', closeDrawer));
@@ -2681,8 +2682,16 @@
   function initAiChat() {
     const win = $('ai-chat-window'), form = $('ai-chat-form'), input = $('ai-chat-input'), msgs = $('ai-chat-messages');
     if (!win || !form || !input || !msgs) return;
-    $('ai-chat-toggle')?.addEventListener('click', () => { win.classList.toggle('hidden'); if (!win.classList.contains('hidden')) input.focus(); });
-    $('ai-chat-close')?.addEventListener('click', () => win.classList.add('hidden'));
+    $('ai-chat-toggle')?.addEventListener('click', () => {
+      win.classList.toggle('hidden');
+      const isOpen = !win.classList.contains('hidden');
+      document.body.classList.toggle('ai-chat-open', isOpen);
+      if (isOpen) input.focus();
+    });
+    $('ai-chat-close')?.addEventListener('click', () => {
+      win.classList.add('hidden');
+      document.body.classList.remove('ai-chat-open');
+    });
 
     const addMsg = (txt, isUser) => {
       const d = document.createElement('div');
@@ -3985,7 +3994,10 @@
       });
       syncBodyModalLock();
       const aiWin = $('ai-chat-window');
-      if (aiWin && !aiWin.classList.contains('hidden')) aiWin.classList.add('hidden');
+      if (aiWin && !aiWin.classList.contains('hidden')) {
+        aiWin.classList.add('hidden');
+        document.body.classList.remove('ai-chat-open');
+      }
       const mobMenu = $('mobile-menu');
       if (mobMenu && !mobMenu.classList.contains('hidden')) $('mobile-menu-close')?.click();
     });

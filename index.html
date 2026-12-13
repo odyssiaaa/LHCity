@@ -51,7 +51,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="./css/style.css?v=20261213-v21" />
+  <link rel="stylesheet" href="./css/style.css?v=20261214-v22" />
 </head>
 <body class="bg-lh-bg text-zinc-100 antialiased overflow-x-hidden selection:bg-indigo-600/40 selection:text-white">
 
@@ -64,18 +64,18 @@
        NAVBAR (ADAPTIVE FLOATING PILL • LIQUID GLASS)
        ===================================================================== -->
   <header id="navbar" class="fixed top-2.5 sm:top-3.5 inset-x-0 z-40 px-3 sm:px-6 pointer-events-none">
-    <div id="navbar-pill" class="floating-nav-pill pointer-events-auto mx-auto max-w-6xl rounded-full px-4 sm:px-5 py-2">
-      <div class="flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] md:items-center gap-3 sm:gap-5 flex-nowrap">
-        <!-- Brand (Never truncated) -->
-        <a href="#beranda" class="flex items-center gap-2.5 shrink-0 pl-0.5 md:justify-self-start">
+    <div id="navbar-pill" class="floating-nav-pill pointer-events-auto mx-auto max-w-6xl rounded-full px-3 sm:px-5 py-2">
+      <div class="flex items-center justify-between md:grid md:grid-cols-[1fr_auto_1fr] md:items-center gap-2 sm:gap-4 flex-nowrap min-w-0">
+        <!-- Brand (Compact on mobile, full on desktop) -->
+        <a href="#beranda" class="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink pl-0.5 md:justify-self-start">
           <img
             src="./assets/logo.png"
             onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
             alt="Logo LogHorizon City"
             class="size-8 sm:size-9 object-contain shrink-0"
           />
-          <div class="flex flex-col leading-none">
-            <span id="nav-server-name" class="font-display text-sm sm:text-base font-bold tracking-wider text-white uppercase whitespace-nowrap">LOGHORIZON CITY</span>
+          <div class="flex flex-col leading-none min-w-0">
+            <span id="nav-server-name" class="font-display text-[13px] sm:text-base font-bold tracking-wider text-white uppercase whitespace-nowrap truncate">LOGHORIZON CITY</span>
             <span class="nav-brand-subtitle hidden lg:block text-[10px] font-semibold tracking-[0.14em] text-indigo-400 uppercase whitespace-nowrap">SA-MP Roleplay</span>
           </div>
         </a>
@@ -90,15 +90,15 @@
           <a href="/news" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap text-amber-300 hover:text-amber-200 transition-colors">LHNews</a>
         </nav>
 
-        <!-- Command Palette, Announcements & Auth/Profile -->
-        <div class="flex items-center gap-2 shrink-0 whitespace-nowrap md:justify-self-end">
+        <!-- Compact Mobile Actions (Search + Profile/Login + Hamburger) & Desktop Cluster -->
+        <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap md:justify-self-end">
           <!-- Command Palette Trigger (Ctrl+K) -->
           <button
             id="navbar-cmdk-btn"
             type="button"
             aria-label="Buka pencarian cepat dan navigasi (Ctrl+K)"
             title="Pencarian Cepat (Ctrl+K)"
-            class="inline-flex items-center justify-center gap-1.5 size-9 md:w-auto md:px-3 md:py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+            class="inline-flex items-center justify-center gap-1.5 size-10 md:size-auto md:px-3 md:py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
           >
             <svg class="w-4 h-4 md:w-3.5 md:h-3.5 text-indigo-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
@@ -106,7 +106,7 @@
             <kbd id="navbar-cmdk-kbd" class="cmdk-kbd hidden md:inline-flex">Ctrl K</kbd>
           </button>
 
-          <!-- Join Server Discord (Navbar Quick Link) -->
+          <!-- Join Server Discord (Desktop/Tablet Only; Mobile uses Drawer) -->
           <a
             id="navbar-discord-btn"
             href="https://discord.gg/XkyGGmVaH3"
@@ -114,35 +114,38 @@
             rel="noopener noreferrer"
             aria-label="Join Server Discord"
             title="Join Server Discord"
-            class="discord-link hidden sm:inline-flex items-center justify-center size-9 rounded-full bg-[#5865F2]/20 hover:bg-[#5865F2]/35 border border-[#5865F2]/40 text-indigo-200 hover:text-white transition-colors shrink-0"
+            class="discord-link hidden md:inline-flex items-center justify-center size-9 rounded-full bg-[#5865F2]/20 hover:bg-[#5865F2]/35 border border-[#5865F2]/40 text-indigo-200 hover:text-white transition-colors shrink-0"
           >
             <svg viewBox="0 0 127.14 96.36" class="w-4 h-4 fill-current shrink-0" aria-hidden="true">
               <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/>
             </svg>
           </a>
 
-          <!-- Tombol Info Server (Lonceng Pengumuman) -->
-          <button
-            id="navbar-info-server-btn"
-            type="button"
-            title="Info Server &amp; Pengumuman"
-            aria-label="Info Server dan Pengumuman"
-            class="hidden relative min-w-[36px] min-h-[36px] px-2.5 py-1.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/30 text-amber-300 hover:text-amber-200 items-center justify-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer"
-          >
-            <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
-            </svg>
-            <span class="hidden 2xl:inline">Info</span>
-          </button>
+          <!-- Tombol Info Server (Desktop/Tablet Only; Mobile uses Drawer/Hero) -->
+          <div class="hidden md:flex items-center">
+            <button
+              id="navbar-info-server-btn"
+              type="button"
+              title="Info Server &amp; Pengumuman"
+              aria-label="Info Server dan Pengumuman"
+              class="hidden relative min-w-[36px] min-h-[36px] px-2.5 py-1.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/30 text-amber-300 hover:text-amber-200 items-center justify-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer"
+            >
+              <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
+              </svg>
+              <span class="hidden 2xl:inline">Info</span>
+            </button>
+          </div>
 
           <!-- Login Discord -->
           <a
             id="discord-login-btn"
             data-auth-login
             href="/api/auth/discord"
-            class="inline-flex items-center gap-1.5 min-h-[36px] px-2.5 sm:px-3 py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-gray-200 hover:text-white text-xs font-semibold transition-colors whitespace-nowrap"
+            aria-label="Login dengan Discord"
+            class="inline-flex items-center justify-center gap-1.5 size-10 sm:size-auto sm:min-h-[36px] sm:px-3 sm:py-1.5 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-gray-200 hover:text-white text-xs font-semibold transition-colors whitespace-nowrap"
           >
-            <svg viewBox="0 0 127.14 96.36" class="w-3.5 h-3.5 fill-current shrink-0" aria-hidden="true">
+            <svg viewBox="0 0 127.14 96.36" class="w-4 h-4 sm:w-3.5 sm:h-3.5 fill-current shrink-0" aria-hidden="true">
               <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/>
             </svg>
             <span class="hidden sm:inline">Login</span>
@@ -154,19 +157,19 @@
               id="discord-profile-btn"
               type="button"
               aria-label="Menu profil warga"
-              class="inline-flex items-center gap-1.5 min-h-[36px] pl-1 pr-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/15 text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
+              class="inline-flex items-center gap-1.5 min-h-[40px] md:min-h-[36px] pl-1.5 pr-2 sm:pr-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/15 text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
             >
               <span class="relative inline-flex shrink-0">
-                <img id="discord-nav-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar Discord" class="w-6 h-6 rounded-full object-cover border border-indigo-400/50 shrink-0" />
+                <img id="discord-nav-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar Discord" class="w-7 h-7 sm:w-6 sm:h-6 rounded-full object-cover border border-indigo-400/50 shrink-0" />
                 <span id="discord-nav-crown" class="hidden absolute -top-2 -right-1.5 w-3.5 h-3.5 rounded-full bg-[#09090b] border border-amber-400/70 flex items-center justify-center pointer-events-none" aria-hidden="true">
                   <svg viewBox="0 0 24 24" class="founder-crown-anim w-2.5 h-2.5" fill="currentColor"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm0 2h14v2a1 1 0 01-1 1H6a1 1 0 01-1-1v-2z"/></svg>
                 </span>
               </span>
               <span id="discord-nav-name" class="hidden sm:inline max-w-[96px] truncate">User</span>
               <span id="discord-nav-role-badge" class="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider bg-white/10 text-zinc-300">Warga</span>
-              <svg class="w-3.5 h-3.5 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
+              <svg class="hidden sm:block w-3.5 h-3.5 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
             </button>
-            <div id="discord-nav-dropdown" class="hidden absolute right-0 mt-2.5 w-60 rounded-2xl pro-card bg-[#111116]/95 backdrop-blur-xl p-1.5 shadow-2xl z-50">
+            <div id="discord-nav-dropdown" class="hidden absolute right-0 mt-2.5 w-60 max-w-[calc(100vw-1.5rem)] rounded-2xl pro-card bg-[#111116]/95 backdrop-blur-xl p-1.5 shadow-2xl z-50">
               <div id="discord-dropdown-founder-banner" class="hidden mb-1.5 px-2.5 py-1.5 rounded-xl founder-card-surface border text-center">
                 <span class="founder-badge-pill inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider">👑 FOUNDER / OWNER</span>
               </div>
@@ -247,6 +250,18 @@
               </button>
             </div>
           </div>
+
+          <!-- Topbar Hamburger Menu (Mobile < 768px) -->
+          <button
+            id="navbar-mobile-menu-btn"
+            type="button"
+            aria-label="Buka menu navigasi"
+            class="md:hidden inline-flex items-center justify-center size-10 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-zinc-200 hover:text-white transition-colors cursor-pointer shrink-0"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+          </button>
         </div>
       </div>
     </div>
@@ -284,23 +299,23 @@
 
       <!-- Vertical Navigation Links -->
       <nav class="flex flex-col mt-3" aria-label="Menu Mobile">
-        <a href="#beranda" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Beranda</a>
-        <a href="#update" class="mobile-nav-link py-3 text-base font-medium text-indigo-300 hover:text-white border-b border-white/10 flex items-center justify-between gap-2">
+        <a href="#beranda" class="mobile-nav-link min-h-[44px] flex items-center py-2.5 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Beranda</a>
+        <a href="#update" class="mobile-nav-link min-h-[44px] py-2.5 text-base font-medium text-indigo-300 hover:text-white border-b border-white/10 flex items-center justify-between gap-2">
           <span>Update Kota</span>
           <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 border border-indigo-400/35 text-indigo-200">Terbaru</span>
         </a>
-        <a href="/news" class="mobile-nav-link py-3 text-base font-semibold text-amber-300 hover:text-amber-200 border-b border-white/10 flex items-center justify-between gap-2">
+        <a href="/news" class="mobile-nav-link min-h-[44px] py-2.5 text-base font-semibold text-amber-300 hover:text-amber-200 border-b border-white/10 flex items-center justify-between gap-2">
           <span>LHNews (Koran Kota)</span>
           <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 border border-amber-400/35 text-amber-200">Berita</span>
         </a>
-        <a href="#cara-main" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Cara Main</a>
-        <a href="#spesifikasi" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Spesifikasi</a>
-        <a href="#peraturan" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Peraturan</a>
-        <a href="#hall-of-fame" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Leaderboard Top Spender</a>
-        <a href="#donasi" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Katalog Donasi</a>
-        <a href="#fraksi" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">11 Fraksi Whitelist</a>
-        <a href="#faq" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">FAQ</a>
-        <a href="#tim" class="mobile-nav-link py-3 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Tim Kami</a>
+        <a href="#cara-main" class="mobile-nav-link min-h-[44px] flex items-center py-2.5 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Cara Main</a>
+        <a href="#spesifikasi" class="mobile-nav-link min-h-[44px] flex items-center py-2.5 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Spesifikasi</a>
+        <a href="#peraturan" class="mobile-nav-link min-h-[44px] flex items-center py-2.5 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Peraturan</a>
+        <a href="#hall-of-fame" class="mobile-nav-link min-h-[44px] flex items-center py-2.5 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Leaderboard Top Spender</a>
+        <a href="#donasi" class="mobile-nav-link min-h-[44px] flex items-center py-2.5 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Katalog Donasi</a>
+        <a href="#fraksi" class="mobile-nav-link min-h-[44px] flex items-center py-2.5 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">11 Fraksi Whitelist</a>
+        <a href="#faq" class="mobile-nav-link min-h-[44px] flex items-center py-2.5 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">FAQ</a>
+        <a href="#tim" class="mobile-nav-link min-h-[44px] flex items-center py-2.5 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Tim Kami</a>
       </nav>
     </div>
 
@@ -344,19 +359,19 @@
             <div id="mobile-drawer-name" class="text-sm font-bold text-white truncate">User</div>
           </div>
         </div>
-        <button id="mobile-profile-settings-btn" type="button" class="min-h-[42px] w-full flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-zinc-200 font-bold cursor-pointer">
+        <button id="mobile-profile-settings-btn" type="button" class="min-h-[44px] w-full flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-zinc-200 font-bold cursor-pointer">
           Citizen Hub &amp; Profil
         </button>
-        <a id="mobile-discord-admin" href="/admin" class="hidden min-h-[42px] w-full flex items-center justify-center rounded-xl bg-indigo-600/20 border border-indigo-500/40 text-xs text-indigo-200 font-bold">
+        <a id="mobile-discord-admin" href="/admin" class="hidden min-h-[44px] w-full flex items-center justify-center rounded-xl bg-indigo-600/20 border border-indigo-500/40 text-xs text-indigo-200 font-bold">
           Admin Panel
         </a>
-        <a id="mobile-discord-staff" href="/staff" class="hidden min-h-[42px] w-full flex items-center justify-center rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-xs text-emerald-200 font-bold">
+        <a id="mobile-discord-staff" href="/staff" class="hidden min-h-[44px] w-full flex items-center justify-center rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-xs text-emerald-200 font-bold">
           Staff Panel
         </a>
-        <a id="mobile-discord-news" href="/news-panel" class="hidden min-h-[42px] w-full flex items-center justify-center rounded-xl bg-amber-600/20 border border-amber-500/40 text-xs text-amber-200 font-bold">
+        <a id="mobile-discord-news" href="/news-panel" class="hidden min-h-[44px] w-full flex items-center justify-center rounded-xl bg-amber-600/20 border border-amber-500/40 text-xs text-amber-200 font-bold">
           Redaksi LHNews
         </a>
-        <button id="mobile-drawer-logout" type="button" class="min-h-[42px] w-full flex items-center justify-center rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300 font-bold cursor-pointer">
+        <button id="mobile-drawer-logout" type="button" class="min-h-[44px] w-full flex items-center justify-center rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300 font-bold cursor-pointer">
           Logout
         </button>
       </div>
@@ -404,61 +419,61 @@
           />
         </div>
 
-        <!-- Live Server Status (2 rows on mobile, 1 pill on desktop) -->
-        <div class="inline-flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2.5 px-3.5 sm:px-4 py-2 rounded-2xl sm:rounded-full pro-card max-w-full text-xs sm:text-sm">
-          <div class="flex items-center justify-center gap-2">
+        <!-- Live Server Status (flex-wrap friendly across 320px+ mobile to desktop pill) -->
+        <div class="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-1 px-3.5 sm:px-4 py-2 rounded-2xl sm:rounded-full pro-card max-w-full text-xs sm:text-sm">
+          <div class="inline-flex items-center justify-center gap-2 shrink-0">
             <span class="relative flex h-2.5 w-2.5 shrink-0">
               <span id="status-ping-ring" class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span id="status-dot" class="relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500"></span>
             </span>
             <span id="status-label" class="font-mono font-semibold text-emerald-400 tracking-wide">82.25.36.26:7035</span>
           </div>
-          <span class="hidden sm:inline text-zinc-600" aria-hidden="true">&bull;</span>
-          <div class="flex items-center justify-center gap-2 tabular-nums">
+          <span class="text-zinc-600" aria-hidden="true">&bull;</span>
+          <div class="inline-flex flex-wrap items-center justify-center gap-x-2 gap-y-0.5 tabular-nums">
             <span id="status-players" class="font-mono font-bold text-white">0 / 100 Pemain</span>
             <span class="text-zinc-600" aria-hidden="true">&bull;</span>
             <span id="status-ping" class="font-mono text-indigo-300">-- ms</span>
-            <span class="hidden md:inline text-zinc-600" aria-hidden="true">&bull;</span>
-            <span id="status-gamemode" class="hidden md:inline text-xs font-semibold text-cyan-300">N:RP V0.1.5 &bull; Indonesia</span>
+            <span class="text-zinc-600" aria-hidden="true">&bull;</span>
+            <span id="status-gamemode" class="text-[11px] sm:text-xs font-semibold text-cyan-300">N:RP V0.1.5 &bull; Indonesia</span>
           </div>
         </div>
 
-        <h1 class="font-display text-3xl sm:text-5xl md:text-6xl font-extrabold tracking-tight text-white uppercase leading-none">
+        <h1 class="font-display text-[clamp(1.75rem,6vw,3.5rem)] font-extrabold tracking-tight text-white uppercase leading-[1.06] break-words">
           LOGHORIZON CITY
         </h1>
-        <p class="max-w-md mx-auto text-xs sm:text-base text-zinc-300 leading-relaxed">
+        <p class="max-w-md mx-auto text-xs sm:text-base text-zinc-300 leading-relaxed px-1">
           Server GTA SA-MP Roleplay Cross-Platform PC &amp; Android dengan ekonomi dinamis dan SA-MP Voice.
         </p>
 
-        <!-- 2 Primary CTAs -->
-        <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3 w-full max-w-sm sm:max-w-none sm:w-auto mt-1">
+        <!-- Primary CTAs (Balanced 2-col + full-width Salin IP on Mobile, single row on Tablet/Desktop) -->
+        <div class="grid grid-cols-2 sm:flex sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3 w-full max-w-md sm:max-w-none sm:w-auto mt-1">
           <a
             id="direct-connect-btn"
             href="samp://82.25.36.26:7035"
-            class="w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 px-7 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition-colors whitespace-nowrap"
+            class="w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 px-4 sm:px-7 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold transition-colors whitespace-nowrap"
           >
             <span>Direct Connect</span>
           </a>
-
-          <button
-            id="copy-ip-btn"
-            type="button"
-            data-ip="82.25.36.26:7035"
-            class="w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-xl bg-[#111114]/90 border border-white/15 hover:border-white/30 text-white text-sm font-semibold cursor-pointer whitespace-nowrap transition-colors"
-          >
-            <span>Salin IP: <code id="hero-ip-text" class="font-mono text-indigo-300">82.25.36.26:7035</code></span>
-          </button>
 
           <a
             id="hero-discord-btn"
             href="https://discord.gg/XkyGGmVaH3"
             target="_blank"
             rel="noopener noreferrer"
-            class="discord-link w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white text-sm font-bold transition-colors whitespace-nowrap"
+            class="discord-link w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 px-4 sm:px-5 py-2.5 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white text-xs sm:text-sm font-bold transition-colors whitespace-nowrap"
           >
             <svg viewBox="0 0 127.14 96.36" class="w-4 h-4 fill-current shrink-0" aria-hidden="true"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
-            <span>Join Server Discord</span>
+            <span>Join Discord</span>
           </a>
+
+          <button
+            id="copy-ip-btn"
+            type="button"
+            data-ip="82.25.36.26:7035"
+            class="col-span-2 sm:col-span-1 w-full sm:w-auto min-h-[46px] inline-flex items-center justify-center gap-2 px-5 sm:px-6 py-2.5 rounded-xl bg-[#111114]/90 border border-white/15 hover:border-white/30 text-white text-xs sm:text-sm font-semibold cursor-pointer whitespace-nowrap transition-colors"
+          >
+            <span>Salin IP: <code id="hero-ip-text" class="font-mono text-indigo-300">82.25.36.26:7035</code></span>
+          </button>
         </div>
 
         <a
@@ -565,8 +580,8 @@
                 <span id="next-event-category" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-indigo-500/20 text-indigo-200 border border-indigo-400/35">Event Komunitas</span>
                 <span id="next-event-status" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">Akan Datang</span>
               </div>
-              <h3 id="next-event-title" class="font-display text-xl sm:text-2xl font-extrabold text-white leading-tight">Memuat Jadwal Event...</h3>
-              <p id="next-event-desc" class="text-xs sm:text-sm text-zinc-300 leading-relaxed line-clamp-2"></p>
+              <h3 id="next-event-title" class="font-display text-xl sm:text-2xl font-extrabold text-white leading-tight break-words min-w-0">Memuat Jadwal Event...</h3>
+              <p id="next-event-desc" class="text-xs sm:text-sm text-zinc-300 leading-relaxed line-clamp-2 break-words min-w-0"></p>
               <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-zinc-300 pt-1">
                 <span id="next-event-time" class="font-mono text-indigo-300">-</span>
                 <span id="next-event-location" class="text-zinc-200">📍 -</span>
@@ -575,23 +590,23 @@
             </div>
 
             <!-- Live Countdown -->
-            <div class="shrink-0">
+            <div class="w-full lg:w-auto min-w-0 shrink-0">
               <div id="next-event-countdown-label" class="text-[10px] font-bold uppercase tracking-widest text-zinc-400 mb-2 lg:text-right">Hitung Mundur (WIB)</div>
-              <div class="grid grid-cols-4 gap-2 text-center">
-                <div class="min-w-[58px] px-2.5 py-2 rounded-xl bg-black/50 border border-white/10">
-                  <div id="cd-days" class="font-display text-xl sm:text-2xl font-extrabold text-white tabular-nums">00</div>
+              <div class="grid grid-cols-4 gap-1.5 sm:gap-2 text-center">
+                <div class="min-w-0 px-1.5 sm:px-2.5 py-2 rounded-xl bg-black/50 border border-white/10">
+                  <div id="cd-days" class="font-display text-lg sm:text-2xl font-extrabold text-white tabular-nums">00</div>
                   <div class="text-[9px] font-semibold uppercase tracking-wider text-zinc-400">Hari</div>
                 </div>
-                <div class="min-w-[58px] px-2.5 py-2 rounded-xl bg-black/50 border border-white/10">
-                  <div id="cd-hours" class="font-display text-xl sm:text-2xl font-extrabold text-white tabular-nums">00</div>
+                <div class="min-w-0 px-1.5 sm:px-2.5 py-2 rounded-xl bg-black/50 border border-white/10">
+                  <div id="cd-hours" class="font-display text-lg sm:text-2xl font-extrabold text-white tabular-nums">00</div>
                   <div class="text-[9px] font-semibold uppercase tracking-wider text-zinc-400">Jam</div>
                 </div>
-                <div class="min-w-[58px] px-2.5 py-2 rounded-xl bg-black/50 border border-white/10">
-                  <div id="cd-mins" class="font-display text-xl sm:text-2xl font-extrabold text-white tabular-nums">00</div>
+                <div class="min-w-0 px-1.5 sm:px-2.5 py-2 rounded-xl bg-black/50 border border-white/10">
+                  <div id="cd-mins" class="font-display text-lg sm:text-2xl font-extrabold text-white tabular-nums">00</div>
                   <div class="text-[9px] font-semibold uppercase tracking-wider text-zinc-400">Menit</div>
                 </div>
-                <div class="min-w-[58px] px-2.5 py-2 rounded-xl bg-black/50 border border-amber-400/30">
-                  <div id="cd-secs" class="font-display text-xl sm:text-2xl font-extrabold text-amber-300 tabular-nums">00</div>
+                <div class="min-w-0 px-1.5 sm:px-2.5 py-2 rounded-xl bg-black/50 border border-amber-400/30">
+                  <div id="cd-secs" class="font-display text-lg sm:text-2xl font-extrabold text-amber-300 tabular-nums">00</div>
                   <div class="text-[9px] font-semibold uppercase tracking-wider text-amber-300/80">Detik</div>
                 </div>
               </div>
@@ -601,12 +616,12 @@
 
         <!-- Tab 1: Kalender & Jadwal Mendatang -->
         <div id="info-panel-events" class="info-hub-panel space-y-4">
-          <div id="event-filter-bar" class="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="Filter Kategori Event">
-            <button type="button" class="event-filter-btn active min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold cursor-pointer" data-event-filter="Semua">Semua</button>
-            <button type="button" class="event-filter-btn min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-event-filter="Balap Resmi">Balap Resmi</button>
-            <button type="button" class="event-filter-btn min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-event-filter="Event Komunitas">Event Komunitas</button>
-            <button type="button" class="event-filter-btn min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-event-filter="RP Besar">RP Besar</button>
-            <button type="button" class="event-filter-btn min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-event-filter="Maintenance">Maintenance</button>
+          <div id="event-filter-bar" class="mobile-scroll-tabs flex items-center gap-1.5 pb-1" role="tablist" aria-label="Filter Kategori Event">
+            <button type="button" class="event-filter-btn active shrink-0 min-h-[38px] px-3.5 py-1 rounded-xl pro-card text-xs font-semibold cursor-pointer" data-event-filter="Semua">Semua</button>
+            <button type="button" class="event-filter-btn shrink-0 min-h-[38px] px-3.5 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-event-filter="Balap Resmi">Balap Resmi</button>
+            <button type="button" class="event-filter-btn shrink-0 min-h-[38px] px-3.5 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-event-filter="Event Komunitas">Event Komunitas</button>
+            <button type="button" class="event-filter-btn shrink-0 min-h-[38px] px-3.5 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-event-filter="RP Besar">RP Besar</button>
+            <button type="button" class="event-filter-btn shrink-0 min-h-[38px] px-3.5 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-event-filter="Maintenance">Maintenance</button>
           </div>
           <div id="city-events-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
           <div id="city-events-empty" class="hidden text-center py-8 rounded-2xl bg-[#111114] border border-white/10 text-sm text-zinc-400">
@@ -616,7 +631,7 @@
 
         <!-- Tab 2: Catatan Pembaruan Kota -->
         <div id="info-panel-updates" class="info-hub-panel hidden space-y-4">
-          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
             <input
               id="update-search-input"
               type="search"
@@ -625,12 +640,12 @@
               placeholder="Cari versi atau isi update..."
               class="w-full sm:w-56 px-3.5 py-2 rounded-xl bg-[#111114] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs text-white placeholder-zinc-500"
             />
-            <div id="update-filter-bar" class="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter Kategori Pembaruan">
-              <button type="button" class="update-filter-btn active min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold cursor-pointer" data-update-filter="Semua">Semua</button>
-              <button type="button" class="update-filter-btn min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Server &amp; Gameplay">Server</button>
-              <button type="button" class="update-filter-btn min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Website &amp; Portal">Website</button>
-              <button type="button" class="update-filter-btn min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Perbaikan Bug">Bug Fix</button>
-              <button type="button" class="update-filter-btn min-h-[36px] px-3 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Event Kota">Event</button>
+            <div id="update-filter-bar" class="mobile-scroll-tabs flex items-center gap-1.5 pb-1" role="tablist" aria-label="Filter Kategori Pembaruan">
+              <button type="button" class="update-filter-btn active shrink-0 min-h-[38px] px-3.5 py-1 rounded-xl pro-card text-xs font-semibold cursor-pointer" data-update-filter="Semua">Semua</button>
+              <button type="button" class="update-filter-btn shrink-0 min-h-[38px] px-3.5 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Server &amp; Gameplay">Server</button>
+              <button type="button" class="update-filter-btn shrink-0 min-h-[38px] px-3.5 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Website &amp; Portal">Website</button>
+              <button type="button" class="update-filter-btn shrink-0 min-h-[38px] px-3.5 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Perbaikan Bug">Bug Fix</button>
+              <button type="button" class="update-filter-btn shrink-0 min-h-[38px] px-3.5 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Event Kota">Event</button>
             </div>
           </div>
 
@@ -781,10 +796,10 @@
           />
         </div>
 
-        <div class="flex flex-wrap justify-center gap-2.5 mb-6" role="tablist">
-          <button type="button" class="tab-btn active min-h-[44px] px-5 py-2 rounded-xl pro-card text-sm font-semibold cursor-pointer" data-tab="city-rules">City Rules</button>
-          <button type="button" class="tab-btn min-h-[44px] px-5 py-2 rounded-xl pro-card text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-tab="kriminal">Kriminal &amp; Robbery</button>
-          <button type="button" class="tab-btn min-h-[44px] px-5 py-2 rounded-xl pro-card text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-tab="kamus-rp">Kamus Istilah RP</button>
+        <div class="mobile-scroll-tabs flex items-center md:justify-center gap-2 mb-6 pb-1" role="tablist">
+          <button type="button" class="tab-btn active shrink-0 min-h-[44px] px-4 sm:px-5 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold cursor-pointer" data-tab="city-rules">City Rules</button>
+          <button type="button" class="tab-btn shrink-0 min-h-[44px] px-4 sm:px-5 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-tab="kriminal">Kriminal &amp; Robbery</button>
+          <button type="button" class="tab-btn shrink-0 min-h-[44px] px-4 sm:px-5 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-tab="kamus-rp">Kamus Istilah RP</button>
         </div>
 
         <div class="pro-card rounded-2xl p-4 sm:p-6">
@@ -856,14 +871,14 @@
           <p class="text-zinc-400 mt-2 text-sm sm:text-base">Pilih kendaraan dengan kuota slot terbatas dan lakukan pemesanan melalui tiket Discord.</p>
         </div>
 
-        <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 mb-8">
-          <div class="flex flex-wrap justify-center lg:justify-start gap-2">
-            <button type="button" class="filter-btn active min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold cursor-pointer" data-filter="Semua">Semua</button>
-            <button type="button" class="filter-btn min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-filter="Super Car">Super Car</button>
-            <button type="button" class="filter-btn min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-filter="SUV & Offroad">SUV &amp; Offroad</button>
-            <button type="button" class="filter-btn min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-filter="Kendaraan Darat">Kendaraan Darat</button>
-            <button type="button" class="filter-btn min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-filter="Air Vehicle">Air Vehicle</button>
-            <button type="button" class="filter-btn min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-filter="Boats">Boats</button>
+        <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 mb-8 min-w-0">
+          <div class="mobile-scroll-tabs flex items-center lg:justify-start gap-2 pb-1">
+            <button type="button" class="filter-btn active shrink-0 min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold cursor-pointer" data-filter="Semua">Semua</button>
+            <button type="button" class="filter-btn shrink-0 min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-filter="Super Car">Super Car</button>
+            <button type="button" class="filter-btn shrink-0 min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-filter="SUV & Offroad">SUV &amp; Offroad</button>
+            <button type="button" class="filter-btn shrink-0 min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-filter="Kendaraan Darat">Kendaraan Darat</button>
+            <button type="button" class="filter-btn shrink-0 min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-filter="Air Vehicle">Air Vehicle</button>
+            <button type="button" class="filter-btn shrink-0 min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-filter="Boats">Boats</button>
           </div>
 
           <input
@@ -972,12 +987,12 @@
           <p class="text-zinc-400 mt-2 text-sm sm:text-base">Bergabunglah dengan 11 instansi &amp; bisnis resmi kota atau daftarkan organisasi Badside-mu.</p>
         </div>
 
-        <div id="faction-filter-bar" class="flex flex-wrap justify-center gap-2 mb-7" role="tablist" aria-label="Filter Kategori Fraksi">
-          <button type="button" class="faction-filter-btn active min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold cursor-pointer" data-faction-filter="Semua">Semua (11)</button>
-          <button type="button" class="faction-filter-btn min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-faction-filter="Instansi">Instansi Kota</button>
-          <button type="button" class="faction-filter-btn min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-faction-filter="Bengkel">Bengkel</button>
-          <button type="button" class="faction-filter-btn min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-faction-filter="Kuliner">Kuliner &amp; Hiburan</button>
-          <button type="button" class="faction-filter-btn min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-faction-filter="Layanan">Transport &amp; Media</button>
+        <div id="faction-filter-bar" class="mobile-scroll-tabs flex items-center md:justify-center gap-2 mb-7 pb-1" role="tablist" aria-label="Filter Kategori Fraksi">
+          <button type="button" class="faction-filter-btn active shrink-0 min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold cursor-pointer" data-faction-filter="Semua">Semua (11)</button>
+          <button type="button" class="faction-filter-btn shrink-0 min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-faction-filter="Instansi">Instansi Kota</button>
+          <button type="button" class="faction-filter-btn shrink-0 min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-faction-filter="Bengkel">Bengkel</button>
+          <button type="button" class="faction-filter-btn shrink-0 min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-faction-filter="Kuliner">Kuliner &amp; Hiburan</button>
+          <button type="button" class="faction-filter-btn shrink-0 min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-faction-filter="Layanan">Transport &amp; Media</button>
         </div>
 
         <div id="factions-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -1098,83 +1113,88 @@
 
   <!-- MODAL ORDER DISCORD -->
   <div id="order-modal" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md" aria-hidden="true">
-    <div class="modal-panel pro-card bg-[#111116] w-[calc(100vw-2rem)] max-w-md rounded-2xl p-6 relative max-h-[90dvh] overflow-y-auto overscroll-contain shadow-2xl">
-      <button id="close-modal-btn" type="button" aria-label="Tutup modal" class="absolute top-4 right-4 p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-      </button>
-
-      <div class="mb-4">
-        <span class="text-xs font-bold uppercase tracking-wider text-indigo-400">Order Donasi via Discord</span>
-        <h3 id="modal-vehicle-name" class="font-display text-2xl font-bold text-white mt-0.5">Nama Kendaraan</h3>
-        <span id="modal-vehicle-model" class="inline-flex mt-1 px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-[10px] font-mono text-zinc-300">ID: -</span>
-      </div>
-
-      <div class="rounded-xl overflow-hidden border border-white/10 bg-[#0d0d10] mb-5">
-        <div class="relative aspect-video w-full">
-          <img
-            id="modal-vehicle-image"
-            src="./assets/vehicle-placeholder.svg"
-            onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';"
-            alt="Preview Kendaraan"
-            class="w-full h-full object-contain p-4"
-          />
-          <span id="modal-vehicle-category" class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase bg-black/70 text-indigo-300 border border-white/10">Kategori</span>
+    <div class="modal-panel pro-card bg-[#111116] w-[95vw] sm:w-full max-w-md rounded-2xl relative max-h-[88dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="sticky top-0 z-10 px-4 sm:px-6 py-3.5 bg-[#111116]/98 backdrop-blur border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-indigo-400">Order Donasi via Discord</span>
+          <h3 id="modal-vehicle-name" class="font-display text-xl sm:text-2xl font-bold text-white leading-tight truncate">Nama Kendaraan</h3>
+          <span id="modal-vehicle-model" class="inline-flex mt-0.5 px-2 py-0.5 rounded-md bg-white/[0.04] border border-white/10 text-[10px] font-mono text-zinc-300">ID: -</span>
         </div>
-        <div class="p-4 flex items-center justify-between border-t border-white/10">
-          <div>
-            <div class="text-xs text-zinc-400">Harga</div>
-            <div id="modal-vehicle-price" class="text-lg font-extrabold text-white">Rp 0</div>
-          </div>
-          <div class="text-right">
-            <div class="text-xs text-zinc-400">Status Slot</div>
-            <div id="modal-vehicle-slot" class="text-xs font-bold text-emerald-400 mt-0.5">0/3 SLOT</div>
-          </div>
-        </div>
-        <p id="modal-vehicle-description" class="px-4 pb-4 text-xs leading-relaxed text-zinc-400"></p>
-      </div>
-
-      <form id="discord-order-form" class="space-y-4">
-        <div id="modal-discord-autofill" class="hidden px-3.5 py-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-xs text-indigo-200"></div>
-        <div>
-          <label for="ucp-name" class="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Nama Akun UCP</label>
-          <input type="text" id="ucp-name" required placeholder="Contoh: shiroe_ucp" class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-indigo-500 focus:outline-none text-sm text-white" />
-        </div>
-        <div>
-          <label for="character-name" class="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Nama Karakter (IC)</label>
-          <input type="text" id="character-name" required placeholder="Format Firstname_Lastname" class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-indigo-500 focus:outline-none text-sm text-white" />
-        </div>
-        <div>
-          <label for="order-voucher-code" class="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Kode Promo / Referral Streamer (Opsional)</label>
-          <div class="flex items-center gap-2">
-            <input type="text" id="order-voucher-code" maxlength="24" placeholder="Contoh: BUDI10 / LHRP2026" class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-indigo-500 focus:outline-none text-sm text-white font-mono uppercase" />
-            <button id="apply-voucher-btn" type="button" class="min-h-[42px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-indigo-600/35 border border-white/15 text-xs font-bold text-white cursor-pointer shrink-0">Cek Kode</button>
-            <button id="clear-voucher-btn" type="button" class="hidden min-h-[42px] px-3 py-2 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 text-xs font-semibold text-zinc-300 cursor-pointer shrink-0">Reset</button>
-          </div>
-          <p id="order-voucher-status" class="hidden mt-1.5 text-[11px] font-medium"></p>
-        </div>
-        <p id="order-error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg p-3"></p>
-        <button type="submit" class="w-full min-h-[48px] py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition-colors cursor-pointer">
-          Salin Format &amp; Buka Discord
+        <button id="close-modal-btn" type="button" aria-label="Tutup modal" class="min-w-[44px] min-h-[44px] rounded-xl text-zinc-300 hover:text-white bg-white/[0.04] hover:bg-white/10 border border-white/10 flex items-center justify-center cursor-pointer shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
-      </form>
+      </div>
+
+      <div class="p-4 sm:p-6 overflow-y-auto overscroll-contain flex-1 min-h-0">
+        <div class="rounded-xl overflow-hidden border border-white/10 bg-[#0d0d10] mb-5">
+          <div class="relative aspect-video w-full">
+            <img
+              id="modal-vehicle-image"
+              src="./assets/vehicle-placeholder.svg"
+              onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';"
+              alt="Preview Kendaraan"
+              class="w-full h-full object-contain p-4"
+            />
+            <span id="modal-vehicle-category" class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-bold uppercase bg-black/70 text-indigo-300 border border-white/10">Kategori</span>
+          </div>
+          <div class="p-4 flex items-center justify-between border-t border-white/10">
+            <div>
+              <div class="text-xs text-zinc-400">Harga</div>
+              <div id="modal-vehicle-price" class="text-lg font-extrabold text-white">Rp 0</div>
+            </div>
+            <div class="text-right">
+              <div class="text-xs text-zinc-400">Status Slot</div>
+              <div id="modal-vehicle-slot" class="text-xs font-bold text-emerald-400 mt-0.5">0/3 SLOT</div>
+            </div>
+          </div>
+          <p id="modal-vehicle-description" class="px-4 pb-4 text-xs leading-relaxed text-zinc-400 break-words"></p>
+        </div>
+
+        <form id="discord-order-form" class="space-y-4">
+          <div id="modal-discord-autofill" class="hidden px-3.5 py-2.5 rounded-xl bg-indigo-500/10 border border-indigo-500/30 text-xs text-indigo-200"></div>
+          <div>
+            <label for="ucp-name" class="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Nama Akun UCP</label>
+            <input type="text" id="ucp-name" required placeholder="Contoh: shiroe_ucp" class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-indigo-500 focus:outline-none text-sm text-white" />
+          </div>
+          <div>
+            <label for="character-name" class="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Nama Karakter (IC)</label>
+            <input type="text" id="character-name" required placeholder="Format Firstname_Lastname" class="w-full px-4 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-indigo-500 focus:outline-none text-sm text-white" />
+          </div>
+          <div>
+            <label for="order-voucher-code" class="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Kode Promo / Referral Streamer (Opsional)</label>
+            <div class="flex items-center gap-2">
+              <input type="text" id="order-voucher-code" maxlength="24" placeholder="Contoh: BUDI10 / LHRP2026" class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-indigo-500 focus:outline-none text-sm text-white font-mono uppercase" />
+              <button id="apply-voucher-btn" type="button" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-indigo-600/35 border border-white/15 text-xs font-bold text-white cursor-pointer shrink-0">Cek Kode</button>
+              <button id="clear-voucher-btn" type="button" class="hidden min-h-[44px] px-3 py-2 rounded-xl bg-white/5 hover:bg-rose-500/20 border border-white/10 text-xs font-semibold text-zinc-300 cursor-pointer shrink-0">Reset</button>
+            </div>
+            <p id="order-voucher-status" class="hidden mt-1.5 text-[11px] font-medium"></p>
+          </div>
+          <p id="order-error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg p-3"></p>
+          <button type="submit" class="w-full min-h-[48px] py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm transition-colors cursor-pointer">
+            Salin Format &amp; Buka Discord
+          </button>
+        </form>
+      </div>
     </div>
   </div>
 
   <!-- Modal Popup Pemberitahuan / Announcement Layar Utama -->
   <div id="server-announcement-modal" class="modal-backdrop fixed inset-0 z-50 flex bg-black/85 backdrop-blur-md items-center justify-center p-4" aria-hidden="true">
-    <div class="modal-panel w-full max-w-lg rounded-2xl pro-card bg-[#111116] border-amber-500/35 p-6 shadow-2xl relative max-h-[90dvh] overflow-y-auto overscroll-contain">
-      <button id="close-popup-ann-btn" type="button" aria-label="Tutup pengumuman" class="absolute top-4 right-4 p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-      </button>
-      <div class="space-y-4">
+    <div class="modal-panel w-[95vw] sm:w-full max-w-lg rounded-2xl pro-card bg-[#111116] border-amber-500/35 shadow-2xl relative max-h-[88dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden">
+      <div class="sticky top-0 z-10 px-4 sm:px-6 py-3.5 bg-[#111116]/98 backdrop-blur border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+        <span id="popup-ann-modal-badge" class="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-400/40 truncate">PENGUMUMAN PENTING</span>
+        <button id="close-popup-ann-btn" type="button" aria-label="Tutup pengumuman" class="min-w-[44px] min-h-[44px] rounded-xl text-zinc-300 hover:text-white bg-white/[0.04] hover:bg-white/10 border border-white/10 flex items-center justify-center cursor-pointer shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-4 sm:p-6 space-y-4 overflow-y-auto overscroll-contain flex-1 min-h-0">
         <div id="popup-ann-modal-banner-wrap" class="hidden relative aspect-video max-h-56 w-full rounded-xl overflow-hidden border border-white/10 bg-[#09090d] group cursor-zoom-in">
           <img id="popup-ann-modal-banner-img" src="./assets/vehicle-placeholder.svg" onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';" alt="Banner Pengumuman Kota" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
           <div class="absolute inset-0 bg-gradient-to-t from-[#111116]/80 via-transparent to-transparent pointer-events-none"></div>
           <span class="absolute bottom-2.5 right-2.5 px-2.5 py-1 rounded-lg bg-black/75 border border-white/15 text-[10px] font-semibold text-zinc-200 pointer-events-none">🔍 Perbesar</span>
         </div>
-        <span id="popup-ann-modal-badge" class="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-400/40">PENGUMUMAN PENTING</span>
-        <h3 id="popup-ann-modal-title" class="font-display text-2xl font-extrabold text-white pr-8">Pengumuman Kota</h3>
-        <p id="popup-ann-modal-message" class="text-sm text-zinc-300 leading-relaxed whitespace-pre-line"></p>
+        <h3 id="popup-ann-modal-title" class="font-display text-xl sm:text-2xl font-extrabold text-white break-words">Pengumuman Kota</h3>
+        <p id="popup-ann-modal-message" class="text-sm text-zinc-300 leading-relaxed whitespace-pre-line break-words"></p>
         <div class="pt-2 flex flex-wrap items-center gap-2.5">
           <a id="popup-ann-modal-cta" href="#" class="hidden min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white text-sm font-bold transition-all"></a>
           <button id="dismiss-popup-ann-btn" type="button" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-sm font-semibold transition-colors cursor-pointer">
@@ -1190,25 +1210,26 @@
 
   <!-- Unified Citizen Hub Modal (Profil/Privasi + Order/Kontribusi + Tiket/Bug Tracker) -->
   <div id="citizen-hub-modal" role="dialog" aria-modal="true" aria-labelledby="prof-modal-display-name" class="modal-backdrop fixed inset-0 z-[55] flex bg-black/85 backdrop-blur-md items-center justify-center p-4" aria-hidden="true">
-    <div class="modal-panel w-full max-w-2xl rounded-2xl pro-card bg-[#111116] border-indigo-500/35 p-5 sm:p-6 shadow-2xl relative max-h-[90dvh] flex flex-col">
-      <button id="close-citizen-hub-btn" type="button" aria-label="Tutup Citizen Hub" class="absolute top-4 right-4 p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-      </button>
-
-      <div class="flex items-center gap-3.5 pb-4 border-b border-white/10 pr-8 shrink-0">
-        <img id="prof-modal-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar" class="w-12 h-12 rounded-full object-cover border-2 border-indigo-400/60 shrink-0" />
-        <div class="min-w-0">
-          <div class="text-[10px] font-bold uppercase tracking-widest text-indigo-300">Pusat Warga Terpadu (Citizen Hub)</div>
-          <h3 id="prof-modal-display-name" class="font-display text-xl font-bold text-white truncate">Warga LogHorizon</h3>
-          <div id="prof-modal-discord-meta" class="text-xs font-mono text-zinc-400 truncate">Belum Login Discord</div>
+    <div class="modal-panel w-[95vw] sm:w-full max-w-2xl rounded-2xl pro-card bg-[#111116] border-indigo-500/35 p-4 sm:p-6 shadow-2xl relative max-h-[88dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden">
+      <div class="sticky top-0 z-10 bg-[#111116] flex items-center justify-between gap-3 pb-3.5 border-b border-white/10 shrink-0">
+        <div class="flex items-center gap-3 min-w-0">
+          <img id="prof-modal-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar" class="w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover border-2 border-indigo-400/60 shrink-0" />
+          <div class="min-w-0">
+            <div class="text-[10px] font-bold uppercase tracking-widest text-indigo-300 truncate">Pusat Warga Terpadu</div>
+            <h3 id="prof-modal-display-name" class="font-display text-lg sm:text-xl font-bold text-white truncate">Warga LogHorizon</h3>
+            <div id="prof-modal-discord-meta" class="text-xs font-mono text-zinc-400 truncate">Belum Login Discord</div>
+          </div>
         </div>
+        <button id="close-citizen-hub-btn" type="button" aria-label="Tutup Citizen Hub" class="min-w-[44px] min-h-[44px] rounded-xl text-zinc-300 hover:text-white bg-white/[0.04] hover:bg-white/10 border border-white/10 flex items-center justify-center cursor-pointer shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
       </div>
 
-      <!-- 3 Main Citizen Hub Tabs -->
-      <div class="grid grid-cols-3 gap-2 py-3.5 border-b border-white/10 shrink-0" role="tablist" aria-label="Tab Citizen Hub">
-        <button type="button" role="tab" class="hub-tab-btn active px-3 py-2 rounded-xl border border-white/10 bg-[#18181f] text-[11px] sm:text-xs font-bold text-white cursor-pointer transition-colors" data-hub-tab="identity">1. Identitas &amp; Privasi</button>
-        <button type="button" role="tab" class="hub-tab-btn px-3 py-2 rounded-xl border border-white/10 bg-[#18181f] text-[11px] sm:text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer transition-colors" data-hub-tab="orders">2. Order &amp; Kontribusi</button>
-        <button type="button" role="tab" class="hub-tab-btn px-3 py-2 rounded-xl border border-white/10 bg-[#18181f] text-[11px] sm:text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer transition-colors" data-hub-tab="tickets">3. Tiket &amp; Lapor Bug</button>
+      <!-- 3 Main Citizen Hub Tabs (Horizontal scroll on <640px, equal 3-col on tablet+) -->
+      <div class="mobile-scroll-tabs flex items-center gap-1.5 sm:grid sm:grid-cols-3 sm:gap-2 py-3 border-b border-white/10 shrink-0" role="tablist" aria-label="Tab Citizen Hub">
+        <button type="button" role="tab" class="hub-tab-btn active shrink-0 min-h-[40px] px-3 py-2 rounded-xl border border-white/10 bg-[#18181f] text-xs font-bold text-white cursor-pointer transition-colors" data-hub-tab="identity">1. Identitas &amp; Privasi</button>
+        <button type="button" role="tab" class="hub-tab-btn shrink-0 min-h-[40px] px-3 py-2 rounded-xl border border-white/10 bg-[#18181f] text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer transition-colors" data-hub-tab="orders">2. Order &amp; Kontribusi</button>
+        <button type="button" role="tab" class="hub-tab-btn shrink-0 min-h-[40px] px-3 py-2 rounded-xl border border-white/10 bg-[#18181f] text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer transition-colors" data-hub-tab="tickets">3. Tiket &amp; Lapor Bug</button>
       </div>
 
       <!-- Guest Gate (Shared across Citizen Hub tabs when not logged in) -->
@@ -1380,16 +1401,16 @@
 
   <!-- Modal Lightbox Galeri Showcase -->
   <div id="gallery-lightbox-modal" class="modal-backdrop fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md" aria-hidden="true">
-    <div class="modal-panel w-full max-w-3xl rounded-2xl pro-card bg-[#111116] border-white/15 overflow-y-auto max-h-[90dvh] overscroll-contain shadow-2xl relative">
-      <button id="close-gallery-lightbox-btn" type="button" aria-label="Tutup lightbox galeri" class="absolute top-3 right-3 z-10 p-2 rounded-xl bg-black/70 hover:bg-black/90 border border-white/15 text-zinc-200 hover:text-white cursor-pointer">
+    <div class="modal-panel w-[95vw] sm:w-full max-w-3xl rounded-2xl pro-card bg-[#111116] border-white/15 overflow-y-auto max-h-[88dvh] sm:max-h-[90dvh] overscroll-contain shadow-2xl relative">
+      <button id="close-gallery-lightbox-btn" type="button" aria-label="Tutup lightbox galeri" class="sticky sm:absolute top-3 right-3 ml-auto mr-3 mt-3 sm:m-0 z-10 min-w-[44px] min-h-[44px] rounded-xl bg-black/80 hover:bg-black/95 border border-white/15 text-zinc-200 hover:text-white flex items-center justify-center cursor-pointer">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
       </button>
       <div class="aspect-video w-full bg-[#09090b]">
         <img id="gallery-lightbox-img" src="./assets/vehicle-placeholder.svg" onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';" alt="Preview Galeri" class="w-full h-full object-contain bg-black" />
       </div>
-      <div class="p-5">
-        <h3 id="gallery-lightbox-title" class="font-display text-xl font-bold text-white">Galeri Kota</h3>
-        <p id="gallery-lightbox-caption" class="text-xs sm:text-sm text-zinc-400 mt-1"></p>
+      <div class="p-4 sm:p-5">
+        <h3 id="gallery-lightbox-title" class="font-display text-xl font-bold text-white break-words">Galeri Kota</h3>
+        <p id="gallery-lightbox-caption" class="text-xs sm:text-sm text-zinc-400 mt-1 break-words"></p>
       </div>
     </div>
   </div>
@@ -1399,41 +1420,41 @@
     id="back-to-top-btn"
     type="button"
     aria-label="Kembali ke atas"
-    class="hidden fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] md:bottom-6 left-3 sm:left-6 z-[35] w-11 h-11 rounded-xl pro-card hover:border-indigo-500/50 text-white shadow-lg items-center justify-center opacity-0 pointer-events-none translate-y-3 transition-all duration-200 cursor-pointer"
+    class="hidden fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-6 left-3 sm:left-6 z-[35] w-11 h-11 rounded-xl pro-card hover:border-indigo-500/50 text-white shadow-lg items-center justify-center opacity-0 pointer-events-none translate-y-3 transition-all duration-200 cursor-pointer"
   >
     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
   </button>
 
   <!-- Floating AI Widget: Tanya AI Kota -->
-  <div id="ai-widget-root" class="fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] md:bottom-6 right-3 sm:right-6 z-[42] flex flex-col items-end gap-3">
-    <div id="ai-chat-window" class="hidden w-[calc(100vw-1.5rem)] max-w-md rounded-2xl pro-card bg-[#111116]/98 backdrop-blur-xl border-indigo-500/40 shadow-2xl overflow-hidden flex flex-col max-h-[calc(100dvh-11rem)] sm:max-h-[75dvh]">
-      <div class="px-4 py-3 bg-indigo-950/60 border-b border-white/10 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-          <div>
-            <div class="font-display text-sm font-bold text-white leading-none">LogHorizon AI Guide</div>
-            <div class="text-[10px] text-indigo-300 mt-0.5">Asisten Informasi Kota • LogHorizon AI</div>
+  <div id="ai-widget-root" class="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-6 right-3 sm:right-6 z-[43] flex flex-col items-end gap-2.5 max-w-[calc(100vw-24px)]">
+    <div id="ai-chat-window" class="hidden w-[calc(100vw-24px)] max-w-md rounded-2xl pro-card bg-[#111116]/98 backdrop-blur-xl border-indigo-500/40 shadow-2xl overflow-hidden flex flex-col max-h-[75dvh]">
+      <div class="px-4 py-3 bg-indigo-950/60 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+          <div class="min-w-0">
+            <div class="font-display text-sm font-bold text-white leading-none truncate">LogHorizon AI Guide</div>
+            <div class="text-[10px] text-indigo-300 mt-0.5 truncate">Asisten Informasi Kota • LogHorizon AI</div>
           </div>
         </div>
-        <button id="ai-chat-close" type="button" aria-label="Tutup AI Chat" class="p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer">
+        <button id="ai-chat-close" type="button" aria-label="Tutup AI Chat" class="min-w-[40px] min-h-[40px] rounded-lg text-zinc-300 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer shrink-0">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
 
-      <div id="ai-chat-messages" class="p-4 space-y-3 overflow-y-auto flex-1 text-xs sm:text-sm max-h-80">
+      <div id="ai-chat-messages" class="p-3.5 sm:p-4 space-y-3 overflow-y-auto overscroll-contain flex-1 min-h-0 text-xs sm:text-sm">
         <div class="p-3 rounded-xl bg-white/5 border border-white/10 text-zinc-200 leading-relaxed">
           Halo warga! Ada yang bisa dibantu seputar cara main, starterpack Bandara, katalog kendaraan, atau pendaftaran faction di LogHorizon City?
         </div>
       </div>
 
-      <div class="px-3 pb-2 flex flex-wrap gap-1.5">
-        <button type="button" class="ai-quick-btn px-2.5 py-1 rounded-full bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/30 text-[11px] text-indigo-200 cursor-pointer" data-prompt="Cara daftar & main?">Cara daftar &amp; main?</button>
-        <button type="button" class="ai-quick-btn px-2.5 py-1 rounded-full bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/30 text-[11px] text-indigo-200 cursor-pointer" data-prompt="Klaim starterpack di mana?">Klaim starterpack di mana?</button>
-        <button type="button" class="ai-quick-btn px-2.5 py-1 rounded-full bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/30 text-[11px] text-indigo-200 cursor-pointer" data-prompt="Daftar harga mobil donasi?">Daftar harga mobil donasi?</button>
-        <button type="button" class="ai-quick-btn px-2.5 py-1 rounded-full bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/30 text-[11px] text-indigo-200 cursor-pointer" data-prompt="Status rekrutmen faction saat ini?">Status rekrutmen faction?</button>
+      <div class="px-3 py-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar whitespace-nowrap flex-nowrap sm:flex-wrap border-t border-white/5 shrink-0">
+        <button type="button" class="ai-quick-btn shrink-0 px-2.5 py-1.5 rounded-full bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/30 text-[11px] text-indigo-200 cursor-pointer" data-prompt="Cara daftar & main?">Cara daftar &amp; main?</button>
+        <button type="button" class="ai-quick-btn shrink-0 px-2.5 py-1.5 rounded-full bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/30 text-[11px] text-indigo-200 cursor-pointer" data-prompt="Klaim starterpack di mana?">Klaim starterpack di mana?</button>
+        <button type="button" class="ai-quick-btn shrink-0 px-2.5 py-1.5 rounded-full bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/30 text-[11px] text-indigo-200 cursor-pointer" data-prompt="Daftar harga mobil donasi?">Daftar harga mobil donasi?</button>
+        <button type="button" class="ai-quick-btn shrink-0 px-2.5 py-1.5 rounded-full bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/30 text-[11px] text-indigo-200 cursor-pointer" data-prompt="Status rekrutmen faction saat ini?">Status rekrutmen faction?</button>
       </div>
 
-      <form id="ai-chat-form" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" class="p-3 border-t border-white/10 flex items-center gap-2 bg-[#09090b]/80">
+      <form id="ai-chat-form" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" class="p-3 border-t border-white/10 flex items-center gap-2 bg-[#09090b]/80 shrink-0">
         <input
           id="ai-chat-input"
           type="text"
@@ -1444,9 +1465,9 @@
           autocapitalize="off"
           spellcheck="false"
           placeholder="Tanya seputar kota (maks. 500 karakter)..."
-          class="flex-1 px-3 py-2 rounded-xl bg-[#111114] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white placeholder-zinc-500"
+          class="flex-1 min-w-0 px-3 py-2 rounded-xl bg-[#111114] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white placeholder-zinc-500"
         />
-        <button id="ai-chat-send" type="submit" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer">
+        <button id="ai-chat-send" type="submit" class="min-h-[40px] px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold cursor-pointer shrink-0">
           Kirim
         </button>
       </form>
@@ -1455,7 +1476,7 @@
     <button
       id="ai-chat-toggle"
       type="button"
-      class="min-h-[46px] inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold shadow-xl shadow-indigo-900/40 transition-colors cursor-pointer"
+      class="min-h-[44px] inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold shadow-xl shadow-indigo-900/40 transition-colors cursor-pointer"
     >
       <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
       <span>Tanya AI Kota</span>
@@ -1463,36 +1484,36 @@
   </div>
 
   <!-- Mobile (<768px) Thumb-Friendly Bottom Tab Bar (Urut Top-to-Bottom + Menu) -->
-  <nav id="mobile-bottom-nav" aria-label="Navigasi Cepat Mobile" class="md:hidden fixed bottom-0 inset-x-0 z-40 pointer-events-none px-2.5 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+  <nav id="mobile-bottom-nav" aria-label="Navigasi Cepat Mobile" class="md:hidden fixed bottom-0 inset-x-0 z-40 pointer-events-none px-2 pb-[max(0.45rem,env(safe-area-inset-bottom))]">
     <div class="mobile-bottom-dock pointer-events-auto mx-auto max-w-md rounded-2xl grid grid-cols-5 gap-0.5 p-1">
-      <a href="#beranda" data-mobile-tab="beranda" aria-current="page" class="mobile-dock-btn flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold text-zinc-300">
+      <a href="#beranda" data-mobile-tab="beranda" aria-current="page" class="mobile-dock-btn min-w-0 min-h-[46px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] leading-tight font-semibold text-zinc-300">
         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
-        <span class="truncate">Beranda</span>
+        <span class="truncate max-w-full">Beranda</span>
       </a>
-      <a href="#cara-main" data-mobile-tab="cara-main" class="mobile-dock-btn flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold text-zinc-300">
+      <a href="#cara-main" data-mobile-tab="cara-main" class="mobile-dock-btn min-w-0 min-h-[46px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] leading-tight font-semibold text-zinc-300">
         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
-        <span class="truncate">Cara Main</span>
+        <span class="truncate max-w-full">Cara Main</span>
       </a>
-      <a href="#donasi" data-mobile-tab="donasi" class="mobile-dock-btn flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold text-zinc-300">
+      <a href="#donasi" data-mobile-tab="donasi" class="mobile-dock-btn min-w-0 min-h-[46px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] leading-tight font-semibold text-zinc-300">
         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-        <span class="truncate">Donasi</span>
+        <span class="truncate max-w-full">Donasi</span>
       </a>
-      <a href="#fraksi" data-mobile-tab="fraksi" class="mobile-dock-btn flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold text-zinc-300">
+      <a href="#fraksi" data-mobile-tab="fraksi" class="mobile-dock-btn min-w-0 min-h-[46px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] leading-tight font-semibold text-zinc-300">
         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-        <span class="truncate">Fraksi</span>
+        <span class="truncate max-w-full">Fraksi</span>
       </a>
-      <button id="mobile-dock-menu-btn" type="button" aria-label="Buka menu lengkap dan profil" class="mobile-dock-btn flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] font-semibold text-zinc-300 cursor-pointer">
+      <button id="mobile-dock-menu-btn" type="button" aria-label="Buka menu lengkap dan profil" class="mobile-dock-btn min-w-0 min-h-[46px] flex flex-col items-center justify-center gap-0.5 rounded-xl px-1 py-1.5 text-[10px] leading-tight font-semibold text-zinc-300 cursor-pointer">
         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
-        <span class="truncate">Menu</span>
+        <span class="truncate max-w-full">Menu</span>
       </button>
     </div>
   </nav>
 
   <!-- Global Command Palette (Ctrl+K / Cmd+K) -->
   <div id="command-palette-modal" role="dialog" aria-modal="true" aria-labelledby="cmdk-title" aria-hidden="true" class="modal-backdrop fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
-    <div class="modal-panel w-full max-w-xl rounded-2xl pro-card bg-[#101016]/98 border-indigo-500/35 shadow-2xl overflow-hidden">
+    <div class="modal-panel w-[95vw] sm:w-full max-w-xl max-h-[88dvh] flex flex-col rounded-2xl pro-card bg-[#101016]/98 border-indigo-500/35 shadow-2xl overflow-hidden">
       <h2 id="cmdk-title" class="sr-only">Pencarian Cepat &amp; Navigasi LogHorizon City</h2>
-      <div class="flex items-center gap-3 px-4 py-3 border-b border-white/10">
+      <div class="flex items-center gap-2.5 sm:gap-3 px-3.5 sm:px-4 py-3 border-b border-white/10 shrink-0">
         <svg class="w-5 h-5 text-indigo-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
         </svg>
@@ -1505,16 +1526,16 @@
           aria-controls="cmdk-results"
           autocomplete="off"
           spellcheck="false"
-          placeholder="Cari halaman, 11 fraksi, kendaraan, atau aksi cepat..."
-          class="flex-1 bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none"
+          placeholder="Cari halaman, 11 fraksi, kendaraan..."
+          class="flex-1 min-w-0 bg-transparent text-sm text-white placeholder-zinc-500 focus:outline-none"
         />
-        <button id="cmdk-close-btn" type="button" aria-label="Tutup pencarian cepat" class="px-2 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-mono text-zinc-300 cursor-pointer shrink-0">
+        <button id="cmdk-close-btn" type="button" aria-label="Tutup pencarian cepat" class="min-w-[44px] min-h-[40px] px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-mono text-zinc-300 cursor-pointer shrink-0">
           Esc
         </button>
       </div>
-      <div id="cmdk-results" role="listbox" aria-label="Hasil pencarian" class="max-h-[55dvh] overflow-y-auto overscroll-contain p-2 space-y-3"></div>
-      <div class="px-4 py-2.5 border-t border-white/10 bg-black/40 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
-        <div class="flex items-center gap-3">
+      <div id="cmdk-results" role="listbox" aria-label="Hasil pencarian" class="flex-1 min-h-0 max-h-[55dvh] overflow-y-auto overscroll-contain p-2 space-y-3"></div>
+      <div class="px-4 py-2.5 border-t border-white/10 bg-black/40 flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400 shrink-0">
+        <div class="hidden sm:flex items-center gap-3">
           <span><kbd class="cmdk-kbd">↑</kbd> <kbd class="cmdk-kbd">↓</kbd> Navigasi</span>
           <span><kbd class="cmdk-kbd">↵</kbd> Pilih</span>
           <span><kbd class="cmdk-kbd">Esc</kbd> Tutup</span>
@@ -1530,17 +1551,17 @@
     role="dialog"
     aria-label="Saran Instalasi Aplikasi LogHorizon City"
     aria-hidden="true"
-    class="pwa-install-banner hidden fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-5 left-3 right-3 sm:left-auto sm:right-6 sm:w-[390px] z-[46] rounded-2xl pro-card bg-[#111116]/98 backdrop-blur-xl border border-amber-400/35 p-4 shadow-2xl"
+    class="pwa-install-banner hidden fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-5 left-3 right-3 sm:left-auto sm:right-6 sm:w-[390px] z-[47] rounded-2xl pro-card bg-[#111116]/98 backdrop-blur-xl border border-amber-400/35 p-4 shadow-2xl"
   >
     <button
       id="pwa-close-btn"
       type="button"
       aria-label="Tutup saran instalasi"
-      class="absolute top-2.5 right-2.5 p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer"
+      class="absolute top-2.5 right-2.5 min-w-[36px] min-h-[36px] rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 flex items-center justify-center cursor-pointer"
     >
       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
     </button>
-    <div class="flex items-start gap-3 pr-6">
+    <div class="flex items-start gap-3 pr-8">
       <img
         src="./assets/logo.png"
         onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
@@ -1561,14 +1582,14 @@
       <button
         id="pwa-install-action-btn"
         type="button"
-        class="flex-1 min-h-[38px] px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black text-xs font-extrabold transition-colors cursor-pointer"
+        class="flex-1 min-h-[40px] px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black text-xs font-extrabold transition-colors cursor-pointer"
       >
         Pasang App
       </button>
       <button
         id="pwa-dismiss-btn"
         type="button"
-        class="min-h-[38px] px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer"
+        class="min-h-[40px] px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer"
       >
         Lanjut di Browser
       </button>
@@ -1576,12 +1597,12 @@
   </aside>
 
   <!-- Toast -->
-  <div id="toast" class="toast-container fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-20 right-3 sm:right-6 z-[80] flex items-center gap-3 px-4 py-3 rounded-xl pro-card border-indigo-500/40 shadow-2xl max-w-[calc(100vw-2rem)]">
+  <div id="toast" class="toast-container fixed bottom-[calc(5.75rem+env(safe-area-inset-bottom))] md:bottom-20 right-3 sm:right-6 z-[80] flex items-center gap-3 px-4 py-3 rounded-xl pro-card border-indigo-500/40 shadow-2xl max-w-[calc(100vw-2rem)]">
     <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261214-v33"></script>
-  <script src="./js/app.js?v=20261214-v33"></script>
+  <script src="./js/shared.js?v=20261214-v34"></script>
+  <script src="./js/app.js?v=20261214-v34"></script>
 </body>
 </html>

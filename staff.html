@@ -30,7 +30,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="./css/style.css?v=20261213-v21" />
+  <link rel="stylesheet" href="./css/style.css?v=20261214-v22" />
   <style>
     body {
       background-color: #09090b;
@@ -111,8 +111,8 @@
           <div class="text-[10px] font-semibold uppercase tracking-wider text-emerald-400">Operasional Kota</div>
         </div>
       </a>
-      <button id="staff-drawer-close" type="button" aria-label="Tutup menu" class="lg:hidden size-8 rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-300 cursor-pointer">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+      <button id="staff-drawer-close" type="button" aria-label="Tutup menu" class="lg:hidden min-w-[44px] min-h-[44px] rounded-lg bg-white/5 hover:bg-white/10 flex items-center justify-center text-zinc-300 cursor-pointer shrink-0">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
       </button>
     </div>
 
@@ -136,12 +136,12 @@
     <nav class="flex-1 p-3 space-y-1.5 overflow-y-auto" aria-label="Menu Operasional Staff">
       <div class="px-2.5 pt-1 pb-1 text-[10px] font-bold uppercase tracking-widest text-zinc-500">Operasional Harian</div>
 
-      <button type="button" data-staff-tab="dashboard" class="staff-nav-btn active w-full min-h-[42px] px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center gap-2.5 border border-transparent text-zinc-300 hover:bg-white/[0.05] cursor-pointer">
+      <button type="button" data-staff-tab="dashboard" class="staff-nav-btn active w-full min-h-[44px] px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center gap-2.5 border border-transparent text-zinc-300 hover:bg-white/[0.05] cursor-pointer">
         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
         <span class="truncate">Dashboard Staff</span>
       </button>
 
-      <button type="button" data-staff-tab="tickets" class="staff-nav-btn w-full min-h-[42px] px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center justify-between gap-2 border border-transparent text-zinc-300 hover:bg-white/[0.05] cursor-pointer">
+      <button type="button" data-staff-tab="tickets" class="staff-nav-btn w-full min-h-[44px] px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center justify-between gap-2 border border-transparent text-zinc-300 hover:bg-white/[0.05] cursor-pointer">
         <span class="flex items-center gap-2.5 min-w-0">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
           <span class="truncate">Tiket &amp; Bug Tracker</span>
@@ -149,7 +149,7 @@
         <span id="staff-bug-open-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-amber-500/20 text-amber-300 border border-amber-400/30 shrink-0">0</span>
       </button>
 
-      <button type="button" data-staff-tab="factions" class="staff-nav-btn w-full min-h-[42px] px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center justify-between gap-2 border border-transparent text-zinc-300 hover:bg-white/[0.05] cursor-pointer">
+      <button type="button" data-staff-tab="factions" class="staff-nav-btn w-full min-h-[44px] px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center justify-between gap-2 border border-transparent text-zinc-300 hover:bg-white/[0.05] cursor-pointer">
         <span class="flex items-center gap-2.5 min-w-0">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
           <span class="truncate">Rekrutmen 11 Faction</span>
@@ -157,12 +157,12 @@
         <span id="staff-factions-open-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-emerald-500/15 text-emerald-300 shrink-0">11</span>
       </button>
 
-      <button type="button" data-staff-tab="updates-faq" class="staff-nav-btn w-full min-h-[42px] px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center gap-2.5 border border-transparent text-zinc-300 hover:bg-white/[0.05] cursor-pointer">
+      <button type="button" data-staff-tab="updates-faq" class="staff-nav-btn w-full min-h-[44px] px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center gap-2.5 border border-transparent text-zinc-300 hover:bg-white/[0.05] cursor-pointer">
         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
         <span class="truncate">Update, Event &amp; FAQ</span>
       </button>
 
-      <button type="button" data-staff-tab="events" class="staff-nav-btn w-full min-h-[42px] px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center justify-between gap-2 border border-transparent text-zinc-300 hover:bg-white/[0.05] cursor-pointer">
+      <button type="button" data-staff-tab="events" class="staff-nav-btn w-full min-h-[44px] px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center justify-between gap-2 border border-transparent text-zinc-300 hover:bg-white/[0.05] cursor-pointer">
         <span class="flex items-center gap-2.5 min-w-0">
           <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
           <span class="truncate">Kalender Event &amp; Jadwal</span>
@@ -170,7 +170,7 @@
         <span id="staff-events-count-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-indigo-500/15 text-indigo-300 shrink-0">0</span>
       </button>
 
-      <button type="button" data-staff-tab="citizens" class="staff-nav-btn w-full min-h-[42px] px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center gap-2.5 border border-transparent text-zinc-300 hover:bg-white/[0.05] cursor-pointer">
+      <button type="button" data-staff-tab="citizens" class="staff-nav-btn w-full min-h-[44px] px-3 py-2.5 rounded-xl text-left text-xs font-semibold flex items-center gap-2.5 border border-transparent text-zinc-300 hover:bg-white/[0.05] cursor-pointer">
         <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
         <span class="truncate">Direktori Warga &amp; UCP</span>
       </button>
@@ -197,7 +197,7 @@
     <!-- Top Header -->
     <header class="sticky top-0 z-30 h-14 px-4 lg:px-6 bg-[#09090b]/95 backdrop-blur-md border-b border-white/10 flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
-        <button id="staff-drawer-open" type="button" aria-label="Buka menu navigasi" class="lg:hidden size-10 rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-zinc-200 shrink-0 cursor-pointer">
+        <button id="staff-drawer-open" type="button" aria-label="Buka menu navigasi" class="lg:hidden min-w-[44px] min-h-[44px] rounded-xl bg-white/[0.05] border border-white/10 flex items-center justify-center text-zinc-200 shrink-0 cursor-pointer">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
         <div class="min-w-0">
@@ -221,7 +221,7 @@
       </div>
     </header>
 
-    <main class="flex-1 p-4 lg:p-6 space-y-5 max-w-7xl w-full mx-auto">
+    <main class="flex-1 p-3 sm:p-4 lg:p-6 space-y-5 max-w-7xl w-full min-w-0 mx-auto overflow-x-clip">
       <!-- Banner Saat Admin Dialihkan Karena Izin Admin Panel OFF -->
       <div id="staff-admin-disabled-banner" class="hidden rounded-2xl bg-amber-500/10 border border-amber-400/40 px-4 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div class="text-xs sm:text-sm text-amber-100 leading-relaxed">
@@ -551,7 +551,7 @@
               <label for="staff-event-title" class="block text-[11px] font-semibold text-zinc-300 mb-1">Judul Event *</label>
               <input id="staff-event-title" type="text" required minlength="3" maxlength="120" placeholder="Konvoi Akbar LogHorizon City" class="staff-input w-full px-3 py-2 rounded-xl text-xs text-white" />
             </div>
-            <div class="grid grid-cols-2 gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label for="staff-event-category" class="block text-[11px] font-semibold text-zinc-300 mb-1">Kategori</label>
                 <select id="staff-event-category" class="staff-input w-full px-3 py-2 rounded-xl text-xs text-white bg-[#0d0d14]">
@@ -566,7 +566,7 @@
                 <input id="staff-event-location" type="text" maxlength="120" placeholder="Bandara LS / Pier" class="staff-input w-full px-3 py-2 rounded-xl text-xs text-white" />
               </div>
             </div>
-            <div class="grid grid-cols-2 gap-2.5">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
                 <label for="staff-event-start" class="block text-[11px] font-semibold text-zinc-300 mb-1">Mulai (WIB) *</label>
                 <input id="staff-event-start" type="datetime-local" required class="staff-input w-full px-3 py-2 rounded-xl text-xs text-white" />
@@ -651,7 +651,7 @@
     <span id="staff-toast-msg">Berhasil</span>
   </div>
 
-  <script src="./js/shared.js?v=20261214-v33"></script>
-  <script src="./js/staff.js?v=20261214-v33"></script>
+  <script src="./js/shared.js?v=20261214-v34"></script>
+  <script src="./js/staff.js?v=20261214-v34"></script>
 </body>
 </html>

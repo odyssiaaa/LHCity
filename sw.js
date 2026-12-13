@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'lhc-static-v3';
-const RUNTIME_CACHE = 'lhc-runtime-v3';
+const STATIC_CACHE = 'lhc-static-v4';
+const RUNTIME_CACHE = 'lhc-runtime-v4';
 const CORE_SHELL_ASSETS = [
   '/',
   '/news',

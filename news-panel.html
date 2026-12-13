@@ -29,7 +29,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="./css/style.css?v=20261213-v21" />
+  <link rel="stylesheet" href="./css/style.css?v=20261214-v22" />
   <style>
     body { background-color: #09090b; color: #f4f4f5; }
     .np-card { background: #111116; border: 1px solid rgba(255, 255, 255, 0.08); }
@@ -59,15 +59,63 @@
     </div>
   </div>
 
+  <!-- Mobile Slide-Over Sidebar Drawer -->
+  <div id="np-mobile-backdrop" class="hidden fixed inset-0 z-40 bg-black/75 backdrop-blur-sm md:hidden"></div>
+  <aside id="np-mobile-drawer" class="fixed inset-y-0 left-0 z-50 w-[min(85vw,300px)] bg-[#0c0c10] border-r border-white/10 p-4 flex flex-col justify-between overflow-y-auto -translate-x-full transition-transform duration-200 md:hidden" aria-hidden="true">
+    <div class="space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-white/10">
+        <span class="font-serif text-lg font-extrabold text-white">Redaksi <span class="text-amber-400">LHNews</span></span>
+        <button id="np-mobile-drawer-close" type="button" aria-label="Tutup menu redaksi" class="min-w-[44px] min-h-[44px] rounded-xl bg-white/[0.05] hover:bg-white/10 border border-white/10 flex items-center justify-center text-zinc-200 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
+        <img id="np-drawer-user-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar" class="w-9 h-9 rounded-full object-cover border border-amber-400/40 shrink-0" />
+        <div class="min-w-0">
+          <div id="np-drawer-user-name" class="text-xs font-bold text-white truncate">Jurnalis</div>
+          <div id="np-drawer-role-pill" class="text-[10px] font-semibold uppercase text-amber-300 truncate">Pers</div>
+        </div>
+      </div>
+
+      <nav class="space-y-1.5" aria-label="Menu Mobile Redaksi">
+        <a href="#news-editor-form" class="np-drawer-jump min-h-[44px] px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-400/35 flex items-center text-xs font-bold text-amber-200">
+          + Tulis Berita Baru
+        </a>
+        <a href="#np-archive-section" class="np-drawer-jump min-h-[44px] px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 flex items-center text-xs font-semibold text-zinc-200">
+          Arsip &amp; Manajemen Berita
+        </a>
+        <a href="/news" target="_blank" rel="noopener noreferrer" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between text-xs font-semibold text-amber-200">
+          <span>Koran Publik</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+        <a id="np-drawer-admin-link" href="/admin" class="hidden min-h-[44px] px-3.5 py-2 rounded-xl bg-indigo-600/20 border border-indigo-400/35 flex items-center justify-between text-xs font-bold text-indigo-200">
+          <span>Admin Panel</span>
+          <span aria-hidden="true">↗</span>
+        </a>
+        <a href="/" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 flex items-center text-xs font-semibold text-zinc-300">
+          Portal Utama
+        </a>
+      </nav>
+    </div>
+
+    <button id="np-drawer-logout-btn" type="button" class="mt-4 w-full min-h-[44px] px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-bold text-rose-300 cursor-pointer">
+      Logout
+    </button>
+  </aside>
+
   <!-- Header -->
   <header class="sticky top-0 z-30 bg-[#09090b]/95 backdrop-blur-xl border-b border-white/10">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        <img src="./assets/logo.png" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="LHC" class="size-9 rounded-lg object-contain shrink-0" />
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2.5 sm:gap-3 min-w-0">
+      <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <button id="np-mobile-menu-btn" type="button" aria-label="Buka menu redaksi" class="md:hidden size-10 rounded-xl bg-white/[0.05] hover:bg-white/10 border border-white/10 flex items-center justify-center text-zinc-200 shrink-0 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
+        <img src="./assets/logo.png" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="LHC" class="hidden sm:block size-9 rounded-lg object-contain shrink-0" />
         <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <span class="font-serif text-lg sm:text-xl font-extrabold text-white">Redaksi <span class="text-amber-400">LHNews</span></span>
-            <span id="np-role-pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-500/15 border border-amber-400/35 text-amber-200">Pers</span>
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="font-serif text-lg sm:text-xl font-extrabold text-white truncate">Redaksi <span class="text-amber-400">LHNews</span></span>
+            <span id="np-role-pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-500/15 border border-amber-400/35 text-amber-200 shrink-0">Pers</span>
           </div>
           <p class="hidden sm:block text-[10px] uppercase tracking-wider text-zinc-400">Pewarta Berita Kota LOGHORIZON CITY</p>
         </div>
@@ -78,16 +126,18 @@
           <img id="np-user-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar" class="w-6 h-6 rounded-full object-cover" />
           <span id="np-user-name" class="font-semibold text-white max-w-[120px] truncate">Jurnalis</span>
         </div>
-        <a href="/news" target="_blank" rel="noopener noreferrer" class="min-h-[36px] inline-flex items-center px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-amber-200">
+        <a href="/news" target="_blank" rel="noopener noreferrer" class="hidden sm:inline-flex min-h-[36px] items-center px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-amber-200">
           Koran Publik ↗
         </a>
-        <a id="np-admin-link" href="/admin" class="hidden min-h-[36px] inline-flex items-center px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-400/35 text-xs font-bold text-indigo-200">
-          Admin Panel
-        </a>
-        <a href="/" class="hidden sm:inline-flex min-h-[36px] items-center px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-semibold text-zinc-300">
+        <div class="hidden md:inline-flex">
+          <a id="np-admin-link" href="/admin" class="hidden min-h-[36px] inline-flex items-center px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-400/35 text-xs font-bold text-indigo-200">
+            Admin Panel
+          </a>
+        </div>
+        <a href="/" class="hidden md:inline-flex min-h-[36px] items-center px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 text-xs font-semibold text-zinc-300">
           Portal
         </a>
-        <button id="np-logout-btn" type="button" class="min-h-[36px] px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-bold text-rose-300 cursor-pointer">
+        <button id="np-logout-btn" type="button" class="hidden md:inline-flex min-h-[36px] items-center px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-xs font-bold text-rose-300 cursor-pointer">
           Logout
         </button>
       </div>
@@ -190,7 +240,7 @@
       </form>
 
       <!-- Daftar Manajemen Artikel -->
-      <section class="xl:col-span-7 np-card rounded-2xl p-5 space-y-4">
+      <section id="np-archive-section" class="xl:col-span-7 np-card rounded-2xl p-4 sm:p-5 space-y-4 min-w-0">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
             <h2 class="font-display text-xl font-bold text-white">Arsip &amp; Manajemen Berita</h2>
@@ -223,7 +273,7 @@
     <span id="toast-message" class="text-xs sm:text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261214-v33"></script>
-  <script src="./js/news-panel.js?v=20261214-v33"></script>
+  <script src="./js/shared.js?v=20261214-v34"></script>
+  <script src="./js/news-panel.js?v=20261214-v34"></script>
 </body>
 </html>

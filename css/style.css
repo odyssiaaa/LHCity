@@ -13,7 +13,7 @@
 
 html,
 body {
-  max-width: 100%;
+  max-width: 100vw;
   overflow-x: hidden;
   overflow-x: clip;
   position: relative;
@@ -301,13 +301,32 @@ textarea:focus-visible {
   box-shadow: 0 0 0 2px rgba(251, 191, 36, 0.85), 0 0 18px rgba(99, 102, 241, 0.25);
 }
 
-/* Scrollbar hiding for mobile scrollable pill tabs */
+/* Scrollbar hiding & horizontal scrollable tab/filter strips on mobile */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
 .no-scrollbar {
   -ms-overflow-style: none;
   scrollbar-width: none;
+}
+
+.mobile-scroll-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.mobile-scroll-tabs::-webkit-scrollbar {
+  display: none;
+}
+@media (min-width: 768px) {
+  .mobile-scroll-tabs {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
 }
 
 /* Accessible Toggle Switch (.lh-switch) */
@@ -361,11 +380,50 @@ textarea:focus-visible {
   transform: translate3d(-50%, 0, 0);
 }
 
-/* Compact mobile UI density preference */
+/* Compact mobile UI density & Mobile-First Ergonomics (< 768px / < 640px) */
 @media (max-width: 767px) {
   body.compact-mobile main section {
     padding-top: 2.5rem;
     padding-bottom: 2.5rem;
+  }
+
+  /* Prevent iOS Safari / Mobile browsers auto-zoom when focusing form inputs */
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* Keep floating PWA card and Back-to-Top clear when AI chat drawer is open */
+  body.ai-chat-open #pwa-install-banner,
+  body.ai-chat-open #back-to-top-btn,
+  body.ai-chat-open #hero-mute-btn {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    visibility: hidden !important;
+  }
+}
+
+@media (max-width: 639px) {
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: max(0.5rem, env(safe-area-inset-top)) 0.5rem max(0.5rem, env(safe-area-inset-bottom)) 0.5rem;
+  }
+
+  .modal-panel {
+    width: 95vw !important;
+    max-width: 95vw !important;
+    max-height: 88dvh !important;
+    border-radius: 1.25rem !important;
+  }
+
+  /* Safe text wrapping inside dense mobile cards */
+  .pro-card,
+  .cms-card,
+  .staff-card,
+  .np-card {
+    min-width: 0;
+    overflow-wrap: break-word;
   }
 }
 

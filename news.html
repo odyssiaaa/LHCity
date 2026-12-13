@@ -30,7 +30,7 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="./css/style.css?v=20261213-v21" />
+  <link rel="stylesheet" href="./css/style.css?v=20261214-v22" />
 </head>
 <body class="bg-[#09090b] text-zinc-100 antialiased overflow-x-hidden selection:bg-amber-500/30 selection:text-white">
   <!-- Breaking News Ticker -->
@@ -47,47 +47,87 @@
 
   <!-- Header Navbar -->
   <header class="sticky top-0 z-40 bg-[#09090b]/92 backdrop-blur-xl border-b border-white/10">
-    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
-      <div class="flex items-center gap-3 min-w-0">
-        <a href="/" class="inline-flex items-center gap-2 text-xs font-semibold text-zinc-300 hover:text-white px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 shrink-0">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3 min-w-0">
+      <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
+        <a href="/" class="hidden md:inline-flex items-center gap-2 text-xs font-semibold text-zinc-300 hover:text-white px-2.5 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 shrink-0">
           <span>← Portal</span>
         </a>
-        <div class="min-w-0">
-          <div class="flex items-center gap-2">
-            <span class="font-serif text-xl sm:text-2xl font-extrabold tracking-tight text-white">LH<span class="text-amber-400">News</span></span>
-            <span class="hidden sm:inline-block px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-[10px] font-bold uppercase text-amber-300">Edisi Digital</span>
+        <a href="/news" class="min-w-0 flex items-center gap-2">
+          <img src="./assets/logo.png" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="LHNews" class="size-8 rounded-lg object-contain shrink-0 md:hidden" />
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="font-serif text-xl sm:text-2xl font-extrabold tracking-tight text-white truncate">LH<span class="text-amber-400">News</span></span>
+              <span class="hidden sm:inline-block px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-[10px] font-bold uppercase text-amber-300">Edisi Digital</span>
+            </div>
+            <p class="hidden md:block text-[10px] text-zinc-400 tracking-wider uppercase truncate">Pewarta Berita Kota LOGHORIZON CITY</p>
           </div>
-          <p class="hidden md:block text-[10px] text-zinc-400 tracking-wider uppercase truncate">Pewarta Berita Kota LOGHORIZON CITY</p>
-        </div>
+        </a>
       </div>
 
-      <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <span id="news-edition-date" class="hidden lg:inline-block text-xs font-mono text-zinc-400 px-2.5 py-1 rounded-lg bg-white/[0.03] border border-white/10"></span>
-        <a id="news-nav-panel-btn" href="/news-panel" class="hidden min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-xs font-bold text-amber-200 transition-colors">
-          <span>Redaksi LHNews</span>
+        <button id="news-mobile-search-btn" type="button" aria-label="Cari berita" class="md:hidden inline-flex items-center justify-center size-10 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 cursor-pointer shrink-0">
+          <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/></svg>
+        </button>
+        <div class="hidden md:inline-flex">
+          <a id="news-nav-panel-btn" href="/news-panel" class="hidden min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-xs font-bold text-amber-200 transition-colors">
+            <span>Redaksi LHNews</span>
+          </a>
+        </div>
+        <a id="news-nav-login-btn" href="/api/auth/discord?next=%2Fnews" class="min-h-[40px] md:min-h-[36px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-full md:rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-semibold text-zinc-200 whitespace-nowrap">
+          <span class="hidden sm:inline">Login Discord</span>
+          <span class="sm:hidden">Login</span>
         </a>
-        <a id="news-nav-login-btn" href="/api/auth/discord?next=%2Fnews" class="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-semibold text-zinc-200">
-          <span>Login Discord</span>
-        </a>
-        <div id="news-nav-user-pill" class="hidden items-center gap-2 px-2.5 py-1 rounded-xl bg-white/[0.05] border border-white/15 text-xs">
-          <img id="news-nav-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar" class="w-6 h-6 rounded-full object-cover border border-white/20" />
+        <div id="news-nav-user-pill" class="hidden items-center gap-2 pl-1.5 pr-2.5 py-1 min-h-[40px] md:min-h-[36px] rounded-full md:rounded-xl bg-white/[0.05] border border-white/15 text-xs">
+          <img id="news-nav-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar" class="w-6 h-6 rounded-full object-cover border border-white/20 shrink-0" />
           <span id="news-nav-username" class="hidden sm:inline font-semibold text-white max-w-[100px] truncate">Warga</span>
           <span id="news-nav-role-badge" class="hidden">WARGA</span>
         </div>
+        <button id="news-mobile-menu-btn" type="button" aria-label="Buka menu koran" class="md:hidden inline-flex items-center justify-center size-10 rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-zinc-200 hover:text-white cursor-pointer shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/></svg>
+        </button>
       </div>
     </div>
   </header>
 
+  <!-- Mobile Slide-Over Drawer (LHNews) -->
+  <div id="news-mobile-backdrop" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm md:hidden"></div>
+  <aside id="news-mobile-drawer" class="fixed inset-y-0 right-0 z-[55] w-[min(85vw,320px)] bg-[#0c0c10] border-l border-white/10 p-5 flex flex-col justify-between overflow-y-auto translate-x-full transition-transform duration-200 md:hidden" aria-hidden="true">
+    <div class="space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-white/10">
+        <span class="font-serif text-xl font-extrabold text-white">LH<span class="text-amber-400">News</span> Menu</span>
+        <button id="news-mobile-drawer-close" type="button" aria-label="Tutup menu" class="min-w-[44px] min-h-[44px] rounded-xl bg-white/[0.05] hover:bg-white/10 border border-white/10 flex items-center justify-center text-zinc-200 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <nav class="space-y-1.5" aria-label="Menu Mobile LHNews">
+        <a href="/" class="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/10 flex items-center justify-between text-sm font-semibold text-zinc-200">
+          <span>← Kembali ke Portal Utama</span>
+        </a>
+        <a id="news-drawer-panel-btn" href="/news-panel" class="hidden min-h-[44px] px-3.5 py-2.5 rounded-xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 flex items-center justify-between text-sm font-bold text-amber-200">
+          <span>Redaksi LHNews</span>
+          <span class="text-[10px] uppercase">Pers</span>
+        </a>
+        <a id="news-drawer-login-btn" href="/api/auth/discord?next=%2Fnews" class="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-400/35 flex items-center justify-center text-sm font-bold text-indigo-200">
+          Login dengan Discord
+        </a>
+      </nav>
+    </div>
+    <div class="pt-4 border-t border-white/10 text-[11px] text-zinc-500">
+      Pewarta Berita Kota LOGHORIZON CITY • 82.25.36.26:7035
+    </div>
+  </aside>
+
   <main class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 sm:py-10 space-y-8">
     <!-- Filter Kategori & Search -->
-    <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-5 border-b border-white/10">
-      <div id="news-category-bar" class="flex flex-wrap gap-1.5" role="tablist" aria-label="Kategori Berita">
-        <button type="button" class="news-filter-btn active min-h-[38px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-bold cursor-pointer" data-news-cat="Semua">Semua</button>
-        <button type="button" class="news-filter-btn min-h-[38px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-news-cat="Breaking News">Breaking News</button>
-        <button type="button" class="news-filter-btn min-h-[38px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-news-cat="Kriminal &amp; Kepolisian">Kriminal &amp; Kepolisian</button>
-        <button type="button" class="news-filter-btn min-h-[38px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-news-cat="Bisnis &amp; Otomotif">Bisnis &amp; Otomotif</button>
-        <button type="button" class="news-filter-btn min-h-[38px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-news-cat="Hiburan &amp; Gaya Hidup">Hiburan &amp; Gaya Hidup</button>
-        <button type="button" class="news-filter-btn min-h-[38px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-news-cat="Gosip Warga">Gosip Warga</button>
+    <section class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 pb-5 border-b border-white/10 min-w-0">
+      <div id="news-category-bar" class="mobile-scroll-tabs flex items-center gap-1.5 pb-1" role="tablist" aria-label="Kategori Berita">
+        <button type="button" class="news-filter-btn active shrink-0 min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-bold cursor-pointer" data-news-cat="Semua">Semua</button>
+        <button type="button" class="news-filter-btn shrink-0 min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-news-cat="Breaking News">Breaking News</button>
+        <button type="button" class="news-filter-btn shrink-0 min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-news-cat="Kriminal &amp; Kepolisian">Kriminal &amp; Kepolisian</button>
+        <button type="button" class="news-filter-btn shrink-0 min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-news-cat="Bisnis &amp; Otomotif">Bisnis &amp; Otomotif</button>
+        <button type="button" class="news-filter-btn shrink-0 min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-news-cat="Hiburan &amp; Gaya Hidup">Hiburan &amp; Gaya Hidup</button>
+        <button type="button" class="news-filter-btn shrink-0 min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-news-cat="Gosip Warga">Gosip Warga</button>
       </div>
       <div class="flex items-center gap-2 shrink-0">
         <input
@@ -125,37 +165,40 @@
 
   <!-- Modal Pembaca Artikel Lengkap -->
   <div id="news-reader-modal" role="dialog" aria-modal="true" aria-labelledby="reader-title" aria-hidden="true" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-black/88 backdrop-blur-md">
-    <article class="modal-panel w-full max-w-3xl rounded-3xl pro-card bg-[#111116] border-white/15 shadow-2xl relative max-h-[92dvh] flex flex-col overflow-hidden">
-      <button id="close-news-reader-btn" type="button" aria-label="Tutup artikel" class="absolute top-3.5 right-3.5 z-20 p-2 rounded-xl bg-black/70 hover:bg-black/90 border border-white/15 text-zinc-200 hover:text-white cursor-pointer">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-      </button>
+    <article class="modal-panel w-[95vw] sm:w-full max-w-3xl rounded-2xl sm:rounded-3xl pro-card bg-[#111116] border-white/15 shadow-2xl relative max-h-[88dvh] sm:max-h-[92dvh] flex flex-col overflow-hidden">
+      <div class="sticky top-0 z-20 px-4 sm:px-6 py-2.5 bg-[#111116]/98 backdrop-blur border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
+        <span class="font-serif text-sm sm:text-base font-extrabold text-amber-300 truncate">LHNews Reader</span>
+        <button id="close-news-reader-btn" type="button" aria-label="Tutup artikel" class="min-w-[44px] min-h-[44px] rounded-xl bg-white/[0.05] hover:bg-white/10 border border-white/15 text-zinc-200 hover:text-white flex items-center justify-center cursor-pointer shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
 
       <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain">
         <div class="relative aspect-video w-full bg-[#09090b] border-b border-white/10">
           <img id="reader-cover" src="./assets/vehicle-placeholder.svg" onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';" alt="Foto Liputan" class="w-full h-full object-cover" />
           <div class="absolute inset-0 bg-gradient-to-t from-[#111116] via-transparent to-black/40"></div>
-          <div class="absolute bottom-3 left-4 right-14 flex flex-wrap items-center gap-2">
+          <div class="absolute bottom-3 left-4 right-4 flex flex-wrap items-center gap-2">
             <span id="reader-breaking-pill" class="hidden px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold uppercase tracking-wider">BREAKING NEWS</span>
             <span id="reader-category" class="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-[10px] font-bold uppercase text-amber-200">Kategori</span>
           </div>
         </div>
 
-        <div class="p-5 sm:p-8 space-y-5">
-          <header class="space-y-3 border-b border-white/10 pb-4">
-            <h1 id="reader-title" class="font-serif text-2xl sm:text-3xl font-extrabold text-white leading-snug">Judul Berita</h1>
-            <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-400">
-              <div>
-                <div id="reader-author" class="font-semibold text-amber-300">Oleh: Redaksi — Pewarta Berita Kota LOGHORIZON CITY</div>
+        <div class="p-4 sm:p-8 space-y-5 min-w-0">
+          <header class="space-y-3 border-b border-white/10 pb-4 min-w-0">
+            <h1 id="reader-title" class="font-serif text-xl sm:text-3xl font-extrabold text-white leading-snug break-words min-w-0">Judul Berita</h1>
+            <div class="flex flex-wrap items-center justify-between gap-3 text-xs text-zinc-400 min-w-0">
+              <div class="min-w-0">
+                <div id="reader-author" class="font-semibold text-amber-300 break-words">Oleh: Redaksi — Pewarta Berita Kota LOGHORIZON CITY</div>
                 <div id="reader-meta" class="font-mono text-[11px] text-zinc-400 mt-0.5">-</div>
               </div>
-              <button id="reader-copy-link-btn" type="button" class="min-h-[36px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-400/35 text-xs font-bold text-indigo-200 cursor-pointer shrink-0">
+              <button id="reader-copy-link-btn" type="button" class="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-400/35 text-xs font-bold text-indigo-200 cursor-pointer shrink-0">
                 <span>🔗 Salin Link Berita</span>
               </button>
             </div>
           </header>
 
-          <p id="reader-summary" class="text-sm sm:text-base font-medium text-zinc-200 leading-relaxed border-l-2 border-amber-400 pl-3.5"></p>
-          <div id="reader-content" class="space-y-3.5 text-sm sm:text-[15px] text-zinc-300 leading-7"></div>
+          <p id="reader-summary" class="text-sm sm:text-base font-medium text-zinc-200 leading-relaxed border-l-2 border-amber-400 pl-3.5 break-words min-w-0"></p>
+          <div id="reader-content" class="space-y-3.5 text-sm sm:text-[15px] text-zinc-300 leading-7 break-words min-w-0"></div>
 
           <!-- 3 Reaksi Cepat Warga -->
           <footer class="pt-5 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
@@ -164,15 +207,15 @@
               <p class="text-[11px] text-zinc-500 mt-0.5">Maksimal 1 reaksi per warga — klik lagi untuk batal atau ganti.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
-              <button type="button" data-react="like" aria-pressed="false" class="reader-react-btn min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-emerald-500/20 border border-white/15 text-xs font-bold text-zinc-200 transition-colors cursor-pointer">
+              <button type="button" data-react="like" aria-pressed="false" class="reader-react-btn min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-emerald-500/20 border border-white/15 text-xs font-bold text-zinc-200 transition-colors cursor-pointer">
                 <span>👍 Suka</span>
                 <span id="react-count-like" class="font-mono text-emerald-300 tabular-nums">0</span>
               </button>
-              <button type="button" data-react="shock" aria-pressed="false" class="reader-react-btn min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-amber-500/20 border border-white/15 text-xs font-bold text-zinc-200 transition-colors cursor-pointer">
+              <button type="button" data-react="shock" aria-pressed="false" class="reader-react-btn min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-amber-500/20 border border-white/15 text-xs font-bold text-zinc-200 transition-colors cursor-pointer">
                 <span>😮 Kaget</span>
                 <span id="react-count-shock" class="font-mono text-amber-300 tabular-nums">0</span>
               </button>
-              <button type="button" data-react="laugh" aria-pressed="false" class="reader-react-btn min-h-[38px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-indigo-500/20 border border-white/15 text-xs font-bold text-zinc-200 transition-colors cursor-pointer">
+              <button type="button" data-react="laugh" aria-pressed="false" class="reader-react-btn min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-white/[0.05] hover:bg-indigo-500/20 border border-white/15 text-xs font-bold text-zinc-200 transition-colors cursor-pointer">
                 <span>😂 Ngakak</span>
                 <span id="react-count-laugh" class="font-mono text-indigo-300 tabular-nums">0</span>
               </button>
@@ -184,12 +227,12 @@
   </div>
 
   <!-- Toast -->
-  <div id="toast" class="toast-container fixed bottom-6 right-6 z-[80] flex items-center gap-3 px-4 py-3 rounded-xl pro-card border-amber-400/40 shadow-2xl">
+  <div id="toast" class="toast-container fixed bottom-5 right-3 sm:right-6 z-[80] flex items-center gap-3 px-4 py-3 rounded-xl pro-card border-amber-400/40 shadow-2xl max-w-[calc(100vw-2rem)]">
     <span id="toast-icon" class="text-emerald-400 font-bold">✓</span>
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261214-v33"></script>
-  <script src="./js/news.js?v=20261214-v33"></script>
+  <script src="./js/shared.js?v=20261214-v34"></script>
+  <script src="./js/news.js?v=20261214-v34"></script>
 </body>
 </html>

@@ -83,6 +83,10 @@
       if ($('np-user-avatar')) $('np-user-avatar').src = safeMediaUrl(data.user?.avatarUrl, './assets/logo-fallback.svg');
       if ($('np-role-pill')) $('np-role-pill').textContent = isOwner ? '👑 Founder' : '🎙️ LHNews';
       if ($('np-admin-link')) $('np-admin-link').classList.toggle('hidden', !Boolean(data.canAccessAdminPanel));
+      if ($('np-drawer-user-name')) $('np-drawer-user-name').textContent = data.user?.displayName || data.user?.username || 'Jurnalis';
+      if ($('np-drawer-user-avatar')) $('np-drawer-user-avatar').src = safeMediaUrl(data.user?.avatarUrl, './assets/logo-fallback.svg');
+      if ($('np-drawer-role-pill')) $('np-drawer-role-pill').textContent = isOwner ? '👑 Founder' : '🎙️ LHNews';
+      if ($('np-drawer-admin-link')) $('np-drawer-admin-link').classList.toggle('hidden', !Boolean(data.canAccessAdminPanel));
       if ($('np-permission-hint')) {
         $('np-permission-hint').textContent = isOwner
           ? 'Mode Founder / Pemimpin Redaksi: Anda dapat mengedit dan menghapus artikel dari seluruh jurnalis.'
@@ -262,9 +266,35 @@
     $('np-filter-status')?.addEventListener('change', renderArticlesList);
     $('np-search-input')?.addEventListener('input', renderArticlesList);
 
-    $('np-logout-btn')?.addEventListener('click', async () => {
+    const doLogout = async () => {
       try { await fetch('/api/auth/logout', { method: 'POST', credentials: 'include' }); } catch {}
       window.location.href = '/';
+    };
+    $('np-logout-btn')?.addEventListener('click', doLogout);
+    $('np-drawer-logout-btn')?.addEventListener('click', doLogout);
+
+    const npDrawer = $('np-mobile-drawer');
+    const npBackdrop = $('np-mobile-backdrop');
+    const openNpDrawer = () => {
+      npDrawer?.classList.remove('-translate-x-full');
+      npDrawer?.setAttribute('aria-hidden', 'false');
+      npBackdrop?.classList.remove('hidden');
+      document.body.classList.add('modal-open');
+    };
+    const closeNpDrawer = () => {
+      npDrawer?.classList.add('-translate-x-full');
+      npDrawer?.setAttribute('aria-hidden', 'true');
+      npBackdrop?.classList.add('hidden');
+      document.body.classList.remove('modal-open');
+    };
+    $('np-mobile-menu-btn')?.addEventListener('click', openNpDrawer);
+    $('np-mobile-drawer-close')?.addEventListener('click', closeNpDrawer);
+    npBackdrop?.addEventListener('click', closeNpDrawer);
+    npDrawer?.querySelectorAll('a').forEach((a) => a.addEventListener('click', closeNpDrawer));
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && npDrawer && !npDrawer.classList.contains('-translate-x-full')) {
+        closeNpDrawer();
+      }
     });
 
     $('news-editor-form')?.addEventListener('submit', async (e) => {
