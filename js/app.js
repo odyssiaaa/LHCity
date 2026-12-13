@@ -259,8 +259,8 @@
   let activeCategory = 'Semua';
   let activeFactionFilter = 'Semua';
   let activeUpdateFilter = 'Semua';
-  let archiveUpdateFilter = 'Semua';
-  let archiveUpdateQuery = '';
+  let updateSearchQuery = '';
+  let showAllUpdates = false;
   let activeSpenderPeriod = 'monthly';
   let showAllVehicles = false;
   const POPULAR_VEHICLE_IDS = new Set(['infernus', 'bullet', 'sultan', 'maverick']);
@@ -290,15 +290,9 @@
     return m ? `<div class="flex items-start gap-2 my-0.5"><span class="text-indigo-400 shrink-0">•</span><span>${m[1]}</span></div>` : b;
   }).join('<br>').replace(/(?:<br>){3,}/g, '<br><br>');
 
-  let toastTimer = null;
-  function showToast(msg) {
-    const t = $('toast'), m = $('toast-message');
-    if (!t || !m) return;
-    m.textContent = msg;
-    t.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), 3000);
-  }
+  const showToast = (msg, isError = false) => {
+    if (window.LHShared?.showToast) window.LHShared.showToast(msg, isError);
+  };
 
   async function copyText(text, msg) {
     try { await navigator.clipboard.writeText(text); } catch {
@@ -313,9 +307,8 @@
   }
 
   // =========================================================================
-  // 1. AUTH & OPTIONAL DISCORD PROMPT
+  // 1. AUTH & CITIZEN HUB
   // =========================================================================
-  let loginPromptTimer = null;
 
   function readCachedSession() {
     try {
@@ -412,11 +405,6 @@
         el.classList.add('hidden');
         el.style.setProperty('display', 'none', 'important');
       });
-      if (loginPromptTimer) {
-        clearTimeout(loginPromptTimer);
-        loginPromptTimer = null;
-      }
-      $('discord-login-prompt-modal')?.classList.remove('open');
       syncBodyModalLock();
       $('discord-profile-wrapper')?.classList.remove('hidden');
       $('mobile-drawer-profile')?.classList.remove('hidden');
@@ -619,13 +607,14 @@
     };
     $('discord-logout-btn')?.addEventListener('click', doLogout);
     $('mobile-drawer-logout')?.addEventListener('click', doLogout);
-    initProfileModal();
+    initCitizenHubModal();
   }
 
-  async function loadUserProfile() {
+  async function loadUserProfile(includeTickets = true) {
     if (!userSession?.discordUser?.id) return null;
     try {
-      const res = await fetch('/api/profile', { credentials: 'include', cache: 'no-store' });
+      const qs = includeTickets ? '?include=tickets' : '';
+      const res = await fetch(`/api/profile${qs}`, { credentials: 'include', cache: 'no-store' });
       if (!res.ok) return null;
       const data = await res.json();
       if (data?.success && data.profile) {
@@ -715,51 +704,94 @@
   }
 
   function syncBodyModalLock() {
-    const hasOpenModal = ['order-modal', 'server-announcement-modal', 'user-profile-modal', 'gallery-lightbox-modal', 'changelog-archive-modal', 'discord-login-prompt-modal', 'command-palette-modal', 'bug-report-modal']
+    const hasOpenModal = ['order-modal', 'server-announcement-modal', 'citizen-hub-modal', 'gallery-lightbox-modal', 'command-palette-modal']
       .some((id) => $(id)?.classList.contains('open'));
     const mobileMenuOpen = $('mobile-menu')?.classList.contains('translate-x-0');
     document.body.classList.toggle('modal-open', Boolean(hasOpenModal || mobileMenuOpen));
   }
 
-  async function openProfileModal() {
-    const modal = $('user-profile-modal');
-    if (!modal || !userSession?.discordUser?.id) return;
+  let activeHubTab = 'identity';
+
+  function switchCitizenHubTab(tabId = 'identity', bugSubTab = 'create') {
+    const validTabs = ['identity', 'orders', 'tickets'];
+    activeHubTab = validTabs.includes(tabId) ? tabId : 'identity';
+    const loggedIn = Boolean(userSession?.discordUser?.id);
+    const modal = $('citizen-hub-modal');
+    if (!modal) return;
+
+    modal.querySelectorAll('.hub-tab-btn').forEach((btn) => {
+      const sel = btn.getAttribute('data-hub-tab') === activeHubTab;
+      btn.classList.toggle('active', sel);
+      btn.setAttribute('aria-selected', sel ? 'true' : 'false');
+      btn.classList.toggle('font-bold', sel);
+      btn.classList.toggle('text-white', sel);
+      btn.classList.toggle('font-semibold', !sel);
+      btn.classList.toggle('text-zinc-300', !sel);
+    });
+
+    $('hub-guest-gate')?.classList.toggle('hidden', loggedIn);
+    $('user-profile-form')?.classList.toggle('hidden', !loggedIn || activeHubTab !== 'identity');
+    $('hub-panel-orders')?.classList.toggle('hidden', !loggedIn || activeHubTab !== 'orders');
+    $('hub-panel-tickets')?.classList.toggle('hidden', !loggedIn || activeHubTab !== 'tickets');
+
+    if (loggedIn && activeHubTab === 'tickets') {
+      switchBugModalTab(bugSubTab);
+    }
+  }
+
+  async function openCitizenHub(initialTab = 'identity', bugSubTab = 'create') {
+    const modal = $('citizen-hub-modal');
+    if (!modal) return;
     $('discord-nav-dropdown')?.classList.add('hidden');
+    if ($('mobile-menu')?.classList.contains('translate-x-0')) {
+      $('mobile-menu-close')?.click();
+    }
+    const u = userSession?.discordUser;
+    if (u?.id) {
+      if ($('prof-modal-avatar')) $('prof-modal-avatar').src = safeMediaUrl(u.avatarUrl, './assets/logo-fallback.svg');
+      if ($('prof-modal-display-name')) $('prof-modal-display-name').textContent = u.displayName || u.username || 'Warga LogHorizon';
+      if ($('prof-modal-discord-meta')) $('prof-modal-discord-meta').textContent = `@${u.username || '-'} • ID: ${u.id}`;
+      if ($('bug-identity-bar')) $('bug-identity-bar').textContent = `Pelapor: ${u.displayName || u.username} (Discord ID: ${u.id})`;
+      if (!userProfile) {
+        loadUserProfile(true).then(() => {
+          if ($('bug-ucp') && !$('bug-ucp').value && userProfile?.ucp_name) $('bug-ucp').value = userProfile.ucp_name;
+          if ($('bug-ic') && !$('bug-ic').value && userProfile?.ic_name) $('bug-ic').value = userProfile.ic_name;
+        }).catch(() => {});
+      } else {
+        if ($('bug-ucp') && !$('bug-ucp').value && userProfile.ucp_name) $('bug-ucp').value = userProfile.ucp_name;
+        if ($('bug-ic') && !$('bug-ic').value && userProfile.ic_name) $('bug-ic').value = userProfile.ic_name;
+      }
+    } else {
+      if ($('prof-modal-display-name')) $('prof-modal-display-name').textContent = 'Portal Warga LogHorizon';
+      if ($('prof-modal-discord-meta')) $('prof-modal-discord-meta').textContent = 'Login Discord untuk sinkronisasi UCP & Tiket';
+    }
+    $('prof-error')?.classList.add('hidden');
+    $('bug-form-error')?.classList.add('hidden');
+    switchCitizenHubTab(initialTab, bugSubTab);
     modal.classList.add('open');
     modal.setAttribute('aria-hidden', 'false');
     syncBodyModalLock();
-    await loadUserProfile();
   }
 
-  function initProfileModal() {
-    const modal = $('user-profile-modal');
+  function initCitizenHubModal() {
+    const modal = $('citizen-hub-modal');
     if (!modal) return;
-    const closeProf = () => {
+    const closeHub = () => {
       modal.classList.remove('open');
       modal.setAttribute('aria-hidden', 'true');
       syncBodyModalLock();
     };
-    $('close-profile-modal-btn')?.addEventListener('click', closeProf);
-    modal.addEventListener('click', (e) => { if (e.target === modal) closeProf(); });
+    $('close-citizen-hub-btn')?.addEventListener('click', closeHub);
+    modal.addEventListener('click', (e) => { if (e.target === modal) closeHub(); });
 
-    modal.querySelectorAll('.prof-tab-btn').forEach((btn) => {
+    modal.querySelectorAll('.hub-tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
-        const target = btn.getAttribute('data-prof-tab');
-        modal.querySelectorAll('.prof-tab-btn').forEach((b) => {
-          const active = b === btn;
-          b.classList.toggle('bg-indigo-600/25', active);
-          b.classList.toggle('text-indigo-200', active);
-          b.classList.toggle('border-indigo-500/40', active);
-          b.classList.toggle('font-bold', active);
-          b.classList.toggle('bg-white/5', !active);
-          b.classList.toggle('text-zinc-300', !active);
-          b.classList.toggle('border-white/10', !active);
-          b.classList.toggle('font-semibold', !active);
-        });
-        modal.querySelectorAll('.prof-panel').forEach((p) => p.classList.toggle('hidden', p.id !== `prof-panel-${target}`));
-        $('prof-save-bar')?.classList.toggle('hidden', target === 'history');
+        switchCitizenHubTab(btn.getAttribute('data-hub-tab') || 'identity', 'create');
       });
     });
+
+    $('discord-profile-settings-btn')?.addEventListener('click', () => openCitizenHub('identity'));
+    $('mobile-profile-settings-btn')?.addEventListener('click', () => openCitizenHub('identity'));
 
     $('user-profile-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -786,14 +818,13 @@
         const data = await res.json();
         if (!res.ok || !data.success) throw new Error(data.message || 'Gagal menyimpan profil.');
         userProfile = data.profile;
-        showToast('Pengaturan profil berhasil disimpan!');
-        await loadUserProfile();
+        showToast('Pengaturan identitas & privasi berhasil disimpan!');
+        await loadUserProfile(false);
         await loadAndRenderAllData(true, true);
-        closeProf();
       } catch (err) {
         if (errEl) { errEl.textContent = err.message; errEl.classList.remove('hidden'); }
       } finally {
-        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Simpan Pengaturan Profil'; }
+        if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = 'Simpan Identitas & Privasi'; }
       }
     });
   }
@@ -1043,6 +1074,24 @@
     }
   }
 
+  function syncNavServerChip(online, players = 0, maxPlayers = 100) {
+    const dot = $('nav-status-dot');
+    const txt = $('nav-status-players');
+    const chip = $('nav-server-chip');
+    if (dot) {
+      dot.className = `w-2 h-2 rounded-full shrink-0 ${online ? 'bg-emerald-400' : 'bg-rose-500'}`;
+    }
+    if (txt) {
+      txt.textContent = online ? `${players}/${maxPlayers}` : `Offline`;
+    }
+    if (chip) {
+      chip.classList.toggle('text-emerald-300', Boolean(online));
+      chip.classList.toggle('border-emerald-400/25', Boolean(online));
+      chip.classList.toggle('text-rose-300', !online);
+      chip.classList.toggle('border-rose-500/30', !online);
+    }
+  }
+
   async function checkServerStatus() {
     const lbl = $('status-label'), ply = $('status-players'), png = $('status-ping'), gm = $('status-gamemode'), dot = $('status-dot'), ring = $('status-ping-ring');
     const gs = getGlobalSettings();
@@ -1061,6 +1110,7 @@
         if (png) png.textContent = 'Offline';
         if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-rose-500';
         if (ring) ring.className = 'hidden';
+        syncNavServerChip(false, 0, data.maxPlayers ?? 100);
         return;
       }
       if (data?.online) {
@@ -1070,14 +1120,13 @@
         if (gm) gm.textContent = modeTxt;
         if (lbl) { lbl.textContent = ipPort; lbl.className = 'font-mono font-semibold text-emerald-400 tracking-wide'; }
         if (ply) ply.textContent = `${pCount} / ${pMax} Pemain`;
-        if (data.standby) {
-          if (png) png.textContent = `${data.ping ?? 64} ms`;
-        } else {
-          if (png) png.textContent = `${data.ping ?? 64} ms`;
+        if (png) png.textContent = `${data.ping ?? 64} ms`;
+        if (!data.standby) {
           try { localStorage.setItem('lh_last_server_status', JSON.stringify({ ...data, ip: ipPort, savedAt: Date.now() })); } catch {}
         }
         if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
         if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
+        syncNavServerChip(true, pCount, pMax);
         return;
       }
     } catch { clearTimeout(timer); }
@@ -1093,6 +1142,7 @@
           if (gm) gm.textContent = `${c.gamemode || defaultMode} • ${c.language || 'Indonesia'}`;
           if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
           if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
+          syncNavServerChip(true, c.players ?? 0, c.maxPlayers ?? 100);
           return;
         }
       }
@@ -1103,6 +1153,7 @@
     if (png) png.textContent = '64 ms';
     if (gm) gm.textContent = `${defaultMode} • Indonesia`;
     if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
+    syncNavServerChip(true, 0, 100);
     if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
   }
 
@@ -1271,7 +1322,7 @@
       <div class="pro-card h-full rounded-2xl overflow-hidden flex flex-col justify-between group ${cardHighlight} ${out ? 'opacity-75' : ''}">
         <div>
           <div class="relative aspect-video w-full overflow-hidden bg-[#0d0d10]">
-            <img src="${escapeHtml(safeMediaUrl(v.image))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(v.name)}" loading="lazy" class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105" />
+            <img src="${escapeHtml(safeMediaUrl(v.image))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(v.name)}" loading="lazy" decoding="async" class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105" />
             <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-black/70 text-indigo-300 border border-white/10">${escapeHtml(v.category)}</span>
             <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-bold font-mono bg-black/70 text-zinc-200 border border-white/10">ID: ${escapeHtml(v.modelId)}</span>
             ${promoCornerBadge}
@@ -1293,42 +1344,46 @@
     }).join('');
     updateFlashSaleBannerAndTimer();
     grid.querySelectorAll('.order-veh-btn').forEach((b) => b.addEventListener('click', async () => {
-      if (!userSession?.discordUser?.id) {
-        showToast('Silakan Login Discord terlebih dahulu untuk membeli kendaraan donasi.');
-        setTimeout(() => { window.location.href = '/api/auth/discord'; }, 700);
-        return;
-      }
       const v = (siteData.vehicles || []).find((x) => x.id === b.getAttribute('data-vid'));
-      if (!v || !$('order-modal')) return;
-      if (!userProfile) {
-        await loadUserProfile();
-      }
-      selectedVehicle = v;
-      selectedVoucher = null;
-      if ($('order-voucher-code')) $('order-voucher-code').value = '';
-      if ($('order-voucher-status')) { $('order-voucher-status').textContent = ''; $('order-voucher-status').classList.add('hidden'); }
-      if ($('clear-voucher-btn')) $('clear-voucher-btn').classList.add('hidden');
-      if ($('order-error')) $('order-error').classList.add('hidden');
-      if ($('modal-vehicle-name')) $('modal-vehicle-name').textContent = v.name;
-      if ($('modal-vehicle-model')) $('modal-vehicle-model').textContent = `ID: ${v.modelId}`;
-      if ($('modal-vehicle-image')) $('modal-vehicle-image').src = safeMediaUrl(v.image);
-      if ($('modal-vehicle-category')) $('modal-vehicle-category').textContent = v.category;
-      if ($('modal-vehicle-description')) $('modal-vehicle-description').textContent = v.description || v.specs || '';
-      refreshOrderModalPriceDisplay();
-      if ($('modal-vehicle-slot')) {
-        const sold = Number(v.sold) || 0;
-        const max = Number(getVehicleMaxSlots(v));
-        $('modal-vehicle-slot').textContent = isUnlimitedSlot(v) ? 'UNLIMITED SLOT' : `${sold}/${max} SLOT`;
-      }
-      const u = userSession?.discordUser;
-      const af = $('modal-discord-autofill');
-      if (af) { af.classList.toggle('hidden', !u); if (u) af.textContent = `Terhubung sebagai Discord: @${u.username}`; }
-      if ($('ucp-name')) $('ucp-name').value = userProfile?.ucp_name || '';
-      if ($('character-name')) $('character-name').value = userProfile?.ic_name || '';
-      $('order-modal').classList.add('open');
-      $('order-modal').setAttribute('aria-hidden', 'false');
-      syncBodyModalLock();
+      if (v) await openOrderForItem(v);
     }));
+  }
+
+  async function openOrderForItem(v) {
+    if (!userSession?.discordUser?.id) {
+      showToast('Silakan Login Discord terlebih dahulu untuk membeli donasi.');
+      setTimeout(() => { window.location.href = '/api/auth/discord'; }, 700);
+      return;
+    }
+    if (!v || !$('order-modal')) return;
+    if (!userProfile) {
+      await loadUserProfile(false);
+    }
+    selectedVehicle = v;
+    selectedVoucher = null;
+    if ($('order-voucher-code')) $('order-voucher-code').value = '';
+    if ($('order-voucher-status')) { $('order-voucher-status').textContent = ''; $('order-voucher-status').classList.add('hidden'); }
+    if ($('clear-voucher-btn')) $('clear-voucher-btn').classList.add('hidden');
+    if ($('order-error')) $('order-error').classList.add('hidden');
+    if ($('modal-vehicle-name')) $('modal-vehicle-name').textContent = v.name;
+    if ($('modal-vehicle-model')) $('modal-vehicle-model').textContent = `ID: ${v.modelId}`;
+    if ($('modal-vehicle-image')) $('modal-vehicle-image').src = safeMediaUrl(v.image);
+    if ($('modal-vehicle-category')) $('modal-vehicle-category').textContent = v.category;
+    if ($('modal-vehicle-description')) $('modal-vehicle-description').textContent = v.description || v.specs || '';
+    refreshOrderModalPriceDisplay();
+    if ($('modal-vehicle-slot')) {
+      const sold = Number(v.sold) || 0;
+      const max = Number(getVehicleMaxSlots(v));
+      $('modal-vehicle-slot').textContent = isUnlimitedSlot(v) ? 'UNLIMITED SLOT' : `${sold}/${max} SLOT`;
+    }
+    const u = userSession?.discordUser;
+    const af = $('modal-discord-autofill');
+    if (af) { af.classList.toggle('hidden', !u); if (u) af.textContent = `Terhubung sebagai Discord: @${u.username}`; }
+    if ($('ucp-name')) $('ucp-name').value = userProfile?.ucp_name || '';
+    if ($('character-name')) $('character-name').value = userProfile?.ic_name || '';
+    $('order-modal').classList.add('open');
+    $('order-modal').setAttribute('aria-hidden', 'false');
+    syncBodyModalLock();
   }
 
   function classifyFactionGroup(f) {
@@ -1360,7 +1415,7 @@
             ${catBadge}
           </div>
           <div class="flex items-center gap-3 mb-2">
-            ${skin ? `<div class="w-12 h-14 rounded-xl bg-[#0d0d12] border border-white/10 overflow-hidden shrink-0"><img src="${escapeHtml(skin)}" alt="${escapeHtml(f.name)}" loading="lazy" onerror="this.style.display='none'" class="w-full h-full object-contain p-0.5" /></div>` : ''}
+            ${skin ? `<div class="w-12 h-14 rounded-xl bg-[#0d0d12] border border-white/10 overflow-hidden shrink-0"><img src="${escapeHtml(skin)}" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.style.display='none';" class="w-full h-full object-contain p-0.5" /></div>` : ''}
             <h3 class="font-display text-lg font-bold text-white leading-tight">${escapeHtml(f.name)}</h3>
           </div>
           <p class="text-xs text-zinc-400 mt-1 leading-relaxed">${escapeHtml(f.description)}</p>
@@ -1439,7 +1494,7 @@
       const galleryList = Array.isArray(siteData.gallery) ? siteData.gallery : [];
       $('gallery-grid').innerHTML = galleryList.map((g, idx) => `
         <button type="button" data-gallery-idx="${idx}" class="gallery-card-btn pro-card pro-card-interactive rounded-2xl overflow-hidden group text-left cursor-pointer w-full">
-          <div class="aspect-video w-full overflow-hidden bg-[#0d0d10]"><img src="${escapeHtml(safeMediaUrl(g.image))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(g.title)}" loading="lazy" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" /></div>
+          <div class="aspect-video w-full overflow-hidden bg-[#0d0d10]"><img src="${escapeHtml(safeMediaUrl(g.image))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(g.title)}" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" /></div>
           <div class="p-4 flex items-center justify-between gap-2"><div><h3 class="font-bold text-white text-sm sm:text-base">${escapeHtml(g.title)}</h3><p class="text-xs text-zinc-400 mt-1">${escapeHtml(g.caption)}</p></div><span class="text-xs text-indigo-400 opacity-75 group-hover:opacity-100 shrink-0">🔍</span></div>
         </button>`).join('');
       $('gallery-grid').querySelectorAll('.gallery-card-btn').forEach((btn) => {
@@ -1477,70 +1532,26 @@
     }
 
     if ($('staff-grid')) {
-      const staffColorMap = {
-        emerald: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-        indigo: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30',
-        purple: 'bg-purple-500/15 text-purple-300 border-purple-500/30',
-        amber: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
-        rose: 'bg-rose-500/15 text-rose-300 border-rose-500/30',
-        sky: 'bg-sky-500/15 text-sky-300 border-sky-500/30',
-      };
-      const avHtml = (m, sz) => {
-        const directAv = m.avatar ? safeMediaUrl(m.avatar, '') : '';
-        const fetchedAv = m.discordId ? safeMediaUrl(discordAvatars[String(m.discordId).trim()], '') : '';
-        const av = directAv || fetchedAv;
-        const initText = escapeHtml(m.initials || 'LH');
-        return av
-          ? `<div class="${sz} mx-auto rounded-full border-2 border-indigo-500/50 mb-3.5 overflow-hidden bg-[#18181b] relative flex items-center justify-center"><img src="${escapeHtml(av)}" alt="${escapeHtml(m.name)}" onerror="this.remove();" class="w-full h-full object-cover" /><span class="sr-only">${initText}</span></div>`
-          : `<div class="${sz} mx-auto rounded-full border border-indigo-500/40 bg-indigo-500/10 mb-3.5 flex items-center justify-center font-display text-lg font-bold text-indigo-300">${initText}</div>`;
-      };
-
       const rawStaff = Array.isArray(siteData.staff) ? siteData.staff : [];
       const expandedStaff = [];
-      const rolesByPerson = new Map();
-
-      const addPersonRole = (m, division, role) => {
-        const key = m.discordId ? `id:${String(m.discordId).trim()}` : `name:${String(m.name || '').toLowerCase().trim()}`;
-        if (!rolesByPerson.has(key)) rolesByPerson.set(key, []);
-        const arr = rolesByPerson.get(key);
-        const label = role || division;
-        if (label && !arr.some((x) => x.label.toLowerCase() === label.toLowerCase())) {
-          arr.push({ label, color: m.color || (division === 'Founder' ? 'amber' : 'emerald') });
-        }
-      };
 
       rawStaff.forEach((m) => {
         if (!m) return;
         const canonical = resolveCanonicalStaffRole(m.role, m.division);
         const normalizedPrimary = { ...m, division: canonical.division, role: canonical.role };
         expandedStaff.push(normalizedPrimary);
-        addPersonRole(normalizedPrimary, normalizedPrimary.division, normalizedPrimary.role);
         if (Array.isArray(m.extraRoles)) {
           m.extraRoles.forEach((er) => {
             if (!er || (!er.role && !er.key)) return;
             const c = resolveCanonicalStaffRole(er.role || er.key, er.division);
-            const cloned = {
+            expandedStaff.push({
               ...normalizedPrimary,
               division: c.division,
               role: c.role,
-            };
-            expandedStaff.push(cloned);
-            addPersonRole(normalizedPrimary, cloned.division, cloned.role);
+            });
           });
         }
       });
-
-      const renderRoleBadges = (m, max = 4) => {
-        const key = m.discordId ? `id:${String(m.discordId).trim()}` : `name:${String(m.name || '').toLowerCase().trim()}`;
-        const list = rolesByPerson.get(key) || [{ label: m.role || 'Staff', color: m.color || 'emerald' }];
-        return `<div class="flex flex-wrap items-center justify-center gap-1.5 mb-2">${list
-          .slice(0, max)
-          .map((r) => {
-            const cls = staffColorMap[r.color] || staffColorMap.indigo;
-            return `<span class="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${cls}">${escapeHtml(r.label)}</span>`;
-          })
-          .join('')}</div>`;
-      };
 
       const dedupeByPerson = (list) => {
         const seen = new Set();
@@ -1558,7 +1569,7 @@
         const av = directAv || fetchedAv;
         const initText = escapeHtml(m?.initials || (m?.name ? String(m.name).slice(0, 2).toUpperCase() : 'LH'));
         return av
-          ? `<div class="${sz} mx-auto rounded-full border-2 ${ringClass} overflow-hidden bg-[#18181b] relative flex items-center justify-center shrink-0"><img src="${escapeHtml(av)}" alt="${escapeHtml(m?.name || 'Staff')}" onerror="this.remove();" class="w-full h-full object-cover" /><span class="sr-only">${initText}</span></div>`
+          ? `<div class="${sz} mx-auto rounded-full border-2 ${ringClass} overflow-hidden bg-[#18181b] relative flex items-center justify-center shrink-0"><img src="${escapeHtml(av)}" alt="${escapeHtml(m?.name || 'Staff')}" loading="lazy" decoding="async" onerror="this.onerror=null;this.remove();" class="w-full h-full object-cover" /><span class="sr-only">${initText}</span></div>`
           : `<div class="${sz} mx-auto rounded-full border-2 ${ringClass} bg-white/5 flex items-center justify-center font-display text-base font-bold text-zinc-200 shrink-0">${initText}</div>`;
       };
 
@@ -1610,29 +1621,6 @@
         if (staffHead) assignedHeads.add(staffHead);
         return { ...cfg, assigned };
       });
-
-      const headCardsHtml = divisionHeadsResolved
-        .map((cfg) => {
-          if (cfg.assigned) {
-            return `
-              <div class="pro-card h-full rounded-2xl p-6 border border-purple-500/25 bg-[#12121a]/90 text-center flex flex-col items-center justify-between gap-3">
-                <div class="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400">${escapeHtml(cfg.title)}</div>
-                ${avCircle(cfg.assigned, 'w-16 h-16', 'border-purple-400/60')}
-                <span class="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider border bg-purple-500/15 text-purple-200 border-purple-400/40">${escapeHtml(cfg.headRole)}</span>
-                <h3 class="font-bold text-base text-white">${escapeHtml(cfg.assigned.name)}</h3>
-              </div>`;
-          }
-          return `
-            <div class="rounded-2xl h-full p-6 border-2 border-dashed border-white/15 bg-[#111114]/60 text-center flex flex-col justify-between gap-4">
-              <div>
-                <div class="text-[10px] font-bold uppercase tracking-[0.2em] text-zinc-400 mb-2">${escapeHtml(cfg.title)}</div>
-                <span class="inline-block px-3 py-1 rounded-full text-[10px] font-bold tracking-widest text-emerald-300 bg-emerald-500/15 border border-emerald-500/35 uppercase mb-2">OPEN RECRUITMENT</span>
-                <h3 class="font-bold text-base text-white">${escapeHtml(cfg.headRole)}</h3>
-              </div>
-              <a href="${escapeHtml(dUrl)}" target="_blank" rel="noopener noreferrer" class="min-h-[42px] inline-flex items-center justify-center px-4 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-xs font-bold text-indigo-200">Daftar via Discord</a>
-            </div>`;
-        })
-        .join('');
 
       const nonFounderNonHead = expandedStaff.filter(
         (m) =>
@@ -1858,15 +1846,25 @@
   function renderServerUpdates() {
     const timelineEl = $('server-updates-timeline');
     const emptyEl = $('server-updates-empty');
-    const archiveWrap = $('server-updates-archive-wrap');
-    const archiveBtn = $('open-changelog-archive-btn');
+    const countPill = $('update-count-pill');
+    const toggleWrap = $('server-updates-toggle-wrap');
+    const toggleBtn = $('toggle-all-updates-btn');
     const allUpdates = getSortedServerUpdates();
     syncHeroUpdateBadge(allUpdates);
     if (!timelineEl) return;
 
-    const filtered = activeUpdateFilter === 'Semua'
-      ? allUpdates
-      : allUpdates.filter((item) => item.category === activeUpdateFilter);
+    const q = updateSearchQuery.trim().toLowerCase();
+    const filtered = allUpdates.filter((item) => {
+      const catMatch = activeUpdateFilter === 'Semua' || item.category === activeUpdateFilter;
+      if (!catMatch) return false;
+      if (!q) return true;
+      const hay = `${item.version || ''} ${item.title || ''} ${item.category || ''} ${(item.highlights || []).join(' ')}`.toLowerCase();
+      return hay.includes(q);
+    });
+
+    if (countPill) {
+      countPill.textContent = `${filtered.length} Update`;
+    }
 
     if (filtered.length === 0) {
       if (!isInitialDataLoaded) return;
@@ -1876,49 +1874,19 @@
     } else {
       timelineEl.classList.remove('hidden');
       emptyEl?.classList.add('hidden');
-      timelineEl.innerHTML = filtered
-        .slice(0, 3)
+      const visible = showAllUpdates ? filtered : filtered.slice(0, 3);
+      timelineEl.innerHTML = visible
         .map((item) => buildChangelogCardHtml(item, { timeline: true }))
         .join('');
     }
 
-    const showArchive = allUpdates.length > 3 || filtered.length > 3;
-    if (archiveWrap && archiveBtn) {
-      archiveWrap.classList.toggle('hidden', !showArchive);
-      archiveBtn.innerHTML = `<span>Lihat Riwayat Lengkap (${allUpdates.length})</span>`;
+    const canExpand = filtered.length > 3;
+    if (toggleWrap && toggleBtn) {
+      toggleWrap.classList.toggle('hidden', !canExpand);
+      toggleBtn.innerHTML = showAllUpdates
+        ? '<span>Tampilkan Lebih Sedikit</span>'
+        : `<span>Lihat Semua Pembaruan (${filtered.length})</span>`;
     }
-    if ($('changelog-archive-modal')?.classList.contains('open')) {
-      renderChangelogArchive();
-    }
-  }
-
-  function renderChangelogArchive() {
-    const listEl = $('changelog-archive-list');
-    const countEl = $('changelog-archive-count');
-    if (!listEl) return;
-
-    const allUpdates = getSortedServerUpdates();
-    const q = archiveUpdateQuery.trim().toLowerCase();
-    const filtered = allUpdates.filter((item) => {
-      const catMatch = archiveUpdateFilter === 'Semua' || item.category === archiveUpdateFilter;
-      if (!catMatch) return false;
-      if (!q) return true;
-      const hay = `${item.version || ''} ${item.title || ''} ${item.category || ''} ${(item.highlights || []).join(' ')}`.toLowerCase();
-      return hay.includes(q);
-    });
-
-    if (countEl) {
-      countEl.textContent = `${filtered.length} dari ${allUpdates.length} Update`;
-    }
-
-    if (filtered.length === 0) {
-      listEl.innerHTML = '<div class="p-8 rounded-xl bg-[#09090b] border border-white/10 text-center text-xs sm:text-sm text-zinc-400">Tidak ada catatan pembaruan yang cocok dengan filter Anda.</div>';
-      return;
-    }
-
-    listEl.innerHTML = filtered
-      .map((item) => buildChangelogCardHtml(item, { timeline: false }))
-      .join('');
   }
 
   function renderRules() {
@@ -2076,7 +2044,7 @@
       const initials = getInitials(displayName, isAnon);
       const safeAvatar = !isAnon && sp.avatar ? safeMediaUrl(sp.avatar, '') : '';
       const avatarHtml = safeAvatar
-        ? `<div class="${st.avatarRing} mx-auto rounded-full border-2 overflow-hidden bg-[#18181b] mb-3.5 shadow-inner flex items-center justify-center"><img src="${escapeHtml(safeAvatar)}" alt="${escapeHtml(displayName)}" onerror="this.remove();" class="w-full h-full object-cover" /></div>`
+        ? `<div class="${st.avatarRing} mx-auto rounded-full border-2 overflow-hidden bg-[#18181b] mb-3.5 shadow-inner flex items-center justify-center"><img src="${escapeHtml(safeAvatar)}" alt="${escapeHtml(displayName)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.remove();" class="w-full h-full object-cover" /></div>`
         : `<div class="${st.avatarRing} mx-auto rounded-full border-2 flex items-center justify-center font-display font-extrabold mb-3.5 shadow-inner">${escapeHtml(initials)}</div>`;
 
       return `
@@ -2110,7 +2078,7 @@
       const initials = getInitials(displayName, isAnon);
       const safeAvatar = !isAnon && sp.avatar ? safeMediaUrl(sp.avatar, '') : '';
       const listAvatarHtml = safeAvatar
-        ? `<div class="w-9 h-9 rounded-full overflow-hidden border border-white/15 bg-[#18181b] shrink-0 flex items-center justify-center"><img src="${escapeHtml(safeAvatar)}" alt="${escapeHtml(displayName)}" onerror="this.remove();" class="w-full h-full object-cover" /></div>`
+        ? `<div class="w-9 h-9 rounded-full overflow-hidden border border-white/15 bg-[#18181b] shrink-0 flex items-center justify-center"><img src="${escapeHtml(safeAvatar)}" alt="${escapeHtml(displayName)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.remove();" class="w-full h-full object-cover" /></div>`
         : `<div class="w-9 h-9 rounded-full bg-white/5 border border-white/15 text-zinc-200 font-bold text-xs flex items-center justify-center shrink-0">${escapeHtml(initials)}</div>`;
 
       return `
@@ -2168,46 +2136,51 @@
       renderServerUpdates();
     }));
 
-    const syncArchiveFilterButtons = () => {
-      document.querySelectorAll('.archive-update-filter-btn').forEach((x) => {
-        const isAct = (x.getAttribute('data-archive-filter') || 'Semua') === archiveUpdateFilter;
-        x.classList.toggle('active', isAct);
-        x.classList.toggle('text-zinc-300', !isAct);
+    $('update-search-input')?.addEventListener('input', (e) => {
+      updateSearchQuery = e.target.value || '';
+      renderServerUpdates();
+    });
+
+    $('toggle-all-updates-btn')?.addEventListener('click', () => {
+      showAllUpdates = !showAllUpdates;
+      renderServerUpdates();
+    });
+
+    $('nav-server-chip')?.addEventListener('click', () => {
+      const ip = getGlobalSettings().serverIp;
+      copyText(ip, `IP Server disalin: ${ip}`);
+    });
+
+    const switchPlatformTab = (tab) => {
+      const target = tab === 'android' ? 'android' : 'pc';
+      document.querySelectorAll('.platform-tab-btn').forEach((b) => {
+        const active = b.getAttribute('data-platform-tab') === target;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-selected', active ? 'true' : 'false');
+        b.classList.toggle('text-zinc-300', !active);
       });
+      $('platform-panel-pc')?.classList.toggle('hidden', target !== 'pc');
+      $('platform-panel-android')?.classList.toggle('hidden', target !== 'android');
     };
-    const openChangelogArchive = () => {
-      const modal = $('changelog-archive-modal');
-      if (!modal) return;
-      archiveUpdateFilter = activeUpdateFilter;
-      archiveUpdateQuery = '';
-      if ($('changelog-archive-search')) $('changelog-archive-search').value = '';
-      syncArchiveFilterButtons();
-      renderChangelogArchive();
-      modal.classList.add('open');
-      modal.setAttribute('aria-hidden', 'false');
-      syncBodyModalLock();
-    };
-    const closeChangelogArchive = () => {
-      const modal = $('changelog-archive-modal');
-      if (!modal) return;
-      modal.classList.remove('open');
-      modal.setAttribute('aria-hidden', 'true');
-      syncBodyModalLock();
-    };
-    $('open-changelog-archive-btn')?.addEventListener('click', openChangelogArchive);
-    $('close-changelog-archive-btn')?.addEventListener('click', closeChangelogArchive);
-    $('changelog-archive-modal')?.addEventListener('click', (e) => {
-      if (e.target === $('changelog-archive-modal')) closeChangelogArchive();
+    document.querySelectorAll('.platform-tab-btn').forEach((b) => {
+      b.addEventListener('click', () => switchPlatformTab(b.getAttribute('data-platform-tab') || 'pc'));
     });
-    $('changelog-archive-search')?.addEventListener('input', (e) => {
-      archiveUpdateQuery = e.target.value || '';
-      renderChangelogArchive();
+    if (/Android/i.test(navigator.userAgent)) {
+      switchPlatformTab('android');
+    }
+
+    $('order-custom-property-btn')?.addEventListener('click', () => {
+      openOrderForItem({
+        id: 'custom-property',
+        name: 'Rumah & Properti Custom',
+        modelId: 'CUSTOM',
+        category: 'Properti Eksklusif',
+        price: 0,
+        unlimitedSlot: true,
+        image: './assets/gallery-las-venturas.jpg',
+        description: 'Hunian pribadi atau basecamp eksklusif dengan lokasi, interior, dan garasi custom (harga sesuai paket & konsultasi tim).',
+      });
     });
-    document.querySelectorAll('.archive-update-filter-btn').forEach((b) => b.addEventListener('click', () => {
-      archiveUpdateFilter = b.getAttribute('data-archive-filter') || 'Semua';
-      syncArchiveFilterButtons();
-      renderChangelogArchive();
-    }));
 
     ['hero-update-badge', 'announcement-link'].forEach((id) => {
       const el = $(id);
@@ -2541,8 +2514,8 @@
         return list;
       })(),
       divisionHeads: recordsOrDefault(src.divisionHeads, EMBEDDED_DATA.divisionHeads, true),
-      topSpenders: recordsOrDefault(src.topSpenders, EMBEDDED_DATA.topSpenders, true),
-      serverUpdates: recordsOrDefault(src.serverUpdates, EMBEDDED_DATA.serverUpdates, fromD1),
+      topSpenders: recordsOrDefault(src.topSpenders, EMBEDDED_DATA.topSpenders, false),
+      serverUpdates: recordsOrDefault(src.serverUpdates, EMBEDDED_DATA.serverUpdates, false),
     };
   }
 
@@ -2606,6 +2579,7 @@
         try { localStorage.setItem('lh_dismissed_popup_v', versionKey); } catch {}
       }
     }
+    setTimeout(() => { if (typeof maybeShowDeferredPwaBanner === 'function') maybeShowDeferredPwaBanner(); }, 500);
   }
 
   function resolvePopupInternalSectionId(rawHref) {
@@ -2731,7 +2705,6 @@
         if (localStorage.getItem('lh_dismissed_popup_v') === versionKey) return;
         if (sessionStorage.getItem('lh_session_closed_popup_v') === versionKey) return;
       } catch {}
-      if ($('discord-login-prompt-modal')?.classList.contains('open')) return;
     }
 
     modal.classList.add('open');
@@ -3165,7 +3138,6 @@
       btn.classList.toggle('border-transparent', !sel);
       btn.classList.toggle('text-zinc-400', !sel);
     });
-    $('bug-guest-gate')?.classList.toggle('hidden', loggedIn);
     $('bug-report-form')?.classList.toggle('hidden', !loggedIn || active !== 'create');
     $('bug-history-panel')?.classList.toggle('hidden', !loggedIn || active !== 'history');
     if (loggedIn && active === 'history') {
@@ -3174,30 +3146,7 @@
   }
 
   async function openBugReportModal(initialTab = 'create') {
-    const modal = $('bug-report-modal');
-    if (!modal) return;
-    $('discord-nav-dropdown')?.classList.add('hidden');
-    if ($('mobile-menu')?.classList.contains('translate-x-0')) {
-      $('mobile-menu-close')?.click();
-    }
-    const u = userSession?.discordUser;
-    if (u?.id && !userProfile) {
-      loadUserProfile().catch(() => {});
-    }
-    if ($('bug-identity-bar') && u?.id) {
-      $('bug-identity-bar').textContent = `Pelapor: ${u.displayName || u.username} (Discord ID: ${u.id})`;
-    }
-    if ($('bug-ucp') && !$('bug-ucp').value && userProfile?.ucp_name) {
-      $('bug-ucp').value = userProfile.ucp_name;
-    }
-    if ($('bug-ic') && !$('bug-ic').value && userProfile?.ic_name) {
-      $('bug-ic').value = userProfile.ic_name;
-    }
-    $('bug-form-error')?.classList.add('hidden');
-    switchBugModalTab(initialTab);
-    modal.classList.add('open');
-    modal.setAttribute('aria-hidden', 'false');
-    syncBodyModalLock();
+    await openCitizenHub('tickets', initialTab);
   }
 
   async function loadMyBugReports() {
@@ -3235,7 +3184,7 @@
                     ? `<span class="px-2 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/35 text-[9px] font-bold uppercase text-indigo-200">${escapeHtml(rep.sender_role || 'Staff')}</span>`
                     : '<span class="px-2 py-0.5 rounded-full bg-white/5 border border-white/10 text-[9px] font-semibold uppercase text-zinc-400">Warga</span>';
                 const attachHtml = rep.attachment_url
-                  ? `<div class="mt-2"><button type="button" data-lb-media="${escapeHtml(rep.attachment_url)}" class="citizen-lb-btn inline-block rounded-lg overflow-hidden border border-white/15 bg-black/50 cursor-zoom-in"><img src="${escapeHtml(safeMediaUrl(rep.attachment_url))}" alt="Lampiran Balasan" class="h-20 w-auto object-cover" /></button></div>`
+                  ? `<div class="mt-2"><button type="button" data-lb-media="${escapeHtml(rep.attachment_url)}" class="citizen-lb-btn inline-block rounded-lg overflow-hidden border border-white/15 bg-black/50 cursor-zoom-in"><img src="${escapeHtml(safeMediaUrl(rep.attachment_url))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" loading="lazy" decoding="async" alt="Lampiran Balasan" class="h-20 w-auto object-cover" /></button></div>`
                   : '';
                 return `
                   <div class="rounded-xl p-2.5 text-xs ${cardCls}">
@@ -3255,7 +3204,7 @@
           : '<div class="mt-2 text-[11px] text-zinc-500 italic">Menunggu tanggapan awal dari Staff / Helper.</div>';
         const evidenceHtml = r.evidence_url
           ? (window.LHShared?.isImageUrl && window.LHShared.isImageUrl(r.evidence_url)
-            ? `<div class="pt-1 flex flex-wrap items-center gap-2"><button type="button" data-lb-media="${escapeHtml(r.evidence_url)}" class="citizen-lb-btn rounded-xl overflow-hidden border border-white/15 bg-zinc-900 cursor-zoom-in inline-flex flex-col"><img src="${escapeHtml(safeMediaUrl(r.evidence_url))}" alt="Bukti" class="h-20 w-auto object-cover" /><span class="text-[10px] text-zinc-300 bg-black/75 px-2 py-0.5">Perbesar Bukti</span></button></div>`
+            ? `<div class="pt-1 flex flex-wrap items-center gap-2"><button type="button" data-lb-media="${escapeHtml(r.evidence_url)}" class="citizen-lb-btn rounded-xl overflow-hidden border border-white/15 bg-zinc-900 cursor-zoom-in inline-flex flex-col"><img src="${escapeHtml(safeMediaUrl(r.evidence_url))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" loading="lazy" decoding="async" alt="Bukti" class="h-20 w-auto object-cover" /><span class="text-[10px] text-zinc-300 bg-black/75 px-2 py-0.5">Perbesar Bukti</span></button></div>`
             : `<div><a href="${escapeHtml(safeLinkUrl(r.evidence_url, '#'))}" target="_blank" rel="noopener noreferrer" class="text-[11px] font-semibold text-indigo-300 hover:text-indigo-200 underline">Lihat Link Bukti ↗</a></div>`)
           : '';
         const handlerBadgeHtml = window.LHShared?.renderHandlerBadgeHtml
@@ -3379,7 +3328,7 @@
   }
 
   function initBugReportModal() {
-    const modal = $('bug-report-modal');
+    const modal = $('citizen-hub-modal');
     if (!modal) return;
     window.openLightboxMedia = function openPublicLightboxMedia(url, title = 'Lampiran Bukti Foto') {
       const lb = $('gallery-lightbox-modal');
@@ -3395,19 +3344,12 @@
       ? window.LHShared.mountImageUploader($('bug-evidence-uploader'), {
           inputEl: '#bug-evidence',
           urlContainerEl: '#bug-evidence-url-wrap',
-          pasteTarget: '#bug-report-modal',
+          pasteTarget: '#citizen-hub-modal',
           allowPaste: true,
           label: 'Upload Foto Bukti (Auto-Kompres)',
           hint: 'Drag & drop, pilih foto, atau tekan Ctrl+V paste screenshot langsung di sini',
         })
       : null;
-    const closeBug = () => {
-      modal.classList.remove('open');
-      modal.setAttribute('aria-hidden', 'true');
-      syncBodyModalLock();
-    };
-    $('close-bug-modal-btn')?.addEventListener('click', closeBug);
-    modal.addEventListener('click', (e) => { if (e.target === modal) closeBug(); });
     modal.querySelectorAll('.bug-modal-tab-btn').forEach((btn) => {
       btn.addEventListener('click', () => switchBugModalTab(btn.getAttribute('data-bug-tab') || 'create'));
     });
@@ -3469,13 +3411,161 @@
     });
   }
 
+  // =========================================================================
+  // 5. OPTIONAL SMART PWA INSTALL PROMPT (NON-INTRUSIVE & DISMISSIBLE)
+  // =========================================================================
+  const PWA_DISMISSED_KEY = 'lh_pwa_dismissed';
+  let deferredInstallPrompt = null;
+  let pendingPwaBanner = false;
+
+  function isPwaStandalone() {
+    return (
+      window.matchMedia?.('(display-mode: standalone)')?.matches ||
+      window.navigator.standalone === true
+    );
+  }
+
+  function detectPwaDevice() {
+    const ua = navigator.userAgent || '';
+    const isIOS = (/iPad|iPhone|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) && !window.MSStream;
+    const isAndroid = /Android/i.test(ua);
+    return { isIOS, isAndroid };
+  }
+
+  function hidePwaBanner(persistDismiss = false) {
+    const banner = $('pwa-install-banner');
+    if (banner) {
+      banner.classList.remove('show');
+      banner.setAttribute('aria-hidden', 'true');
+      setTimeout(() => {
+        if (!banner.classList.contains('show')) banner.classList.add('hidden');
+      }, 280);
+    }
+    pendingPwaBanner = false;
+    if (persistDismiss) {
+      try { localStorage.setItem(PWA_DISMISSED_KEY, '1'); } catch {}
+    }
+  }
+
+  function showPwaBanner(force = false) {
+    const banner = $('pwa-install-banner');
+    if (!banner || isPwaStandalone()) return;
+    if (!force) {
+      try {
+        if (localStorage.getItem(PWA_DISMISSED_KEY) === '1') return;
+      } catch {}
+      if ($('server-announcement-modal')?.classList.contains('open')) {
+        pendingPwaBanner = true;
+        return;
+      }
+    }
+
+    const { isIOS, isAndroid } = detectPwaDevice();
+    const descEl = $('pwa-install-desc');
+    const iosStepsEl = $('pwa-ios-steps');
+    const actionBtn = $('pwa-install-action-btn');
+    const dismissBtn = $('pwa-dismiss-btn');
+
+    if (isIOS) {
+      if (descEl) descEl.textContent = 'Tambahkan portal ke layar utama iPhone / iPad Anda dalam 2 langkah mudah:';
+      iosStepsEl?.classList.remove('hidden');
+      actionBtn?.classList.add('hidden');
+      if (dismissBtn) dismissBtn.textContent = 'Tutup / Lanjut di Safari';
+    } else if (isAndroid) {
+      if (descEl) descEl.textContent = 'Pasang di layar utama HP Android untuk akses 1-ketuk (100% opsional).';
+      iosStepsEl?.classList.add('hidden');
+      actionBtn?.classList.remove('hidden');
+      if (actionBtn) actionBtn.textContent = 'Pasang di HP';
+      if (dismissBtn) dismissBtn.textContent = 'Lanjut di Browser';
+    } else {
+      if (descEl) descEl.textContent = 'Pasang sebagai aplikasi ringan di Desktop Anda (opsional, kapan saja bisa dihapus).';
+      iosStepsEl?.classList.add('hidden');
+      actionBtn?.classList.remove('hidden');
+      if (actionBtn) actionBtn.textContent = 'Pasang di Desktop';
+      if (dismissBtn) dismissBtn.textContent = 'Lanjut di Browser';
+    }
+
+    pendingPwaBanner = false;
+    banner.classList.remove('hidden');
+    banner.setAttribute('aria-hidden', 'false');
+    requestAnimationFrame(() => banner.classList.add('show'));
+  }
+
+  function maybeShowDeferredPwaBanner() {
+    if (pendingPwaBanner && !$('server-announcement-modal')?.classList.contains('open')) {
+      showPwaBanner(false);
+    }
+  }
+
+  async function triggerPwaInstallAction() {
+    const { isIOS } = detectPwaDevice();
+    if (isIOS) {
+      showPwaBanner(true);
+      return;
+    }
+    if (deferredInstallPrompt) {
+      try {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        deferredInstallPrompt = null;
+        if (choice?.outcome === 'accepted') {
+          hidePwaBanner(false);
+          $('footer-install-app-btn')?.classList.add('hidden');
+          $('mobile-install-app-btn')?.classList.add('hidden');
+          showToast('Aplikasi LogHorizon City siap dipasang!');
+          return;
+        }
+      } catch {}
+    } else {
+      showToast('Klik ikon Install (+) di address bar / menu browser untuk memasang app.');
+    }
+  }
+
+  function initPwaSupport() {
+    window.LHShared?.registerServiceWorker?.();
+    if (isPwaStandalone()) return;
+
+    const { isIOS } = detectPwaDevice();
+    const syncOptionalButtons = () => {
+      const canOffer = Boolean(deferredInstallPrompt || isIOS || !isPwaStandalone());
+      $('footer-install-app-btn')?.classList.toggle('hidden', !canOffer);
+      $('mobile-install-app-btn')?.classList.toggle('hidden', !canOffer);
+    };
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredInstallPrompt = e;
+      syncOptionalButtons();
+    });
+
+    window.addEventListener('appinstalled', () => {
+      deferredInstallPrompt = null;
+      hidePwaBanner(false);
+      $('footer-install-app-btn')?.classList.add('hidden');
+      $('mobile-install-app-btn')?.classList.add('hidden');
+    });
+
+    $('pwa-install-action-btn')?.addEventListener('click', triggerPwaInstallAction);
+    $('pwa-dismiss-btn')?.addEventListener('click', () => hidePwaBanner(true));
+    $('pwa-close-btn')?.addEventListener('click', () => hidePwaBanner(true));
+    $('footer-install-app-btn')?.addEventListener('click', () => showPwaBanner(true));
+    $('mobile-install-app-btn')?.addEventListener('click', () => {
+      if ($('mobile-menu')?.classList.contains('translate-x-0')) $('mobile-menu-close')?.click();
+      showPwaBanner(true);
+    });
+
+    syncOptionalButtons();
+    setTimeout(() => showPwaBanner(false), 2500);
+  }
+
   function init() {
     try {
       if (localStorage.getItem('lh_compact_mobile') === '1') {
         document.body.classList.add('compact-mobile');
       }
     } catch {}
-    safeRun(renderRules);
+    isInitialDataLoaded = true;
+    safeRun(renderAllSections);
     safeRun(initAuthUI);
     safeRun(initBugReportModal);
     safeRun(initNavigation);
@@ -3483,17 +3573,12 @@
     safeRun(initControls);
     safeRun(initCommandPalette);
     safeRun(initAiChat);
+    safeRun(initPwaSupport);
     safeRun(() => checkServerStatus());
     setInterval(() => { if (!document.hidden) safeRun(() => checkServerStatus()); }, 20000);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) safeRun(() => checkServerStatus());
     });
-    setTimeout(() => {
-      if (!isInitialDataLoaded) {
-        isInitialDataLoaded = true;
-        safeRun(renderAllSections);
-      }
-    }, 1800);
     safeRun(() => loadAndRenderAllData(false, true));
     if (typeof BroadcastChannel !== 'undefined') {
       new BroadcastChannel('lhcity_cms_sync').addEventListener('message', (e) => {
@@ -3514,7 +3599,7 @@
       if ($('server-announcement-modal')?.classList.contains('open')) {
         closePopupAnnouncementModal();
       }
-      ['order-modal', 'user-profile-modal', 'gallery-lightbox-modal', 'changelog-archive-modal', 'bug-report-modal'].forEach((id) => {
+      ['order-modal', 'citizen-hub-modal', 'gallery-lightbox-modal'].forEach((id) => {
         const m = $(id);
         if (m?.classList.contains('open')) {
           m.classList.remove('open');

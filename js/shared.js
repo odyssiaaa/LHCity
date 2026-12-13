@@ -625,6 +625,38 @@
     };
   }
 
+  async function fetchJSON(url, options = {}) {
+    const result = await safeApiFetch(url, options);
+    if (!result.ok || result.data?.success === false) {
+      throw new Error(result.data?.message || result.data?.error || `HTTP ${result.status}`);
+    }
+    return result.data;
+  }
+
+  let sharedToastTimer = null;
+  function showToast(message, isError = false, durationMs = 2800) {
+    const toast = document.getElementById('toast');
+    const toastMsg = document.getElementById('toast-message');
+    const toastIcon = document.getElementById('toast-icon');
+    if (!toast || !toastMsg) return false;
+    toastMsg.textContent = String(message || '');
+    if (toastIcon) {
+      toastIcon.textContent = isError ? '⚠️' : '✓';
+      toastIcon.className = isError ? 'text-rose-400 font-bold' : 'text-emerald-400 font-bold';
+    }
+    toast.classList.add('show');
+    if (sharedToastTimer) clearTimeout(sharedToastTimer);
+    sharedToastTimer = setTimeout(() => toast.classList.remove('show'), durationMs);
+    return true;
+  }
+
+  function registerServiceWorker() {
+    if (!('serviceWorker' in navigator)) return;
+    const isSecure = window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
+    if (!isSecure) return;
+    navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(() => {});
+  }
+
   const DEFAULT_GLOBAL_CONFIG = Object.freeze({
     serverName: 'LogHorizon City',
     serverHost: '82.25.36.26',
@@ -662,5 +694,8 @@
     mountImageUploader,
     safeParseResponse,
     safeApiFetch,
+    fetchJSON,
+    showToast,
+    registerServiceWorker,
   };
 })();

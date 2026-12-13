@@ -1032,16 +1032,15 @@ export async function getTopSpendersFromDb(db, periode = null, { currentMonthOnl
         );
 
   const { results } = await query.all();
-  return (Array.isArray(results) ? results : [])
-    .map((row) => ({
-      ...normalizeTopSpender(row),
-      created_at: row.created_at || '',
-      updated_at: row.updated_at || '',
-    }))
-    .filter((item) => {
-      if (!currentMonthOnly || item.periode !== 'monthly') return true;
-      return item.month_key === currentMonth;
-    });
+  const mapped = (Array.isArray(results) ? results : []).map((row) => ({
+    ...normalizeTopSpender(row),
+    created_at: row.created_at || '',
+    updated_at: row.updated_at || '',
+  }));
+  if (!currentMonthOnly) return mapped;
+  const currentMonthlyMatches = mapped.filter((item) => item.periode !== 'monthly' || item.month_key === currentMonth);
+  const hasCurrentMonthly = currentMonthlyMatches.some((item) => item.periode === 'monthly');
+  return hasCurrentMonthly ? currentMonthlyMatches : mapped;
 }
 
 export async function accumulateTopSpenderDonation(db, input = {}) {

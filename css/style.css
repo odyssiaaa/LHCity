@@ -197,7 +197,8 @@ textarea:focus-visible {
 .filter-btn.active,
 .faction-filter-btn.active,
 .update-filter-btn.active,
-.archive-update-filter-btn.active {
+.platform-tab-btn.active,
+.hub-tab-btn.active {
   background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
   color: #ffffff;
   border-color: rgba(139, 92, 246, 0.6);
@@ -439,4 +440,18 @@ textarea:focus-visible {
   background: linear-gradient(90deg, rgba(255,255,255,0.03) 25%, rgba(255,255,255,0.08) 50%, rgba(255,255,255,0.03) 75%);
   background-size: 200% 100%;
   animation: lh-shimmer 1.6s ease-in-out infinite;
+}
+
+/* Optional Floating PWA Install Banner */
+.pwa-install-banner {
+  transform: translateY(20px);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.28s ease;
+}
+
+.pwa-install-banner.show {
+  transform: translateY(0);
+  opacity: 1;
+  pointer-events: auto;
 }

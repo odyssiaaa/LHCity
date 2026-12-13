@@ -14,6 +14,7 @@ import {
 } from '../_auth.js';
 import {
   calculateSpenderTier,
+  getBugReportsFromDb,
   getDefaultSiteData,
   getDonationHistoryFromDb,
   getDonationOrdersFromDb,
@@ -121,12 +122,22 @@ export async function onRequestGet({ request, env }) {
     profile = await getRegisteredUserById(env.DB, payload.discordId);
   }
 
-  const [{ summary, roleInfo, unlockedFrames, orders, history }, factions] = await Promise.all([
+  const url = new URL(request.url);
+  const includes = String(url.searchParams.get('include') || '')
+    .split(',')
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+  const includeTickets = includes.includes('tickets') || includes.includes('all');
+
+  const [{ summary, roleInfo, unlockedFrames, orders, history }, factions, tickets] = await Promise.all([
     resolveRoleAndSummary(env.DB, payload, env, profile),
     getOfficialFactionNames(env.DB),
+    includeTickets
+      ? getBugReportsFromDb(env.DB, { discordId: payload.discordId, limit: 50, includeReplies: true })
+      : Promise.resolve(undefined),
   ]);
 
-  return jsonResponse({
+  const responseBody = {
     success: true,
     authenticated: true,
     profile,
@@ -136,7 +147,12 @@ export async function onRequestGet({ request, env }) {
     orders,
     history,
     factions,
-  });
+  };
+  if (includeTickets) {
+    responseBody.tickets = Array.isArray(tickets) ? tickets : [];
+  }
+
+  return jsonResponse(responseBody);
 }
 
 export async function onRequestPut({ request, env }) {

@@ -1,0 +1,26 @@
+{
+  "name": "LogHorizon City — Portal SA-MP Roleplay",
+  "short_name": "LogHorizon City",
+  "description": "Portal Resmi Server SA-MP Roleplay LogHorizon City (82.25.36.26:7035) — Status Server, Showroom Donasi, Panduan Warga, & Citizen Hub.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#090d16",
+  "theme_color": "#f59e0b",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "./assets/logo.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

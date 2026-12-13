@@ -6514,5 +6514,6 @@
   document.getElementById('audit-log-source-filter')?.addEventListener('change', () => loadAuditLogs());
   document.getElementById('audit-log-refresh-btn')?.addEventListener('click', () => loadAuditLogs());
 
+  window.LHShared?.registerServiceWorker?.();
   enterDashboard();
 })();

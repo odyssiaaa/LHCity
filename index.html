@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>LogHorizon City — Official SA-MP Roleplay Portal (PC & Android)</title>
   <meta name="description" content="Portal resmi LogHorizon City, server GTA San Andreas Multiplayer (SA-MP) Roleplay cross-platform PC & Android. IP: 82.25.36.26:7035" />
-  <meta name="theme-color" content="#6366f1" />
+  <meta name="theme-color" content="#f59e0b" />
   <link rel="canonical" href="https://logcity.web.id/" />
 
   <!-- Open Graph & Social Embed -->
@@ -20,7 +20,9 @@
   <meta name="twitter:description" content="Server GTA SA-MP Roleplay Cross-Platform PC & Android. IP: 82.25.36.26:7035" />
   <meta name="twitter:image" content="https://logcity.web.id/assets/logo.png" />
 
-  <!-- Favicon -->
+  <!-- Favicon & PWA -->
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="./assets/logo.png" />
   <link rel="icon" type="image/png" href="./assets/logo.png" />
   <link rel="alternate icon" type="image/svg+xml" href="./assets/logo-fallback.svg" />
 
@@ -49,7 +51,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="./css/style.css?v=20261212-v15" />
+  <link rel="stylesheet" href="./css/style.css?v=20261213-v18" />
 </head>
 <body class="bg-lh-bg text-zinc-100 antialiased overflow-x-hidden selection:bg-indigo-600/40 selection:text-white">
 
@@ -87,8 +89,22 @@
           <a href="#fraksi" data-nav-section="fraksi" class="nav-link relative z-10 px-4 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Fraksi</a>
         </nav>
 
-        <!-- Command Palette, Announcements & Auth/Profile -->
+        <!-- Server Chip, Command Palette, Announcements & Auth/Profile -->
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap md:justify-self-end">
+          <!-- Live Server Chip -->
+          <button
+            id="nav-server-chip"
+            type="button"
+            data-ip="82.25.36.26:7035"
+            title="Salin IP Server 82.25.36.26:7035"
+            class="hidden lg:inline-flex items-center gap-1.5 min-h-[34px] px-2.5 py-1 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-400/25 text-[11px] font-mono font-semibold text-emerald-300 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            <span id="nav-status-dot" class="w-2 h-2 rounded-full bg-emerald-400 shrink-0"></span>
+            <span>82.25.36.26:7035</span>
+            <span class="text-white/25">•</span>
+            <span id="nav-status-players" class="text-zinc-200 tabular-nums">0/100</span>
+          </button>
+
           <!-- Command Palette Trigger (Ctrl+K) -->
           <button
             id="navbar-cmdk-btn"
@@ -204,13 +220,13 @@
                 Tim Pengelola
               </a>
               <div class="my-1 border-t border-white/10"></div>
-              <a
+              <button
                 id="discord-profile-settings-btn"
-                href="/settings"
-                class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-200 hover:bg-white/10 hover:text-white text-left"
+                type="button"
+                class="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-200 hover:bg-white/10 hover:text-white text-left cursor-pointer"
               >
-                Profil &amp; Pengaturan
-              </a>
+                Citizen Hub &amp; Profil
+              </button>
               <a
                 id="discord-admin-link"
                 href="/admin"
@@ -307,6 +323,9 @@
         <span>Join Server Discord</span>
       </a>
 
+      <button id="mobile-install-app-btn" type="button" class="hidden min-h-[44px] w-full flex items-center justify-center gap-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-xs font-bold cursor-pointer">
+        <span>Pasang App di Perangkat</span>
+      </button>
       <a id="mobile-discord-login" data-auth-login href="/api/auth/discord" class="min-h-[46px] w-full flex items-center justify-center gap-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-gray-200 text-sm font-semibold">
         <svg viewBox="0 0 127.14 96.36" class="w-4 h-4 fill-current shrink-0" aria-hidden="true"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
         <span>Login Discord</span>
@@ -326,9 +345,9 @@
             <div id="mobile-drawer-name" class="text-sm font-bold text-white truncate">User</div>
           </div>
         </div>
-        <a id="mobile-profile-settings-btn" href="/settings" class="min-h-[42px] w-full flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-zinc-200 font-bold">
-          Profil &amp; Pengaturan
-        </a>
+        <button id="mobile-profile-settings-btn" type="button" class="min-h-[42px] w-full flex items-center justify-center rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-zinc-200 font-bold cursor-pointer">
+          Citizen Hub &amp; Profil
+        </button>
         <a id="mobile-discord-admin" href="/admin" class="hidden min-h-[42px] w-full flex items-center justify-center rounded-xl bg-indigo-600/20 border border-indigo-500/40 text-xs text-indigo-200 font-bold">
           Admin Panel
         </a>
@@ -509,23 +528,36 @@
     </section>
 
     <!-- ===================================================================
-         CATATAN PEMBARUAN KOTA (SERVER CHANGELOG)
+         CATATAN PEMBARUAN KOTA (SERVER CHANGELOG + FILTER LANGSUNG)
          =================================================================== -->
     <section id="update" class="scroll-mt-24 py-14 md:py-20 px-4 sm:px-6 lg:px-8 border-t border-white/5">
       <div class="max-w-5xl mx-auto">
-        <div class="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-8">
+        <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-5 mb-6">
           <div>
-            <span class="text-xs font-bold tracking-[0.2em] text-indigo-400 uppercase">Catatan Pembaruan</span>
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="text-xs font-bold tracking-[0.2em] text-indigo-400 uppercase">Catatan Pembaruan</span>
+              <span id="update-count-pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/5 border border-white/10 text-zinc-300">0 Update</span>
+            </div>
             <h2 class="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold text-white mt-1.5">Catatan Pembaruan Kota</h2>
             <p class="text-zinc-400 mt-1.5 text-sm sm:text-base">Rangkuman update server, portal warga, perbaikan bug, dan agenda event terbaru.</p>
           </div>
 
-          <div id="update-filter-bar" class="flex flex-wrap gap-2" role="tablist" aria-label="Filter Kategori Pembaruan">
-            <button type="button" class="update-filter-btn active min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold cursor-pointer" data-update-filter="Semua">Semua</button>
-            <button type="button" class="update-filter-btn min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Server & Gameplay">Server</button>
-            <button type="button" class="update-filter-btn min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Website & Portal">Website</button>
-            <button type="button" class="update-filter-btn min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Perbaikan Bug">Bug Fix</button>
-            <button type="button" class="update-filter-btn min-h-[40px] px-3.5 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Event Kota">Event</button>
+          <div class="flex flex-col sm:flex-row sm:items-center gap-2.5">
+            <input
+              id="update-search-input"
+              type="search"
+              autocomplete="off"
+              spellcheck="false"
+              placeholder="Cari versi atau isi update..."
+              class="w-full sm:w-52 px-3.5 py-2 rounded-xl bg-[#111114] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs text-white placeholder-zinc-500"
+            />
+            <div id="update-filter-bar" class="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter Kategori Pembaruan">
+              <button type="button" class="update-filter-btn active min-h-[38px] px-3 py-1.5 rounded-xl pro-card text-xs font-semibold cursor-pointer" data-update-filter="Semua">Semua</button>
+              <button type="button" class="update-filter-btn min-h-[38px] px-3 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Server &amp; Gameplay">Server</button>
+              <button type="button" class="update-filter-btn min-h-[38px] px-3 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Website &amp; Portal">Website</button>
+              <button type="button" class="update-filter-btn min-h-[38px] px-3 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Perbaikan Bug">Bug Fix</button>
+              <button type="button" class="update-filter-btn min-h-[38px] px-3 py-1.5 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-update-filter="Event Kota">Event</button>
+            </div>
           </div>
         </div>
 
@@ -535,89 +567,101 @@
         </div>
 
         <div id="server-updates-empty" class="hidden text-center py-10 rounded-2xl bg-[#111114] border border-white/10 text-sm text-zinc-400">
-          Belum ada catatan pembaruan untuk kategori ini.
+          Belum ada catatan pembaruan yang cocok dengan filter ini.
         </div>
 
-        <div id="server-updates-archive-wrap" class="hidden mt-6 text-center">
+        <div id="server-updates-toggle-wrap" class="hidden mt-6 text-center">
           <button
-            id="open-changelog-archive-btn"
+            id="toggle-all-updates-btn"
             type="button"
             class="min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#111114] hover:bg-white/[0.06] border border-white/10 hover:border-indigo-400/40 text-xs sm:text-sm font-bold text-indigo-200 hover:text-white transition-colors cursor-pointer"
           >
-            <span>Lihat Riwayat Lengkap</span>
+            <span>Lihat Semua Pembaruan</span>
           </button>
         </div>
       </div>
     </section>
 
     <!-- ===================================================================
-         CARA BERGABUNG (4 LANGKAH + DOWNLOAD CENTER)
+         CARA BERGABUNG + SPESIFIKASI & DOWNLOAD CENTER TERPADU
          =================================================================== -->
     <section id="cara-main" class="scroll-mt-24 py-14 md:py-20 px-4 sm:px-6 lg:px-8 border-t border-white/5">
       <div class="max-w-7xl mx-auto">
         <div class="text-center mb-10">
           <span class="text-xs font-bold tracking-[0.2em] text-indigo-400 uppercase">Panduan Cepat</span>
           <h2 class="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold text-white mt-1.5">Cara Bergabung ke LogHorizon City</h2>
-          <p class="text-zinc-400 mt-2 text-sm sm:text-base">Ikuti 4 langkah ringkas berikut untuk mulai bermain di PC maupun Android.</p>
+          <p class="text-zinc-400 mt-2 text-sm sm:text-base">Ikuti 4 langkah ringkas berikut, cek spesifikasi minimum, dan unduh klien resmi PC maupun Android.</p>
         </div>
 
         <div id="quick-start-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
           <!-- Populated from data/site-data.json -->
         </div>
 
-        <!-- Download Center -->
-        <div class="mt-8 pro-card rounded-2xl p-5 sm:p-6 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-          <div>
-            <h3 class="font-display text-xl font-bold text-white">Download Center Resmi</h3>
-            <p class="text-xs sm:text-sm text-zinc-400 mt-0.5">Unduh klien SA-MP dan plugin Voice sesuai perangkat Anda.</p>
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full lg:w-auto shrink-0">
-            <a id="dl-samp-pc" href="#" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-white/5 hover:bg-indigo-600/20 border border-white/10 text-xs sm:text-sm font-semibold text-white transition-colors">
-              Download SA-MP 0.3.DL (PC)
-            </a>
-            <a id="dl-samp-android" href="#" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-white/5 hover:bg-indigo-600/20 border border-white/10 text-xs sm:text-sm font-semibold text-white transition-colors">
-              SA-MP Launcher (Android)
-            </a>
-            <a id="dl-samp-voice" href="#" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-white/5 hover:bg-indigo-600/20 border border-white/10 text-xs sm:text-sm font-semibold text-white transition-colors">
-              SA-MP Voice Plugin
-            </a>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <!-- ===================================================================
-         SPESIFIKASI PERANGKAT
-         =================================================================== -->
-    <section id="spesifikasi" class="scroll-mt-24 py-14 md:py-20 px-4 sm:px-6 lg:px-8 border-t border-white/5">
-      <div class="max-w-5xl mx-auto">
-        <div class="text-center mb-10">
-          <span class="text-xs font-bold tracking-[0.2em] text-indigo-400 uppercase">Kompatibilitas</span>
-          <h2 class="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold text-white mt-1.5">Spesifikasi Minimum</h2>
-          <p class="text-zinc-400 mt-2 text-sm sm:text-base">Ringan dimainkan di PC maupun smartphone Android.</p>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div class="pro-card rounded-2xl p-6">
-            <h3 class="font-display text-xl font-bold text-white mb-1">PC / Desktop</h3>
-            <p class="text-xs text-indigo-400 mb-4">Klien SA-MP 0.3.DL + SA-MP Voice</p>
-            <dl class="space-y-3 text-sm">
-              <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">OS</dt><dd class="font-semibold text-white text-right">Windows 7 / 10 / 11</dd></div>
-              <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">CPU</dt><dd class="font-semibold text-white text-right">Intel Core i3 / Ryzen 3</dd></div>
-              <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">RAM</dt><dd class="font-semibold text-white text-right">4 GB RAM</dd></div>
-              <div class="flex justify-between gap-3 py-2"><dt class="text-zinc-400 shrink-0">Storage</dt><dd class="font-semibold text-white text-right">6 GB Ruang Kosong</dd></div>
-            </dl>
+        <!-- Anchor Compatibilitas & Download Center Terpadu -->
+        <div id="spesifikasi" class="scroll-mt-24 mt-8 pro-card rounded-2xl p-5 sm:p-7 space-y-6">
+          <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-5">
+            <div>
+              <span class="text-[11px] font-bold tracking-[0.2em] text-indigo-400 uppercase">Download Center &amp; Spesifikasi</span>
+              <h3 class="font-display text-xl sm:text-2xl font-bold text-white mt-0.5">Kesiapan Perangkat &amp; Installer Resmi</h3>
+              <p class="text-xs sm:text-sm text-zinc-400 mt-0.5">Pilih platform Anda untuk melihat kebutuhan perangkat dan tautan unduhan resmi.</p>
+            </div>
+            <div class="inline-grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#09090b] border border-white/10 self-start md:self-auto" role="tablist" aria-label="Pilih Platform Perangkat">
+              <button type="button" role="tab" aria-selected="true" data-platform-tab="pc" class="platform-tab-btn active min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">
+                PC / Desktop
+              </button>
+              <button type="button" role="tab" aria-selected="false" data-platform-tab="android" class="platform-tab-btn min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer transition-colors">
+                Android Mobile
+              </button>
+            </div>
           </div>
 
-          <div class="pro-card rounded-2xl p-6">
-            <h3 class="font-display text-xl font-bold text-white mb-1">Android Mobile</h3>
-            <p class="text-xs text-indigo-400 mb-4">SA-MP Launcher (Support Voice)</p>
-            <dl class="space-y-3 text-sm">
-              <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">OS</dt><dd class="font-semibold text-white text-right">Android 9.0+</dd></div>
-              <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">Chipset</dt><dd class="font-semibold text-white text-right">Snapdragon 665 / Helio G85+</dd></div>
-              <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">RAM</dt><dd class="font-semibold text-white text-right">Minimal 3 GB (Disarankan 4 GB+)</dd></div>
-              <div class="flex justify-between gap-3 py-2"><dt class="text-zinc-400 shrink-0">Storage</dt><dd class="font-semibold text-white text-right">4.5 GB Ruang Kosong</dd></div>
-            </dl>
+          <!-- Panel PC -->
+          <div id="platform-panel-pc" class="platform-panel grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+            <div>
+              <h4 class="font-display text-lg font-bold text-white mb-1">Spesifikasi Minimum PC / Desktop</h4>
+              <p class="text-xs text-indigo-400 mb-3">Klien SA-MP 0.3.DL + SA-MP Voice</p>
+              <dl class="space-y-2.5 text-sm">
+                <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">OS</dt><dd class="font-semibold text-white text-right">Windows 7 / 10 / 11</dd></div>
+                <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">CPU</dt><dd class="font-semibold text-white text-right">Intel Core i3 / Ryzen 3</dd></div>
+                <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">RAM</dt><dd class="font-semibold text-white text-right">4 GB RAM</dd></div>
+                <div class="flex justify-between gap-3 py-2"><dt class="text-zinc-400 shrink-0">Storage</dt><dd class="font-semibold text-white text-right">6 GB Ruang Kosong</dd></div>
+              </dl>
+            </div>
+            <div class="p-5 rounded-2xl bg-black/35 border border-white/10 space-y-3">
+              <div class="text-xs font-bold uppercase tracking-wider text-zinc-300">Unduhan Resmi Pengguna PC</div>
+              <p class="text-xs text-zinc-400 leading-relaxed">Pasang SA-MP 0.3.DL beserta Voice Plugin ke folder GTA San Andreas Clean Anda, lalu hubungkan ke <span class="font-mono text-emerald-300">82.25.36.26:7035</span>.</p>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <a id="dl-samp-pc" href="#" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs sm:text-sm font-bold text-white transition-colors">
+                  Download SA-MP 0.3.DL (PC)
+                </a>
+                <a id="dl-samp-voice" href="#" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-white/5 hover:bg-indigo-600/20 border border-white/10 text-xs sm:text-sm font-semibold text-white transition-colors">
+                  SA-MP Voice Plugin
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel Android -->
+          <div id="platform-panel-android" class="platform-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+            <div>
+              <h4 class="font-display text-lg font-bold text-white mb-1">Spesifikasi Minimum Android Mobile</h4>
+              <p class="text-xs text-indigo-400 mb-3">SA-MP Launcher (Support Voice &amp; Cache Kota)</p>
+              <dl class="space-y-2.5 text-sm">
+                <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">OS</dt><dd class="font-semibold text-white text-right">Android 9.0+</dd></div>
+                <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">Chipset</dt><dd class="font-semibold text-white text-right">Snapdragon 665 / Helio G85+</dd></div>
+                <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">RAM</dt><dd class="font-semibold text-white text-right">Minimal 3 GB (Disarankan 4 GB+)</dd></div>
+                <div class="flex justify-between gap-3 py-2"><dt class="text-zinc-400 shrink-0">Storage</dt><dd class="font-semibold text-white text-right">4.5 GB Ruang Kosong</dd></div>
+              </dl>
+            </div>
+            <div class="p-5 rounded-2xl bg-black/35 border border-white/10 space-y-3">
+              <div class="text-xs font-bold uppercase tracking-wider text-zinc-300">Unduhan Resmi Pengguna Android</div>
+              <p class="text-xs text-zinc-400 leading-relaxed">Unduh aplikasi SA-MP Launcher melalui Play Store / APK resmi, unduh data game, lalu tambahkan IP server <span class="font-mono text-emerald-300">82.25.36.26:7035</span> pada tab Favorites.</p>
+              <div class="grid grid-cols-1 gap-3 pt-1">
+                <a id="dl-samp-android" href="#" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs sm:text-sm font-bold text-white transition-colors">
+                  Download SA-MP Launcher (Android)
+                </a>
+              </div>
+            </div>
           </div>
         </div>
       </div>
@@ -781,14 +825,23 @@
               Pesan hunian pribadi atau basecamp dengan lokasi, interior, dan garasi custom langsung melalui tiket Discord.
             </p>
           </div>
-          <a
-            href="https://discord.gg/XkyGGmVaH3"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="discord-link min-h-[44px] shrink-0 inline-flex items-center justify-center px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition-colors"
-          >
-            Pesan Properti via Discord
-          </a>
+          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+            <button
+              id="order-custom-property-btn"
+              type="button"
+              class="min-h-[44px] inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition-colors cursor-pointer"
+            >
+              Checkout Properti Custom
+            </button>
+            <a
+              href="https://discord.gg/XkyGGmVaH3"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="discord-link min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-zinc-200 text-xs sm:text-sm font-semibold transition-colors"
+            >
+              Konsultasi Discord
+            </a>
+          </div>
         </div>
 
         <!-- Syarat & Ketentuan Donasi -->
@@ -933,6 +986,7 @@
         <a href="#peraturan" class="hover:text-white transition-colors">Peraturan</a>
         <a href="#faq" class="hover:text-white transition-colors">FAQ</a>
         <button id="footer-open-bug-report" type="button" class="hover:text-amber-300 text-amber-300/90 font-semibold transition-colors cursor-pointer">Lapor Bug</button>
+        <button id="footer-install-app-btn" type="button" class="hidden hover:text-amber-300 text-amber-300/90 font-semibold transition-colors cursor-pointer">Install App</button>
         <a
           href="https://discord.gg/XkyGGmVaH3"
           target="_blank"
@@ -1035,42 +1089,50 @@
     </div>
   </div>
 
-  <!-- Modal Pengaturan Profil & Akun Warga -->
-  <div id="user-profile-modal" class="modal-backdrop fixed inset-0 z-50 flex bg-black/85 backdrop-blur-md items-center justify-center p-4" aria-hidden="true">
-    <div class="modal-panel w-full max-w-2xl rounded-2xl pro-card bg-[#111116] border-indigo-500/35 p-6 shadow-2xl relative max-h-[90dvh] overflow-y-auto overscroll-contain">
-      <button id="close-profile-modal-btn" type="button" aria-label="Tutup modal profil" class="absolute top-4 right-4 p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer">
+  <!-- Unified Citizen Hub Modal (Profil/Privasi + Order/Kontribusi + Tiket/Bug Tracker) -->
+  <div id="citizen-hub-modal" role="dialog" aria-modal="true" aria-labelledby="prof-modal-display-name" class="modal-backdrop fixed inset-0 z-50 flex bg-black/85 backdrop-blur-md items-center justify-center p-4" aria-hidden="true">
+    <div class="modal-panel w-full max-w-2xl rounded-2xl pro-card bg-[#111116] border-indigo-500/35 p-5 sm:p-6 shadow-2xl relative max-h-[90dvh] flex flex-col">
+      <button id="close-citizen-hub-btn" type="button" aria-label="Tutup Citizen Hub" class="absolute top-4 right-4 p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer">
         <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
       </button>
 
-      <div class="flex items-center gap-3.5 pb-4 border-b border-white/10 pr-8">
+      <div class="flex items-center gap-3.5 pb-4 border-b border-white/10 pr-8 shrink-0">
         <img id="prof-modal-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar" class="w-12 h-12 rounded-full object-cover border-2 border-indigo-400/60 shrink-0" />
         <div class="min-w-0">
-          <div class="text-[10px] font-bold uppercase tracking-widest text-indigo-300">Pengaturan Akun Warga</div>
+          <div class="text-[10px] font-bold uppercase tracking-widest text-indigo-300">Pusat Warga Terpadu (Citizen Hub)</div>
           <h3 id="prof-modal-display-name" class="font-display text-xl font-bold text-white truncate">Warga LogHorizon</h3>
-          <div id="prof-modal-discord-meta" class="text-xs font-mono text-zinc-400 truncate">@username • ID: -</div>
+          <div id="prof-modal-discord-meta" class="text-xs font-mono text-zinc-400 truncate">Belum Login Discord</div>
         </div>
       </div>
 
-      <!-- 3 Tabs -->
-      <div class="flex flex-wrap gap-2 py-4 border-b border-white/10" role="tablist">
-        <button type="button" class="prof-tab-btn px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600/25 text-indigo-200 border border-indigo-500/40 cursor-pointer" data-prof-tab="identity">1. Identitas &amp; UCP</button>
-        <button type="button" class="prof-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/5 text-zinc-300 border border-white/10 hover:text-white cursor-pointer" data-prof-tab="privacy">2. Privasi &amp; Tampilan</button>
-        <button type="button" class="prof-tab-btn px-3.5 py-2 rounded-xl text-xs font-semibold bg-white/5 text-zinc-300 border border-white/10 hover:text-white cursor-pointer" data-prof-tab="history">3. Kontribusi &amp; Order</button>
+      <!-- 3 Main Citizen Hub Tabs -->
+      <div class="grid grid-cols-3 gap-2 py-3.5 border-b border-white/10 shrink-0" role="tablist" aria-label="Tab Citizen Hub">
+        <button type="button" role="tab" class="hub-tab-btn active px-3 py-2 rounded-xl border border-white/10 bg-[#18181f] text-[11px] sm:text-xs font-bold text-white cursor-pointer transition-colors" data-hub-tab="identity">1. Identitas &amp; Privasi</button>
+        <button type="button" role="tab" class="hub-tab-btn px-3 py-2 rounded-xl border border-white/10 bg-[#18181f] text-[11px] sm:text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer transition-colors" data-hub-tab="orders">2. Order &amp; Kontribusi</button>
+        <button type="button" role="tab" class="hub-tab-btn px-3 py-2 rounded-xl border border-white/10 bg-[#18181f] text-[11px] sm:text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer transition-colors" data-hub-tab="tickets">3. Tiket &amp; Lapor Bug</button>
       </div>
 
-      <form id="user-profile-form" class="pt-4 space-y-4">
-        <!-- Tab 1: Identitas In-Game & Akun UCP -->
-        <div id="prof-panel-identity" class="prof-panel space-y-4">
+      <!-- Guest Gate (Shared across Citizen Hub tabs when not logged in) -->
+      <div id="hub-guest-gate" class="hidden my-4 rounded-xl bg-[#0b0b10] border border-white/10 p-6 text-center space-y-3">
+        <p class="text-sm text-zinc-300">Masuk dengan akun Discord resmi untuk mengelola identitas UCP/IC, memantau order donasi, serta mengirim dan melacak tiket laporan bug secara real-time.</p>
+        <a href="/api/auth/discord" class="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">
+          Login dengan Discord
+        </a>
+      </div>
+
+      <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 pt-4">
+        <!-- Tab 1: Identitas UCP & Privasi -->
+        <form id="user-profile-form" class="hub-panel space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
               <label for="prof-ucp-name" class="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Username UCP (Rahasia • Admin-Only)</label>
               <input id="prof-ucp-name" type="text" maxlength="32" placeholder="Contoh: shiroe_ucp" class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-indigo-500 focus:outline-none text-sm text-white" />
-              <p class="text-[10px] text-zinc-400 mt-1">Hanya Anda &amp; Admin Panel yang dapat melihat Username UCP ini.</p>
+              <p class="text-[10px] text-zinc-400 mt-1">Hanya Anda &amp; Staff/Admin Panel yang dapat melihat Username UCP ini.</p>
             </div>
             <div>
               <label for="prof-ic-name" class="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Nama Karakter Utama (IC)</label>
               <input id="prof-ic-name" type="text" maxlength="40" placeholder="Format: Budi_Santoso" class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-indigo-500 focus:outline-none text-sm text-white" />
-              <p class="text-[10px] text-zinc-400 mt-1">Otomatis terisi saat memesan donasi &amp; tampil di podium.</p>
+              <p class="text-[10px] text-zinc-400 mt-1">Otomatis terisi saat order donasi &amp; laporan tiket.</p>
             </div>
           </div>
           <div>
@@ -1084,35 +1146,41 @@
             <label for="prof-bio" class="block text-xs font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Bio / Slogan Warga (Maks 120 karakter)</label>
             <input id="prof-bio" type="text" maxlength="120" placeholder="Warga teladan LogHorizon City..." class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-indigo-500 focus:outline-none text-sm text-white" />
           </div>
-        </div>
 
-        <!-- Tab 2: Preferensi Privasi & Tampilan Web -->
-        <div id="prof-panel-privacy" class="prof-panel hidden space-y-3">
-          <label class="flex items-start gap-3 p-3.5 rounded-xl bg-black/35 border border-white/10 cursor-pointer">
-            <input id="prof-anonymous" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-white/20 bg-black/40 text-amber-500" />
-            <div>
-              <div class="text-sm font-semibold text-white">Samarkan nama saya sebagai "Anonymous Sultan" di Hall of Fame Top Spender</div>
-              <div class="text-xs text-zinc-400 mt-0.5">Menyamarkan nama IC, username Discord, dan foto profil Anda di podium publik.</div>
-            </div>
-          </label>
-          <label class="flex items-start gap-3 p-3.5 rounded-xl bg-black/35 border border-white/10 cursor-pointer">
-            <input id="prof-notify-popup" type="checkbox" checked class="mt-0.5 w-4 h-4 rounded border-white/20 bg-black/40 text-indigo-500" />
-            <div>
-              <div class="text-sm font-semibold text-white">Tampilkan Popup Info Server</div>
-              <div class="text-xs text-zinc-400 mt-0.5">Terima pengumuman event kota &amp; update server terbaru saat membuka website.</div>
-            </div>
-          </label>
-          <label class="flex items-start gap-3 p-3.5 rounded-xl bg-black/35 border border-white/10 cursor-pointer">
-            <input id="prof-notify-sound" type="checkbox" checked class="mt-0.5 w-4 h-4 rounded border-white/20 bg-black/40 text-indigo-500" />
-            <div>
-              <div class="text-sm font-semibold text-white">Suara Efek Notifikasi Web</div>
-              <div class="text-xs text-zinc-400 mt-0.5">Aktifkan efek notifikasi ringan saat aksi berhasil.</div>
-            </div>
-          </label>
-        </div>
+          <div class="pt-2 space-y-2.5 border-t border-white/10">
+            <label class="flex items-start gap-3 p-3.5 rounded-xl bg-black/35 border border-white/10 cursor-pointer">
+              <input id="prof-anonymous" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-white/20 bg-black/40 text-amber-500" />
+              <div>
+                <div class="text-sm font-semibold text-white">Samarkan nama saya sebagai &ldquo;Anonymous Sultan&rdquo; di Hall of Fame</div>
+                <div class="text-xs text-zinc-400 mt-0.5">Menyamarkan nama IC, username Discord, dan foto profil Anda di podium publik.</div>
+              </div>
+            </label>
+            <label class="flex items-start gap-3 p-3.5 rounded-xl bg-black/35 border border-white/10 cursor-pointer">
+              <input id="prof-notify-popup" type="checkbox" checked class="mt-0.5 w-4 h-4 rounded border-white/20 bg-black/40 text-indigo-500" />
+              <div>
+                <div class="text-sm font-semibold text-white">Tampilkan Popup Info Server</div>
+                <div class="text-xs text-zinc-400 mt-0.5">Terima pengumuman event kota &amp; update server terbaru saat membuka website.</div>
+              </div>
+            </label>
+            <label class="flex items-start gap-3 p-3.5 rounded-xl bg-black/35 border border-white/10 cursor-pointer">
+              <input id="prof-notify-sound" type="checkbox" checked class="mt-0.5 w-4 h-4 rounded border-white/20 bg-black/40 text-indigo-500" />
+              <div>
+                <div class="text-sm font-semibold text-white">Suara Efek Notifikasi Web</div>
+                <div class="text-xs text-zinc-400 mt-0.5">Aktifkan efek notifikasi ringan saat aksi berhasil.</div>
+              </div>
+            </label>
+          </div>
 
-        <!-- Tab 3: Status Kontribusi & Riwayat Pesanan Saya -->
-        <div id="prof-panel-history" class="prof-panel hidden space-y-4">
+          <p id="prof-error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg p-3"></p>
+          <div id="prof-save-bar" class="pt-2 flex justify-end gap-2.5 border-t border-white/10">
+            <button type="submit" id="prof-save-btn" class="min-h-[42px] px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold cursor-pointer">
+              Simpan Identitas &amp; Privasi
+            </button>
+          </div>
+        </form>
+
+        <!-- Tab 2: Order & Kontribusi -->
+        <div id="hub-panel-orders" class="hub-panel hidden space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/30">
               <div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold">Tier Donatur Saat Ini</div>
@@ -1128,21 +1196,86 @@
             </div>
           </div>
           <div>
-            <div class="text-xs font-bold uppercase tracking-wider text-zinc-300 mb-2">Riwayat Order Kendaraan Donasi</div>
-            <div id="prof-orders-list" class="space-y-2 max-h-52 overflow-y-auto pr-1">
+            <div class="text-xs font-bold uppercase tracking-wider text-zinc-300 mb-2">Riwayat Order Kendaraan &amp; Donasi</div>
+            <div id="prof-orders-list" class="space-y-2">
               <div class="p-4 rounded-xl bg-black/30 border border-white/10 text-xs text-zinc-400 text-center">Belum ada riwayat pesanan.</div>
             </div>
           </div>
         </div>
 
-        <p id="prof-error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-lg p-3"></p>
+        <!-- Tab 3: Tiket & Lapor Bug -->
+        <div id="hub-panel-tickets" class="hub-panel hidden space-y-4">
+          <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#09090b] border border-white/10" role="tablist" aria-label="Subtab Laporan Bug">
+            <button type="button" role="tab" aria-selected="true" data-bug-tab="create" class="bug-modal-tab-btn px-3 py-2 rounded-lg bg-indigo-600/25 border border-indigo-400/40 text-xs font-bold text-white cursor-pointer transition-colors">
+              Buat Laporan Baru
+            </button>
+            <button type="button" role="tab" aria-selected="false" data-bug-tab="history" class="bug-modal-tab-btn px-3 py-2 rounded-lg border border-transparent text-xs font-semibold text-zinc-400 hover:text-white cursor-pointer transition-colors">
+              Riwayat &amp; Balasan Saya
+            </button>
+          </div>
 
-        <div id="prof-save-bar" class="pt-2 flex justify-end gap-2.5 border-t border-white/10">
-          <button type="submit" id="prof-save-btn" class="min-h-[42px] px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold cursor-pointer">
-            Simpan Pengaturan Profil
-          </button>
+          <form id="bug-report-form" class="space-y-3.5" autocomplete="off">
+            <div id="bug-identity-bar" class="px-3.5 py-2 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-xs text-indigo-200"></div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="bug-category" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">Kategori Masalah</label>
+                <select id="bug-category" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white">
+                  <option value="Bug In-Game / Server">Bug In-Game / Server</option>
+                  <option value="Bug Website / Portal">Bug Website / Portal</option>
+                  <option value="Kendala Akun / UCP">Kendala Akun / UCP</option>
+                </select>
+              </div>
+              <div>
+                <label for="bug-priority" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">Prioritas</label>
+                <select id="bug-priority" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white">
+                  <option value="Normal">Normal</option>
+                  <option value="Penting">Penting (Ganggu Gameplay)</option>
+                  <option value="Kritis">Kritis / Crash / Exploit</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+              <div>
+                <label for="bug-ucp" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Nama Akun UCP</label>
+                <input id="bug-ucp" type="text" placeholder="Otomatis terisi jika sudah set" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white" />
+              </div>
+              <div>
+                <label for="bug-ic" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Nama Karakter (IC)</label>
+                <input id="bug-ic" type="text" placeholder="Contoh: Shiroe_Ken" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white" />
+              </div>
+            </div>
+
+            <div>
+              <label for="bug-title" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Judul Singkat Laporan</label>
+              <input id="bug-title" type="text" required minlength="5" maxlength="140" placeholder="Contoh: Kendaraan hilang setelah parkir di garasi" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white" />
+            </div>
+
+            <div>
+              <label for="bug-desc" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Deskripsi &amp; Kronologi</label>
+              <textarea id="bug-desc" rows="3" required minlength="10" maxlength="3000" placeholder="Jelaskan lokasi, waktu kejadian, dan langkah mereproduksi bug..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white"></textarea>
+            </div>
+
+            <div class="space-y-2">
+              <label for="bug-evidence" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300">Bukti Foto / Screenshot (Opsional)</label>
+              <div id="bug-evidence-uploader"></div>
+              <div id="bug-evidence-url-wrap" class="hidden">
+                <input id="bug-evidence" type="text" placeholder="Atau tempel link gambar / video" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white font-mono" />
+              </div>
+            </div>
+
+            <p id="bug-form-error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl p-3"></p>
+            <button id="bug-submit-btn" type="submit" class="w-full min-h-[46px] py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition-colors cursor-pointer">
+              Kirim Laporan Bug
+            </button>
+          </form>
+
+          <div id="bug-history-panel" class="hidden space-y-3">
+            <div id="my-bug-reports-list" class="space-y-3"></div>
+          </div>
         </div>
-      </form>
+      </div>
     </div>
   </div>
 
@@ -1158,138 +1291,6 @@
       <div class="p-5">
         <h3 id="gallery-lightbox-title" class="font-display text-xl font-bold text-white">Galeri Kota</h3>
         <p id="gallery-lightbox-caption" class="text-xs sm:text-sm text-zinc-400 mt-1"></p>
-      </div>
-    </div>
-  </div>
-
-  <!-- Modal Arsip Riwayat Pembaruan Kota -->
-  <div id="changelog-archive-modal" role="dialog" aria-modal="true" aria-labelledby="changelog-archive-title" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md" aria-hidden="true">
-    <div class="modal-panel w-full max-w-2xl rounded-2xl bg-[#111116] border border-white/15 p-5 sm:p-6 shadow-2xl relative max-h-[90dvh] flex flex-col gap-4">
-      <button id="close-changelog-archive-btn" type="button" aria-label="Tutup riwayat pembaruan" class="absolute top-4 right-4 p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-      </button>
-
-      <div class="pr-10">
-        <div class="flex flex-wrap items-center gap-2">
-          <span class="text-[11px] font-bold uppercase tracking-[0.18em] text-indigo-400">Arsip Changelog</span>
-          <span id="changelog-archive-count" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/5 border border-white/10 text-zinc-300">0 Update</span>
-        </div>
-        <h3 id="changelog-archive-title" class="font-display text-2xl font-extrabold text-white mt-0.5">Riwayat Pembaruan Kota</h3>
-      </div>
-
-      <div class="space-y-2.5">
-        <input
-          id="changelog-archive-search"
-          type="search"
-          autocomplete="off"
-          spellcheck="false"
-          placeholder="Cari versi, judul, atau isi pembaruan..."
-          class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white placeholder-zinc-500"
-        />
-        <div class="flex flex-wrap gap-1.5" role="tablist" aria-label="Filter Arsip Pembaruan">
-          <button type="button" class="archive-update-filter-btn active px-3 py-1.5 rounded-lg border border-white/10 bg-[#18181f] text-[11px] font-semibold cursor-pointer" data-archive-filter="Semua">Semua</button>
-          <button type="button" class="archive-update-filter-btn px-3 py-1.5 rounded-lg border border-white/10 bg-[#18181f] text-[11px] font-semibold text-zinc-300 hover:text-white cursor-pointer" data-archive-filter="Server & Gameplay">Server</button>
-          <button type="button" class="archive-update-filter-btn px-3 py-1.5 rounded-lg border border-white/10 bg-[#18181f] text-[11px] font-semibold text-zinc-300 hover:text-white cursor-pointer" data-archive-filter="Website & Portal">Website</button>
-          <button type="button" class="archive-update-filter-btn px-3 py-1.5 rounded-lg border border-white/10 bg-[#18181f] text-[11px] font-semibold text-zinc-300 hover:text-white cursor-pointer" data-archive-filter="Perbaikan Bug">Bug Fix</button>
-          <button type="button" class="archive-update-filter-btn px-3 py-1.5 rounded-lg border border-white/10 bg-[#18181f] text-[11px] font-semibold text-zinc-300 hover:text-white cursor-pointer" data-archive-filter="Event Kota">Event</button>
-        </div>
-      </div>
-
-      <div id="changelog-archive-list" class="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 space-y-3"></div>
-    </div>
-  </div>
-
-  <!-- Modal Pusat Laporan & Bug Tracker Warga -->
-  <div id="bug-report-modal" role="dialog" aria-modal="true" aria-labelledby="bug-modal-title" class="modal-backdrop fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/85 backdrop-blur-md" aria-hidden="true">
-    <div class="modal-panel w-full max-w-2xl rounded-2xl bg-[#111116] border border-white/10 p-5 sm:p-6 shadow-2xl relative max-h-[90dvh] flex flex-col gap-4">
-      <button id="close-bug-modal-btn" type="button" aria-label="Tutup modal laporan bug" class="absolute top-4 right-4 p-2 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-      </button>
-
-      <div class="pr-10">
-        <span class="text-[11px] font-bold uppercase tracking-[0.18em] text-amber-400">Bantuan Teknis Warga</span>
-        <h3 id="bug-modal-title" class="font-display text-2xl font-extrabold text-white mt-0.5">Pusat Laporan &amp; Bug Tracker</h3>
-      </div>
-
-      <!-- 2 Clean Tabs -->
-      <div class="grid grid-cols-2 gap-2 p-1 rounded-xl bg-[#09090b] border border-white/10" role="tablist" aria-label="Tab Laporan Bug">
-        <button type="button" role="tab" aria-selected="true" data-bug-tab="create" class="bug-modal-tab-btn px-3 py-2 rounded-lg bg-indigo-600/25 border border-indigo-400/40 text-xs font-bold text-white cursor-pointer transition-colors">
-          Buat Laporan Baru
-        </button>
-        <button type="button" role="tab" aria-selected="false" data-bug-tab="history" class="bug-modal-tab-btn px-3 py-2 rounded-lg border border-transparent text-xs font-semibold text-zinc-400 hover:text-white cursor-pointer transition-colors">
-          Riwayat &amp; Status Saya
-        </button>
-      </div>
-
-      <!-- Guest Gate -->
-      <div id="bug-guest-gate" class="hidden rounded-xl bg-[#0b0b10] border border-white/10 p-6 text-center space-y-3">
-        <p class="text-sm text-zinc-300">Masuk dengan akun Discord resmi untuk mengirim laporan bug dan memantau balasan dari Staff secara real-time.</p>
-        <a href="/api/auth/discord" class="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">
-          Login dengan Discord
-        </a>
-      </div>
-
-      <!-- Tab 1: Create New Bug Report -->
-      <form id="bug-report-form" class="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 space-y-3.5" autocomplete="off">
-        <div id="bug-identity-bar" class="px-3.5 py-2 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-xs text-indigo-200"></div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label for="bug-category" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">Kategori Masalah</label>
-            <select id="bug-category" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white">
-              <option value="Bug In-Game / Server">Bug In-Game / Server</option>
-              <option value="Bug Website / Portal">Bug Website / Portal</option>
-              <option value="Kendala Akun / UCP">Kendala Akun / UCP</option>
-            </select>
-          </div>
-          <div>
-            <label for="bug-priority" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400 mb-1">Prioritas</label>
-            <select id="bug-priority" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white">
-              <option value="Normal">Normal</option>
-              <option value="Penting">Penting (Ganggu Gameplay)</option>
-              <option value="Kritis">Kritis / Crash / Exploit</option>
-            </select>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-          <div>
-            <label for="bug-ucp" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Nama Akun UCP</label>
-            <input id="bug-ucp" type="text" placeholder="Contoh: ShiroeUCP (otomatis terisi jika sudah set)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white" />
-          </div>
-          <div>
-            <label for="bug-ic" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Nama Karakter (IC)</label>
-            <input id="bug-ic" type="text" placeholder="Contoh: Shiroe_Ken" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white" />
-          </div>
-        </div>
-
-        <div>
-          <label for="bug-title" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Judul Singkat Laporan</label>
-          <input id="bug-title" type="text" required minlength="5" maxlength="140" placeholder="Contoh: Kendaraan hilang setelah parkir di garasi" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white" />
-        </div>
-
-        <div>
-          <label for="bug-desc" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300 mb-1.5">Deskripsi &amp; Kronologi</label>
-          <textarea id="bug-desc" rows="3" required minlength="10" maxlength="3000" placeholder="Jelaskan lokasi, waktu kejadian, dan langkah mereproduksi bug..." class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white"></textarea>
-        </div>
-
-        <div class="space-y-2">
-          <label for="bug-evidence" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300">Bukti Foto / Screenshot (Opsional)</label>
-          <div id="bug-evidence-uploader"></div>
-          <div id="bug-evidence-url-wrap" class="hidden">
-            <input id="bug-evidence" type="text" placeholder="Atau tempel link gambar / video (Imgur / Discord CDN / YouTube)" class="w-full px-3.5 py-2.5 rounded-xl bg-[#09090b] border border-white/10 focus:border-indigo-500 focus:outline-none text-xs sm:text-sm text-white font-mono" />
-          </div>
-        </div>
-
-        <p id="bug-form-error" class="hidden text-xs text-rose-400 bg-rose-500/10 border border-rose-500/30 rounded-xl p-3"></p>
-        <button id="bug-submit-btn" type="submit" class="w-full min-h-[46px] py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold transition-colors cursor-pointer">
-          Kirim Laporan Bug
-        </button>
-      </form>
-
-      <!-- Tab 2: My Bug Reports & Replies -->
-      <div id="bug-history-panel" class="hidden flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 space-y-3">
-        <div id="my-bug-reports-list" class="space-y-3"></div>
       </div>
     </div>
   </div>
@@ -1424,13 +1425,64 @@
     </div>
   </div>
 
+  <!-- Optional Non-Intrusive Smart PWA Install Card -->
+  <aside
+    id="pwa-install-banner"
+    role="dialog"
+    aria-label="Saran Instalasi Aplikasi LogHorizon City"
+    aria-hidden="true"
+    class="pwa-install-banner hidden fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-5 left-3 right-3 sm:left-auto sm:right-6 sm:w-[390px] z-[46] rounded-2xl pro-card bg-[#111116]/98 backdrop-blur-xl border border-amber-400/35 p-4 shadow-2xl"
+  >
+    <button
+      id="pwa-close-btn"
+      type="button"
+      aria-label="Tutup saran instalasi"
+      class="absolute top-2.5 right-2.5 p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-white/10 cursor-pointer"
+    >
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>
+    <div class="flex items-start gap-3 pr-6">
+      <img
+        src="./assets/logo.png"
+        onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+        alt="Icon LogHorizon City"
+        class="w-11 h-11 rounded-xl object-contain bg-amber-500/10 border border-amber-400/30 p-1 shrink-0"
+      />
+      <div class="min-w-0">
+        <div class="text-[10px] font-extrabold uppercase tracking-widest text-amber-300">Opsional • Akses Cepat</div>
+        <h3 class="font-display text-base font-bold text-white leading-tight mt-0.5">Pasang Aplikasi LogHorizon City</h3>
+        <p id="pwa-install-desc" class="text-xs text-zinc-300 mt-1 leading-relaxed">Buka portal, cek status server, &amp; pantau tiket langsung seperti aplikasi.</p>
+      </div>
+    </div>
+    <div id="pwa-ios-steps" class="hidden mt-3 p-3 rounded-xl bg-black/40 border border-white/10 text-[11px] text-zinc-200 space-y-1">
+      <div>1. Ketuk ikon <strong class="text-amber-300">Share</strong> (kotak dengan panah ke atas) di Safari.</div>
+      <div>2. Pilih <strong class="text-amber-300">Add to Home Screen</strong> lalu ketuk Tambah.</div>
+    </div>
+    <div class="mt-3.5 flex flex-wrap items-center gap-2">
+      <button
+        id="pwa-install-action-btn"
+        type="button"
+        class="flex-1 min-h-[38px] px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black text-xs font-extrabold transition-colors cursor-pointer"
+      >
+        Pasang App
+      </button>
+      <button
+        id="pwa-dismiss-btn"
+        type="button"
+        class="min-h-[38px] px-3.5 py-2 rounded-xl bg-white/[0.06] hover:bg-white/[0.12] border border-white/15 text-xs font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer"
+      >
+        Lanjut di Browser
+      </button>
+    </div>
+  </aside>
+
   <!-- Toast -->
   <div id="toast" class="toast-container fixed bottom-[calc(6rem+env(safe-area-inset-bottom))] md:bottom-20 right-3 sm:right-6 z-[65] flex items-center gap-3 px-4 py-3 rounded-xl pro-card border-indigo-500/40 shadow-2xl max-w-[calc(100vw-2rem)]">
     <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261213-v26"></script>
-  <script src="./js/app.js?v=20261213-v26"></script>
+  <script src="./js/shared.js?v=20261213-v27"></script>
+  <script src="./js/app.js?v=20261213-v27"></script>
 </body>
 </html>

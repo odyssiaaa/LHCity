@@ -1,0 +1,114 @@
+const STATIC_CACHE = 'lhc-static-v1';
+const RUNTIME_CACHE = 'lhc-runtime-v1';
+const CORE_SHELL_ASSETS = [
+  '/',
+  '/manifest.webmanifest',
+  '/css/style.css',
+  '/js/shared.js',
+  '/assets/logo.png',
+  '/assets/logo-fallback.svg',
+  '/assets/vehicle-placeholder.svg',
+  '/data/site-data.json',
+];
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches
+      .open(STATIC_CACHE)
+      .then((cache) => cache.addAll(CORE_SHELL_ASSETS).catch(() => null))
+      .then(() => self.skipWaiting())
+  );
+});
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys
+            .filter((key) => key !== STATIC_CACHE && key !== RUNTIME_CACHE)
+            .map((key) => caches.delete(key))
+        )
+      )
+      .then(() => self.clients.claim())
+  );
+});
+
+function isBypassPath(pathname) {
+  return (
+    pathname.startsWith('/api/') ||
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/staff') ||
+    pathname.startsWith('/helper')
+  );
+}
+
+function isStaticAsset(pathname) {
+  return (
+    pathname.startsWith('/css/') ||
+    pathname.startsWith('/js/') ||
+    pathname.startsWith('/assets/') ||
+    pathname.startsWith('/data/') ||
+    pathname === '/manifest.webmanifest'
+  );
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event;
+  if (request.method !== 'GET') return;
+
+  const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
+
+  // Network-only / strict network-first without SW caching for live API, OAuth, and protected panels
+  if (isBypassPath(url.pathname)) {
+    event.respondWith(
+      fetch(request).catch(() => {
+        if (url.pathname.startsWith('/api/')) {
+          return new Response(
+            JSON.stringify({ success: false, offline: true, message: 'Koneksi offline. Gagal menghubungi server.' }),
+            { status: 503, headers: { 'Content-Type': 'application/json; charset=utf-8' } }
+          );
+        }
+        return caches.match('/') || Response.error();
+      })
+    );
+    return;
+  }
+
+  // HTML navigations: Network-First so updates and login state reflect immediately
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok && url.pathname === '/') {
+            const copy = response.clone();
+            caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy)).catch(() => null);
+          }
+          return response;
+        })
+        .catch(() => caches.match(request).then((cached) => cached || caches.match('/')))
+    );
+    return;
+  }
+
+  // Static assets: Stale-While-Revalidate for fast perceived load
+  if (isStaticAsset(url.pathname)) {
+    event.respondWith(
+      caches.open(RUNTIME_CACHE).then((cache) =>
+        cache.match(request).then((cached) => {
+          const networkPromise = fetch(request)
+            .then((response) => {
+              if (response && response.ok) {
+                cache.put(request, response.clone()).catch(() => null);
+              }
+              return response;
+            })
+            .catch(() => cached);
+          return cached || networkPromise;
+        })
+      )
+    );
+  }
+});

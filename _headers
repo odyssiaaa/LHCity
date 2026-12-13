@@ -17,11 +17,13 @@
 /staff
   Cache-Control: no-store, private
 
-/helper.html
-  Cache-Control: no-store, private
+/manifest.webmanifest
+  Content-Type: application/manifest+json; charset=utf-8
+  Cache-Control: public, max-age=3600
 
-/helper
-  Cache-Control: no-store, private
+/sw.js
+  Cache-Control: no-cache, must-revalidate
+  Service-Worker-Allowed: /
 
 /settings.html
   Cache-Control: no-store, private
