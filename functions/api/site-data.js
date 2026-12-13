@@ -15,11 +15,11 @@ export async function onRequestGet({ request, env }) {
   if (env.DB) {
     try {
       const dbData = await getSiteDataFromDb(env.DB);
-      if (dbData && Array.isArray(dbData.vehicles) && dbData.vehicles.length > 0) {
+      if (dbData && typeof dbData === 'object') {
         data = dbData;
         source = 'd1';
       } else {
-        warning = 'Data D1 kosong, menggunakan data default.';
+        warning = 'Data D1 belum tersedia, menggunakan data awal default.';
       }
     } catch (err) {
       warning = `D1 error: ${err.message || 'Gagal query database'}`;
@@ -48,11 +48,13 @@ export async function onRequestGet({ request, env }) {
     data = getDefaultSiteData();
     source = 'bundled-fallback';
   }
-  data.vehicles = normalizeVehicleCatalog(data.vehicles);
+  data.vehicles = normalizeVehicleCatalog(data.vehicles, { preserveExactList: source === 'd1' });
 
   const isAdmin = (await verifyAdminRequestSession(request, env)).ok;
   const responsePayload = {
     ...removeSensitiveFields(data),
+    initialized: source === 'd1',
+    _initialized: source === 'd1',
     _source: source,
     ...(warning ? { _warning: warning } : {}),
   };
@@ -99,11 +101,12 @@ export async function onRequestGet({ request, env }) {
     if (Array.isArray(responsePayload.topSpenders)) {
       responsePayload.topSpenders = responsePayload.topSpenders.map((s) => {
         if (!s || typeof s !== 'object') return s;
-        const { discord_id, ...rest } = s;
+        const { discord_id, discordId, ...rest } = s;
         return rest.is_anonymous
           ? {
               ...rest,
               nama_ic: 'Anonymous Sultan',
+              name: 'Anonymous Sultan',
               discord_username: '',
               avatar: '',
             }
@@ -112,6 +115,22 @@ export async function onRequestGet({ request, env }) {
     }
     if (Array.isArray(responsePayload.cityNews)) {
       responsePayload.cityNews = responsePayload.cityNews.map(stripPublicNewsFields);
+      responsePayload.news = responsePayload.cityNews;
+    }
+    if (Array.isArray(responsePayload.promos)) {
+      responsePayload.promos = responsePayload.promos
+        .filter((p) => p && p.is_active)
+        .map((p) => ({
+          code: p.code,
+          type: p.type,
+          ownerName: p.ownerName || '',
+          discountPercent: p.discountPercent || 0,
+          discountFlat: p.discountFlat || 0,
+          bonusItem: p.bonusItem || '',
+          maxUses: p.maxUses || 0,
+          usedCount: p.usedCount || 0,
+          isActive: Boolean(p.isActive),
+        }));
     }
   }
 

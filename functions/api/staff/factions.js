@@ -45,8 +45,9 @@ export async function onRequestPut({ request, env }) {
     return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
   }
 
-  const hasStatusUpdate = body?.status !== undefined && body?.status !== null;
-  const hasImageUpdate = body?.image_url !== undefined;
+  const hasStatusUpdate = (body?.status !== undefined && body?.status !== null) || body?.isOpen !== undefined;
+  const rawImgInput = body?.image_url !== undefined ? body.image_url : body?.imageUrl;
+  const hasImageUpdate = body?.image_url !== undefined || body?.imageUrl !== undefined;
   if (!hasStatusUpdate && !hasImageUpdate) {
     return jsonResponse({ success: false, message: 'Tidak ada perubahan faction yang dikirim.' }, 400);
   }
@@ -57,7 +58,7 @@ export async function onRequestPut({ request, env }) {
   try {
     let nextImageUrl;
     if (hasImageUpdate) {
-      nextImageUrl = validateOptionalMediaUrl(body.image_url);
+      nextImageUrl = validateOptionalMediaUrl(rawImgInput);
     }
 
     const siteData = (await getSiteDataFromDb(env.DB)) || getDefaultSiteData();
@@ -74,14 +75,18 @@ export async function onRequestPut({ request, env }) {
     }
 
     const prev = factions[idx] || {};
+    const resolvedIsOpen = body?.isOpen !== undefined
+      ? Boolean(body.isOpen)
+      : !/closed|tutup/i.test(String(body?.status || prev.status || 'Open Recruitment').trim());
     const nextStatus = hasStatusUpdate
-      ? (/closed|tutup/i.test(String(body.status || '').trim()) ? 'Closed Recruitment' : 'Open Recruitment')
+      ? (resolvedIsOpen ? 'Open Recruitment' : 'Closed Recruitment')
       : (prev.status || 'Open Recruitment');
 
     const updatedItem = {
       ...prev,
       status: nextStatus,
-      ...(hasImageUpdate ? { image_url: nextImageUrl } : {}),
+      isOpen: !/closed|tutup/i.test(nextStatus),
+      ...(hasImageUpdate ? { image_url: nextImageUrl, imageUrl: nextImageUrl } : {}),
     };
     factions[idx] = updatedItem;
 

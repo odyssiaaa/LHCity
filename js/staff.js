@@ -654,7 +654,7 @@
           const { res, data } = await apiFetch('/api/staff/factions', {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id: f.id, index: idx, image_url: inp.value.trim() }),
+            body: JSON.stringify({ id: f.id, index: idx, image_url: inp.value.trim(), imageUrl: inp.value.trim() }),
           });
           if (!res.ok || !data?.success) throw new Error(data?.message || 'Gagal menyimpan foto faction.');
           factionsList = Array.isArray(data.factions) ? data.factions : factionsList;
@@ -828,6 +828,7 @@
       title: document.getElementById('staff-update-title')?.value.trim() || '',
       highlights: document.getElementById('staff-update-highlights')?.value || '',
       image_url: document.getElementById('staff-update-image')?.value.trim() || '',
+      imageUrl: document.getElementById('staff-update-image')?.value.trim() || '',
       is_pinned: Boolean(document.getElementById('staff-update-pinned')?.checked),
     };
     const btn = document.getElementById('staff-update-submit');
@@ -1160,6 +1161,7 @@
       reward: document.getElementById('staff-event-reward')?.value?.trim() || '',
       description: document.getElementById('staff-event-desc')?.value?.trim() || '',
       image_url: document.getElementById('staff-event-image')?.value?.trim() || '',
+      imageUrl: document.getElementById('staff-event-image')?.value?.trim() || '',
       is_featured: Boolean(document.getElementById('staff-event-featured')?.checked),
     };
     if (submitBtn) submitBtn.disabled = true;

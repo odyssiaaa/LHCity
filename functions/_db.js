@@ -112,8 +112,11 @@ export function syncGlobalSettings(siteData, { preferGlobal = false, previousSer
   siteData.server = {
     ...srv,
     name: serverName,
+    host: resolvedIp.ip,
     ip: resolvedIp.ip,
     port: resolvedIp.port,
+    maxPlayers: Number(srv.maxPlayers) > 0 ? Number(srv.maxPlayers) : 100,
+    language: String(srv.language || 'Indonesia').trim() || 'Indonesia',
     mode: serverMode,
     discordUrl: discordInviteUrl,
     heroVideoActive,
@@ -121,6 +124,14 @@ export function syncGlobalSettings(siteData, { preferGlobal = false, previousSer
   };
   siteData.downloads = { ...downloadLinks };
   siteData.announcement = { ...welcomeBanner };
+  if (siteData.popupAnnouncement && typeof siteData.popupAnnouncement === 'object') {
+    const cleanBanner = sanitizeSafeMediaUrl(siteData.popupAnnouncement.banner_url ?? siteData.popupAnnouncement.imageUrl ?? siteData.popupAnnouncement.image_url, '');
+    siteData.popupAnnouncement = {
+      ...siteData.popupAnnouncement,
+      banner_url: cleanBanner,
+      imageUrl: cleanBanner,
+    };
+  }
 
   if (Array.isArray(siteData.joinSteps)) {
     siteData.joinSteps = siteData.joinSteps.map((step) => {
@@ -426,10 +437,118 @@ function extractVehiclePromoFields(vehicle) {
   };
 }
 
-export function normalizeVehicleCatalog(vehicles) {
+function normalizeSingleVehicleEntry(vehicle, official = null, fallbackIndex = 0) {
+  const promoFields = extractVehiclePromoFields(vehicle);
+  const pricing = resolveVehicleEffectivePricing(vehicle);
+  if (official && !vehicle._isCustom) {
+    const hasMaxSlotOverride = Boolean(vehicle._maxSlotOverridden);
+    const hasPriceOverride = Boolean(vehicle._priceOverridden);
+    const hasCategoryOverride = Boolean(vehicle._categoryOverridden);
+    const hasDescriptionOverride = Boolean(vehicle._descriptionOverridden);
+    const hasImageOverride = Boolean(vehicle._imageOverridden);
+    const category = hasCategoryOverride && VEHICLE_CATEGORY_ORDER.includes(vehicle.category) ? vehicle.category : official.category;
+    const rawMaxSlot = hasMaxSlotOverride || Number.isFinite(Number(vehicle.maxSlot ?? vehicle.maxSlots))
+      ? Number(vehicle.maxSlot ?? vehicle.maxSlots)
+      : Number(official.maxSlot);
+    const unlimited = rawMaxSlot <= 0 || (!hasMaxSlotOverride && vehicle.maxSlot === undefined && Boolean(official.isUnlimited));
+    const maxSlot = unlimited ? -1 : Math.max(1, Math.round(rawMaxSlot));
+    const sold = Math.max(0, Math.round(Number(vehicle.sold ?? vehicle.soldSlots) || 0));
+    const description = hasDescriptionOverride && String(vehicle.description || '').trim()
+      ? String(vehicle.description).trim()
+      : String(official.description || official.specs || '').trim();
+    const canonicalPrice = Number.isFinite(Number(official.price)) && Number(official.price) >= 0
+      ? Math.round(Number(official.price))
+      : getOfficialVehiclePrice(category, maxSlot, unlimited) ?? 0;
+    const price = hasPriceOverride && Number.isFinite(Number(vehicle.price)) ? Math.max(0, Math.round(Number(vehicle.price))) : canonicalPrice;
+    const image = hasImageOverride && String(vehicle.image || vehicle.imageUrl || '').trim()
+      ? sanitizeSafeMediaUrl(vehicle.image || vehicle.imageUrl, './assets/vehicle-placeholder.svg')
+      : official.image;
+    const finalSold = unlimited ? sold : Math.min(sold, maxSlot);
+    return {
+      ...official,
+      category,
+      description,
+      specs: description,
+      image,
+      imageUrl: image,
+      price,
+      sold: finalSold,
+      soldSlots: finalSold,
+      maxSlot,
+      maxSlots: maxSlot,
+      ...(unlimited ? { isUnlimited: true } : {}),
+      ...promoFields,
+      flashSalePrice: pricing.isFlashSaleActive && pricing.isDiscountActive ? pricing.effectivePrice : null,
+      ...(hasPriceOverride ? { _priceOverridden: true } : {}),
+      ...(hasMaxSlotOverride ? { _maxSlotOverridden: true } : {}),
+      ...(hasCategoryOverride ? { _categoryOverridden: true } : {}),
+      ...(hasDescriptionOverride ? { _descriptionOverridden: true } : {}),
+      ...(hasImageOverride ? { _imageOverridden: true } : {}),
+      _catalogIndex: fallbackIndex,
+    };
+  }
+
+  const customName = String(vehicle.name || '').trim();
+  const customModelId = Number(vehicle.modelId);
+  const maxSlotRaw = Number(vehicle.maxSlot ?? vehicle.maxSlots);
+  const unlimited = Boolean(vehicle.isUnlimited) || maxSlotRaw <= 0 || !Number.isFinite(maxSlotRaw);
+  const normMax = unlimited ? -1 : Math.max(1, Math.round(maxSlotRaw));
+  const sold = Math.max(0, Math.round(Number(vehicle.sold ?? vehicle.soldSlots) || 0));
+  const category = VEHICLE_CATEGORY_ORDER.includes(vehicle.category) ? vehicle.category : 'Kendaraan Darat';
+  const description = String(vehicle.description || vehicle.specs || `Kendaraan ${category} eksklusif LogHorizon City.`).trim();
+  const image = sanitizeSafeMediaUrl(vehicle.image ?? vehicle.imageUrl, './assets/vehicle-placeholder.svg');
+  const finalSold = unlimited ? sold : Math.min(sold, normMax);
+  return {
+    id: String(vehicle.id || customName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `veh-${customModelId || fallbackIndex + 1}`),
+    name: customName,
+    modelId: Number.isFinite(customModelId) && customModelId > 0 ? Math.round(customModelId) : 9000 + fallbackIndex + 1,
+    category,
+    description,
+    specs: description,
+    price: Math.max(0, Math.round(Number(vehicle.price) || 50000)),
+    sold: finalSold,
+    soldSlots: finalSold,
+    maxSlot: normMax,
+    maxSlots: normMax,
+    ...(unlimited ? { isUnlimited: true } : {}),
+    ...promoFields,
+    flashSalePrice: pricing.isFlashSaleActive && pricing.isDiscountActive ? pricing.effectivePrice : null,
+    image,
+    imageUrl: image,
+    _isCustom: true,
+    _catalogIndex: fallbackIndex,
+  };
+}
+
+export function normalizeVehicleCatalog(vehicles, { preserveExactList = false } = {}) {
   const officialVehicles = getDefaultSiteData().vehicles || [];
   const byModelId = new Map(officialVehicles.map((vehicle) => [Number(vehicle.modelId), vehicle]));
   const byName = new Map(officialVehicles.map((vehicle) => [normalizeVehicleKey(vehicle.name), vehicle]));
+
+  if (preserveExactList) {
+    if (!Array.isArray(vehicles)) return [];
+    const seenKeys = new Set();
+    const exactList = [];
+    for (let i = 0; i < vehicles.length; i += 1) {
+      const candidate = vehicles[i];
+      if (!candidate || typeof candidate !== 'object') continue;
+      const official = byModelId.get(Number(candidate.modelId)) || byName.get(normalizeVehicleKey(candidate.name)) ||
+        officialVehicles.find((entry) => normalizeVehicleKey(entry.id) === normalizeVehicleKey(candidate.id));
+      const cname = String(candidate.name || official?.name || '').trim();
+      if (!cname) continue;
+      const dedupeKey = official && !candidate._isCustom ? `m:${official.modelId}` : `c:${normalizeVehicleKey(cname)}`;
+      if (seenKeys.has(dedupeKey)) continue;
+      seenKeys.add(dedupeKey);
+      exactList.push(normalizeSingleVehicleEntry(candidate, official || null, i));
+    }
+    return exactList
+      .sort((a, b) => {
+        const categoryDiff = VEHICLE_CATEGORY_ORDER.indexOf(a.category) - VEHICLE_CATEGORY_ORDER.indexOf(b.category);
+        return categoryDiff || b.price - a.price || a._catalogIndex - b._catalogIndex;
+      })
+      .map(({ _catalogIndex, ...vehicle }) => vehicle);
+  }
+
   const soldByModelId = new Map();
   const overridesByModelId = new Map();
   const customVehicles = [];
@@ -446,34 +565,13 @@ export function normalizeVehicleCatalog(vehicles) {
         const key = normalizeVehicleKey(customName);
         if (!seenCustomKeys.has(key)) {
           seenCustomKeys.add(key);
-          const maxSlot = Number(vehicle.maxSlot);
-          const unlimited = Boolean(vehicle.isUnlimited) || maxSlot <= 0 || !Number.isFinite(maxSlot);
-          const normMax = unlimited ? -1 : Math.max(1, Math.round(maxSlot));
-          const sold = Math.max(0, Math.round(Number(vehicle.sold) || 0));
-          const category = VEHICLE_CATEGORY_ORDER.includes(vehicle.category) ? vehicle.category : 'Kendaraan Darat';
-          const description = String(vehicle.description || vehicle.specs || `Kendaraan ${category} eksklusif LogHorizon City.`).trim();
-          const promoFields = extractVehiclePromoFields(vehicle);
-          customVehicles.push({
-            id: String(vehicle.id || customName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `veh-${customModelId}`),
-            name: customName,
-            modelId: Number.isFinite(customModelId) && customModelId > 0 ? Math.round(customModelId) : 9000 + customVehicles.length + 1,
-            category,
-            description,
-            specs: description,
-            price: Math.max(0, Math.round(Number(vehicle.price) || 50000)),
-            sold: unlimited ? sold : Math.min(sold, normMax),
-            maxSlot: normMax,
-            ...(unlimited ? { isUnlimited: true } : {}),
-            ...promoFields,
-            image: sanitizeSafeMediaUrl(vehicle.image, './assets/vehicle-placeholder.svg'),
-            _isCustom: true,
-          });
+          customVehicles.push(normalizeSingleVehicleEntry(vehicle, null, customVehicles.length));
         }
       }
       continue;
     }
     const modelId = Number(official.modelId);
-    const sold = Math.max(0, Math.round(Number(vehicle.sold) || 0));
+    const sold = Math.max(0, Math.round(Number(vehicle.sold ?? vehicle.soldSlots) || 0));
     soldByModelId.set(modelId, Math.max(soldByModelId.get(modelId) || 0, sold));
 
     const prevOverride = overridesByModelId.get(modelId) || {};
@@ -482,8 +580,8 @@ export function normalizeVehicleCatalog(vehicles) {
       nextOverride.price = Math.round(Number(vehicle.price));
       nextOverride._priceOverridden = true;
     }
-    if (vehicle._maxSlotOverridden === true && Number.isFinite(Number(vehicle.maxSlot))) {
-      nextOverride.maxSlot = Math.round(Number(vehicle.maxSlot));
+    if (vehicle._maxSlotOverridden === true && Number.isFinite(Number(vehicle.maxSlot ?? vehicle.maxSlots))) {
+      nextOverride.maxSlot = Math.round(Number(vehicle.maxSlot ?? vehicle.maxSlots));
       nextOverride._maxSlotOverridden = true;
     }
     if (vehicle._categoryOverridden === true && VEHICLE_CATEGORY_ORDER.includes(vehicle.category)) {
@@ -494,8 +592,8 @@ export function normalizeVehicleCatalog(vehicles) {
       nextOverride.description = String(vehicle.description).trim();
       nextOverride._descriptionOverridden = true;
     }
-    if (vehicle._imageOverridden === true && String(vehicle.image || '').trim()) {
-      nextOverride.image = sanitizeSafeMediaUrl(vehicle.image, './assets/vehicle-placeholder.svg');
+    if (vehicle._imageOverridden === true && String(vehicle.image || vehicle.imageUrl || '').trim()) {
+      nextOverride.image = sanitizeSafeMediaUrl(vehicle.image || vehicle.imageUrl, './assets/vehicle-placeholder.svg');
       nextOverride._imageOverridden = true;
     }
     const promoFields = extractVehiclePromoFields(vehicle);
@@ -515,51 +613,12 @@ export function normalizeVehicleCatalog(vehicles) {
     }
   }
 
-  const baseList = officialVehicles
-    .map((vehicle, index) => {
-      const modelId = Number(vehicle.modelId);
-      const override = overridesByModelId.get(modelId);
-      const hasMaxSlotOverride = Boolean(override?._maxSlotOverridden);
-      const hasPriceOverride = Boolean(override?._priceOverridden);
-      const hasCategoryOverride = Boolean(override?._categoryOverridden);
-      const hasDescriptionOverride = Boolean(override?._descriptionOverridden);
-      const hasImageOverride = Boolean(override?._imageOverridden);
-      const category = hasCategoryOverride ? override.category : vehicle.category;
-      const maxSlot = hasMaxSlotOverride ? Number(override.maxSlot) : Number(vehicle.maxSlot);
-      const unlimited = maxSlot <= 0 || (!hasMaxSlotOverride && Boolean(vehicle.isUnlimited));
-      const sold = soldByModelId.get(modelId) || 0;
-      const description = hasDescriptionOverride
-        ? override.description
-        : String(vehicle.description || vehicle.specs || '').trim();
-      const canonicalPrice = Number.isFinite(Number(vehicle.price)) && Number(vehicle.price) >= 0
-        ? Math.round(Number(vehicle.price))
-        : getOfficialVehiclePrice(category, maxSlot, unlimited) ?? 0;
-      return {
-        ...vehicle,
-        category,
-        description,
-        specs: description,
-        image: hasImageOverride ? override.image : vehicle.image,
-        price: hasPriceOverride ? Number(override.price) : canonicalPrice,
-        sold: unlimited ? sold : Math.min(sold, maxSlot),
-        maxSlot,
-        ...(unlimited ? { isUnlimited: true } : { isUnlimited: false }),
-        ...(override?._promoOverridden ? extractVehiclePromoFields(override) : extractVehiclePromoFields(vehicle)),
-        ...(hasPriceOverride ? { _priceOverridden: true } : {}),
-        ...(hasMaxSlotOverride ? { _maxSlotOverridden: true } : {}),
-        ...(hasCategoryOverride ? { _categoryOverridden: true } : {}),
-        ...(hasDescriptionOverride ? { _descriptionOverridden: true } : {}),
-        ...(hasImageOverride ? { _imageOverridden: true } : {}),
-        _catalogIndex: index,
-      };
-    })
-    .map((vehicle) => {
-      if (vehicle.isUnlimited === false) {
-        const { isUnlimited, ...rest } = vehicle;
-        return rest;
-      }
-      return vehicle;
-    });
+  const baseList = officialVehicles.map((vehicle, index) => {
+    const modelId = Number(vehicle.modelId);
+    const override = overridesByModelId.get(modelId) || {};
+    const sold = soldByModelId.get(modelId) || 0;
+    return normalizeSingleVehicleEntry({ ...vehicle, ...override, sold }, vehicle, index);
+  });
 
   return [...baseList, ...customVehicles.map((v, i) => ({ ...v, _catalogIndex: baseList.length + i }))]
     .sort((a, b) => {
@@ -652,12 +711,12 @@ function buildVehicleCatalogKnowledge(vehicles) {
     .join('\n')}`;
 }
 
-async function syncOfficialVehicleCatalog(db, siteData, updatedAt) {
+async function syncOfficialVehicleCatalog(db, siteData, updatedAt, { preserveExactList = false } = {}) {
   const migration = await db
     .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
     .bind('vehicle_catalog_v1')
     .first();
-  const vehicles = normalizeVehicleCatalog(siteData.vehicles);
+  const vehicles = normalizeVehicleCatalog(siteData.vehicles, { preserveExactList });
   siteData.vehicles = vehicles;
   const configPayload = { ...siteData };
   delete configPayload.discordUsers;
@@ -1096,14 +1155,20 @@ export function normalizeTopSpender(item = {}) {
     periode === 'monthly'
       ? String(item.month_key ?? item.monthKey ?? '').trim() || getJakartaMonthKey()
       : '';
+  const namaIc = String(item.nama_ic ?? item.namaIc ?? item.name ?? 'Warga_Kota').trim() || 'Warga_Kota';
+  const discordId = String(item.discord_id ?? item.discordId ?? '').trim();
   return {
     ...(item.id !== undefined && item.id !== null && Number.isFinite(Number(item.id)) ? { id: Number(item.id) } : {}),
-    nama_ic: String(item.nama_ic ?? item.namaIc ?? 'Warga_Kota').trim() || 'Warga_Kota',
-    discord_id: String(item.discord_id ?? item.discordId ?? '').trim(),
+    nama_ic: namaIc,
+    name: namaIc,
+    discord_id: discordId,
+    discordId,
     discord_username: String(item.discord_username ?? item.discordUsername ?? '').trim(),
     total_donasi: total,
+    amount: total,
     badge_title,
     periode,
+    period: periode,
     month_key,
     is_anonymous: Boolean(item.is_anonymous ?? item.isAnonymous),
     avatar: String(item.avatar || '').trim(),
@@ -1111,11 +1176,34 @@ export function normalizeTopSpender(item = {}) {
   };
 }
 
+export async function isDatabaseInitialized(db) {
+  if (!db) return false;
+  await ensureTables(db);
+  const initFlag = await db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('initialized').first();
+  if (initFlag?.value === '1') return true;
+  const existingSite = await db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('site_data').first();
+  if (existingSite?.value) {
+    await db
+      .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+      .bind('initialized', '1', new Date().toISOString())
+      .run();
+    return true;
+  }
+  return false;
+}
+
 export async function ensureTopSpendersSeeded(db) {
   await ensureTables(db);
+  const seededFlag = await db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('top_spenders_seeded').first();
+  if (seededFlag?.value === '1') return;
   const countRow = await db.prepare('SELECT COUNT(*) AS cnt FROM top_spenders').first();
   const count = Number(countRow?.cnt || 0);
-  if (count > 0) return;
+  if (count > 0 || (await isDatabaseInitialized(db))) {
+    if (count > 0) {
+      await db.prepare("INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, '1', ?)").bind('top_spenders_seeded', new Date().toISOString()).run();
+    }
+    return;
+  }
 
   const seedData = getDefaultSiteData();
   const initialSpenders = Array.isArray(seedData?.topSpenders) ? seedData.topSpenders : [];
@@ -2035,11 +2123,21 @@ export function sanitizeFactionsList(factions) {
     .filter((f) => f && typeof f === 'object')
     .map((f) => {
       const { quota, ...rest } = f;
-      const safeImage = sanitizeSafeMediaUrl(rest.image_url, '');
+      const safeImage = sanitizeSafeMediaUrl(rest.image_url ?? rest.imageUrl, '');
       const safeSkin = sanitizeSafeMediaUrl(rest.skinImage, '');
+      const isOpen =
+        rest.isOpen !== undefined
+          ? Boolean(rest.isOpen)
+          : !/closed|tutup/i.test(String(rest.status || 'Open Recruitment'));
+      const statusText = rest.status
+        ? String(rest.status).trim()
+        : (isOpen ? 'Open Recruitment' : 'Closed Recruitment');
       return {
         ...rest,
+        status: statusText,
+        isOpen,
         image_url: safeImage,
+        imageUrl: safeImage,
         ...(safeSkin ? { skinImage: safeSkin } : {}),
       };
     });
@@ -2074,7 +2172,7 @@ async function syncFactionCatalogKnowledge(db, factions) {
   }
 }
 
-function healMissingSiteSections(parsed, defaults) {
+function healMissingSiteSections(parsed, defaults, { isInitialized = false } = {}) {
   let healed = false;
   const target = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
 
@@ -2112,7 +2210,7 @@ function healMissingSiteSections(parsed, defaults) {
     healed = true;
   } else {
     for (const rKey of ['cityRules', 'criminalRules', 'rpGlossary']) {
-      if (!Array.isArray(target.rules[rKey]) || target.rules[rKey].length === 0) {
+      if (!Array.isArray(target.rules[rKey]) || (!isInitialized && target.rules[rKey].length === 0)) {
         target.rules[rKey] = JSON.parse(JSON.stringify(defaults.rules?.[rKey] || []));
         healed = true;
       }
@@ -2120,7 +2218,7 @@ function healMissingSiteSections(parsed, defaults) {
   }
 
   for (const arrKey of ['gallery', 'faq', 'joinSteps', 'staff', 'vehicles']) {
-    if (!Array.isArray(target[arrKey]) || target[arrKey].length === 0) {
+    if (!Array.isArray(target[arrKey]) || (!isInitialized && target[arrKey].length === 0)) {
       target[arrKey] = JSON.parse(JSON.stringify(defaults[arrKey] || []));
       healed = true;
     }
@@ -2139,7 +2237,7 @@ function healMissingSiteSections(parsed, defaults) {
   const legacyFactionIds = new Set(['police', 'government', 'ems', 'transportation', 'bengkel', 'restaurant', 'military']);
   if (
     !Array.isArray(target.factions) ||
-    target.factions.length === 0 ||
+    (!isInitialized && target.factions.length === 0) ||
     (target.factions.length === 7 && target.factions.every((f) => legacyFactionIds.has(String(f?.id || ''))))
   ) {
     target.factions = JSON.parse(JSON.stringify(defaults.factions || []));
@@ -2172,12 +2270,13 @@ export async function ensureSchemaAndSeed(db) {
     if (!corrupt && parsed) {
       let updatedAt = existing.updated_at || new Date().toISOString();
       const defaults = getDefaultSiteData();
+      const initializedFlag = await isDatabaseInitialized(db);
       const prevStaffJson = JSON.stringify(parsed.staff || []);
       parsed.staff = normalizeStaffCatalog(parsed.staff);
       let needsWrite = JSON.stringify(parsed.staff) !== prevStaffJson;
 
       const prevFactionsJson = JSON.stringify(parsed.factions || []);
-      const { healed } = healMissingSiteSections(parsed, defaults);
+      const { healed } = healMissingSiteSections(parsed, defaults, { isInitialized: initializedFlag });
       if (healed) needsWrite = true;
 
       const ipMigration = await db
@@ -2296,7 +2395,7 @@ export async function ensureSchemaAndSeed(db) {
           .bind('site_data', JSON.stringify(configPayload), updatedAt)
           .run();
       }
-      updatedAt = await syncOfficialVehicleCatalog(db, parsed, updatedAt);
+      updatedAt = await syncOfficialVehicleCatalog(db, parsed, updatedAt, { preserveExactList: initializedFlag });
       await syncFactionCatalogKnowledge(db, parsed.factions);
       return { value: JSON.stringify(parsed), updatedAt };
     }
@@ -2351,6 +2450,10 @@ export async function ensureSchemaAndSeed(db) {
     .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
     .bind('discord_invite_global_v1', '1', nowIso)
     .run();
+  await db
+    .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+    .bind('initialized', '1', nowIso)
+    .run();
 
   for (const u of initialUsers) {
     if (!u || !u.id) continue;
@@ -2401,6 +2504,12 @@ export async function getSiteDataFromDb(db) {
     parsed.serverUpdates = await getServerUpdatesFromDb(db, { limit: 50 });
     parsed.cityEvents = await getCityEventsFromDb(db, { limit: 50 });
     parsed.cityNews = await getCityNewsFromDb(db, { onlyPublished: true, limit: 6 });
+    parsed.promos = await getVouchersFromDb(db, { onlyActive: false });
+    parsed.events = parsed.cityEvents;
+    parsed.updates = parsed.serverUpdates;
+    parsed.news = parsed.cityNews;
+    parsed.initialized = true;
+    parsed._initialized = true;
     parsed._currentMonthKey = getJakartaMonthKey();
     parsed._updatedAt = row.updatedAt;
     return parsed;
@@ -2427,14 +2536,15 @@ export async function saveSiteDataToDb(db, siteData) {
     siteData.popupAnnouncement && typeof siteData.popupAnnouncement === 'object'
       ? {
           ...siteData.popupAnnouncement,
-          banner_url: sanitizeSafeMediaUrl(siteData.popupAnnouncement.banner_url ?? siteData.popupAnnouncement.image_url, ''),
+          banner_url: sanitizeSafeMediaUrl(siteData.popupAnnouncement.banner_url ?? siteData.popupAnnouncement.imageUrl ?? siteData.popupAnnouncement.image_url, ''),
+          imageUrl: sanitizeSafeMediaUrl(siteData.popupAnnouncement.banner_url ?? siteData.popupAnnouncement.imageUrl ?? siteData.popupAnnouncement.image_url, ''),
         }
       : siteData.popupAnnouncement;
   const configPayload = syncGlobalSettings({
     ...siteData,
     ...(safeGallery ? { gallery: safeGallery } : {}),
     ...(safePopupAnnouncement ? { popupAnnouncement: safePopupAnnouncement } : {}),
-    vehicles: normalizeVehicleCatalog(siteData.vehicles),
+    vehicles: normalizeVehicleCatalog(siteData.vehicles, { preserveExactList: true }),
     staff: normalizeStaffCatalog(siteData.staff),
     factions: sanitizeFactionsList(siteData.factions),
   }, { preferGlobal: Boolean(siteData._preferGlobalSettings) });
@@ -2444,8 +2554,14 @@ export async function saveSiteDataToDb(db, siteData) {
   delete configPayload.donationHistory;
   delete configPayload.topSpenders;
   delete configPayload.serverUpdates;
+  delete configPayload.updates;
   delete configPayload.cityEvents;
+  delete configPayload.events;
   delete configPayload.cityNews;
+  delete configPayload.news;
+  delete configPayload.promos;
+  delete configPayload.initialized;
+  delete configPayload._initialized;
   delete configPayload._preferGlobalSettings;
   delete configPayload._currentMonthKey;
   delete configPayload._updatedAt;
@@ -2457,8 +2573,12 @@ export async function saveSiteDataToDb(db, siteData) {
     )
     .bind('site_data', JSON.stringify(configPayload), nowIso)
     .run();
+  await db
+    .prepare("INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, '1', ?)")
+    .bind('initialized', nowIso)
+    .run();
   await db.prepare('DELETE FROM site_config WHERE key = ?').bind('server_status_cache').run();
-  await syncOfficialVehicleCatalog(db, configPayload, nowIso);
+  await syncOfficialVehicleCatalog(db, configPayload, nowIso, { preserveExactList: true });
   await syncFactionCatalogKnowledge(db, configPayload.factions);
 
   const userStmts = [db.prepare('DELETE FROM discord_users')];
@@ -2817,10 +2937,10 @@ export function normalizeServerUpdate(item = {}) {
   const version = String(item.version ?? '').trim().slice(0, 60);
   const title = String(item.title ?? '').trim().slice(0, 160);
   const category = normalizeServerUpdateCategory(item.category);
-  const highlights = normalizeServerUpdateHighlights(item.highlights);
-  const image_url = sanitizeSafeMediaUrl(item.image_url ?? item.banner_url, '');
-  const is_pinned = Boolean(item.is_pinned === true || Number(item.is_pinned) === 1);
-  const created_at = String(item.created_at || new Date().toISOString()).trim();
+  const highlights = normalizeServerUpdateHighlights(item.highlights ?? item.summary);
+  const image_url = sanitizeSafeMediaUrl(item.image_url ?? item.imageUrl ?? item.banner_url, '');
+  const is_pinned = Boolean(item.is_pinned === true || Number(item.is_pinned) === 1 || item.isPinned === true);
+  const created_at = String(item.created_at || item.date || new Date().toISOString()).trim();
   return {
     ...(item.id !== undefined && item.id !== null && Number.isFinite(Number(item.id))
       ? { id: Number(item.id) }
@@ -2829,17 +2949,28 @@ export function normalizeServerUpdate(item = {}) {
     title,
     category,
     highlights,
+    summary: highlights.join('\n'),
     image_url,
+    imageUrl: image_url,
     is_pinned,
+    isPinned: is_pinned,
     created_at,
+    date: created_at,
   };
 }
 
 export async function ensureServerUpdatesSeeded(db) {
   await ensureTables(db);
+  const seeded = await db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('server_updates_seeded_v1').first();
+  if (seeded?.value === '1') return;
   const countRow = await db.prepare('SELECT COUNT(*) AS cnt FROM server_updates').first();
   const count = Number(countRow?.cnt || 0);
-  if (count > 0) return;
+  if (count > 0 || (await isDatabaseInitialized(db))) {
+    if (count > 0) {
+      await db.prepare("INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, '1', ?)").bind('server_updates_seeded_v1', new Date().toISOString()).run();
+    }
+    return;
+  }
 
   const seedData = getDefaultSiteData();
   const initialUpdates = Array.isArray(seedData?.serverUpdates) ? seedData.serverUpdates : [];
@@ -2900,7 +3031,7 @@ export async function getServerUpdatesFromDb(db, { category = '', limit = 50 } =
 
 export async function createServerUpdate(db, entry = {}) {
   await ensureServerUpdatesSeeded(db);
-  const validatedImageUrl = validateOptionalMediaUrl(entry.image_url ?? entry.banner_url);
+  const validatedImageUrl = validateOptionalMediaUrl(entry.image_url ?? entry.imageUrl ?? entry.banner_url);
   const normalized = normalizeServerUpdate({
     ...entry,
     image_url: validatedImageUrl,
@@ -2952,18 +3083,18 @@ export async function updateServerUpdate(db, id, patch = {}) {
     throw new Error('Catatan pembaruan tidak ditemukan.');
   }
   const existing = normalizeServerUpdate(existingRow);
-  const hasImagePatch = patch.image_url !== undefined || patch.banner_url !== undefined;
+  const hasImagePatch = patch.image_url !== undefined || patch.imageUrl !== undefined || patch.banner_url !== undefined;
   const validatedImageUrl = hasImagePatch
-    ? validateOptionalMediaUrl(patch.image_url ?? patch.banner_url)
+    ? validateOptionalMediaUrl(patch.image_url ?? patch.imageUrl ?? patch.banner_url)
     : existing.image_url;
   const merged = normalizeServerUpdate({
     id: targetId,
     version: patch.version !== undefined ? patch.version : existing.version,
     title: patch.title !== undefined ? patch.title : existing.title,
     category: patch.category !== undefined ? patch.category : existing.category,
-    highlights: patch.highlights !== undefined ? patch.highlights : existing.highlights,
+    highlights: patch.highlights !== undefined ? patch.highlights : (patch.summary !== undefined ? patch.summary : existing.highlights),
     image_url: validatedImageUrl,
-    is_pinned: patch.is_pinned !== undefined ? patch.is_pinned : existing.is_pinned,
+    is_pinned: patch.is_pinned !== undefined ? patch.is_pinned : (patch.isPinned !== undefined ? patch.isPinned : existing.is_pinned),
     created_at: existing.created_at,
   });
 
@@ -3473,16 +3604,23 @@ export function normalizeVoucherRow(row) {
     code: normalizeVoucherCode(row.code),
     type: promoType,
     promo_type: promoType,
+    ownerName: streamerName,
     owner_name: streamerName,
     streamer_name: streamerName,
     label: String(row.label || '').trim(),
     discount_type: discountType,
     discount_value: discountValue,
+    discountPercent: discountType === 'percent' ? discountValue : 0,
     discount_percent: discountType === 'percent' ? discountValue : 0,
+    discountFlat: discountType === 'fixed' ? discountValue : 0,
     discount_flat: discountType === 'fixed' ? discountValue : 0,
+    bonusItem,
     bonus_item: bonusItem,
+    maxUses: Math.max(0, Math.round(Number(row.max_uses) || 0)),
     max_uses: Math.max(0, Math.round(Number(row.max_uses) || 0)),
+    usedCount: Math.max(0, Math.round(Number(row.used_count) || 0)),
     used_count: Math.max(0, Math.round(Number(row.used_count) || 0)),
+    isActive: Boolean(Number(row.is_active) === 1 || row.is_active === true),
     is_active: Boolean(Number(row.is_active) === 1 || row.is_active === true),
     expires_at: String(row.expires_at || '').trim(),
     created_at: String(row.created_at || ''),
@@ -3495,7 +3633,7 @@ export async function ensurePromoVouchersSeeded(db) {
   const flag = await db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('promo_vouchers_seeded').first();
   if (flag?.value === '1') return;
   const existingCount = await db.prepare('SELECT COUNT(*) AS total FROM promo_vouchers').first();
-  if (Number(existingCount?.total || 0) === 0) {
+  if (Number(existingCount?.total || 0) === 0 && !(await isDatabaseInitialized(db))) {
     const nowIso = new Date().toISOString();
     await db.batch([
       db.prepare(
@@ -3655,6 +3793,7 @@ export async function upsertVoucher(db, input = {}) {
       .bind(code, promoType, label, streamerName, rawDiscType, discountValue, bonusItem, maxUses, isActive, expiresAt, nowIso, existingByCode.id)
       .run();
     const row = await db.prepare('SELECT * FROM promo_vouchers WHERE id = ? LIMIT 1').bind(existingByCode.id).first();
+    await touchSiteConfigUpdatedAt(db);
     return normalizeVoucherRow(row);
   }
 
@@ -3666,6 +3805,7 @@ export async function upsertVoucher(db, input = {}) {
     .bind(code, promoType, label, streamerName, rawDiscType, discountValue, bonusItem, maxUses, isActive, expiresAt, nowIso, nowIso)
     .run();
   const row = await db.prepare('SELECT * FROM promo_vouchers WHERE id = ? LIMIT 1').bind(res?.meta?.last_row_id).first();
+  await touchSiteConfigUpdatedAt(db);
   return normalizeVoucherRow(row);
 }
 
@@ -3677,6 +3817,7 @@ export async function incrementVoucherUsage(db, rawCode) {
     .prepare('UPDATE promo_vouchers SET used_count = used_count + 1, updated_at = ? WHERE UPPER(code) = ?')
     .bind(new Date().toISOString(), code)
     .run();
+  await touchSiteConfigUpdatedAt(db);
   return true;
 }
 
@@ -3690,6 +3831,7 @@ export async function deleteVoucher(db, id) {
   if (!res?.meta?.changes) {
     throw new Error('Kode voucher tidak ditemukan.');
   }
+  await touchSiteConfigUpdatedAt(db);
   return true;
 }
 
@@ -3721,18 +3863,27 @@ function buildWibIsoDaysFromNow(daysOffset = 2, hourWib = 20, minuteWib = 0) {
 
 export function normalizeCityEventRow(row) {
   if (!row || typeof row !== 'object') return null;
-  const startAt = String(row.start_at || '').trim();
+  const startAt = String(row.start_at ?? row.startAt ?? '').trim();
+  const endAt = String(row.end_at ?? row.endAt ?? '').trim();
+  const location = String(row.location_ic ?? row.location ?? '').trim();
+  const imageUrl = sanitizeSafeMediaUrl(row.image_url ?? row.imageUrl ?? row.banner_url, '');
+  const isPinned = Boolean(Number(row.is_featured) === 1 || row.is_featured === true || row.isPinned === true);
   return {
     id: Number(row.id) || 0,
     title: String(row.title || '').trim(),
     category: normalizeCityEventCategory(row.category),
     start_at: startAt,
-    end_at: String(row.end_at || '').trim(),
-    location_ic: String(row.location_ic || '').trim(),
+    startAt,
+    end_at: endAt,
+    endAt,
+    location_ic: location,
+    location,
     reward: String(row.reward || '').trim(),
     description: String(row.description || '').trim(),
-    image_url: sanitizeSafeMediaUrl(row.image_url ?? row.banner_url, ''),
-    is_featured: Boolean(Number(row.is_featured) === 1 || row.is_featured === true),
+    image_url: imageUrl,
+    imageUrl,
+    is_featured: isPinned,
+    isPinned,
     created_by: String(row.created_by || '').trim(),
     created_at: String(row.created_at || ''),
     updated_at: String(row.updated_at || ''),
@@ -3741,10 +3892,14 @@ export function normalizeCityEventRow(row) {
 
 export async function ensureCityEventsSeeded(db) {
   await ensureTables(db);
-  const flag = await db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('city_events_seeded_v2').first();
-  if (flag?.value === '1') return;
+  const [flagV2, flagV1, initialized] = await Promise.all([
+    db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('city_events_seeded_v2').first(),
+    db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('city_events_seeded').first(),
+    isDatabaseInitialized(db),
+  ]);
+  if (flagV2?.value === '1') return;
   const countRow = await db.prepare('SELECT COUNT(*) AS total FROM city_events').first();
-  if (Number(countRow?.total || 0) === 0) {
+  if (Number(countRow?.total || 0) === 0 && !(initialized && flagV1?.value === '1')) {
     const nowIso = new Date().toISOString();
     await db.batch([
       db.prepare(
@@ -3827,17 +3982,21 @@ export async function upsertCityEvent(db, input = {}, actorName = 'Staff') {
   if (title.length < 3) {
     throw new Error('Judul event wajib diisi minimal 3 karakter.');
   }
-  const startAt = normalizeWibDateTimeInput(input.start_at);
+  const startAt = normalizeWibDateTimeInput(input.start_at ?? input.startAt);
   if (!startAt) {
     throw new Error('Tanggal & jam mulai event (WIB) wajib valid.');
   }
-  const endAt = input.end_at ? normalizeWibDateTimeInput(input.end_at) : '';
+  const rawEndAt = input.end_at ?? input.endAt;
+  const endAt = rawEndAt ? normalizeWibDateTimeInput(rawEndAt) : '';
   const category = normalizeCityEventCategory(input.category);
-  const locationIc = String(input.location_ic || '').trim().slice(0, 120);
+  const locationIc = String(input.location_ic ?? input.location ?? '').trim().slice(0, 120);
   const reward = String(input.reward || '').trim().slice(0, 120);
   const description = String(input.description || '').trim().slice(0, 800);
-  const imageUrl = validateOptionalMediaUrl(input.image_url ?? input.banner_url);
-  const isFeatured = input.is_featured === true || Number(input.is_featured) === 1 ? 1 : 0;
+  const imageUrl = validateOptionalMediaUrl(input.image_url ?? input.imageUrl ?? input.banner_url);
+  const isFeatured =
+    input.is_featured === true || Number(input.is_featured) === 1 || input.isPinned === true || Number(input.isPinned) === 1
+      ? 1
+      : 0;
   const nowIso = new Date().toISOString();
 
   if (isFeatured === 1) {
@@ -3856,6 +4015,7 @@ export async function upsertCityEvent(db, input = {}, actorName = 'Staff') {
       .run();
     const row = await db.prepare('SELECT * FROM city_events WHERE id = ? LIMIT 1').bind(targetId).first();
     if (!row) throw new Error('Jadwal event tidak ditemukan.');
+    await touchSiteConfigUpdatedAt(db);
     return normalizeCityEventRow(row);
   }
 
@@ -3867,6 +4027,7 @@ export async function upsertCityEvent(db, input = {}, actorName = 'Staff') {
     .bind(title, category, startAt, endAt, locationIc, reward, description, imageUrl, isFeatured, String(actorName || 'Staff').slice(0, 60), nowIso, nowIso)
     .run();
   const row = await db.prepare('SELECT * FROM city_events WHERE id = ? LIMIT 1').bind(res?.meta?.last_row_id).first();
+  await touchSiteConfigUpdatedAt(db);
   return normalizeCityEventRow(row);
 }
 
@@ -3880,6 +4041,7 @@ export async function deleteCityEvent(db, id) {
   if (!res?.meta?.changes) {
     throw new Error('Jadwal event tidak ditemukan.');
   }
+  await touchSiteConfigUpdatedAt(db);
   return true;
 }
 
@@ -4006,7 +4168,7 @@ export async function ensureCityNewsSeeded(db) {
   const flag = await db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('city_news_seeded').first();
   if (flag?.value === '1') return;
   const countRow = await db.prepare('SELECT COUNT(*) AS total FROM city_news').first();
-  if (Number(countRow?.total || 0) === 0) {
+  if (Number(countRow?.total || 0) === 0 && !(await isDatabaseInitialized(db))) {
     const now = Date.now();
     const t1 = new Date(now - 2 * 3600 * 1000).toISOString();
     const t2 = new Date(now - 6 * 3600 * 1000).toISOString();
@@ -4244,6 +4406,7 @@ export async function upsertCityNews(db, input = {}, actor = {}) {
       .bind(title, summary, content, category, coverImage, authorIcName, authorRoleTitle, isBreaking, status, nowIso, targetId)
       .run();
     const updated = await db.prepare('SELECT * FROM city_news WHERE id = ? LIMIT 1').bind(targetId).first();
+    await touchSiteConfigUpdatedAt(db);
     return normalizeNewsRow(updated);
   }
 
@@ -4273,6 +4436,7 @@ export async function upsertCityNews(db, input = {}, actor = {}) {
     )
     .run();
   const inserted = await db.prepare('SELECT * FROM city_news WHERE id = ? LIMIT 1').bind(res?.meta?.last_row_id).first();
+  await touchSiteConfigUpdatedAt(db);
   return normalizeNewsRow(inserted);
 }
 
@@ -4290,5 +4454,6 @@ export async function deleteCityNews(db, id, actor = {}) {
     db.prepare('DELETE FROM news_views_log WHERE news_id = ?').bind(targetId),
     db.prepare('DELETE FROM city_news WHERE id = ?').bind(targetId),
   ]);
+  await touchSiteConfigUpdatedAt(db);
   return true;
 }

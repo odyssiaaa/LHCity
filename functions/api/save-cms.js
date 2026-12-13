@@ -51,7 +51,7 @@ export async function onRequestPost({ request, env }) {
       400
     );
   }
-  siteData.vehicles = normalizeVehicleCatalog(siteData.vehicles);
+  siteData.vehicles = normalizeVehicleCatalog(siteData.vehicles, { preserveExactList: true });
   syncGlobalSettings(siteData);
 
   if (!env.DB) {

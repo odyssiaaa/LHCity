@@ -262,7 +262,16 @@
     dodo: 'Top Speed: 165 km/h • Prop Plane', jetmax: 'Top Speed: 180 km/h • Speedboat', speeder: 'Top Speed: 158 km/h • Speedboat',
   };
 
-  let siteData = JSON.parse(JSON.stringify(EMBEDDED_DATA));
+  let siteData = {
+    ...JSON.parse(JSON.stringify(EMBEDDED_DATA)),
+    topSpenders: [],
+    serverUpdates: [],
+    updates: [],
+    cityEvents: [],
+    events: [],
+    cityNews: [],
+    news: [],
+  };
   let discordAvatars = {};
   let userSession = null;
   let userProfile = null;
@@ -1421,8 +1430,9 @@
       : allFactions.filter((f) => classifyFactionGroup(f) === activeFactionFilter);
 
     grid.innerHTML = list.map((f) => {
-      const open = String(f.status || 'Open Recruitment').toLowerCase().includes('open');
-      const customPhoto = f.image_url ? safeMediaUrl(f.image_url, '') : '';
+      const open = f.isOpen !== undefined ? Boolean(f.isOpen) : String(f.status || 'Open Recruitment').toLowerCase().includes('open');
+      const rawCustomPhoto = f.imageUrl || f.image_url || '';
+      const customPhoto = rawCustomPhoto ? safeMediaUrl(rawCustomPhoto, '') : '';
       const skin = f.skinImage ? safeMediaUrl(f.skinImage, '') : '';
       const catBadge = f.category ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/10 text-indigo-300 border border-indigo-500/25 truncate max-w-[160px]">${f.icon && /[^\x00-\x7F]/.test(String(f.icon)) ? `${escapeHtml(f.icon)} ` : ''}${escapeHtml(f.category)}</span>` : '';
       return `
@@ -1844,7 +1854,8 @@
     const surfaceCls = pinned
       ? 'bg-[#13131b] border-indigo-500/35'
       : 'bg-[#111114] border-white/10 hover:border-white/20';
-    const mediaUrl = item.image_url ? safeMediaUrl(item.image_url, '') : '';
+    const mediaRaw = item.imageUrl || item.image_url || '';
+    const mediaUrl = mediaRaw ? safeMediaUrl(mediaRaw, '') : '';
 
     return `
       <article class="relative rounded-2xl border p-4 sm:p-5 transition-colors ${surfaceCls}">
@@ -1905,8 +1916,10 @@
   }
 
   function resolveEventStatus(ev, nowMs = Date.now()) {
-    const startMs = Date.parse(String(ev?.start_at || ''));
-    const endMs = ev?.end_at ? Date.parse(String(ev.end_at)) : (Number.isFinite(startMs) ? startMs + 2 * 3600 * 1000 : NaN);
+    const rawStart = ev?.startAt || ev?.start_at || '';
+    const rawEnd = ev?.endAt || ev?.end_at || '';
+    const startMs = Date.parse(String(rawStart));
+    const endMs = rawEnd ? Date.parse(String(rawEnd)) : (Number.isFinite(startMs) ? startMs + 2 * 3600 * 1000 : NaN);
     if (!Number.isFinite(startMs)) return { code: 'upcoming', label: 'Akan Datang', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-400/35' };
     if (nowMs >= startMs && Number.isFinite(endMs) && nowMs <= endMs) {
       return { code: 'live', label: 'Sedang Berlangsung', cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/40' };
@@ -1921,13 +1934,15 @@
     const dEl = $('cd-days'), hEl = $('cd-hours'), mEl = $('cd-mins'), sEl = $('cd-secs');
     const labelEl = $('next-event-countdown-label');
     if (!dEl || !hEl || !mEl || !sEl) return;
-    if (!targetEvent?.start_at) {
+    const rawStart = targetEvent?.startAt || targetEvent?.start_at || '';
+    if (!rawStart) {
       dEl.textContent = hEl.textContent = mEl.textContent = sEl.textContent = '00';
       return;
     }
     const nowMs = Date.now();
-    const startMs = Date.parse(targetEvent.start_at);
-    const endMs = targetEvent.end_at ? Date.parse(targetEvent.end_at) : startMs + 2 * 3600 * 1000;
+    const startMs = Date.parse(rawStart);
+    const rawEnd = targetEvent?.endAt || targetEvent?.end_at || '';
+    const endMs = rawEnd ? Date.parse(rawEnd) : startMs + 2 * 3600 * 1000;
     let diffMs = Math.max(0, startMs - nowMs);
     if (nowMs >= startMs && Number.isFinite(endMs) && nowMs < endMs) {
       diffMs = endMs - nowMs;
@@ -1954,13 +1969,34 @@
     const gridEl = $('city-events-grid');
     const emptyEl = $('city-events-empty');
     const heroCard = $('next-big-event-card');
-    const events = Array.isArray(siteData.cityEvents) && siteData.cityEvents.length > 0
-      ? siteData.cityEvents
-      : (EMBEDDED_DATA.cityEvents || []);
+    const rawEvents = Array.isArray(siteData.events)
+      ? siteData.events
+      : (Array.isArray(siteData.cityEvents) ? siteData.cityEvents : []);
+    const events = rawEvents.map((e) => ({
+      ...e,
+      start_at: e.startAt || e.start_at || '',
+      end_at: e.endAt || e.end_at || '',
+      location_ic: e.location || e.location_ic || '',
+      image_url: e.imageUrl || e.image_url || '',
+      is_featured: Boolean(e.isPinned ?? e.is_featured),
+    }));
 
     if (eventCountdownTimerId) {
       clearInterval(eventCountdownTimerId);
       eventCountdownTimerId = null;
+    }
+
+    if (events.length === 0) {
+      if (heroCard) heroCard.classList.add('hidden');
+      if (gridEl) {
+        gridEl.innerHTML = '';
+        gridEl.classList.add('hidden');
+      }
+      if (emptyEl && isInitialDataLoaded) {
+        emptyEl.textContent = 'Belum ada jadwal event mendatang.';
+        emptyEl.classList.remove('hidden');
+      }
+      return;
     }
 
     const nowMs = Date.now();
@@ -2065,12 +2101,14 @@
   function renderHomeNews() {
     const grid = $('home-news-grid');
     if (!grid) return;
-    const articles = (Array.isArray(siteData.cityNews) && siteData.cityNews.length > 0
-      ? siteData.cityNews
-      : (EMBEDDED_DATA.cityNews || []))
+    const sourceNews = Array.isArray(siteData.news)
+      ? siteData.news
+      : (Array.isArray(siteData.cityNews) ? siteData.cityNews : []);
+    const articles = sourceNews
       .filter((a) => a && a.status !== 'draft')
       .slice(0, 3);
     if (articles.length === 0) {
+      if (!isInitialDataLoaded) return;
       grid.innerHTML = '<div class="md:col-span-3 p-6 rounded-2xl pro-card text-center text-xs text-zinc-400">Belum ada berita terbaru.</div>';
       return;
     }
@@ -2685,7 +2723,7 @@
 
   function mergeWithEmbeddedDefaults(incoming) {
     const src = incoming && typeof incoming === 'object' ? incoming : {};
-    const fromD1 = src._source === 'd1';
+    const fromD1 = Boolean(src._source === 'd1' || src._initialized === true || src.initialized === true);
     const recordsOrDefault = (value, fallback, allowEmpty) => {
       if (!Array.isArray(value)) return fallback;
       const records = value.filter((item) => item && typeof item === 'object' && !Array.isArray(item));
@@ -2693,6 +2731,16 @@
     };
     const normalizeVehicles = (value) => {
       const incomingVehicles = Array.isArray(value) ? value : [];
+      if (fromD1 && Array.isArray(value)) {
+        return incomingVehicles
+          .filter((v) => v && typeof v === 'object')
+          .map((v) => ({
+            ...v,
+            sold: Math.max(0, Math.round(Number(v.sold ?? v.soldSlots) || 0)),
+            maxSlot: Number(v.maxSlot ?? v.maxSlots ?? -1),
+            image: v.image || v.imageUrl || './assets/vehicle-placeholder.svg',
+          }));
+      }
       const overridesByModelId = new Map();
       const customVehicles = [];
       for (const candidate of incomingVehicles) {
@@ -2713,14 +2761,14 @@
       const base = EMBEDDED_DATA.vehicles.map((vehicle) => {
         const cand = overridesByModelId.get(vehicle.modelId);
         if (!cand) return vehicle;
-        const max = cand._maxSlotOverridden ? Number(cand.maxSlot) : Number(vehicle.maxSlot);
+        const max = cand._maxSlotOverridden ? Number(cand.maxSlot ?? cand.maxSlots) : Number(vehicle.maxSlot);
         const unlimited = max <= 0 || Boolean(cand.isUnlimited && cand._maxSlotOverridden);
-        const sold = Math.max(0, Math.round(Number(cand.sold) || 0));
+        const sold = Math.max(0, Math.round(Number(cand.sold ?? cand.soldSlots) || 0));
         return {
           ...vehicle,
           category: cand._categoryOverridden && cand.category ? cand.category : vehicle.category,
           description: cand._descriptionOverridden && cand.description ? cand.description : vehicle.description,
-          image: cand._imageOverridden && cand.image ? cand.image : vehicle.image,
+          image: cand._imageOverridden && (cand.image || cand.imageUrl) ? (cand.image || cand.imageUrl) : vehicle.image,
           price: cand._priceOverridden && Number.isFinite(Number(cand.price)) ? Number(cand.price) : vehicle.price,
           maxSlot: max,
           ...(unlimited ? { isUnlimited: true } : {}),
@@ -2751,6 +2799,9 @@
         ...(src.globalSettings?.welcomeBanner || {}),
       },
     };
+    const resolvedEvents = recordsOrDefault(src.events ?? src.cityEvents, fromD1 ? [] : EMBEDDED_DATA.cityEvents, fromD1);
+    const resolvedUpdates = recordsOrDefault(src.updates ?? src.serverUpdates, fromD1 ? [] : EMBEDDED_DATA.serverUpdates, fromD1);
+    const resolvedNews = recordsOrDefault(src.news ?? src.cityNews, fromD1 ? [] : EMBEDDED_DATA.cityNews, fromD1);
     return {
       ...EMBEDDED_DATA,
       ...src,
@@ -2769,34 +2820,37 @@
       rules: {
         ...EMBEDDED_DATA.rules,
         ...incomingRules,
-        cityRules: recordsOrDefault(incomingRules.cityRules, EMBEDDED_DATA.rules.cityRules, false),
-        criminalRules: recordsOrDefault(incomingRules.criminalRules, EMBEDDED_DATA.rules.criminalRules, false),
-        rpGlossary: recordsOrDefault(incomingRules.rpGlossary, EMBEDDED_DATA.rules.rpGlossary, false),
+        cityRules: recordsOrDefault(incomingRules.cityRules, EMBEDDED_DATA.rules.cityRules, fromD1),
+        criminalRules: recordsOrDefault(incomingRules.criminalRules, EMBEDDED_DATA.rules.criminalRules, fromD1),
+        rpGlossary: recordsOrDefault(incomingRules.rpGlossary, EMBEDDED_DATA.rules.rpGlossary, fromD1),
       },
       vehicles: normalizeVehicles(src.vehicles),
       factions: (() => {
         const legacyIds = new Set(['police', 'government', 'ems', 'transportation', 'bengkel', 'restaurant', 'military']);
-        const list = recordsOrDefault(src.factions, EMBEDDED_DATA.factions, false);
-        if (list.length === 7 && list.every((f) => legacyIds.has(String(f?.id || '')))) {
+        const list = recordsOrDefault(src.factions, EMBEDDED_DATA.factions, fromD1);
+        if (!fromD1 && list.length === 7 && list.every((f) => legacyIds.has(String(f?.id || '')))) {
           return EMBEDDED_DATA.factions;
         }
         return list;
       })(),
-      gallery: recordsOrDefault(src.gallery, EMBEDDED_DATA.gallery, false),
-      faq: recordsOrDefault(src.faq, EMBEDDED_DATA.faq, false),
-      staff: recordsOrDefault(src.staff, EMBEDDED_DATA.staff, false),
+      gallery: recordsOrDefault(src.gallery, EMBEDDED_DATA.gallery, fromD1),
+      faq: recordsOrDefault(src.faq, EMBEDDED_DATA.faq, fromD1),
+      staff: recordsOrDefault(src.staff, EMBEDDED_DATA.staff, fromD1),
       joinSteps: (() => {
-        const list = recordsOrDefault(src.joinSteps, EMBEDDED_DATA.joinSteps, false);
-        if (list.length === 5 && String(list[0]?.title || '').trim() === 'Wajib Gabung Discord Resmi') {
+        const list = recordsOrDefault(src.joinSteps, EMBEDDED_DATA.joinSteps, fromD1);
+        if (!fromD1 && list.length === 5 && String(list[0]?.title || '').trim() === 'Wajib Gabung Discord Resmi') {
           return EMBEDDED_DATA.joinSteps;
         }
         return list;
       })(),
       divisionHeads: recordsOrDefault(src.divisionHeads, EMBEDDED_DATA.divisionHeads, true),
-      topSpenders: recordsOrDefault(src.topSpenders, EMBEDDED_DATA.topSpenders, false),
-      serverUpdates: recordsOrDefault(src.serverUpdates, EMBEDDED_DATA.serverUpdates, false),
-      cityEvents: recordsOrDefault(src.cityEvents, EMBEDDED_DATA.cityEvents, false),
-      cityNews: recordsOrDefault(src.cityNews, EMBEDDED_DATA.cityNews, false),
+      topSpenders: recordsOrDefault(src.topSpenders, fromD1 ? [] : EMBEDDED_DATA.topSpenders, fromD1),
+      serverUpdates: resolvedUpdates,
+      updates: resolvedUpdates,
+      cityEvents: resolvedEvents,
+      events: resolvedEvents,
+      cityNews: resolvedNews,
+      news: resolvedNews,
     };
   }
 
@@ -2809,7 +2863,7 @@
       const res = await fetch(`/api/site-data?t=${Date.now()}`, { cache: 'no-store' });
       if (res.ok) {
         const j = await res.json();
-        if (j && Array.isArray(j.vehicles) && j.vehicles.length > 0) {
+        if (j && typeof j === 'object' && (j._source === 'd1' || j.initialized === true || Array.isArray(j.vehicles))) {
           valid = true;
           if (j._source === 'd1') loadedFromD1 = true;
           else if (loadedFromD1 && isLive) return;
@@ -2914,7 +2968,7 @@
     const ctaEl = $('popup-ann-modal-cta');
     const bannerWrap = $('popup-ann-modal-banner-wrap');
     const bannerImg = $('popup-ann-modal-banner-img');
-    const safeBanner = safeMediaUrl(popup.banner_url || popup.image_url, '');
+    const safeBanner = safeMediaUrl(popup.banner_url || popup.imageUrl || popup.image_url, '');
     if (bannerWrap && bannerImg) {
       if (safeBanner) {
         bannerImg.src = safeBanner;
@@ -3886,7 +3940,6 @@
         document.body.classList.add('compact-mobile');
       }
     } catch {}
-    isInitialDataLoaded = true;
     safeRun(renderAllSections);
     safeRun(initAuthUI);
     safeRun(initBugReportModal);

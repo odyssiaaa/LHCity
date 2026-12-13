@@ -174,7 +174,7 @@ export async function onRequestGet({ env }) {
           updatedAt: data.updatedAt || new Date().toISOString(),
         };
         await saveStatusCache(env, payload);
-        return jsonResponse(payload, 200, { 'Cache-Control': 'no-store, max-age=0' });
+        return jsonResponse(payload, 200, { 'Cache-Control': 'no-store, no-cache, must-revalidate' });
       }
     }
   } catch {
@@ -208,7 +208,7 @@ export async function onRequestGet({ env }) {
           updatedAt: new Date().toISOString(),
         };
         await saveStatusCache(env, payload);
-        return jsonResponse(payload, 200, { 'Cache-Control': 'no-store, max-age=0' });
+        return jsonResponse(payload, 200, { 'Cache-Control': 'no-store, no-cache, must-revalidate' });
       }
     }
 
@@ -229,7 +229,7 @@ export async function onRequestGet({ env }) {
           updatedAt: new Date().toISOString(),
         };
         await saveStatusCache(env, payload);
-        return jsonResponse(payload, 200, { 'Cache-Control': 'no-store, max-age=0' });
+        return jsonResponse(payload, 200, { 'Cache-Control': 'no-store, no-cache, must-revalidate' });
       }
     }
 
@@ -247,7 +247,7 @@ export async function onRequestGet({ env }) {
         updatedAt: new Date().toISOString(),
       };
       await saveStatusCache(env, payload);
-      return jsonResponse(payload, 200, { 'Cache-Control': 'no-store, max-age=0' });
+      return jsonResponse(payload, 200, { 'Cache-Control': 'no-store, no-cache, must-revalidate' });
     }
   } catch {
     // Lanjut ke cache D1 / standby fallback
@@ -259,7 +259,7 @@ export async function onRequestGet({ env }) {
     return jsonResponse(
       { ...cached, ping: bestPing ?? cached.ping },
       200,
-      { 'Cache-Control': 'no-store' }
+      { 'Cache-Control': 'no-store, no-cache, must-revalidate' }
     );
   }
 
@@ -280,7 +280,7 @@ export async function onRequestGet({ env }) {
         updatedAt: new Date().toISOString(),
       },
       200,
-      { 'Cache-Control': 'no-store, max-age=0' }
+      { 'Cache-Control': 'no-store, no-cache, must-revalidate' }
     );
   }
 
@@ -300,6 +300,6 @@ export async function onRequestGet({ env }) {
       updatedAt: new Date().toISOString(),
     },
     200,
-    { 'Cache-Control': 'no-store' }
+    { 'Cache-Control': 'no-store, no-cache, must-revalidate' }
   );
 }

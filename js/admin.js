@@ -2065,6 +2065,7 @@
         if (cmsData.factions[idx]) {
           cmsData.factions[idx][field] = el.value;
           if (field === 'image_url') {
+            cmsData.factions[idx].imageUrl = el.value;
             const prevImg = container.querySelector(`[data-fac-preview="${idx}"]`);
             if (prevImg) {
               const safeSrc = safeMediaUrl(el.value || cmsData.factions[idx].skinImage, '');
@@ -3848,6 +3849,7 @@
           ctaText: document.getElementById('popup-ann-cta-text').value.trim(),
           ctaUrl: document.getElementById('popup-ann-cta-url').value.trim(),
           banner_url: document.getElementById('popup-ann-banner-url')?.value.trim() || '',
+          imageUrl: document.getElementById('popup-ann-banner-url')?.value.trim() || '',
           version: cmsData.popupAnnouncement?.version || 1,
         };
       }
@@ -3932,6 +3934,7 @@
       ctaText: document.getElementById('popup-ann-cta-text')?.value.trim() || '',
       ctaUrl: document.getElementById('popup-ann-cta-url')?.value.trim() || '',
       banner_url: document.getElementById('popup-ann-banner-url')?.value.trim() || '',
+      imageUrl: document.getElementById('popup-ann-banner-url')?.value.trim() || '',
       version: Date.now(),
     };
     const ok = await saveAndPublishCms(true);
@@ -6045,6 +6048,7 @@
           category,
           highlights,
           image_url,
+          imageUrl: image_url,
           is_pinned,
         }),
       });
@@ -6639,6 +6643,7 @@
       reward: document.getElementById('admin-event-reward')?.value?.trim() || '',
       description: document.getElementById('admin-event-desc')?.value?.trim() || '',
       image_url: document.getElementById('admin-event-image')?.value?.trim() || '',
+      imageUrl: document.getElementById('admin-event-image')?.value?.trim() || '',
       is_featured: Boolean(document.getElementById('admin-event-featured')?.checked),
     };
     if (submitBtn) submitBtn.disabled = true;
