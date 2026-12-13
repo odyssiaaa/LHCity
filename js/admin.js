@@ -2580,10 +2580,62 @@
 
   let permissionUsers = [];
   let permissionRequesterIsOwner = false;
+  let activePermFilter = 'ALL';
+  let pendingRevokeResolver = null;
+
+  function updatePermissionsSummary() {
+    const users = Array.isArray(permissionUsers) ? permissionUsers : [];
+    const totalRegistered = users.length;
+    const totalTeam = users.filter((u) => Boolean(u.is_owner) || u.role !== 'user' || Number(u.is_lhnews) === 1).length;
+    const adminActive = users.filter((u) => Boolean(u.is_owner) || u.role === 'owner' || Number(u.can_access_admin_panel) === 1).length;
+    const staffOnly = users.filter((u) => !u.is_owner && (u.role === 'admin' || u.role === 'staff') && Number(u.can_access_admin_panel) !== 1).length;
+    const lhnewsCount = users.filter((u) => Boolean(u.is_owner) || u.role === 'owner' || u.role === 'lhnews' || Number(u.is_lhnews) === 1).length;
+
+    const setTxt = (id, val) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = String(val);
+    };
+    setTxt('perm-stat-team', totalTeam);
+    setTxt('perm-stat-total-sub', `dari ${totalRegistered} akun terdaftar`);
+    setTxt('perm-stat-admin-active', adminActive);
+    setTxt('perm-stat-staff-only', staffOnly);
+    setTxt('perm-stat-lhnews', lhnewsCount);
+  }
+
+  function openRevokeConfirmModal(displayName, discordId) {
+    const modal = document.getElementById('perm-confirm-modal');
+    const targetEl = document.getElementById('perm-confirm-target');
+    if (!modal) {
+      return Promise.resolve(window.confirm(`Cabut akses ${displayName} (${discordId}) dan turunkan menjadi Warga biasa?`));
+    }
+    if (targetEl) targetEl.textContent = `${displayName} (ID: ${discordId})`;
+    modal.classList.remove('hidden');
+    return new Promise((resolve) => {
+      pendingRevokeResolver = resolve;
+    });
+  }
+
+  function resolveRevokeConfirmModal(confirmed) {
+    const modal = document.getElementById('perm-confirm-modal');
+    if (modal) modal.classList.add('hidden');
+    if (typeof pendingRevokeResolver === 'function') {
+      const fn = pendingRevokeResolver;
+      pendingRevokeResolver = null;
+      fn(Boolean(confirmed));
+    }
+  }
+
+  document.getElementById('perm-confirm-cancel')?.addEventListener('click', () => resolveRevokeConfirmModal(false));
+  document.getElementById('perm-confirm-ok')?.addEventListener('click', () => resolveRevokeConfirmModal(true));
+  document.getElementById('perm-confirm-modal')?.addEventListener('click', (e) => {
+    if (e.target === document.getElementById('perm-confirm-modal')) resolveRevokeConfirmModal(false);
+  });
 
   async function loadPermissionsPanel() {
     const listEl = document.getElementById('admin-permissions-list');
+    const errEl = document.getElementById('admin-permissions-error');
     if (!listEl) return;
+    if (errEl) errEl.classList.add('hidden');
     try {
       const { res, data } = await safeApiFetch(`/api/admin/permissions?t=${Date.now()}`, { cache: 'no-store' });
       if (!res.ok || !data?.success) {
@@ -2591,26 +2643,56 @@
       }
       permissionUsers = Array.isArray(data.users) ? data.users : [];
       permissionRequesterIsOwner = Boolean(data.requesterIsOwner);
+      updatePermissionsSummary();
       renderPermissionsPanel();
     } catch (err) {
-      listEl.innerHTML = `<div class="p-4 rounded-xl bg-rose-500/10 border border-rose-500/30 text-xs text-rose-300">${escapeHtml(err?.message || 'Gagal memuat daftar izin panel.')}</div>`;
+      if (errEl) {
+        errEl.textContent = err?.message || 'Gagal memuat daftar izin panel.';
+        errEl.classList.remove('hidden');
+      }
     }
   }
 
   function renderPermissionsPanel() {
     const listEl = document.getElementById('admin-permissions-list');
+    const tbodyEl = document.getElementById('admin-permissions-tbody');
+    const mobileListEl = document.getElementById('admin-permissions-mobile-list');
+    const emptyEl = document.getElementById('admin-permissions-empty');
     const lockBanner = document.getElementById('permissions-owner-lock-banner');
-    if (!listEl) return;
+    const addToggleBtn = document.getElementById('perm-add-toggle-btn');
+    const addWrapEl = document.getElementById('perm-add-form-wrap');
+    if (!listEl || !tbodyEl || !mobileListEl) return;
+
+    updatePermissionsSummary();
 
     const session = getSession();
     const isOwner = Boolean(permissionRequesterIsOwner || session?.isOwner || session?.isFounder);
     if (lockBanner) lockBanner.classList.toggle('hidden', isOwner);
+    if (addToggleBtn) addToggleBtn.classList.toggle('hidden', !isOwner);
+    if (!isOwner && addWrapEl) addWrapEl.classList.add('hidden');
+
+    document.querySelectorAll('.perm-filter-pill').forEach((pill) => {
+      const active = (pill.getAttribute('data-perm-filter') || 'ALL') === activePermFilter;
+      pill.setAttribute('aria-selected', active ? 'true' : 'false');
+      pill.classList.toggle('border-indigo-400/50', active);
+      pill.classList.toggle('bg-indigo-600/25', active);
+      pill.classList.toggle('text-white', active);
+      pill.classList.toggle('font-bold', active);
+      pill.classList.toggle('border-white/10', !active);
+      pill.classList.toggle('bg-white/[0.04]', !active);
+      pill.classList.toggle('text-zinc-300', !active);
+      pill.classList.toggle('font-semibold', !active);
+    });
 
     const q = (document.getElementById('perm-search-input')?.value || '').trim().toLowerCase();
-    const roleFilter = document.getElementById('perm-role-filter')?.value || 'ALL';
-
     const filtered = permissionUsers.filter((u) => {
-      if (roleFilter !== 'ALL' && u.role !== roleFilter) return false;
+      const targetIsOwner = Boolean(u.is_owner) || u.role === 'owner';
+      const lhnewsFlag = Number(u.is_lhnews) === 1;
+      if (activePermFilter === 'owner' && !targetIsOwner) return false;
+      if (activePermFilter === 'admin' && (targetIsOwner || u.role !== 'admin')) return false;
+      if (activePermFilter === 'staff' && (targetIsOwner || u.role !== 'staff')) return false;
+      if (activePermFilter === 'lhnews' && !targetIsOwner && u.role !== 'lhnews' && !lhnewsFlag) return false;
+      if (activePermFilter === 'user' && (targetIsOwner || u.role !== 'user' || lhnewsFlag)) return false;
       if (q) {
         const hay = `${u.username || ''} ${u.global_name || ''} ${u.discord_id || ''} ${u.ucp_name || ''} ${u.ic_name || ''} ${u.staff_title || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -2619,92 +2701,220 @@
     });
 
     if (filtered.length === 0) {
-      listEl.innerHTML = '<div class="p-6 rounded-xl bg-black/35 border border-white/10 text-center text-xs text-zinc-400">Tidak ada akun sesuai filter pencarian.</div>';
+      tbodyEl.innerHTML = '';
+      mobileListEl.innerHTML = '';
+      if (emptyEl) emptyEl.classList.remove('hidden');
       return;
     }
+    if (emptyEl) emptyEl.classList.add('hidden');
 
-    listEl.innerHTML = filtered.map((u) => {
+    const buildViewMeta = (u) => {
       const targetIsOwner = Boolean(u.is_owner) || u.role === 'owner';
       const canEdit = isOwner && !targetIsOwner;
-      const adminOn = Number(u.can_access_admin_panel) === 1;
+      const adminOn = targetIsOwner || Number(u.can_access_admin_panel) === 1;
       const lhnewsOn = targetIsOwner || Number(u.is_lhnews) === 1 || u.role === 'lhnews';
-      const accessBadge = targetIsOwner
-        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/40">👑 Owner (Akses Penuh)</span>'
-        : u.role === 'admin' && adminOn
-          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/20 text-purple-200 border border-purple-400/40">Admin + Staff Panel</span>'
-          : (u.role === 'admin' || u.role === 'staff')
-            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">Staff Panel Saja</span>'
+      const canToggleAdmin = canEdit && (u.role === 'admin' || u.role === 'staff');
+      const hasElevated = !targetIsOwner && (u.role !== 'user' || lhnewsOn);
+      const safeId = escapeHtml(u.discord_id);
+      const displayName = u.global_name || u.username || `User_${String(u.discord_id).slice(-4)}`;
+      const safeName = escapeHtml(displayName);
+      const safeUsername = escapeHtml(u.username || '-');
+      const avatarSrc = escapeHtml(safeMediaUrl(u.avatar_url));
+
+      const roleBadge = targetIsOwner
+        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/40">OWNER</span>'
+        : u.role === 'admin'
+          ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-purple-500/20 text-purple-200 border border-purple-400/40">ADMIN</span>'
+          : u.role === 'staff'
+            ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-400/40">STAFF</span>'
             : u.role === 'lhnews'
-              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-200 border border-amber-400/40">🎙️ Jurnalis LHNews</span>'
-              : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-zinc-800 text-zinc-400 border border-white/10">Warga Publik</span>';
-      const lhnewsBadge = !targetIsOwner && lhnewsOn && u.role !== 'lhnews'
-        ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-200 border border-amber-400/35">🎙️ LHNews</span>'
-        : '';
+              ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/15 text-amber-200 border border-amber-400/35">LHNEWS</span>'
+              : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider bg-zinc-800 text-zinc-400 border border-white/10">WARGA</span>';
 
-      return `
-        <div class="p-3.5 sm:p-4 rounded-xl bg-black/35 border ${targetIsOwner ? 'border-amber-400/35 bg-amber-500/[0.04]' : 'border-white/10'} flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div class="flex items-center gap-3 min-w-0">
-            <img src="${escapeHtml(safeMediaUrl(u.avatar_url))}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="${escapeHtml(u.global_name || u.username)}" class="w-11 h-11 rounded-full object-cover border border-white/15 shrink-0" />
-            <div class="min-w-0 space-y-0.5">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="text-sm font-bold text-white truncate">${escapeHtml(u.global_name || u.username)}</span>
-                ${accessBadge}
-                ${lhnewsBadge}
-              </div>
-              <div class="text-[11px] font-mono text-zinc-400 truncate">@${escapeHtml(u.username || '-')} • ID: ${escapeHtml(u.discord_id)}</div>
-              <div class="text-[11px] text-zinc-400 truncate">UCP: <span class="text-zinc-200">${escapeHtml(u.ucp_name || '-')}</span> • IC: <span class="text-zinc-200">${escapeHtml(u.ic_name || '-')}</span></div>
+      const adminCaption = targetIsOwner
+        ? 'Permanen: Akses Penuh'
+        : u.role === 'admin'
+          ? (adminOn ? 'Aktif: Admin & Staff Panel' : 'Dibatasi: Staff Panel saja')
+          : u.role === 'staff'
+            ? (adminOn ? 'Aktif: Admin & Staff Panel' : 'Standar: Staff Panel saja')
+            : 'Tidak tersedia untuk role ini';
+
+      const adminCaptionClass = targetIsOwner
+        ? 'text-amber-300'
+        : (u.role === 'admin' && !adminOn)
+          ? 'text-amber-300'
+          : adminOn
+            ? 'text-indigo-300'
+            : 'text-zinc-500';
+
+      const lhnewsCaption = targetIsOwner
+        ? 'Permanen: Pemimpin Redaksi'
+        : lhnewsOn
+          ? 'Aktif: Akses Redaksi'
+          : 'Nonaktif';
+
+      const lhnewsCaptionClass = targetIsOwner
+        ? 'text-amber-300'
+        : lhnewsOn
+          ? 'text-amber-200'
+          : 'text-zinc-500';
+
+      const identityHtml = `
+        <div class="flex items-center gap-3 min-w-0">
+          <img src="${avatarSrc}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="${safeName}" class="w-10 h-10 rounded-full object-cover border ${targetIsOwner ? 'border-amber-400/70' : 'border-white/15'} shrink-0" />
+          <div class="min-w-0 space-y-0.5">
+            <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+              <span class="text-sm font-bold text-white truncate max-w-[190px]">${safeName}</span>
+              ${roleBadge}
             </div>
+            <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-mono text-zinc-400">
+              <span class="truncate">@${safeUsername}</span>
+              <span class="text-zinc-600">&bull;</span>
+              <span class="truncate">${safeId}</span>
+              <button type="button" data-copy-id="${safeId}" title="Salin Discord ID" aria-label="Salin Discord ID ${safeId}" class="perm-copy-id-btn inline-flex items-center justify-center px-1.5 py-0.5 rounded bg-white/[0.06] hover:bg-white/[0.14] border border-white/10 text-[10px] text-zinc-300 hover:text-white cursor-pointer shrink-0">
+                Salin
+              </button>
+            </div>
+            ${(u.ucp_name || u.ic_name) ? `<div class="text-[11px] text-zinc-400 truncate">UCP: <span class="text-zinc-200">${escapeHtml(u.ucp_name || '-')}</span> &bull; IC: <span class="text-zinc-200">${escapeHtml(u.ic_name || '-')}</span></div>` : ''}
           </div>
+        </div>`;
 
-          <div class="flex flex-wrap items-center gap-2.5 shrink-0">
-            ${targetIsOwner ? `
-              <span class="px-3 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-xs font-bold text-amber-200">Permanen (Owner + Redaksi)</span>
-            ` : `
-              <select
-                data-perm-role="${escapeHtml(u.discord_id)}"
+      const roleControlHtml = targetIsOwner
+        ? '<span class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-amber-500/15 border border-amber-400/35 text-[11px] font-bold text-amber-200 whitespace-nowrap">🔒 Owner</span>'
+        : `<select
+            data-perm-role="${safeId}"
+            data-prev-role="${escapeHtml(u.role)}"
+            ${canEdit ? '' : 'disabled'}
+            aria-label="Ubah role ${safeName}"
+            class="perm-role-select cms-input w-full sm:w-auto px-2.5 py-2 rounded-xl text-xs font-bold text-white bg-[#0d0d14] ${canEdit ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}"
+          >
+            <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
+            <option value="staff" ${u.role === 'staff' ? 'selected' : ''}>Staff</option>
+            <option value="lhnews" ${u.role === 'lhnews' ? 'selected' : ''}>LHNews</option>
+            <option value="user" ${u.role === 'user' ? 'selected' : ''}>Warga</option>
+          </select>`;
+
+      const adminSwitchHtml = targetIsOwner
+        ? `<div class="space-y-1">
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300">🔒 ON</span>
+            <div class="text-[10px] text-amber-300/90">${adminCaption}</div>
+          </div>`
+        : `<div class="space-y-1">
+            <label class="inline-flex items-center gap-2 ${canToggleAdmin ? 'cursor-pointer' : 'opacity-45 cursor-not-allowed'}">
+              <input
+                type="checkbox"
+                data-perm-toggle="${safeId}"
+                ${adminOn ? 'checked' : ''}
+                ${canToggleAdmin ? '' : 'disabled'}
+                class="perm-admin-toggle sr-only peer"
+              />
+              <span class="relative w-9 h-5 rounded-full bg-zinc-700 peer-checked:bg-indigo-600 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4 shrink-0"></span>
+              <span class="text-[11px] font-mono font-bold ${adminOn ? 'text-indigo-300' : 'text-zinc-400'}">${adminOn ? 'ON' : 'OFF'}</span>
+            </label>
+            <div data-status-admin="${safeId}" class="perm-admin-status text-[10px] leading-tight ${adminCaptionClass}">${adminCaption}</div>
+          </div>`;
+
+      const lhnewsSwitchHtml = targetIsOwner
+        ? `<div class="space-y-1">
+            <span class="inline-flex items-center gap-1.5 text-xs font-bold text-amber-300">🔒 ON</span>
+            <div class="text-[10px] text-amber-300/90">${lhnewsCaption}</div>
+          </div>`
+        : `<div class="space-y-1">
+            <label class="inline-flex items-center gap-2 ${canEdit ? 'cursor-pointer' : 'opacity-45 cursor-not-allowed'}">
+              <input
+                type="checkbox"
+                data-perm-lhnews="${safeId}"
+                ${lhnewsOn ? 'checked' : ''}
                 ${canEdit ? '' : 'disabled'}
-                aria-label="Ubah role ${escapeHtml(u.global_name || u.username)}"
-                class="perm-role-select cms-input px-3 py-2 rounded-xl text-xs font-bold text-white bg-[#0d0d14] ${canEdit ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}"
-              >
-                <option value="admin" ${u.role === 'admin' ? 'selected' : ''}>Admin</option>
-                <option value="staff" ${u.role === 'staff' ? 'selected' : ''}>Staff</option>
-                <option value="lhnews" ${u.role === 'lhnews' ? 'selected' : ''}>Jurnalis LHNews</option>
-                <option value="user" ${u.role === 'user' ? 'selected' : ''}>Cabut Akses / Warga</option>
-              </select>
+                class="perm-lhnews-toggle sr-only peer"
+              />
+              <span class="relative w-9 h-5 rounded-full bg-zinc-700 peer-checked:bg-amber-500 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4 shrink-0"></span>
+              <span class="text-[11px] font-mono font-bold ${lhnewsOn ? 'text-amber-300' : 'text-zinc-400'}">${lhnewsOn ? 'ON' : 'OFF'}</span>
+            </label>
+            <div data-status-lhnews="${safeId}" class="perm-lhnews-status text-[10px] leading-tight ${lhnewsCaptionClass}">${lhnewsCaption}</div>
+          </div>`;
 
-              <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 ${canEdit && (u.role === 'admin' || u.role === 'staff') ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}">
-                <span class="text-[11px] font-semibold text-zinc-200">Admin Panel</span>
-                <input
-                  type="checkbox"
-                  data-perm-toggle="${escapeHtml(u.discord_id)}"
-                  ${adminOn ? 'checked' : ''}
-                  ${canEdit && (u.role === 'admin' || u.role === 'staff') ? '' : 'disabled'}
-                  class="perm-admin-toggle sr-only peer"
-                />
-                <span class="relative w-9 h-5 rounded-full bg-zinc-700 peer-checked:bg-indigo-600 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4"></span>
-                <span class="text-[11px] font-mono font-bold ${adminOn ? 'text-indigo-300' : 'text-zinc-400'}">${adminOn ? 'ON' : 'OFF'}</span>
-              </label>
+      const actionHtml = targetIsOwner
+        ? '<span class="text-[11px] font-semibold text-amber-300/80 whitespace-nowrap">🔒 Terkunci</span>'
+        : hasElevated && isOwner
+          ? `<button type="button" data-perm-revoke="${safeId}" data-perm-name="${safeName}" class="perm-revoke-btn min-h-[34px] px-2.5 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/35 text-[11px] font-bold text-rose-300 hover:text-rose-200 transition-colors cursor-pointer whitespace-nowrap">
+              Cabut Akses
+            </button>`
+          : '<span class="text-[11px] text-zinc-500 whitespace-nowrap">-</span>';
 
-              <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-amber-500/[0.05] border border-amber-400/20 ${canEdit ? 'cursor-pointer' : 'opacity-50 cursor-not-allowed'}">
-                <span class="text-[11px] font-semibold text-amber-200">Pewarta Berita (LHNews)</span>
-                <input
-                  type="checkbox"
-                  data-perm-lhnews="${escapeHtml(u.discord_id)}"
-                  ${lhnewsOn ? 'checked' : ''}
-                  ${canEdit ? '' : 'disabled'}
-                  class="perm-lhnews-toggle sr-only peer"
-                />
-                <span class="relative w-9 h-5 rounded-full bg-zinc-700 peer-checked:bg-amber-500 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-4 after:h-4 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4"></span>
-                <span class="text-[11px] font-mono font-bold ${lhnewsOn ? 'text-amber-300' : 'text-zinc-400'}">${lhnewsOn ? 'ON' : 'OFF'}</span>
-              </label>
-            `}
+      return { targetIsOwner, identityHtml, roleControlHtml, adminSwitchHtml, lhnewsSwitchHtml, actionHtml };
+    };
+
+    // Desktop Table Rows
+    tbodyEl.innerHTML = filtered.map((u) => {
+      const v = buildViewMeta(u);
+      return `
+        <tr class="${v.targetIsOwner ? 'bg-amber-500/[0.04]' : 'hover:bg-white/[0.02]'} transition-colors">
+          <td class="py-3.5 px-4 align-middle">${v.identityHtml}</td>
+          <td class="py-3.5 px-3 align-middle">${v.roleControlHtml}</td>
+          <td class="py-3.5 px-3 align-middle">${v.adminSwitchHtml}</td>
+          <td class="py-3.5 px-3 align-middle">${v.lhnewsSwitchHtml}</td>
+          <td class="py-3.5 px-4 align-middle text-right">${v.actionHtml}</td>
+        </tr>`;
+    }).join('');
+
+    // Mobile Vertical Cards (< 768px)
+    mobileListEl.innerHTML = filtered.map((u) => {
+      const v = buildViewMeta(u);
+      return `
+        <div class="rounded-xl p-4 bg-black/35 border ${v.targetIsOwner ? 'border-amber-400/35 bg-amber-500/[0.04]' : 'border-white/10'} space-y-3.5 min-w-0">
+          ${v.identityHtml}
+          <div class="pt-3 border-t border-white/10 space-y-3">
+            <div class="flex items-center justify-between gap-3">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-zinc-400 shrink-0">Role</span>
+              <div class="w-40 max-w-full">${v.roleControlHtml}</div>
+            </div>
+            <div class="grid grid-cols-1 gap-2.5 p-3 rounded-xl bg-white/[0.03] border border-white/10">
+              <div class="flex items-start justify-between gap-3">
+                <span class="text-xs font-semibold text-zinc-200 pt-0.5">Admin Panel</span>
+                <div class="text-right">${v.adminSwitchHtml}</div>
+              </div>
+              <div class="border-t border-white/[0.06] pt-2.5 flex items-start justify-between gap-3">
+                <span class="text-xs font-semibold text-amber-200 pt-0.5">Redaksi LHNews</span>
+                <div class="text-right">${v.lhnewsSwitchHtml}</div>
+              </div>
+            </div>
+            ${v.actionHtml !== '<span class="text-[11px] text-zinc-500 whitespace-nowrap">-</span>' ? `
+              <div class="flex items-center justify-end">${v.actionHtml}</div>
+            ` : ''}
           </div>
         </div>`;
     }).join('');
 
+    // Copy ID quick action (works for everyone)
+    listEl.querySelectorAll('.perm-copy-id-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idVal = btn.getAttribute('data-copy-id') || '';
+        if (!idVal) return;
+        copyText(idVal, `Discord ID ${idVal} disalin!`);
+      });
+    });
+
     if (!isOwner) return;
 
-    const savePermission = async (discordId, nextRole, nextAdminAccess, nextLhNews) => {
+    const setRowSavingState = (discordId, scope) => {
+      listEl.querySelectorAll(`[data-perm-role="${discordId}"], [data-perm-toggle="${discordId}"], [data-perm-lhnews="${discordId}"], [data-perm-revoke="${discordId}"]`)
+        .forEach((ctrl) => { ctrl.disabled = true; });
+      if (scope === 'admin') {
+        listEl.querySelectorAll(`[data-status-admin="${discordId}"]`).forEach((el) => {
+          el.textContent = 'Menyimpan...';
+          el.className = 'perm-admin-status text-[10px] leading-tight text-indigo-300 animate-pulse';
+        });
+      } else if (scope === 'lhnews') {
+        listEl.querySelectorAll(`[data-status-lhnews="${discordId}"]`).forEach((el) => {
+          el.textContent = 'Menyimpan...';
+          el.className = 'perm-lhnews-status text-[10px] leading-tight text-amber-300 animate-pulse';
+        });
+      }
+    };
+
+    const savePermission = async (discordId, nextRole, nextAdminAccess, nextLhNews, scope = 'role') => {
+      setRowSavingState(discordId, scope);
       try {
         const { res, data } = await safeApiFetch('/api/admin/permissions', {
           method: 'PUT',
@@ -2728,15 +2938,22 @@
     };
 
     listEl.querySelectorAll('.perm-role-select').forEach((sel) => {
-      sel.addEventListener('change', () => {
+      sel.addEventListener('change', async () => {
         const did = sel.getAttribute('data-perm-role');
+        const prevRole = sel.getAttribute('data-prev-role') || 'user';
         const userObj = permissionUsers.find((x) => String(x.discord_id) === String(did));
         if (!did || !userObj) return;
         const nextRole = sel.value;
+        if (nextRole === 'user' && (userObj.role !== 'user' || Number(userObj.is_lhnews) === 1)) {
+          const ok = await openRevokeConfirmModal(userObj.global_name || userObj.username || did, did);
+          if (!ok) {
+            sel.value = prevRole;
+            return;
+          }
+        }
         const nextAdmin = nextRole === 'admin';
         const nextLhNews = nextRole === 'lhnews' ? true : nextRole === 'user' ? false : Number(userObj.is_lhnews) === 1;
-        sel.disabled = true;
-        savePermission(did, nextRole, nextAdmin, nextLhNews);
+        savePermission(did, nextRole, nextAdmin, nextLhNews, 'role');
       });
     });
 
@@ -2745,8 +2962,7 @@
         const did = chk.getAttribute('data-perm-toggle');
         const userObj = permissionUsers.find((x) => String(x.discord_id) === String(did));
         if (!did || !userObj) return;
-        chk.disabled = true;
-        savePermission(did, userObj.role, chk.checked, Number(userObj.is_lhnews) === 1);
+        savePermission(did, userObj.role, chk.checked, Number(userObj.is_lhnews) === 1, 'admin');
       });
     });
 
@@ -2755,15 +2971,121 @@
         const did = chk.getAttribute('data-perm-lhnews');
         const userObj = permissionUsers.find((x) => String(x.discord_id) === String(did));
         if (!did || !userObj) return;
-        chk.disabled = true;
-        savePermission(did, userObj.role, Number(userObj.can_access_admin_panel) === 1, chk.checked);
+        savePermission(did, userObj.role, Number(userObj.can_access_admin_panel) === 1, chk.checked, 'lhnews');
+      });
+    });
+
+    listEl.querySelectorAll('.perm-revoke-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const did = btn.getAttribute('data-perm-revoke');
+        const name = btn.getAttribute('data-perm-name') || did;
+        if (!did) return;
+        const ok = await openRevokeConfirmModal(name, did);
+        if (!ok) return;
+        savePermission(did, 'user', false, false, 'role');
       });
     });
   }
 
   document.getElementById('perm-refresh-btn')?.addEventListener('click', loadPermissionsPanel);
   document.getElementById('perm-search-input')?.addEventListener('input', renderPermissionsPanel);
-  document.getElementById('perm-role-filter')?.addEventListener('change', renderPermissionsPanel);
+  document.querySelectorAll('.perm-filter-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      activePermFilter = pill.getAttribute('data-perm-filter') || 'ALL';
+      renderPermissionsPanel();
+    });
+  });
+
+  // Compact "+ Tambah Anggota" form
+  const syncAddMemberRoleDefaults = () => {
+    const roleEl = document.getElementById('perm-add-role');
+    const adminChk = document.getElementById('perm-add-admin-toggle');
+    const lhnewsChk = document.getElementById('perm-add-lhnews-toggle');
+    if (!roleEl || !adminChk || !lhnewsChk) return;
+    const role = roleEl.value;
+    if (role === 'admin') {
+      adminChk.disabled = false;
+      adminChk.checked = true;
+      lhnewsChk.disabled = false;
+    } else if (role === 'staff') {
+      adminChk.disabled = false;
+      adminChk.checked = false;
+      lhnewsChk.disabled = false;
+    } else {
+      adminChk.checked = false;
+      adminChk.disabled = true;
+      lhnewsChk.checked = true;
+      lhnewsChk.disabled = true;
+    }
+  };
+
+  document.getElementById('perm-add-toggle-btn')?.addEventListener('click', () => {
+    const wrap = document.getElementById('perm-add-form-wrap');
+    if (!wrap) return;
+    const willOpen = wrap.classList.contains('hidden');
+    wrap.classList.toggle('hidden', !willOpen);
+    if (willOpen) {
+      syncAddMemberRoleDefaults();
+      document.getElementById('perm-add-discord-id')?.focus();
+    }
+  });
+
+  document.getElementById('perm-add-cancel-btn')?.addEventListener('click', () => {
+    document.getElementById('perm-add-form-wrap')?.classList.add('hidden');
+  });
+
+  document.getElementById('perm-add-role')?.addEventListener('change', syncAddMemberRoleDefaults);
+
+  document.getElementById('perm-add-member-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const idInput = document.getElementById('perm-add-discord-id');
+    const roleEl = document.getElementById('perm-add-role');
+    const adminChk = document.getElementById('perm-add-admin-toggle');
+    const lhnewsChk = document.getElementById('perm-add-lhnews-toggle');
+    const submitBtn = document.getElementById('perm-add-submit-btn');
+
+    const discordId = String(idInput?.value || '').trim();
+    if (!/^\d{17,20}$/.test(discordId)) {
+      showToast('Discord ID harus terdiri dari 17 sampai 20 digit angka.', 'error');
+      idInput?.focus();
+      return;
+    }
+
+    const role = roleEl?.value || 'staff';
+    const canAdmin = role === 'lhnews' ? 0 : (adminChk?.checked ? 1 : 0);
+    const isLhNews = role === 'lhnews' ? 1 : (lhnewsChk?.checked ? 1 : 0);
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Menyimpan...';
+    }
+    try {
+      const { res, data } = await safeApiFetch('/api/admin/permissions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          discord_id: discordId,
+          role,
+          can_access_admin_panel: canAdmin,
+          is_lhnews: isLhNews,
+        }),
+      });
+      if (!res.ok || !data?.success) {
+        throw new Error(data?.message || 'Gagal menambahkan anggota tim.');
+      }
+      if (idInput) idInput.value = '';
+      document.getElementById('perm-add-form-wrap')?.classList.add('hidden');
+      showToast(data.message || 'Anggota tim ditambahkan!');
+      await loadPermissionsPanel();
+    } catch (err) {
+      showToast(err?.message || 'Gagal menambahkan anggota tim.', 'error');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Simpan & Beri Akses';
+      }
+    }
+  });
 
   function renderDiscordUsersEditor() {
     const container = document.getElementById('admin-discord-users-list');
