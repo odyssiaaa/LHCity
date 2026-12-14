@@ -69,7 +69,7 @@
       if (rolePill) {
         if (data.isOwner) {
           rolePill.textContent = 'OWNER';
-          rolePill.className = 'hidden sm:inline-block px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[9px] font-extrabold uppercase text-amber-300';
+          rolePill.className = 'hidden sm:inline-block px-1.5 py-0.5 rounded bg-violet-500/20 border border-violet-400/40 text-[9px] font-extrabold uppercase text-violet-300';
         } else if (data.isAdmin) {
           rolePill.textContent = 'ADMIN';
           rolePill.className = 'hidden sm:inline-block px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-400/40 text-[9px] font-extrabold uppercase text-purple-200';
@@ -78,7 +78,7 @@
           rolePill.className = 'hidden sm:inline-block px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-[9px] font-extrabold uppercase text-emerald-200';
         } else if (data.isLhNews) {
           rolePill.textContent = 'PERS';
-          rolePill.className = 'hidden sm:inline-block px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[9px] font-extrabold uppercase text-amber-200';
+          rolePill.className = 'hidden sm:inline-block px-1.5 py-0.5 rounded bg-violet-500/20 border border-violet-400/40 text-[9px] font-extrabold uppercase text-zinc-200';
         } else {
           rolePill.textContent = 'WARGA';
           rolePill.className = 'hidden sm:inline-block px-1.5 py-0.5 rounded bg-white/10 text-[9px] font-bold uppercase text-zinc-300';
@@ -104,7 +104,7 @@
       return;
     }
     const html = items
-      .map((a) => `<button type="button" data-open-slug="${escapeHtml(a.slug)}" class="news-open-btn hover:text-amber-300 transition-colors cursor-pointer text-left">🔴 ${escapeHtml(a.title)} <span class="text-rose-300/75 font-mono text-[10px]">(${escapeHtml(a.category)})</span></button>`)
+      .map((a) => `<button type="button" data-open-slug="${escapeHtml(a.slug)}" class="news-open-btn hover:text-violet-300 transition-colors cursor-pointer text-left">🔴 ${escapeHtml(a.title)} <span class="text-rose-300/75 font-mono text-[10px]">(${escapeHtml(a.category)})</span></button>`)
       .join('<span class="text-rose-500/60">•</span>');
     el.innerHTML = items.length > 1 ? `${html}<span class="text-rose-500/60">•</span>${html}` : html;
     el.querySelectorAll('.news-open-btn').forEach((b) => {
@@ -143,24 +143,24 @@
     if (heroEl && hero) {
       const safeImg = escapeHtml(safeMediaUrl(hero.cover_image, './assets/vehicle-placeholder.svg'));
       heroEl.innerHTML = `
-        <article class="rounded-3xl pro-card overflow-hidden grid grid-cols-1 lg:grid-cols-12 border-white/15 hover:border-amber-400/40 transition-colors group">
+        <article class="rounded-3xl pro-card overflow-hidden grid grid-cols-1 lg:grid-cols-12 border-white/15 hover:border-violet-400/40 transition-colors group">
           <div class="lg:col-span-7 relative aspect-video lg:aspect-auto lg:min-h-[320px] bg-[#0c0c10] overflow-hidden">
             <img src="${safeImg}" onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';" alt="${escapeHtml(hero.title)}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
             <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent"></div>
             <div class="absolute top-4 left-4 flex flex-wrap gap-1.5">
               ${hero.is_breaking ? '<span class="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold uppercase tracking-wider">BREAKING</span>' : ''}
-              <span class="px-2.5 py-0.5 rounded-full bg-black/70 border border-white/15 text-[10px] font-bold uppercase text-amber-300">${escapeHtml(hero.category)}</span>
+              <span class="px-2.5 py-0.5 rounded-full bg-black/70 border border-white/15 text-[10px] font-bold uppercase text-violet-300">${escapeHtml(hero.category)}</span>
             </div>
           </div>
           <div class="lg:col-span-5 p-6 sm:p-8 flex flex-col justify-between gap-4">
             <div class="space-y-3">
               <div class="text-[11px] font-mono text-zinc-400">${escapeHtml(formatWib(hero.created_at))} • 👁️ ${hero.views || 0} pembaca</div>
-              <h1 class="font-serif text-2xl sm:text-3xl font-extrabold text-white leading-tight group-hover:text-amber-200 transition-colors">${escapeHtml(hero.title)}</h1>
+              <h1 class="font-serif text-2xl sm:text-3xl font-extrabold text-white leading-tight group-hover:text-zinc-200 transition-colors">${escapeHtml(hero.title)}</h1>
               <p class="text-sm text-zinc-300 leading-relaxed">${escapeHtml(hero.summary || '')}</p>
             </div>
             <div class="pt-4 border-t border-white/10 flex flex-wrap items-center justify-between gap-3">
               <div class="text-xs text-zinc-400">Oleh: <strong class="text-zinc-200">${escapeHtml(hero.author_ic_name)}</strong></div>
-              <button type="button" data-open-slug="${escapeHtml(hero.slug)}" class="news-open-btn min-h-[40px] px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs font-extrabold cursor-pointer transition-colors">
+              <button type="button" data-open-slug="${escapeHtml(hero.slug)}" class="news-open-btn min-h-[40px] px-4 py-2 rounded-xl lh-btn-primary text-xs font-extrabold cursor-pointer transition-colors">
                 Baca Berita →
               </button>
             </div>
@@ -176,24 +176,24 @@
       gridEl.innerHTML = cardsList.map((a) => {
         const safeImg = escapeHtml(safeMediaUrl(a.cover_image, './assets/vehicle-placeholder.svg'));
         return `
-          <article class="rounded-2xl pro-card overflow-hidden flex flex-col justify-between hover:border-amber-400/35 transition-colors group">
+          <article class="rounded-2xl pro-card overflow-hidden flex flex-col justify-between hover:border-violet-400/35 transition-colors group">
             <div>
               <div class="relative aspect-video bg-[#0c0c10] overflow-hidden">
                 <img src="${safeImg}" onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';" alt="${escapeHtml(a.title)}" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
                 <div class="absolute top-3 left-3 flex flex-wrap gap-1.5">
                   ${a.is_breaking ? '<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-extrabold uppercase">BREAKING</span>' : ''}
-                  <span class="px-2 py-0.5 rounded-full bg-black/75 border border-white/15 text-[10px] font-bold text-amber-300">${escapeHtml(a.category)}</span>
+                  <span class="px-2 py-0.5 rounded-full bg-black/75 border border-white/15 text-[10px] font-bold text-violet-300">${escapeHtml(a.category)}</span>
                 </div>
               </div>
               <div class="p-5 space-y-2">
                 <div class="text-[11px] font-mono text-zinc-400">${escapeHtml(formatWib(a.created_at))} • 👁️ ${a.views || 0}</div>
-                <h3 class="font-serif text-lg font-bold text-white leading-snug line-clamp-2 group-hover:text-amber-200 transition-colors">${escapeHtml(a.title)}</h3>
+                <h3 class="font-serif text-lg font-bold text-white leading-snug line-clamp-2 group-hover:text-zinc-200 transition-colors">${escapeHtml(a.title)}</h3>
                 <p class="text-xs text-zinc-400 leading-relaxed line-clamp-3">${escapeHtml(a.summary || '')}</p>
               </div>
             </div>
             <div class="px-5 pb-5 pt-3 border-t border-white/10 flex items-center justify-between gap-2">
               <span class="text-[11px] text-zinc-400 truncate">Oleh: <strong class="text-zinc-200">${escapeHtml(a.author_ic_name)}</strong></span>
-              <button type="button" data-open-slug="${escapeHtml(a.slug)}" class="news-open-btn px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-amber-500 hover:text-black border border-white/10 text-xs font-bold text-white transition-colors shrink-0 cursor-pointer">
+              <button type="button" data-open-slug="${escapeHtml(a.slug)}" class="news-open-btn px-3 py-1.5 rounded-lg bg-white/[0.06] hover:bg-violet-500 hover:text-black border border-white/10 text-xs font-bold text-white transition-colors shrink-0 cursor-pointer">
                 Baca →
               </button>
             </div>
@@ -212,7 +212,7 @@
 
     const activeStyles = {
       like: ['bg-emerald-500/25', 'border-emerald-400/70', 'ring-1', 'ring-emerald-400/40', 'text-emerald-100'],
-      shock: ['bg-amber-500/25', 'border-amber-400/70', 'ring-1', 'ring-amber-400/40', 'text-amber-100'],
+      shock: ['bg-violet-500/25', 'border-violet-400/70', 'ring-1', 'ring-violet-400/40', 'text-zinc-100'],
       laugh: ['bg-indigo-500/25', 'border-indigo-400/70', 'ring-1', 'ring-indigo-400/40', 'text-indigo-100'],
     };
 

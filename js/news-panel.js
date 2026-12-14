@@ -167,7 +167,7 @@
               <div class="flex flex-wrap items-center gap-1.5 mb-1">
                 ${a.is_breaking ? '<span class="px-2 py-0.5 rounded bg-rose-600 text-white text-[9px] font-extrabold uppercase">BREAKING</span>' : ''}
                 <span class="px-2 py-0.5 rounded-full text-[10px] font-bold border ${isPub ? 'bg-emerald-500/15 border-emerald-400/35 text-emerald-300' : 'bg-zinc-800 border-white/15 text-zinc-300'}">${isPub ? 'Published' : 'Draft'}</span>
-                <span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-[10px] font-semibold text-amber-200">${escapeHtml(a.category)}</span>
+                <span class="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/30 text-[10px] font-semibold text-zinc-200">${escapeHtml(a.category)}</span>
               </div>
               <h3 class="font-bold text-sm text-white leading-snug line-clamp-2">${escapeHtml(a.title)}</h3>
               <div class="text-[11px] text-zinc-400 mt-1">Oleh: <span class="text-zinc-200">${escapeHtml(a.author_ic_name)}</span> • ${escapeHtml(formatWib(a.created_at))}</div>
@@ -175,7 +175,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-white/10">
               <div class="text-[11px] font-mono text-zinc-400">👁️ ${a.views || 0} • 👍 ${reacts.like || 0} • 😮 ${reacts.shock || 0} • 😂 ${reacts.laugh || 0}</div>
               <div class="flex flex-wrap items-center gap-1.5">
-                ${isPub ? `<a href="/news?slug=${encodeURIComponent(a.slug)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-amber-200">Baca ↗</a>` : ''}
+                ${isPub ? `<a href="/news?slug=${encodeURIComponent(a.slug)}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-[11px] font-semibold text-zinc-200">Baca ↗</a>` : ''}
                 ${canModify ? `
                   <button type="button" data-np-toggle="${a.id}" class="np-toggle-status-btn px-2.5 py-1 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 border border-indigo-400/30 text-[11px] font-semibold text-indigo-200 cursor-pointer">${isPub ? 'Ke Draft' : 'Terbitkan'}</button>
                   <button type="button" data-np-edit="${a.id}" class="np-edit-btn px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/15 text-[11px] font-semibold text-zinc-200 cursor-pointer">Edit</button>

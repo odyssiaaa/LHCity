@@ -3,12 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#f59e0b" />
+  <meta name="theme-color" content="#09090b" />
+  <script>
+    (function(){try{var t=localStorage.getItem('lhrp_theme')==='light'?'light':'dark';var r=document.documentElement;r.classList.toggle('dark',t==='dark');r.classList.toggle('light',t==='light');r.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='light'?'#ffffff':'#09090b');}catch(e){}})();
+  </script>
   <meta name="robots" content="noindex, nofollow" />
   <title>Redaksi LHNews — Ruang Jurnalis LogHorizon City</title>
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="./assets/logo.png" />
-  <link rel="icon" type="image/png" href="./assets/logo.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=20261214" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=20261214" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./assets/logo.png?v=20261214" />
   <link rel="alternate icon" type="image/svg+xml" href="./assets/logo-fallback.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -29,12 +33,12 @@
       },
     };
   </script>
-  <link rel="stylesheet" href="./css/style.css?v=20261214-v22" />
+  <link rel="stylesheet" href="./css/style.css?v=20261214-v23" />
   <style>
     body { background-color: #09090b; color: #f4f4f5; }
     .np-card { background: #111116; border: 1px solid rgba(255, 255, 255, 0.08); }
     .np-input { background: #09090d; border: 1px solid rgba(255, 255, 255, 0.12); transition: border-color 0.2s ease; }
-    .np-input:focus { outline: none; border-color: #f59e0b; }
+    .np-input:focus { outline: none; border-color: #8b5cf6; }
   </style>
 </head>
 <body class="bg-[#09090b] text-zinc-100 antialiased min-h-screen overflow-x-hidden">
@@ -43,7 +47,7 @@
     <div class="w-full max-w-md np-card rounded-2xl p-6 text-center space-y-4 shadow-2xl">
       <img src="./assets/logo.png" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="LHNews" class="w-14 h-14 mx-auto object-contain" />
       <div>
-        <div class="text-[11px] font-bold uppercase tracking-widest text-amber-400">Ruang Redaksi Resmi</div>
+        <div class="text-[11px] font-bold uppercase tracking-widest text-violet-400">Ruang Redaksi Resmi</div>
         <h1 class="font-display text-2xl font-bold text-white mt-0.5">Redaksi LHNews</h1>
         <p id="np-auth-status" class="text-xs text-zinc-400 mt-1">Memverifikasi kartu pers Discord Anda...</p>
       </div>
@@ -64,28 +68,28 @@
   <aside id="np-mobile-drawer" class="fixed inset-y-0 left-0 z-50 w-[min(85vw,300px)] bg-[#0c0c10] border-r border-white/10 p-4 flex flex-col justify-between overflow-y-auto -translate-x-full transition-transform duration-200 md:hidden" aria-hidden="true">
     <div class="space-y-4">
       <div class="flex items-center justify-between pb-3 border-b border-white/10">
-        <span class="font-serif text-lg font-extrabold text-white">Redaksi <span class="text-amber-400">LHNews</span></span>
+        <span class="font-serif text-lg font-extrabold text-white">Redaksi <span class="text-violet-400">LHNews</span></span>
         <button id="np-mobile-drawer-close" type="button" aria-label="Tutup menu redaksi" class="min-w-[44px] min-h-[44px] rounded-xl bg-white/[0.05] hover:bg-white/10 border border-white/10 flex items-center justify-center text-zinc-200 cursor-pointer">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
       </div>
 
       <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
-        <img id="np-drawer-user-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar" class="w-9 h-9 rounded-full object-cover border border-amber-400/40 shrink-0" />
+        <img id="np-drawer-user-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar" class="w-9 h-9 rounded-full object-cover border border-violet-400/40 shrink-0" />
         <div class="min-w-0">
           <div id="np-drawer-user-name" class="text-xs font-bold text-white truncate">Jurnalis</div>
-          <div id="np-drawer-role-pill" class="text-[10px] font-semibold uppercase text-amber-300 truncate">Pers</div>
+          <div id="np-drawer-role-pill" class="text-[10px] font-semibold uppercase text-violet-300 truncate">Pers</div>
         </div>
       </div>
 
       <nav class="space-y-1.5" aria-label="Menu Mobile Redaksi">
-        <a href="#news-editor-form" class="np-drawer-jump min-h-[44px] px-3.5 py-2 rounded-xl bg-amber-500/15 border border-amber-400/35 flex items-center text-xs font-bold text-amber-200">
+        <a href="#news-editor-form" class="np-drawer-jump min-h-[44px] px-3.5 py-2 rounded-xl bg-violet-500/15 border border-violet-400/35 flex items-center text-xs font-bold text-zinc-200">
           + Tulis Berita Baru
         </a>
         <a href="#np-archive-section" class="np-drawer-jump min-h-[44px] px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 flex items-center text-xs font-semibold text-zinc-200">
           Arsip &amp; Manajemen Berita
         </a>
-        <a href="/news" target="_blank" rel="noopener noreferrer" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between text-xs font-semibold text-amber-200">
+        <a href="/news" target="_blank" rel="noopener noreferrer" class="min-h-[44px] px-3.5 py-2 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between text-xs font-semibold text-zinc-200">
           <span>Koran Publik</span>
           <span aria-hidden="true">↗</span>
         </a>
@@ -114,19 +118,22 @@
         <img src="./assets/logo.png" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="LHC" class="hidden sm:block size-9 rounded-lg object-contain shrink-0" />
         <div class="min-w-0">
           <div class="flex items-center gap-2 min-w-0">
-            <span class="font-serif text-lg sm:text-xl font-extrabold text-white truncate">Redaksi <span class="text-amber-400">LHNews</span></span>
-            <span id="np-role-pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-500/15 border border-amber-400/35 text-amber-200 shrink-0">Pers</span>
+            <span class="font-serif text-lg sm:text-xl font-extrabold text-white truncate">Redaksi <span class="text-violet-400">LHNews</span></span>
+            <span id="np-role-pill" class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-violet-500/15 border border-violet-400/35 text-zinc-200 shrink-0">Pers</span>
           </div>
           <p class="hidden sm:block text-[10px] uppercase tracking-wider text-zinc-400">Pewarta Berita Kota LOGHORIZON CITY</p>
         </div>
       </div>
 
       <div class="flex items-center gap-2 shrink-0">
+        <button type="button" aria-label="Beralih ke Mode Terang" title="Beralih ke Mode Terang" class="lh-theme-toggle-btn inline-flex items-center justify-center size-9 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 hover:text-white transition-colors cursor-pointer shrink-0">
+          <span data-theme-icon></span>
+        </button>
         <div class="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-xl bg-white/[0.04] border border-white/10 text-xs">
           <img id="np-user-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar" class="w-6 h-6 rounded-full object-cover" />
           <span id="np-user-name" class="font-semibold text-white max-w-[120px] truncate">Jurnalis</span>
         </div>
-        <a href="/news" target="_blank" rel="noopener noreferrer" class="hidden sm:inline-flex min-h-[36px] items-center px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-amber-200">
+        <a href="/news" target="_blank" rel="noopener noreferrer" class="hidden sm:inline-flex min-h-[36px] items-center px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-zinc-200">
           Koran Publik ↗
         </a>
         <div class="hidden md:inline-flex">
@@ -153,7 +160,7 @@
       </div>
       <div class="np-card rounded-2xl p-4">
         <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Draft Tersimpan</div>
-        <div id="np-stat-draft" class="font-display text-2xl sm:text-3xl font-bold text-amber-300 tabular-nums mt-1">0</div>
+        <div id="np-stat-draft" class="font-display text-2xl sm:text-3xl font-bold text-violet-300 tabular-nums mt-1">0</div>
       </div>
       <div class="np-card rounded-2xl p-4">
         <div class="text-[10px] font-bold uppercase tracking-wider text-zinc-400">Total Pembaca (Views)</div>
@@ -234,7 +241,7 @@
           <span class="text-xs font-semibold text-rose-200">Jadikan Breaking News (Tampil di Ticker Koran Utama)</span>
         </label>
 
-        <button id="np-submit-btn" type="submit" class="w-full min-h-[44px] py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs sm:text-sm font-extrabold transition-colors cursor-pointer">
+        <button id="np-submit-btn" type="submit" class="w-full min-h-[44px] py-2.5 rounded-xl lh-btn-primary text-xs sm:text-sm font-extrabold transition-colors cursor-pointer">
           Terbitkan / Simpan Berita
         </button>
       </form>
@@ -264,16 +271,16 @@
   </main>
 
   <footer class="border-t border-white/10 bg-[#070709] py-5 px-4 text-center text-xs text-zinc-500">
-    LHNews Redaksi Panel &mdash; LogHorizon City &bull; <a href="/news" class="text-amber-300 hover:text-amber-200 underline">Koran Publik</a> &bull; <a href="/" class="text-zinc-300 hover:text-white underline">Portal Utama</a>
+    LHNews Redaksi Panel &mdash; LogHorizon City &bull; <a href="/news" class="text-violet-300 hover:text-zinc-200 underline">Koran Publik</a> &bull; <a href="/" class="text-zinc-300 hover:text-white underline">Portal Utama</a>
   </footer>
 
   <!-- Toast -->
-  <div id="toast" class="toast-container fixed bottom-5 right-5 z-[80] flex items-center gap-3 px-4 py-3 rounded-xl np-card border-amber-400/40 shadow-2xl">
+  <div id="toast" class="toast-container fixed bottom-5 right-5 z-[80] flex items-center gap-3 px-4 py-3 rounded-xl np-card border-violet-400/40 shadow-2xl">
     <span id="toast-icon" class="text-emerald-400 font-bold">✓</span>
     <span id="toast-message" class="text-xs sm:text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261214-v34"></script>
-  <script src="./js/news-panel.js?v=20261214-v34"></script>
+  <script src="./js/shared.js?v=20261214-v36"></script>
+  <script src="./js/news-panel.js?v=20261214-v36"></script>
 </body>
 </html>

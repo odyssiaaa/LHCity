@@ -3,11 +3,15 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#f59e0b" />
+  <meta name="theme-color" content="#09090b" />
+  <script>
+    (function(){try{var t=localStorage.getItem('lhrp_theme')==='light'?'light':'dark';var r=document.documentElement;r.classList.toggle('dark',t==='dark');r.classList.toggle('light',t==='light');r.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='light'?'#ffffff':'#09090b');}catch(e){}})();
+  </script>
   <title>Admin CMS — LogHorizon City</title>
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="./assets/logo.png" />
-  <link rel="icon" type="image/png" href="./assets/logo.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=20261214" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=20261214" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./assets/logo.png?v=20261214" />
   <link rel="alternate icon" type="image/svg+xml" href="./assets/logo-fallback.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -25,7 +29,7 @@
       }
     };
   </script>
-  <link rel="stylesheet" href="./css/style.css?v=20261214-v22" />
+  <link rel="stylesheet" href="./css/style.css?v=20261214-v23" />
   <style>
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -137,7 +141,7 @@
               alt="Admin Avatar"
               class="size-9 rounded-full object-cover border border-white/20 shrink-0"
             />
-            <span id="logged-admin-crown" class="hidden absolute -top-1.5 -right-1 size-4 rounded-full bg-[#09090b] border border-amber-400/80 flex items-center justify-center pointer-events-none" aria-hidden="true">
+            <span id="logged-admin-crown" class="hidden absolute -top-1.5 -right-1 size-4 rounded-full bg-[#09090b] border border-violet-400/80 flex items-center justify-center pointer-events-none" aria-hidden="true">
               <svg viewBox="0 0 24 24" class="founder-crown-anim size-2.5" fill="currentColor"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm0 2h14v2a1 1 0 01-1 1H6a1 1 0 01-1-1v-2z"/></svg>
             </span>
           </div>
@@ -171,7 +175,7 @@
               <svg class="size-4 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/></svg>
               <span class="truncate">Laporan &amp; Bug Tracker</span>
             </span>
-            <span id="nav-bug-open-count" class="px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-amber-500/20 text-amber-300 shrink-0">0</span>
+            <span id="nav-bug-open-count" class="px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-violet-500/20 text-violet-300 shrink-0">0</span>
           </button>
 
           <button id="nav-btn-audit-logs" type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center gap-2.5 px-3 py-2 rounded-lg border border-transparent text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-white/[0.04] transition-colors cursor-pointer" data-cms-tab="audit-logs">
@@ -250,7 +254,7 @@
               <svg class="size-4 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
               <span class="truncate">Keuangan Kas</span>
             </span>
-            <span id="nav-count-finance" class="hidden px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-amber-500/20 text-amber-300 shrink-0">0</span>
+            <span id="nav-count-finance" class="hidden px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums bg-violet-500/20 text-violet-300 shrink-0">0</span>
           </button>
 
           <button type="button" class="cms-tab-btn cms-nav-btn w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-transparent text-left text-xs font-semibold text-zinc-300 hover:text-white hover:bg-white/[0.04] transition-colors cursor-pointer" data-cms-tab="discord-users">
@@ -275,7 +279,7 @@
             <span>Staff</span>
             <span aria-hidden="true">↗</span>
           </a>
-          <a href="/news-panel" class="min-h-[36px] flex items-center justify-center gap-1 px-2 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-[11px] font-bold text-amber-200 transition-colors">
+          <a href="/news-panel" class="min-h-[36px] flex items-center justify-center gap-1 px-2 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/35 text-[11px] font-bold text-zinc-200 transition-colors">
             <span>LHNews</span>
             <span aria-hidden="true">↗</span>
           </a>
@@ -325,6 +329,14 @@
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            aria-label="Beralih ke Mode Terang"
+            title="Beralih ke Mode Terang"
+            class="lh-theme-toggle-btn inline-flex items-center justify-center size-9 sm:size-10 rounded-lg bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-zinc-200 hover:text-white transition-colors cursor-pointer shrink-0"
+          >
+            <span data-theme-icon></span>
+          </button>
           <a
             href="/"
             target="_blank"
@@ -342,7 +354,7 @@
             <svg class="size-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/></svg>
             <span class="hidden sm:inline">Simpan &amp; Publish ke Website</span>
             <span class="sm:hidden">Publish</span>
-            <span id="unsaved-count-pill" class="hidden px-1.5 py-0.5 rounded-md bg-black/30 text-amber-200 font-mono text-[10px] font-extrabold tabular-nums">0</span>
+            <span id="unsaved-count-pill" class="hidden px-1.5 py-0.5 rounded-md bg-black/30 text-zinc-200 font-mono text-[10px] font-extrabold tabular-nums">0</span>
           </button>
         </div>
       </header>
@@ -369,7 +381,7 @@
           </div>
           <div class="cms-card rounded-xl p-3.5">
             <div class="text-[11px] font-semibold uppercase text-zinc-400">Donasi Bulan Ini</div>
-            <div id="metric-monthly-donations" class="font-display text-lg sm:text-2xl font-bold text-amber-300 tabular-nums mt-0.5 truncate">Rp 0</div>
+            <div id="metric-monthly-donations" class="font-display text-lg sm:text-2xl font-bold text-violet-300 tabular-nums mt-0.5 truncate">Rp 0</div>
             <div class="text-[11px] text-zinc-400 tabular-nums mt-0.5"><span id="metric-spenders">--</span> Donatur • <span id="metric-staff">--</span> Tim</div>
           </div>
           <button id="metric-pending-orders-card" type="button" class="cms-card rounded-xl p-3.5 hover:border-white/20 text-left transition-colors cursor-pointer">
@@ -401,8 +413,8 @@
                 </p>
               </div>
               <div class="flex flex-wrap items-center gap-2 shrink-0">
-                <span id="ai-copilot-context-badge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-500/15 border border-amber-500/30 text-[11px] font-semibold text-amber-200">
-                  <span class="size-1.5 rounded-full bg-amber-400"></span>
+                <span id="ai-copilot-context-badge" class="hidden inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-violet-500/15 border border-violet-500/30 text-[11px] font-semibold text-zinc-200">
+                  <span class="size-1.5 rounded-full bg-violet-400"></span>
                   Draft Menunggu ACC
                 </span>
                 <button
@@ -436,7 +448,7 @@
               <button type="button" class="ai-copilot-example px-2.5 py-1 rounded-lg bg-violet-500/15 hover:bg-violet-500/30 border border-violet-400/35 text-[11px] font-semibold text-violet-100 transition-colors cursor-pointer" data-cmd="Ubah slot Bullet jadi 2 dan buka rekrutmen Kepolisian">
                 Multi-Aksi
               </button>
-              <button type="button" class="ai-copilot-example px-2.5 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/35 text-[11px] font-semibold text-amber-200 transition-colors cursor-pointer" data-cmd="Kasih flash sale diskon 25% untuk semua Super Car selama 6 jam">
+              <button type="button" class="ai-copilot-example px-2.5 py-1 rounded-lg bg-violet-500/15 hover:bg-violet-500/30 border border-violet-400/35 text-[11px] font-semibold text-zinc-200 transition-colors cursor-pointer" data-cmd="Kasih flash sale diskon 25% untuk semua Super Car selama 6 jam">
                 Flash Sale 25%
               </button>
               <button type="button" class="ai-copilot-example px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/30 border border-cyan-500/30 text-[11px] font-semibold text-cyan-200 transition-colors cursor-pointer" data-cmd="Bikin changelog versi v0.1.6 soal perbaikan job mekanik dan penyesuaian gaji trucker">
@@ -567,14 +579,14 @@
           </div>
 
           <!-- Card: Popup Pemberitahuan / Announcement Layar Utama -->
-          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4 border-amber-500/25">
+          <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4 border-violet-500/25">
             <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h2 class="font-display text-xl font-bold text-white">Popup Pemberitahuan / Announcement Layar Utama</h2>
                 <p class="text-xs text-gray-400 mt-0.5">Tampil sebagai modal popup di tengah layar pengunjung saat membuka website utama.</p>
               </div>
               <label class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/[0.04] border border-white/10 cursor-pointer shrink-0 self-start sm:self-auto">
-                <input id="popup-ann-active" type="checkbox" class="w-4 h-4 rounded accent-amber-500" />
+                <input id="popup-ann-active" type="checkbox" class="w-4 h-4 rounded accent-violet-500" />
                 <span class="text-xs font-semibold text-white">Aktifkan Popup Announcement</span>
               </label>
             </div>
@@ -615,7 +627,7 @@
             </div>
             <div class="pt-2 flex flex-wrap items-center justify-between gap-3 border-t border-white/10">
               <span class="text-[11px] text-gray-400">Klik tombol di samping untuk menaikkan versi popup sehingga muncul ulang ke semua pengunjung.</span>
-              <button id="popup-ann-republish-btn" type="button" class="min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-xs font-bold text-white shadow-lg shadow-amber-600/20 cursor-pointer">
+              <button id="popup-ann-republish-btn" type="button" class="min-h-[40px] px-4 py-2 rounded-xl bg-gradient-to-r from-violet-500 to-orange-600 hover:from-violet-400 hover:to-orange-500 text-xs font-bold text-white shadow-lg shadow-violet-600/20 cursor-pointer">
                 📢 Publikasikan &amp; Munculkan Ulang ke Semua Pengunjung
               </button>
             </div>
@@ -626,7 +638,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h2 class="font-display text-xl font-bold text-white">Integrasi Channel &amp; Webhook Discord</h2>
-                <p class="text-xs text-gray-400 mt-0.5">Kirim pengumuman Update Kota otomatis ke Discord dan notifikasi Bug Tracker / Flash Sale. <span class="text-amber-300 font-semibold">(Khusus Founder)</span></p>
+                <p class="text-xs text-gray-400 mt-0.5">Kirim pengumuman Update Kota otomatis ke Discord dan notifikasi Bug Tracker / Flash Sale. <span class="text-violet-300 font-semibold">(Khusus Founder)</span></p>
               </div>
               <span class="px-2.5 py-1 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-[11px] font-mono text-indigo-200">Default #update-server: 1575522888981946473</span>
             </div>
@@ -746,7 +758,7 @@
               <div class="mt-1 text-sm font-mono font-semibold text-white">Guild ID: 1575522895755743386</div>
               <div id="verification-message-id" class="mt-1 text-[11px] text-gray-400">Belum ada pesan verifikasi tersimpan.</div>
             </div>
-            <div id="verification-bot-status" class="px-3 py-1.5 rounded-full bg-amber-500/10 border border-amber-500/30 text-xs font-semibold text-amber-200">Memeriksa bot...</div>
+            <div id="verification-bot-status" class="px-3 py-1.5 rounded-full bg-violet-500/10 border border-violet-500/30 text-xs font-semibold text-zinc-200">Memeriksa bot...</div>
           </div>
 
           <div id="verification-status" class="hidden rounded-xl border px-4 py-3 text-sm" role="status" aria-live="polite"></div>
@@ -952,7 +964,7 @@
               </div>
 
               <label class="flex items-center gap-3 p-3 rounded-xl bg-black/35 border border-white/10 cursor-pointer">
-                <input id="cl-pinned" type="checkbox" class="w-4 h-4 rounded border-white/20 bg-black/50 text-amber-500" />
+                <input id="cl-pinned" type="checkbox" class="w-4 h-4 rounded border-white/20 bg-black/50 text-violet-500" />
                 <div>
                   <div class="text-xs sm:text-sm font-semibold text-white">Sematkan di paling atas (Pin)</div>
                   <div class="text-[11px] text-gray-400">Menampilkan entri ini sebagai pembaruan utama di posisi teratas.</div>
@@ -1056,9 +1068,9 @@
                   <img id="admin-event-image-preview" src="./assets/vehicle-placeholder.svg" onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';" alt="Live Preview Poster Event" loading="lazy" decoding="async" class="w-full h-full object-cover" />
                 </div>
               </div>
-              <label class="flex items-center gap-2.5 p-3 rounded-xl bg-amber-500/10 border border-amber-400/25 cursor-pointer">
-                <input id="admin-event-featured" type="checkbox" class="w-4 h-4 accent-amber-500" />
-                <span class="text-xs font-semibold text-amber-200">Pin sebagai Event Utama (Next Big Event + Countdown)</span>
+              <label class="flex items-center gap-2.5 p-3 rounded-xl bg-violet-500/10 border border-violet-400/25 cursor-pointer">
+                <input id="admin-event-featured" type="checkbox" class="w-4 h-4 accent-violet-500" />
+                <span class="text-xs font-semibold text-zinc-200">Pin sebagai Event Utama (Next Big Event + Countdown)</span>
               </label>
               <button id="admin-event-submit-btn" type="submit" class="w-full min-h-[42px] py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold cursor-pointer">
                 Simpan Jadwal Event
@@ -1115,14 +1127,14 @@
           </div>
 
           <!-- Bulk & Single-Unit Flash Sale & Diskon Katalog Bar -->
-          <div class="cms-card rounded-2xl p-4 sm:p-5 border-amber-500/30 bg-amber-500/[0.03] space-y-3">
+          <div class="cms-card rounded-2xl p-4 sm:p-5 border-violet-500/30 bg-violet-500/[0.03] space-y-3">
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h2 class="font-display text-base sm:text-lg font-bold text-amber-200">⚡ Pengaturan Diskon &amp; Flash Sale Katalog</h2>
+                <h2 class="font-display text-base sm:text-lg font-bold text-zinc-200">⚡ Pengaturan Diskon &amp; Flash Sale Katalog</h2>
                 <p class="text-xs text-gray-400">Terapkan diskon atau Flash Sale berbatas waktu ke semua unit, per kategori, atau satuan kendaraan tertentu.</p>
               </div>
               <div class="flex flex-wrap items-center gap-2">
-                <span id="bulk-promo-preview" class="hidden px-2.5 py-1 rounded-lg bg-amber-500/15 border border-amber-400/35 text-[11px] font-semibold text-amber-200 tabular-nums"></span>
+                <span id="bulk-promo-preview" class="hidden px-2.5 py-1 rounded-lg bg-violet-500/15 border border-violet-400/35 text-[11px] font-semibold text-zinc-200 tabular-nums"></span>
                 <button id="bulk-promo-clear-btn" type="button" class="px-3 py-1.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/35 text-xs font-bold text-rose-200 cursor-pointer">
                   Reset Semua Promo
                 </button>
@@ -1156,15 +1168,15 @@
                 <label for="bulk-promo-hours" class="block text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Durasi Flash Sale (Jam)</label>
                 <input id="bulk-promo-hours" type="number" min="0" max="720" value="6" placeholder="0 = Diskon Permanen" class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white font-mono" />
               </div>
-              <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs font-semibold text-amber-200 cursor-pointer h-[38px]">
-                <input id="bulk-promo-is-flash" type="checkbox" checked class="w-4 h-4 accent-amber-500" />
+              <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs font-semibold text-zinc-200 cursor-pointer h-[38px]">
+                <input id="bulk-promo-is-flash" type="checkbox" checked class="w-4 h-4 accent-violet-500" />
                 <span>Flash Sale ⚡</span>
               </label>
-              <button id="bulk-promo-apply-btn" type="button" class="h-[38px] px-4 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-black text-xs font-extrabold cursor-pointer">
+              <button id="bulk-promo-apply-btn" type="button" class="h-[38px] px-4 rounded-xl lh-btn-primary text-xs font-extrabold cursor-pointer">
                 Terapkan Promo
               </button>
             </div>
-            <div id="bulk-promo-single-wrap" class="hidden pt-3 border-t border-amber-500/20 grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div id="bulk-promo-single-wrap" class="hidden pt-3 border-t border-violet-500/20 grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label for="bulk-promo-vehicle-search" class="block text-[10px] font-semibold uppercase tracking-wider text-gray-400 mb-1">Cari Nama / Model ID Kendaraan</label>
                 <input id="bulk-promo-vehicle-search" type="search" autocomplete="off" placeholder="Cari nama atau Model ID (mis. Infernus, 411, Bullet, 541)..." class="cms-input w-full px-3 py-2 rounded-xl text-xs text-white placeholder-gray-500" />
@@ -1229,7 +1241,7 @@
             <h1 class="font-display text-2xl sm:text-3xl font-bold text-white">Manajemen Staff, Role &amp; Izin Panel</h1>
             <p class="text-xs sm:text-sm text-zinc-400 mt-1 text-pretty">Kelola jajaran Tim Pengelola, role akses, serta sakelar izin masuk Admin Panel vs Staff Panel secara real-time di D1.</p>
             <div class="mt-3 p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-500/25 text-xs text-indigo-200 leading-relaxed">
-              <strong class="text-white">Arsitektur 2 Panel:</strong> <span class="text-amber-300 font-semibold">Owner / Founder</span> dapat mengatur role (<span class="text-purple-300 font-semibold">Admin</span>, <span class="text-emerald-300 font-semibold">Staff</span>, <span class="text-zinc-300 font-semibold">Warga</span>) serta sakelar <strong class="text-white">Izin Akses Admin Panel (ON/OFF)</strong>. Jika di-OFF-kan pada akun Admin, statusnya tetap Admin namun hanya dapat membuka <span class="text-emerald-300 font-semibold">Staff Panel</span>.
+              <strong class="text-white">Arsitektur 2 Panel:</strong> <span class="text-violet-300 font-semibold">Owner / Founder</span> dapat mengatur role (<span class="text-purple-300 font-semibold">Admin</span>, <span class="text-emerald-300 font-semibold">Staff</span>, <span class="text-zinc-300 font-semibold">Warga</span>) serta sakelar <strong class="text-white">Izin Akses Admin Panel (ON/OFF)</strong>. Jika di-OFF-kan pada akun Admin, statusnya tetap Admin namun hanya dapat membuka <span class="text-emerald-300 font-semibold">Staff Panel</span>.
             </div>
           </div>
 
@@ -1268,9 +1280,9 @@
                 <div id="perm-stat-staff-only" class="font-display text-2xl font-extrabold text-emerald-200 tabular-nums mt-0.5">0</div>
                 <div class="text-[11px] text-zinc-400 truncate">Staff / Admin Panel OFF</div>
               </div>
-              <div class="rounded-xl bg-amber-500/[0.06] border border-amber-400/25 p-3.5 min-w-0">
-                <div class="text-[10px] font-bold uppercase tracking-wider text-amber-300 truncate">Jurnalis LHNews</div>
-                <div id="perm-stat-lhnews" class="font-display text-2xl font-extrabold text-amber-200 tabular-nums mt-0.5">0</div>
+              <div class="rounded-xl bg-violet-500/[0.06] border border-violet-400/25 p-3.5 min-w-0">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-violet-300 truncate">Jurnalis LHNews</div>
+                <div id="perm-stat-lhnews" class="font-display text-2xl font-extrabold text-zinc-200 tabular-nums mt-0.5">0</div>
                 <div class="text-[11px] text-zinc-400 truncate">Akses Redaksi Pers</div>
               </div>
             </div>
@@ -1310,10 +1322,10 @@
                       <span class="relative w-8 h-4 rounded-full bg-zinc-700 peer-checked:bg-indigo-600 transition-colors after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:w-3 after:h-3 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4 shrink-0"></span>
                       <span class="text-[11px] font-semibold text-zinc-200 whitespace-nowrap">Admin Panel</span>
                     </label>
-                    <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-amber-500/[0.06] border border-amber-400/20 cursor-pointer min-h-[38px]">
+                    <label class="inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-violet-500/[0.06] border border-violet-400/20 cursor-pointer min-h-[38px]">
                       <input id="perm-add-lhnews-toggle" type="checkbox" class="sr-only peer" />
-                      <span class="relative w-8 h-4 rounded-full bg-zinc-700 peer-checked:bg-amber-500 transition-colors after:content-[''] after:top-0.5 after:left-0.5 after:w-3 after:h-3 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4 shrink-0"></span>
-                      <span class="text-[11px] font-semibold text-amber-200 whitespace-nowrap">LHNews</span>
+                      <span class="relative w-8 h-4 rounded-full bg-zinc-700 peer-checked:bg-violet-500 transition-colors after:content-[''] after:top-0.5 after:left-0.5 after:w-3 after:h-3 after:rounded-full after:bg-white after:transition-transform peer-checked:after:translate-x-4 shrink-0"></span>
+                      <span class="text-[11px] font-semibold text-zinc-200 whitespace-nowrap">LHNews</span>
                     </label>
                     <button id="perm-add-submit-btn" type="submit" class="ml-auto min-h-[38px] px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-bold text-white transition-colors cursor-pointer shrink-0">
                       Simpan &amp; Beri Akses
@@ -1323,7 +1335,7 @@
               </form>
             </div>
 
-            <div id="permissions-owner-lock-banner" class="hidden p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs font-semibold text-amber-200">
+            <div id="permissions-owner-lock-banner" class="hidden p-3.5 rounded-xl bg-violet-500/10 border border-violet-500/35 text-xs font-semibold text-zinc-200">
               🔒 Hanya Owner / Founder yang dapat mengubah role atau menyalakan/mematikan Izin Akses Admin Panel.
             </div>
 
@@ -1452,7 +1464,7 @@
                 Daftar pengguna yang pernah login menggunakan Discord. Ubah role menjadi <strong class="text-purple-300">Admin</strong> lalu klik <strong class="text-emerald-300">Simpan &amp; Publish</strong> untuk memberikan akses Admin Panel.
               </p>
             </div>
-            <div id="discord-role-lock-banner" class="hidden p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/35 text-xs font-semibold text-amber-200">
+            <div id="discord-role-lock-banner" class="hidden p-3.5 rounded-xl bg-violet-500/10 border border-violet-500/35 text-xs font-semibold text-zinc-200">
               🔒 Hanya Owner / Founder (odyssia, Allegrio, Abbasta) yang dapat mengubah hak akses Admin.
             </div>
             <div id="admin-discord-users-list" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
@@ -1487,7 +1499,7 @@
             </div>
             <div class="cms-card rounded-xl p-3.5">
               <div class="text-[10px] font-bold uppercase text-zinc-400">Nilai Order Referral</div>
-              <div id="promo-stat-revenue" class="font-display text-xl font-bold text-amber-300 tabular-nums mt-0.5">Rp 0</div>
+              <div id="promo-stat-revenue" class="font-display text-xl font-bold text-violet-300 tabular-nums mt-0.5">Rp 0</div>
             </div>
           </div>
 
@@ -1644,7 +1656,7 @@
               <p class="text-xs sm:text-sm text-gray-400 mt-1">Akumulasi Bulan Ini, All-Time, dan Klasifikasi Tier dihitung 100% otomatis oleh sistem.</p>
             </div>
             <div class="inline-flex items-center p-1 rounded-xl bg-black/40 border border-white/10 self-start">
-              <button id="admin-spender-monthly-btn" type="button" class="admin-spender-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-500/20 text-amber-200 border border-amber-400/30 cursor-pointer" data-period="monthly">Bulan Ini</button>
+              <button id="admin-spender-monthly-btn" type="button" class="admin-spender-filter px-3 py-1.5 rounded-lg text-xs font-bold bg-violet-500/20 text-zinc-200 border border-violet-400/30 cursor-pointer" data-period="monthly">Bulan Ini</button>
               <button type="button" class="admin-spender-filter px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-300 hover:text-white cursor-pointer" data-period="all_time">All-Time</button>
               <button type="button" class="admin-spender-filter px-3 py-1.5 rounded-lg text-xs font-semibold text-gray-300 hover:text-white cursor-pointer" data-period="all">Semua</button>
             </div>
@@ -1663,7 +1675,7 @@
           </div>
 
           <!-- Form Tambah Donasi 3 Langkah Ultra-Ringkas -->
-          <form id="top-spender-form" class="cms-card rounded-2xl p-5 sm:p-6 space-y-6 border-amber-500/25">
+          <form id="top-spender-form" class="cms-card rounded-2xl p-5 sm:p-6 space-y-6 border-violet-500/25">
             <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10">
               <h2 id="spender-form-title" class="font-display text-xl font-bold text-white">Tambah Donasi Warga</h2>
               <button id="spender-cancel-edit-btn" type="button" class="hidden px-3 py-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/15 text-xs font-semibold text-gray-300 cursor-pointer">Batal Edit</button>
@@ -1715,7 +1727,7 @@
                   </div>
                   <div class="flex flex-wrap items-center gap-2 shrink-0">
                     <span id="spender-selected-tier" class="px-3 py-1 rounded-full bg-emerald-500/20 border border-emerald-400/40 text-xs font-bold text-emerald-200">🥉 Bronze Citizen</span>
-                    <span id="spender-selected-total" class="px-3 py-1 rounded-full bg-amber-500/20 border border-amber-400/40 text-xs font-bold text-amber-200">Lifetime: Rp 0</span>
+                    <span id="spender-selected-total" class="px-3 py-1 rounded-full bg-violet-500/20 border border-violet-400/40 text-xs font-bold text-zinc-200">Lifetime: Rp 0</span>
                     <button id="spender-clear-user-btn" type="button" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer" title="Ganti Warga">✕</button>
                   </div>
                 </div>
@@ -1738,7 +1750,7 @@
             <!-- LANGKAH 2: PILIH PAKET KENDARAAN ATAU MASUKKAN NOMINAL -->
             <div class="space-y-3 pt-2 border-t border-white/10">
               <div class="flex items-center gap-2">
-                <span class="w-6 h-6 rounded-full bg-amber-500 text-black text-xs font-extrabold flex items-center justify-center shrink-0">2</span>
+                <span class="w-6 h-6 rounded-full bg-violet-500 text-black text-xs font-extrabold flex items-center justify-center shrink-0">2</span>
                 <span class="text-sm font-bold text-white">Pilih Paket Kendaraan ATAU Masukkan Nominal</span>
               </div>
 
@@ -1753,7 +1765,7 @@
                   <label for="spender-total" class="block text-xs font-semibold text-gray-300 mb-1.5">Nominal Donasi (Rp) *</label>
                   <input id="spender-total" type="number" min="0" step="1000" required placeholder="Contoh: 125000" class="cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white font-bold" />
                   <div class="flex flex-wrap items-center justify-between gap-2 mt-1.5">
-                    <span id="spender-total-preview" class="text-xs font-bold text-amber-300">Preview: Rp 0</span>
+                    <span id="spender-total-preview" class="text-xs font-bold text-violet-300">Preview: Rp 0</span>
                     <span id="spender-tier-auto-preview" class="text-xs font-bold text-emerald-300">Tier: 🥉 Bronze Citizen</span>
                   </div>
                 </div>
@@ -1766,7 +1778,7 @@
                 <button type="button" class="spender-form-quick-amt px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-xs font-bold text-emerald-300 cursor-pointer" data-amt="100000">+100k</button>
                 <button type="button" class="spender-form-quick-amt px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-xs font-bold text-emerald-300 cursor-pointer" data-amt="125000">+125k</button>
                 <button type="button" class="spender-form-quick-amt px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/30 border border-emerald-500/30 text-xs font-bold text-emerald-300 cursor-pointer" data-amt="250000">+250k</button>
-                <button type="button" class="spender-form-quick-amt px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/30 border border-amber-500/30 text-xs font-bold text-amber-300 cursor-pointer" data-amt="500000">+500k</button>
+                <button type="button" class="spender-form-quick-amt px-3 py-1.5 rounded-lg bg-violet-500/15 hover:bg-violet-500/30 border border-violet-500/30 text-xs font-bold text-violet-300 cursor-pointer" data-amt="500000">+500k</button>
               </div>
             </div>
 
@@ -1775,9 +1787,9 @@
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div class="flex items-center gap-2">
                   <span class="w-6 h-6 rounded-full bg-emerald-500 text-black text-xs font-extrabold flex items-center justify-center shrink-0">3</span>
-                  <span class="text-xs text-gray-300">Otomatis akumulasi ke <strong class="text-amber-300">Bulan Ini</strong> &amp; <strong class="text-indigo-300">All-Time</strong> + Upgrade Tier otomatis.</span>
+                  <span class="text-xs text-gray-300">Otomatis akumulasi ke <strong class="text-violet-300">Bulan Ini</strong> &amp; <strong class="text-indigo-300">All-Time</strong> + Upgrade Tier otomatis.</span>
                 </div>
-                <button id="spender-submit-btn" type="submit" class="min-h-[46px] px-6 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-purple-600 hover:from-amber-400 hover:to-purple-500 text-white text-sm font-extrabold shadow-lg shadow-amber-600/25 cursor-pointer shrink-0">
+                <button id="spender-submit-btn" type="submit" class="min-h-[46px] px-6 py-2.5 rounded-xl bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-400 hover:to-purple-500 text-white text-sm font-extrabold shadow-lg shadow-violet-600/25 cursor-pointer shrink-0">
                   + Tambahkan Donasi &amp; Update Podium
                 </button>
               </div>
@@ -1788,7 +1800,7 @@
           <div class="cms-card rounded-2xl p-5 sm:p-6 space-y-4">
             <div class="flex items-center justify-between gap-3">
               <h2 class="font-display text-lg font-bold text-white">Peringkat Otomatis (#1 — #10)</h2>
-              <span id="admin-spenders-count" class="text-xs font-semibold text-amber-300">0 Donatur</span>
+              <span id="admin-spenders-count" class="text-xs font-semibold text-violet-300">0 Donatur</span>
             </div>
             <div id="admin-top-spenders-list" class="space-y-3"></div>
           </div>
@@ -1894,21 +1906,21 @@
               <div id="fin-stat-expense" class="font-display text-2xl font-extrabold text-rose-300 mt-1.5">-Rp 0</div>
               <div id="fin-stat-expense-sub" class="text-[11px] text-gray-400 mt-1">Periode terpilih</div>
             </div>
-            <div class="cms-card rounded-2xl p-5 border-amber-500/20 bg-amber-500/[0.03]">
-              <div class="text-xs font-semibold text-amber-300/90">Menunggu ACC</div>
-              <div id="fin-stat-pending" class="font-display text-2xl font-extrabold text-amber-300 mt-1.5">0</div>
+            <div class="cms-card rounded-2xl p-5 border-violet-500/20 bg-violet-500/[0.03]">
+              <div class="text-xs font-semibold text-violet-300">Menunggu ACC</div>
+              <div id="fin-stat-pending" class="font-display text-2xl font-extrabold text-violet-300 mt-1.5">0</div>
               <div class="text-[11px] text-gray-400 mt-1">Pengajuan dari Admin</div>
             </div>
           </div>
 
           <!-- Antrian Persetujuan (Khusus Founder & Developer — Muncul Hanya Jika Ada Pending) -->
-          <div id="finance-pending-section" class="hidden cms-card rounded-2xl p-6 border-amber-500/35 bg-amber-500/[0.04] space-y-4">
+          <div id="finance-pending-section" class="hidden cms-card rounded-2xl p-6 border-violet-500/35 bg-violet-500/[0.04] space-y-4">
             <div class="flex items-center justify-between gap-3">
               <div>
-                <h2 class="font-display text-lg font-bold text-amber-200">Antrian Persetujuan (Menunggu ACC)</h2>
-                <p class="text-xs text-amber-200/70 mt-0.5">Periksa bukti transaksi dari Admin sebelum menyetujui masuk ke saldo kas.</p>
+                <h2 class="font-display text-lg font-bold text-zinc-200">Antrian Persetujuan (Menunggu ACC)</h2>
+                <p class="text-xs text-zinc-200 mt-0.5">Periksa bukti transaksi dari Admin sebelum menyetujui masuk ke saldo kas.</p>
               </div>
-              <span id="finance-pending-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-amber-500/20 text-amber-200">0 Pending</span>
+              <span id="finance-pending-badge" class="px-3 py-1 rounded-full text-xs font-bold bg-violet-500/20 text-zinc-200">0 Pending</span>
             </div>
             <div id="finance-pending-list" class="space-y-3"></div>
           </div>
@@ -1963,16 +1975,16 @@
           </div>
 
           <!-- Info Mode Akses Terbatas Khusus Staff/Helper Non-Admin -->
-          <div id="staff-support-mode-banner" class="hidden cms-card rounded-2xl p-4 border-amber-500/35 bg-amber-500/[0.05] text-xs text-amber-100 flex items-center justify-between gap-3">
+          <div id="staff-support-mode-banner" class="hidden cms-card rounded-2xl p-4 border-violet-500/35 bg-violet-500/[0.05] text-xs text-zinc-100 flex items-center justify-between gap-3">
             <div>
-              <strong class="text-amber-300">Mode Akses Staff Support:</strong> Anda login sebagai jajaran <span id="staff-mode-role-name" class="font-bold text-white">Staff &amp; Helper</span>. Pengaturan inti Global CMS tetap terkunci khusus Admin Tinggi / Founder.
+              <strong class="text-violet-300">Mode Akses Staff Support:</strong> Anda login sebagai jajaran <span id="staff-mode-role-name" class="font-bold text-white">Staff &amp; Helper</span>. Pengaturan inti Global CMS tetap terkunci khusus Admin Tinggi / Founder.
             </div>
           </div>
 
           <!-- 4 Summary Metrics -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-            <div class="cms-card rounded-2xl p-4 border-amber-500/25">
-              <div class="text-[11px] font-semibold text-amber-300">Terbuka (OPEN)</div>
+            <div class="cms-card rounded-2xl p-4 border-violet-500/25">
+              <div class="text-[11px] font-semibold text-violet-300">Terbuka (OPEN)</div>
               <div id="bug-stat-open" class="font-display text-2xl font-extrabold text-white mt-1">0</div>
             </div>
             <div class="cms-card rounded-2xl p-4 border-sky-500/25">
@@ -2029,7 +2041,7 @@
                     <div id="detail-bug-handler-wrap" class="mt-2 flex flex-wrap items-center gap-2"></div>
                   </div>
                   <div class="flex flex-wrap items-center gap-2">
-                    <button id="detail-bug-claim-btn" type="button" class="px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/45 text-amber-200 text-xs font-bold cursor-pointer">
+                    <button id="detail-bug-claim-btn" type="button" class="px-3.5 py-2 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/45 text-zinc-200 text-xs font-bold cursor-pointer">
                       Ambil / Tangani Kasus Ini
                     </button>
                     <select id="detail-bug-status-select" class="cms-input px-3 py-2 rounded-xl text-xs font-bold text-white bg-[#0d0d14]">
@@ -2134,9 +2146,9 @@
 
     <!-- Global Bottom Sticky Save Bar (Muncul saat ada perubahan belum disimpan) -->
     <div id="bottom-sticky-save-bar" class="hidden lg:hidden fixed bottom-4 left-4 right-4 z-40">
-      <div class="max-w-5xl mx-auto px-4 sm:px-5 py-3 rounded-2xl bg-[#111118]/95 border border-amber-500/45 shadow-2xl shadow-black/70 backdrop-blur-md flex flex-col sm:flex-row items-center justify-between gap-3">
-        <div class="flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-amber-200">
-          <span class="w-2.5 h-2.5 rounded-full bg-amber-400 animate-pulse shrink-0"></span>
+      <div class="max-w-5xl mx-auto px-4 sm:px-5 py-3 rounded-2xl bg-[#111118]/95 border border-violet-500/45 shadow-2xl shadow-black/70 backdrop-blur-md flex flex-col sm:flex-row items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 text-xs sm:text-sm font-semibold text-zinc-200">
+          <span class="w-2.5 h-2.5 rounded-full bg-violet-400 animate-pulse shrink-0"></span>
           <span>Ada perubahan yang belum disimpan ke website live.</span>
         </div>
         <button id="bottom-publish-btn" type="button" class="w-full sm:w-auto min-h-[42px] px-5 py-2 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-emerald-600/25 cursor-pointer whitespace-nowrap">
@@ -2269,9 +2281,9 @@
             </div>
           </div>
 
-          <div class="rounded-xl bg-amber-500/[0.04] border border-amber-400/25 p-3.5 space-y-3">
+          <div class="rounded-xl bg-violet-500/[0.04] border border-violet-400/25 p-3.5 space-y-3">
             <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-bold text-amber-200">Promo &amp; Flash Sale</span>
+              <span class="text-xs font-bold text-zinc-200">Promo &amp; Flash Sale</span>
               <button id="v-edit-clear-promo" type="button" class="text-[11px] font-semibold text-rose-300 hover:text-rose-200 cursor-pointer">Reset Promo</button>
             </div>
             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -2286,8 +2298,8 @@
                 <label id="v-edit-discount-label" for="v-edit-discount" class="block text-[11px] font-semibold uppercase text-zinc-400 mb-1">Diskon (%)</label>
                 <input id="v-edit-discount" type="number" min="0" max="90" class="cms-input w-full px-3 py-2 rounded-xl text-sm text-white font-mono tabular-nums" />
               </div>
-              <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs font-semibold text-amber-200 cursor-pointer sm:mt-5">
-                <input id="v-edit-isflash" type="checkbox" class="size-4 accent-amber-500" />
+              <label class="flex items-center gap-2 px-3 py-2 rounded-xl bg-black/30 border border-white/10 text-xs font-semibold text-zinc-200 cursor-pointer sm:mt-5">
+                <input id="v-edit-isflash" type="checkbox" class="size-4 accent-violet-500" />
                 <span>Flash Sale ⚡</span>
               </label>
             </div>
@@ -2356,7 +2368,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261214-v35"></script>
-  <script src="./js/admin.js?v=20261214-v35"></script>
+  <script src="./js/shared.js?v=20261214-v36"></script>
+  <script src="./js/admin.js?v=20261214-v36"></script>
 </body>
 </html>

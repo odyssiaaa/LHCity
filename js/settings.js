@@ -152,7 +152,7 @@
           </div>
           <div class="min-w-0">
             <div class="text-xs font-semibold truncate">${escapeHtml(fr.label)}</div>
-            <div class="text-[10px] ${unlocked ? 'text-zinc-400' : 'text-amber-300/80'} truncate">${unlocked ? escapeHtml(fr.hint) : `🔒 ${escapeHtml(fr.hint)}`}</div>
+            <div class="text-[10px] ${unlocked ? 'text-zinc-400' : 'text-violet-300/80'} truncate">${unlocked ? escapeHtml(fr.hint) : `🔒 ${escapeHtml(fr.hint)}`}</div>
           </div>
         </button>`;
     }).join('');
@@ -258,7 +258,7 @@
       .map((o) => {
         const badge = o.status === 'rejected'
           ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/25">Ditolak</span>'
-          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/25">Pending</span>';
+          : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-violet-500/15 text-violet-300 border border-violet-500/25">Pending</span>';
         return `
           <div class="px-5 py-3.5 flex items-center justify-between gap-3">
             <div class="min-w-0">
@@ -660,7 +660,7 @@
       if ($('side-role-label')) {
         $('side-role-label').textContent = badgeLabel;
         if (authState.isFounder) {
-          $('side-role-label').className = 'text-[10px] font-extrabold text-amber-300 truncate tracking-wider';
+          $('side-role-label').className = 'text-[10px] font-extrabold text-violet-300 truncate tracking-wider';
         }
       }
       if (authState.isFounder) {

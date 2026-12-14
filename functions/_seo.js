@@ -123,7 +123,7 @@ function buildStaffSsrHtml(staffList) {
   };
 
   return [
-    renderGroup('FOUNDER & OWNER', founders, 'bg-amber-500/20 text-amber-300 border border-amber-400/40'),
+    renderGroup('FOUNDER & OWNER', founders, 'bg-violet-500/20 text-violet-300 border border-violet-400/40'),
     renderGroup('DIVISI PENGURUS (DEVELOPER & ADMIN)', managers, 'bg-indigo-500/20 text-indigo-200 border border-indigo-400/35'),
     renderGroup('STAFF & HELPER', helpers, 'bg-emerald-500/20 text-emerald-300 border border-emerald-400/35'),
     renderGroup('OFFICIAL STREAMER', streamers, 'bg-purple-500/20 text-purple-200 border border-purple-400/35'),
@@ -175,7 +175,7 @@ function buildVehiclesSsrHtml(vehicles) {
           <div class="p-5 space-y-2">
             <div class="flex items-start justify-between gap-2">
               <h3 class="font-display text-xl font-bold text-white leading-tight">${escapeHtml(v.name || '')}</h3>
-              <span class="text-xs font-extrabold text-amber-300 shrink-0">${escapeHtml(formatRupiah(v.price))}</span>
+              <span class="text-xs font-extrabold text-violet-300 shrink-0">${escapeHtml(formatRupiah(v.price))}</span>
             </div>
             <div class="text-[11px] font-mono text-zinc-400">Model ID: ${escapeHtml(String(v.modelId ?? '-'))} &bull; ${escapeHtml(slotText)}</div>
             <p class="text-xs text-zinc-400 leading-relaxed">${escapeHtml(v.description || v.specs || '')}</p>
@@ -227,7 +227,7 @@ function buildHomeNewsSsrHtml(newsList) {
         <div>
           <div class="relative aspect-video w-full bg-[#09090d] overflow-hidden border-b border-white/10">
             <img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(n.title || 'Berita LHNews')}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
-            <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-amber-500/20 border border-amber-400/40 text-amber-200">${escapeHtml(n.category || 'Berita Kota')}</span>
+            <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-violet-500/20 border border-violet-400/40 text-zinc-200">${escapeHtml(n.category || 'Berita Kota')}</span>
           </div>
           <div class="p-4 space-y-1.5">
             <h3 class="font-bold text-sm sm:text-base text-white leading-snug line-clamp-2">${escapeHtml(n.title || '')}</h3>
@@ -235,7 +235,7 @@ function buildHomeNewsSsrHtml(newsList) {
           </div>
         </div>
         <div class="px-4 pb-4 text-[11px] font-mono text-zinc-400 flex items-center justify-between gap-2">
-          <span class="truncate text-amber-300/90">${escapeHtml(n.author_ic_name || 'Redaksi LHNews')}</span>
+          <span class="truncate text-violet-300">${escapeHtml(n.author_ic_name || 'Redaksi LHNews')}</span>
           <span class="shrink-0">${escapeHtml(formatWibDate(n.created_at))}</span>
         </div>
       </a>`;
@@ -461,11 +461,11 @@ export async function hydrateNewsPageHtml(response, env, url) {
         </div>
         <div class="lg:col-span-5 p-5 sm:p-7 flex flex-col justify-between gap-4">
           <div class="space-y-2.5">
-            <span class="inline-block px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/40 text-[10px] font-bold uppercase text-amber-200">${escapeHtml(lead.category || 'Breaking News')}</span>
+            <span class="inline-block px-2.5 py-0.5 rounded-full bg-violet-500/20 border border-violet-400/40 text-[10px] font-bold uppercase text-zinc-200">${escapeHtml(lead.category || 'Breaking News')}</span>
             <h2 class="font-serif text-xl sm:text-2xl font-extrabold text-white leading-snug">${escapeHtml(lead.title || '')}</h2>
             <p class="text-xs sm:text-sm text-zinc-300 leading-relaxed">${escapeHtml(lead.summary || '')}</p>
           </div>
-          <div class="text-xs font-mono text-amber-300">${escapeHtml(lead.author_ic_name || 'Redaksi LHNews')} &bull; ${escapeHtml(formatWibDate(lead.created_at))}</div>
+          <div class="text-xs font-mono text-violet-300">${escapeHtml(lead.author_ic_name || 'Redaksi LHNews')} &bull; ${escapeHtml(formatWibDate(lead.created_at))}</div>
         </div>
       </a>`
       : '';
@@ -479,7 +479,7 @@ export async function hydrateNewsPageHtml(response, env, url) {
             <img src="${escapeHtml(sanitizeSafeMediaUrl(n.cover_image, './assets/vehicle-placeholder.svg'))}" alt="${escapeHtml(n.title || '')}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
           </div>
           <div class="p-4 space-y-2">
-            <span class="inline-block px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/30 text-[10px] font-bold uppercase text-amber-200">${escapeHtml(n.category || 'Berita Kota')}</span>
+            <span class="inline-block px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/30 text-[10px] font-bold uppercase text-zinc-200">${escapeHtml(n.category || 'Berita Kota')}</span>
             <h3 class="font-bold text-base text-white leading-snug">${escapeHtml(n.title || '')}</h3>
             <p class="text-xs text-zinc-400 line-clamp-3 leading-relaxed">${escapeHtml(n.summary || '')}</p>
           </div>

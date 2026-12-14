@@ -6,7 +6,7 @@
   'use strict';
 
   const OFFICIAL_STAFF_ROLES = [
-    { key: 'Founder', division: 'Founder', role: 'Founder', color: 'amber' },
+    { key: 'Founder', division: 'Founder', role: 'Founder', color: 'violet' },
     { key: 'Lead Developer', division: 'Developer', role: 'Lead Developer', color: 'sky' },
     { key: 'Developer', division: 'Developer', role: 'Developer', color: 'sky' },
     { key: 'Head Admin', division: 'Admin', role: 'Head Admin', color: 'purple' },
@@ -236,10 +236,10 @@
     const isFounder = Boolean(reportOrHandler?.handled_by_is_founder) || /\b(founder|owner)\b/i.test(role);
     const avatarUrl = safeMediaUrl(reportOrHandler?.handled_by_avatar || reportOrHandler?.avatar || '', '');
     const avatarHtml = avatarUrl
-      ? `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(name)}" class="w-5 h-5 rounded-full object-cover shrink-0 ${isFounder ? 'ring-1 ring-amber-400' : 'ring-1 ring-white/20'}" />`
+      ? `<img src="${escapeHtml(avatarUrl)}" alt="${escapeHtml(name)}" class="w-5 h-5 rounded-full object-cover shrink-0 ${isFounder ? 'ring-1 ring-violet-400' : 'ring-1 ring-white/20'}" />`
       : '';
     if (isFounder) {
-      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-500/15 border border-amber-400/50 text-amber-200 shadow-[0_0_12px_rgba(245,158,11,0.18)]">${avatarHtml}${renderFounderCrownSvg('w-3.5 h-3.5 text-amber-400')}<span class="text-[10px] uppercase tracking-wider font-extrabold text-amber-300">Founder</span><span class="founder-text-gold font-bold">${escapeHtml(name)}</span></span>`;
+      return `<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-violet-500/15 border border-violet-400/45 text-zinc-100 shadow-[0_0_12px_rgba(139,92,246,0.18)]">${avatarHtml}${renderFounderCrownSvg('w-3.5 h-3.5 text-violet-300')}<span class="text-[10px] uppercase tracking-wider font-extrabold text-violet-300">Founder</span><span class="founder-name-gold font-bold">${escapeHtml(name)}</span></span>`;
     }
     let roleTone = 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
     if (/dev/i.test(role)) roleTone = 'bg-sky-500/15 text-sky-300 border-sky-500/30';
@@ -267,7 +267,7 @@
       : opts.urlContainerEl || null;
 
     container.innerHTML = `
-      <div class="lh-uploader-box rounded-xl border border-dashed border-white/15 bg-zinc-950/65 hover:border-amber-400/40 transition-colors ${compact ? 'p-2.5' : 'p-3.5'}">
+      <div class="lh-uploader-box rounded-xl border border-dashed border-white/15 bg-zinc-950/65 hover:border-violet-400/40 transition-colors ${compact ? 'p-2.5' : 'p-3.5'}">
         <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" class="hidden" data-uploader-file />
         <div class="flex items-center gap-3 flex-wrap">
           <div class="hidden shrink-0 relative" data-uploader-thumb-wrap>
@@ -276,7 +276,7 @@
           <div class="flex-1 min-w-[160px]">
             <div class="flex flex-wrap items-center gap-2">
               <button type="button" data-uploader-pick class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white transition-colors min-h-[34px]">
-                <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5-5m0 0l5 5m-5-5v12"/></svg>
+                <svg class="w-3.5 h-3.5 text-violet-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5-5m0 0l5 5m-5-5v12"/></svg>
                 <span>${escapeHtml(labelText)}</span>
               </button>
               <button type="button" data-uploader-clear class="hidden inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-500/10 hover:bg-red-500/20 border border-red-500/25 text-xs font-semibold text-red-300 transition-colors min-h-[34px]">Hapus Foto</button>
@@ -308,7 +308,7 @@
           : tone === 'success'
             ? 'text-emerald-400 font-medium'
             : tone === 'busy'
-              ? 'text-amber-300 font-medium'
+              ? 'text-violet-300 font-medium'
               : 'text-zinc-400'
       );
     };
@@ -370,14 +370,14 @@
     };
     const onDragOver = (e) => {
       e.preventDefault();
-      boxEl.classList.add('border-amber-400', 'bg-amber-500/5');
+      boxEl.classList.add('border-violet-400', 'bg-violet-500/5');
     };
     const onDragLeave = () => {
-      boxEl.classList.remove('border-amber-400', 'bg-amber-500/5');
+      boxEl.classList.remove('border-violet-400', 'bg-violet-500/5');
     };
     const onDrop = (e) => {
       e.preventDefault();
-      boxEl.classList.remove('border-amber-400', 'bg-amber-500/5');
+      boxEl.classList.remove('border-violet-400', 'bg-violet-500/5');
       const file = e.dataTransfer?.files?.[0];
       if (file) handleFile(file);
     };
@@ -650,6 +650,77 @@
     return true;
   }
 
+  const THEME_STORAGE_KEY = 'lhrp_theme';
+
+  function getTheme() {
+    try {
+      const saved = String(localStorage.getItem(THEME_STORAGE_KEY) || '').toLowerCase();
+      if (saved === 'light' || saved === 'dark') return saved;
+    } catch {}
+    return document.documentElement.classList.contains('light') ? 'light' : 'dark';
+  }
+
+  function renderThemeButtonIcon(theme) {
+    const isLight = theme === 'light';
+    const sunSvg =
+      '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364-6.364l-.707.707M6.343 17.657l-.707.707m12.728 0l-.707-.707M6.343 6.343l-.707-.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>';
+    const moonSvg =
+      '<svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>';
+    document.querySelectorAll('.lh-theme-toggle-btn').forEach((btn) => {
+      const iconSlot = btn.querySelector('[data-theme-icon]') || btn;
+      iconSlot.innerHTML = isLight ? moonSvg : sunSvg;
+      const labelSlot = btn.querySelector('[data-theme-label]');
+      if (labelSlot) labelSlot.textContent = isLight ? 'Mode Gelap' : 'Mode Terang';
+      const title = isLight ? 'Beralih ke Mode Gelap' : 'Beralih ke Mode Terang';
+      btn.setAttribute('aria-label', title);
+      btn.setAttribute('title', title);
+      btn.setAttribute('aria-pressed', isLight ? 'true' : 'false');
+    });
+  }
+
+  function applyTheme(theme = 'dark', persist = true) {
+    const normalized = theme === 'light' ? 'light' : 'dark';
+    const root = document.documentElement;
+    root.classList.toggle('dark', normalized === 'dark');
+    root.classList.toggle('light', normalized === 'light');
+    root.setAttribute('data-theme', normalized);
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', normalized === 'light' ? '#ffffff' : '#09090b');
+    }
+    if (persist) {
+      try { localStorage.setItem(THEME_STORAGE_KEY, normalized); } catch {}
+    }
+    renderThemeButtonIcon(normalized);
+    return normalized;
+  }
+
+  function initThemeSwitcher() {
+    applyTheme(getTheme(), false);
+    document.querySelectorAll('.lh-theme-toggle-btn').forEach((btn) => {
+      if (btn.dataset.themeBound === '1') return;
+      btn.dataset.themeBound = '1';
+      btn.addEventListener('click', () => {
+        const next = getTheme() === 'light' ? 'dark' : 'light';
+        applyTheme(next, true);
+      });
+    });
+  }
+
+  if (!window.__lhThemeStorageBound) {
+    window.__lhThemeStorageBound = true;
+    window.addEventListener('storage', (e) => {
+      if (e.key === THEME_STORAGE_KEY && (e.newValue === 'light' || e.newValue === 'dark')) {
+        applyTheme(e.newValue, false);
+      }
+    });
+  }
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initThemeSwitcher);
+  } else {
+    initThemeSwitcher();
+  }
+
   function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) return;
     const isSecure = window.location.protocol === 'https:' || window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
@@ -696,6 +767,9 @@
     safeApiFetch,
     fetchJSON,
     showToast,
+    getTheme,
+    applyTheme,
+    initThemeSwitcher,
     registerServiceWorker,
   };
 })();

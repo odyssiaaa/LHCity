@@ -2486,7 +2486,23 @@ export async function getSiteDataFromDb(db) {
       return null;
     }
 
-    const parsed = JSON.parse(row.value);
+    let rawJson = String(row.value);
+    const hadLegacyIp = /38\.46\.204\.69|95\.135\.92\.147/.test(rawJson);
+    if (hadLegacyIp) {
+      rawJson = rawJson
+        .replace(/38\.46\.204\.69:7035/g, '82.25.36.26:7035')
+        .replace(/38\.46\.204\.69/g, '82.25.36.26')
+        .replace(/95\.135\.92\.147:5032/g, '82.25.36.26:7035')
+        .replace(/95\.135\.92\.147/g, '82.25.36.26');
+      const cleanedNow = new Date().toISOString();
+      await db
+        .prepare("UPDATE site_config SET value = ?, updated_at = ? WHERE key = 'site_data'")
+        .bind(rawJson, cleanedNow)
+        .run()
+        .catch(() => null);
+    }
+
+    const parsed = JSON.parse(rawJson);
     const { results } = await db
       .prepare(
         `SELECT id, username, avatar, role, last_login AS lastLogin

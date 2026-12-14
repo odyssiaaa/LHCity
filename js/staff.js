@@ -78,7 +78,7 @@
 
   function getStatusMeta(status) {
     const map = {
-      OPEN: { label: 'Menunggu', cls: 'bg-amber-500/15 text-amber-300 border-amber-400/35' },
+      OPEN: { label: 'Menunggu', cls: 'bg-violet-500/15 text-violet-300 border-violet-400/35' },
       IN_PROGRESS: { label: 'Diproses Staff', cls: 'bg-sky-500/15 text-sky-300 border-sky-400/35' },
       ESCALATED_TO_DEV: { label: 'Eskalasi Dev', cls: 'bg-purple-500/15 text-purple-300 border-purple-400/35' },
       RESOLVED: { label: 'Selesai', cls: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/35' },
@@ -195,7 +195,7 @@
           : role === 'admin' && !canAccessAdminPanel
             ? 'ADMIN (STAFF MODE)'
             : sessionUser.staffRole || 'STAFF';
-        roleEl.classList.toggle('text-amber-300', sessionUser.isOwner);
+        roleEl.classList.toggle('text-violet-300', sessionUser.isOwner);
       }
       if (avatarEl) {
         avatarEl.src = safeMediaUrl(sessionUser.avatar);
@@ -380,7 +380,7 @@
       const st = getStatusMeta(r.status);
       const selected = Number(activeReportId) === Number(r.id);
       const handlerLine = r.handled_by_name
-        ? `<span class="text-[10px] font-semibold ${r.handled_by_is_founder ? 'text-amber-300' : 'text-emerald-300'}">${r.handled_by_is_founder ? '👑 ' : ''}Ditangani: ${escapeHtml(r.handled_by_name)}</span>`
+        ? `<span class="text-[10px] font-semibold ${r.handled_by_is_founder ? 'text-violet-300' : 'text-emerald-300'}">${r.handled_by_is_founder ? '👑 ' : ''}Ditangani: ${escapeHtml(r.handled_by_name)}</span>`
         : '<span class="text-[10px] text-zinc-500">Belum diambil</span>';
       return `
         <button type="button" data-s-bug-id="${r.id}" class="s-bug-item w-full text-left staff-card rounded-2xl p-3.5 space-y-1.5 transition-colors cursor-pointer ${selected ? 'border-emerald-400/65 bg-emerald-500/10' : 'hover:border-white/25'}">
@@ -434,7 +434,7 @@
         claimBtn.className = 'min-h-[38px] px-3.5 py-2 rounded-xl bg-emerald-500/15 border border-emerald-400/40 text-xs font-bold text-emerald-300 opacity-85 cursor-default';
       } else {
         claimBtn.textContent = r.handled_by_name ? 'Ambil Alih Kasus Ini' : 'Ambil / Tangani Kasus Ini';
-        claimBtn.className = 'min-h-[38px] px-3.5 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/45 text-xs font-bold text-amber-200 transition-colors cursor-pointer';
+        claimBtn.className = 'min-h-[38px] px-3.5 py-2 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/45 text-xs font-bold text-zinc-200 transition-colors cursor-pointer';
       }
     }
 
@@ -464,7 +464,7 @@
         ? replies.map((rep) => {
             const isFounderRep = Boolean(rep.is_founder);
             const cls = isFounderRep
-              ? 'founder-card-surface border border-amber-400/50'
+              ? 'founder-card-surface border border-violet-400/50'
               : rep.is_staff
                 ? 'bg-emerald-950/35 border border-emerald-500/30'
                 : 'bg-black/35 border border-white/10';
@@ -777,7 +777,7 @@
               <div class="flex flex-wrap items-center gap-1.5 text-[10px] font-bold">
                 <span class="px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-300">${escapeHtml(u.category)}</span>
                 <span class="font-mono text-zinc-400">${escapeHtml(u.version)}</span>
-                ${u.is_pinned ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300">PINNED</span>' : ''}
+                ${u.is_pinned ? '<span class="px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300">PINNED</span>' : ''}
               </div>
               <div class="text-xs sm:text-sm font-bold text-white mt-1">${escapeHtml(u.title)}</div>
             </div>
@@ -983,7 +983,7 @@
     }
     el.innerHTML = filtered.slice(0, 90).map((c) => {
       const roleTone = c.role === 'owner'
-        ? 'bg-amber-500/15 text-amber-300 border-amber-400/35'
+        ? 'bg-violet-500/15 text-violet-300 border-violet-400/35'
         : c.role === 'admin'
           ? 'bg-purple-500/15 text-purple-300 border-purple-400/35'
           : c.role === 'staff'
@@ -1068,23 +1068,23 @@
         ? 'bg-emerald-500/20 text-emerald-300 border-emerald-400/35'
         : nowMs > endMs
           ? 'bg-zinc-800 text-zinc-400 border-white/10'
-          : 'bg-amber-500/15 text-amber-300 border-amber-400/35';
+          : 'bg-violet-500/15 text-violet-300 border-violet-400/35';
       const stTxt = nowMs >= startMs && nowMs <= endMs ? 'Berlangsung' : (nowMs > endMs ? 'Selesai' : 'Akan Datang');
       const thumbUrl = safeMediaUrl(ev.image_url, '');
       return `
-        <div class="p-3.5 rounded-xl bg-black/35 border ${ev.is_featured ? 'border-amber-400/40' : 'border-white/10'} space-y-1.5">
+        <div class="p-3.5 rounded-xl bg-black/35 border ${ev.is_featured ? 'border-violet-400/40' : 'border-white/10'} space-y-1.5">
           <div class="flex flex-wrap items-start justify-between gap-2">
             <div class="flex items-start gap-2.5 min-w-0 flex-1">
               ${thumbUrl ? `<img src="${escapeHtml(thumbUrl)}" onerror="this.onerror=null;this.style.display='none';" alt="${escapeHtml(ev.title)}" loading="lazy" decoding="async" class="w-16 h-12 rounded-lg object-cover border border-white/10 bg-[#09090d] shrink-0" />` : ''}
               <div class="min-w-0">
                 <div class="flex flex-wrap items-center gap-1.5 mb-1 text-[10px] font-bold">
-                  ${ev.is_featured ? '<span class="px-2 py-0.5 rounded bg-amber-500/20 text-amber-200">⭐ UTAMA</span>' : ''}
+                  ${ev.is_featured ? '<span class="px-2 py-0.5 rounded bg-violet-500/20 text-zinc-200">⭐ UTAMA</span>' : ''}
                   <span class="px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-indigo-200">${escapeHtml(ev.category)}</span>
                   <span class="px-2 py-0.5 rounded-full border ${stCls}">${stTxt}</span>
                 </div>
                 <div class="text-xs sm:text-sm font-bold text-white">${escapeHtml(ev.title)}</div>
                 <div class="text-[11px] font-mono text-indigo-300">🗓️ ${escapeHtml(staffFmtWib(ev.start_at))} • 📍 ${escapeHtml(ev.location_ic || '-')}</div>
-                ${ev.reward ? `<div class="text-[11px] text-amber-300">🏆 ${escapeHtml(ev.reward)}</div>` : ''}
+                ${ev.reward ? `<div class="text-[11px] text-violet-300">🏆 ${escapeHtml(ev.reward)}</div>` : ''}
               </div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">

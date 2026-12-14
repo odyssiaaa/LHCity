@@ -8,7 +8,10 @@
   <meta name="keywords" content="LogHorizon City, Logcity SAMP, GTA SA-MP Roleplay Indonesia, SA-MP Android PC, Server SAMP Indonesia, 82.25.36.26:7035, LogHorizon Studio, LHNews" />
   <meta name="author" content="LogHorizon Studio" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
-  <meta name="theme-color" content="#f59e0b" />
+  <meta name="theme-color" content="#09090b" />
+  <script>
+    (function(){try{var t=localStorage.getItem('lhrp_theme')==='light'?'light':'dark';var r=document.documentElement;r.classList.toggle('dark',t==='dark');r.classList.toggle('light',t==='light');r.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='light'?'#ffffff':'#09090b');}catch(e){}})();
+  </script>
   <link rel="canonical" href="https://logcity.web.id/" />
 
   <!-- Open Graph & Social Embed -->
@@ -79,8 +82,9 @@
 
   <!-- Favicon & PWA -->
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="apple-touch-icon" href="./assets/logo.png" />
-  <link rel="icon" type="image/png" href="./assets/logo.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=20261214" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=20261214" />
+  <link rel="icon" type="image/png" sizes="512x512" href="./assets/logo.png?v=20261214" />
   <link rel="alternate icon" type="image/svg+xml" href="./assets/logo-fallback.svg" />
 
   <!-- Fonts -->
@@ -108,7 +112,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="./css/style.css?v=20261214-v22" />
+  <link rel="stylesheet" href="./css/style.css?v=20261214-v23" />
 </head>
 <body class="bg-lh-bg text-zinc-100 antialiased overflow-x-hidden selection:bg-indigo-600/40 selection:text-white">
 
@@ -144,7 +148,7 @@
           <a href="#cara-main" data-nav-section="cara-main" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Cara Main</a>
           <a href="#donasi" data-nav-section="donasi" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Donasi</a>
           <a href="#fraksi" data-nav-section="fraksi" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap hover:text-white transition-colors">Fraksi</a>
-          <a href="/news" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap text-amber-300 hover:text-amber-200 transition-colors">LHNews</a>
+          <a href="/news" class="nav-link relative z-10 px-3.5 py-1.5 rounded-full whitespace-nowrap text-violet-300 hover:text-zinc-200 transition-colors">LHNews</a>
         </nav>
 
         <!-- Compact Mobile Actions (Search + Profile/Login + Hamburger) & Desktop Cluster -->
@@ -161,6 +165,16 @@
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
             </svg>
             <kbd id="navbar-cmdk-kbd" class="cmdk-kbd hidden md:inline-flex">Ctrl K</kbd>
+          </button>
+
+          <!-- Dark / Light Mode Toggle -->
+          <button
+            type="button"
+            aria-label="Beralih ke Mode Terang"
+            title="Beralih ke Mode Terang"
+            class="lh-theme-toggle-btn inline-flex items-center justify-center size-10 md:size-9 rounded-full bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-zinc-200 hover:text-white transition-colors cursor-pointer shrink-0"
+          >
+            <span data-theme-icon></span>
           </button>
 
           <!-- Join Server Discord (Desktop/Tablet Only; Mobile uses Drawer) -->
@@ -185,7 +199,7 @@
               type="button"
               title="Info Server &amp; Pengumuman"
               aria-label="Info Server dan Pengumuman"
-              class="hidden relative min-w-[36px] min-h-[36px] px-2.5 py-1.5 rounded-full bg-amber-500/10 hover:bg-amber-500/20 border border-amber-400/30 text-amber-300 hover:text-amber-200 items-center justify-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer"
+              class="hidden relative min-w-[36px] min-h-[36px] px-2.5 py-1.5 rounded-full bg-violet-500/10 hover:bg-violet-500/20 border border-violet-400/30 text-violet-300 hover:text-zinc-200 items-center justify-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer"
             >
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
@@ -218,7 +232,7 @@
             >
               <span class="relative inline-flex shrink-0">
                 <img id="discord-nav-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar Discord" class="w-7 h-7 sm:w-6 sm:h-6 rounded-full object-cover border border-indigo-400/50 shrink-0" />
-                <span id="discord-nav-crown" class="hidden absolute -top-2 -right-1.5 w-3.5 h-3.5 rounded-full bg-[#09090b] border border-amber-400/70 flex items-center justify-center pointer-events-none" aria-hidden="true">
+                <span id="discord-nav-crown" class="hidden absolute -top-2 -right-1.5 w-3.5 h-3.5 rounded-full bg-[#09090b] border border-violet-400/70 flex items-center justify-center pointer-events-none" aria-hidden="true">
                   <svg viewBox="0 0 24 24" class="founder-crown-anim w-2.5 h-2.5" fill="currentColor"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm0 2h14v2a1 1 0 01-1 1H6a1 1 0 01-1-1v-2z"/></svg>
                 </span>
               </span>
@@ -243,10 +257,10 @@
               <button
                 id="nav-open-bug-report"
                 type="button"
-                class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-amber-200 hover:bg-amber-500/15 hover:text-white cursor-pointer text-left"
+                class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-zinc-200 hover:bg-violet-500/15 hover:text-white cursor-pointer text-left"
               >
                 <span>Lapor Bug &amp; Kendala</span>
-                <span class="px-1.5 py-0.5 rounded bg-amber-500/15 border border-amber-400/30 text-[9px] font-bold uppercase text-amber-300">Tiket</span>
+                <span class="px-1.5 py-0.5 rounded bg-violet-500/15 border border-violet-400/30 text-[9px] font-bold uppercase text-violet-300">Tiket</span>
               </button>
               <a
                 href="#peraturan"
@@ -293,10 +307,10 @@
               <a
                 id="discord-news-link"
                 href="/news-panel"
-                class="hidden w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-amber-300 hover:bg-amber-500/20 hover:text-white"
+                class="hidden w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-violet-300 hover:bg-violet-500/20 hover:text-white"
               >
                 <span>Redaksi LHNews</span>
-                <span class="px-1.5 py-0.5 rounded bg-amber-500/20 text-[9px] font-bold uppercase text-amber-200">Pers</span>
+                <span class="px-1.5 py-0.5 rounded bg-violet-500/20 text-[9px] font-bold uppercase text-zinc-200">Pers</span>
               </a>
               <button
                 id="discord-logout-btn"
@@ -361,9 +375,9 @@
           <span>Update Kota</span>
           <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/15 border border-indigo-400/35 text-indigo-200">Terbaru</span>
         </a>
-        <a href="/news" class="mobile-nav-link min-h-[44px] py-2.5 text-base font-semibold text-amber-300 hover:text-amber-200 border-b border-white/10 flex items-center justify-between gap-2">
+        <a href="/news" class="mobile-nav-link min-h-[44px] py-2.5 text-base font-semibold text-violet-300 hover:text-zinc-200 border-b border-white/10 flex items-center justify-between gap-2">
           <span>LHNews (Koran Kota)</span>
-          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 border border-amber-400/35 text-amber-200">Berita</span>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/15 border border-violet-400/35 text-zinc-200">Berita</span>
         </a>
         <a href="#cara-main" class="mobile-nav-link min-h-[44px] flex items-center py-2.5 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Cara Main</a>
         <a href="#spesifikasi" class="mobile-nav-link min-h-[44px] flex items-center py-2.5 text-base font-medium text-zinc-200 hover:text-white border-b border-white/10">Spesifikasi</a>
@@ -386,7 +400,11 @@
           Salin IP
         </button>
       </div>
-      <button id="mobile-open-bug-report" type="button" class="min-h-[44px] w-full flex items-center justify-center gap-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-xs font-bold cursor-pointer">
+      <button type="button" class="lh-theme-toggle-btn min-h-[44px] w-full flex items-center justify-center gap-2 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/15 text-zinc-200 text-xs font-bold cursor-pointer">
+        <span data-theme-icon></span>
+        <span data-theme-label>Mode Terang</span>
+      </button>
+      <button id="mobile-open-bug-report" type="button" class="min-h-[44px] w-full flex items-center justify-center gap-2 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/35 text-zinc-200 text-xs font-bold cursor-pointer">
         <span>Lapor Bug / Kendala (Website &amp; In-Game)</span>
       </button>
       <a href="https://discord.gg/XkyGGmVaH3" target="_blank" rel="noopener noreferrer" class="discord-link min-h-[46px] w-full flex items-center justify-center gap-2 rounded-xl bg-[#5865F2] hover:bg-[#4752C4] text-white text-sm font-semibold shadow-lg shadow-indigo-500/20">
@@ -394,7 +412,7 @@
         <span>Join Server Discord</span>
       </a>
 
-      <button id="mobile-install-app-btn" type="button" class="hidden min-h-[44px] w-full flex items-center justify-center gap-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-200 text-xs font-bold cursor-pointer">
+      <button id="mobile-install-app-btn" type="button" class="hidden min-h-[44px] w-full flex items-center justify-center gap-2 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/35 text-zinc-200 text-xs font-bold cursor-pointer">
         <span>Pasang App di Perangkat</span>
       </button>
       <a id="mobile-discord-login" data-auth-login href="/api/auth/discord" class="min-h-[46px] w-full flex items-center justify-center gap-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-gray-200 text-sm font-semibold">
@@ -407,7 +425,7 @@
         <div class="flex items-center gap-3">
           <span class="relative inline-flex shrink-0">
             <img id="mobile-drawer-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="PP Discord" class="w-9 h-9 rounded-full object-cover border border-indigo-400/50 shrink-0" />
-            <span id="mobile-drawer-crown" class="hidden absolute -top-2 -right-1.5 w-4 h-4 rounded-full bg-[#09090b] border border-amber-400/70 flex items-center justify-center pointer-events-none" aria-hidden="true">
+            <span id="mobile-drawer-crown" class="hidden absolute -top-2 -right-1.5 w-4 h-4 rounded-full bg-[#09090b] border border-violet-400/70 flex items-center justify-center pointer-events-none" aria-hidden="true">
               <svg viewBox="0 0 24 24" class="founder-crown-anim w-2.5 h-2.5" fill="currentColor"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm0 2h14v2a1 1 0 01-1 1H6a1 1 0 01-1-1v-2z"/></svg>
             </span>
           </span>
@@ -425,7 +443,7 @@
         <a id="mobile-discord-staff" href="/staff" class="hidden min-h-[44px] w-full flex items-center justify-center rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-xs text-emerald-200 font-bold">
           Staff Panel
         </a>
-        <a id="mobile-discord-news" href="/news-panel" class="hidden min-h-[44px] w-full flex items-center justify-center rounded-xl bg-amber-600/20 border border-amber-500/40 text-xs text-amber-200 font-bold">
+        <a id="mobile-discord-news" href="/news-panel" class="hidden min-h-[44px] w-full flex items-center justify-center rounded-xl bg-violet-600/20 border border-violet-500/40 text-xs text-zinc-200 font-bold">
           Redaksi LHNews
         </a>
         <button id="mobile-drawer-logout" type="button" class="min-h-[44px] w-full flex items-center justify-center rounded-xl bg-rose-500/15 border border-rose-500/30 text-xs text-rose-300 font-bold cursor-pointer">
@@ -439,7 +457,7 @@
     <!-- ===================================================================
          HERO SECTION (ABOVE THE FOLD • FOKUS & BERSIH)
          =================================================================== -->
-    <section id="beranda" class="min-h-[100dvh] flex flex-col justify-center relative overflow-hidden pt-20 sm:pt-24 pb-24 md:pb-14 px-4 sm:px-6 lg:px-8">
+    <section id="beranda" class="lh-keep-dark min-h-[100dvh] flex flex-col justify-center relative overflow-hidden pt-20 sm:pt-24 pb-24 md:pb-14 px-4 sm:px-6 lg:px-8">
       <!-- Hero Background Video (Full-Viewport Only) -->
       <video
         id="hero-bg-video"
@@ -633,7 +651,7 @@
           <div class="grid grid-cols-1 lg:grid-cols-[1.3fr_auto] gap-5 items-center">
             <div class="space-y-2.5 min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-400/40">NEXT BIG EVENT</span>
+                <span class="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-violet-500/20 text-violet-300 border border-violet-400/40">NEXT BIG EVENT</span>
                 <span id="next-event-category" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-indigo-500/20 text-indigo-200 border border-indigo-400/35">Event Komunitas</span>
                 <span id="next-event-status" class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-500/15 text-emerald-300 border border-emerald-400/30">Akan Datang</span>
               </div>
@@ -642,7 +660,7 @@
               <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-zinc-300 pt-1">
                 <span id="next-event-time" class="font-mono text-indigo-300">-</span>
                 <span id="next-event-location" class="text-zinc-200">📍 -</span>
-                <span id="next-event-reward" class="text-amber-300 font-semibold">🏆 -</span>
+                <span id="next-event-reward" class="text-violet-300 font-semibold">🏆 -</span>
               </div>
             </div>
 
@@ -662,9 +680,9 @@
                   <div id="cd-mins" class="font-display text-lg sm:text-2xl font-extrabold text-white tabular-nums">00</div>
                   <div class="text-[9px] font-semibold uppercase tracking-wider text-zinc-400">Menit</div>
                 </div>
-                <div class="min-w-0 px-1.5 sm:px-2.5 py-2 rounded-xl bg-black/50 border border-amber-400/30">
-                  <div id="cd-secs" class="font-display text-lg sm:text-2xl font-extrabold text-amber-300 tabular-nums">00</div>
-                  <div class="text-[9px] font-semibold uppercase tracking-wider text-amber-300/80">Detik</div>
+                <div class="min-w-0 px-1.5 sm:px-2.5 py-2 rounded-xl bg-black/50 border border-violet-400/30">
+                  <div id="cd-secs" class="font-display text-lg sm:text-2xl font-extrabold text-violet-300 tabular-nums">00</div>
+                  <div class="text-[9px] font-semibold uppercase tracking-wider text-violet-300">Detik</div>
                 </div>
               </div>
             </div>
@@ -735,11 +753,11 @@
       <div class="max-w-5xl mx-auto space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div>
-            <span class="text-xs font-bold tracking-[0.2em] text-amber-400 uppercase">Koran Digital Kota</span>
+            <span class="text-xs font-bold tracking-[0.2em] text-violet-400 uppercase">Koran Digital Kota</span>
             <h2 class="font-display text-2xl sm:text-3xl font-extrabold text-white mt-1">Headline LHNews Terbaru</h2>
             <p class="text-zinc-400 mt-1 text-xs sm:text-sm">Liputan terkini Pewarta Berita Kota LOGHORIZON CITY langsung dari lapangan.</p>
           </div>
-          <a href="/news" class="min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-black text-xs sm:text-sm font-extrabold transition-colors shrink-0 self-start sm:self-auto">
+          <a href="/news" class="min-h-[40px] inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl lh-btn-primary text-xs sm:text-sm font-extrabold transition-colors shrink-0 self-start sm:self-auto">
             <span>Baca Koran Lengkap &rarr;</span>
           </a>
         </div>
@@ -871,22 +889,22 @@
          HALL OF FAME — TOP SPENDER KOTA (TEPAT DI ATAS KATALOG KENDARAAN)
          =================================================================== -->
     <section id="hall-of-fame" class="scroll-mt-24 py-14 md:py-20 px-4 sm:px-6 lg:px-8 border-t border-white/5 relative overflow-hidden">
-      <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(245,158,11,0.08),transparent_60%),radial-gradient(ellipse_at_bottom,rgba(139,92,246,0.08),transparent_60%)]"></div>
+      <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(139, 92, 246,0.08),transparent_60%),radial-gradient(ellipse_at_bottom,rgba(139,92,246,0.08),transparent_60%)]"></div>
       <div class="max-w-6xl mx-auto relative">
         <div class="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-12">
           <div>
-            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold tracking-[0.18em] text-amber-300 bg-amber-500/10 border border-amber-400/30 uppercase mb-2.5">
+            <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-bold tracking-[0.18em] text-violet-300 bg-violet-500/10 border border-violet-400/30 uppercase mb-2.5">
               <span>👑</span> Apresiasi Sultan Kota
             </span>
             <h2 class="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold text-white">
-              Hall of Fame — <span class="bg-gradient-to-r from-amber-300 via-yellow-200 to-purple-400 bg-clip-text text-transparent">Top Spender Kota</span>
+              Hall of Fame — <span class="founder-name-gold">Top Spender Kota</span>
             </h2>
             <p class="text-zinc-400 mt-1.5 text-sm sm:text-base">Penghargaan tertinggi bagi para donatur yang mendukung penuh perkembangan LogHorizon City.</p>
           </div>
 
           <!-- Toggle Periode: Bulan Ini / All-Time -->
           <div class="inline-flex items-center p-1 rounded-xl bg-black/40 border border-white/10 self-start md:self-auto" role="tablist" aria-label="Filter Periode Top Spender">
-            <button type="button" class="spender-period-btn active px-4 py-2 rounded-lg text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-amber-500/80 to-purple-600/80 border border-amber-400/30 shadow-lg shadow-amber-500/10 transition-all cursor-pointer" data-spender-period="monthly">
+            <button type="button" class="spender-period-btn active px-4 py-2 rounded-lg text-xs sm:text-sm font-bold text-white bg-gradient-to-r from-zinc-700/90 to-violet-600/80 border border-violet-400/30 shadow-lg shadow-violet-500/10 transition-all cursor-pointer" data-spender-period="monthly">
               Bulan Ini
             </button>
             <button type="button" class="spender-period-btn px-4 py-2 rounded-lg text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white transition-all cursor-pointer" data-spender-period="all_time">
@@ -906,7 +924,7 @@
         <div id="top-spenders-list-wrap" class="pro-card rounded-2xl border border-purple-500/20 bg-[#0d0d14]/90 overflow-hidden">
           <div class="px-5 py-3.5 border-b border-white/10 flex items-center justify-between">
             <span class="text-xs font-bold uppercase tracking-wider text-purple-300">Peringkat #4 — #10 Donatur</span>
-            <span id="top-spenders-period-label" class="text-[11px] font-semibold text-amber-300/90">Periode: Bulan Ini</span>
+            <span id="top-spenders-period-label" class="text-[11px] font-semibold text-violet-300">Periode: Bulan Ini</span>
           </div>
           <div id="top-spenders-list" class="divide-y divide-white/5"></div>
         </div>
@@ -953,15 +971,15 @@
         <!-- Flash Sale Banner (Muncul otomatis jika ada item flash sale aktif) -->
         <div id="flash-sale-banner" class="hidden mb-7 rounded-2xl flash-sale-banner p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex items-center gap-3">
-            <span class="px-2.5 py-1 rounded-full bg-amber-500/20 border border-amber-400/50 text-[11px] font-extrabold uppercase tracking-wider text-amber-200 shrink-0">⚡ FLASH SALE</span>
+            <span class="px-2.5 py-1 rounded-full bg-violet-500/20 border border-violet-400/50 text-[11px] font-extrabold uppercase tracking-wider text-zinc-200 shrink-0">⚡ FLASH SALE</span>
             <div>
               <div id="flash-sale-banner-title" class="text-sm sm:text-base font-bold text-white">Promo Kilat Katalog Donasi Sedang Aktif</div>
-              <div id="flash-sale-banner-sub" class="text-xs text-amber-200/80">Harga promo otomatis berlaku saat order sebelum waktu habis.</div>
+              <div id="flash-sale-banner-sub" class="text-xs text-zinc-200">Harga promo otomatis berlaku saat order sebelum waktu habis.</div>
             </div>
           </div>
-          <div class="flex items-center gap-2 shrink-0 self-start sm:self-auto px-3.5 py-2 rounded-xl bg-black/50 border border-amber-400/40">
+          <div class="flex items-center gap-2 shrink-0 self-start sm:self-auto px-3.5 py-2 rounded-xl bg-black/50 border border-violet-400/40">
             <span class="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">Berakhir dalam</span>
-            <span id="flash-sale-countdown" class="font-mono text-sm font-extrabold text-amber-300 tracking-wider">00 : 00 : 00</span>
+            <span id="flash-sale-countdown" class="font-mono text-sm font-extrabold text-violet-300 tracking-wider">00 : 00 : 00</span>
           </div>
         </div>
 
@@ -1085,12 +1103,12 @@
           <h2 class="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold text-white mt-1.5">Pertanyaan Umum (FAQ)</h2>
         </div>
         <div class="space-y-3" id="faq-accordion"></div>
-        <div class="mt-6 rounded-2xl pro-card p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-amber-500/25">
+        <div class="mt-6 rounded-2xl pro-card p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-violet-500/25">
           <div>
             <div class="text-sm font-bold text-white">Menemukan bug di In-Game, Website, atau kendala akun?</div>
             <p class="text-xs text-zinc-400 mt-0.5">Kirim tiket ke Pusat Laporan Warga agar segera ditangani Staff, Pengurus &amp; Developer.</p>
           </div>
-          <button id="faq-bug-report-btn" type="button" class="min-h-[42px] shrink-0 px-4 py-2 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/40 text-xs font-bold text-amber-200 transition-colors cursor-pointer">
+          <button id="faq-bug-report-btn" type="button" class="min-h-[42px] shrink-0 px-4 py-2 rounded-xl bg-violet-500/15 hover:bg-violet-500/25 border border-violet-400/40 text-xs font-bold text-zinc-200 transition-colors cursor-pointer">
             Lapor Bug &amp; Cek Tiket
           </button>
         </div>
@@ -1145,14 +1163,14 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-3 sm:gap-5 text-xs text-zinc-400 shrink-0">
-        <a href="/news" class="text-amber-300 hover:text-amber-200 font-semibold transition-colors">LHNews</a>
+        <a href="/news" class="text-violet-300 hover:text-zinc-200 font-semibold transition-colors">LHNews</a>
         <a href="#update" class="hover:text-white transition-colors">Update Kota</a>
         <a href="#cara-main" class="hover:text-white transition-colors">Cara Main</a>
         <a href="#karir" class="hover:text-white transition-colors">Fraksi</a>
         <a href="#peraturan" class="hover:text-white transition-colors">Peraturan</a>
         <a href="#faq" class="hover:text-white transition-colors">FAQ</a>
-        <button id="footer-open-bug-report" type="button" class="hover:text-amber-300 text-amber-300/90 font-semibold transition-colors cursor-pointer">Lapor Bug</button>
-        <button id="footer-install-app-btn" type="button" class="hidden hover:text-amber-300 text-amber-300/90 font-semibold transition-colors cursor-pointer">Install App</button>
+        <button id="footer-open-bug-report" type="button" class="hover:text-violet-300 text-violet-300 font-semibold transition-colors cursor-pointer">Lapor Bug</button>
+        <button id="footer-install-app-btn" type="button" class="hidden hover:text-violet-300 text-violet-300 font-semibold transition-colors cursor-pointer">Install App</button>
         <a
           href="https://discord.gg/XkyGGmVaH3"
           target="_blank"
@@ -1237,9 +1255,9 @@
 
   <!-- Modal Popup Pemberitahuan / Announcement Layar Utama -->
   <div id="server-announcement-modal" class="modal-backdrop fixed inset-0 z-50 flex bg-black/85 backdrop-blur-md items-center justify-center p-4" aria-hidden="true">
-    <div class="modal-panel w-[95vw] sm:w-full max-w-lg rounded-2xl pro-card bg-[#111116] border-amber-500/35 shadow-2xl relative max-h-[88dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden">
+    <div class="modal-panel w-[95vw] sm:w-full max-w-lg rounded-2xl pro-card bg-[#111116] border-violet-500/35 shadow-2xl relative max-h-[88dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden">
       <div class="sticky top-0 z-10 px-4 sm:px-6 py-3.5 bg-[#111116]/98 backdrop-blur border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
-        <span id="popup-ann-modal-badge" class="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-amber-500/15 text-amber-300 border border-amber-400/40 truncate">PENGUMUMAN PENTING</span>
+        <span id="popup-ann-modal-badge" class="inline-block px-3 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-violet-500/15 text-violet-300 border border-violet-400/40 truncate">PENGUMUMAN PENTING</span>
         <button id="close-popup-ann-btn" type="button" aria-label="Tutup pengumuman" class="min-w-[44px] min-h-[44px] rounded-xl text-zinc-300 hover:text-white bg-white/[0.04] hover:bg-white/10 border border-white/10 flex items-center justify-center cursor-pointer shrink-0">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
         </button>
@@ -1253,7 +1271,7 @@
         <h3 id="popup-ann-modal-title" class="font-display text-xl sm:text-2xl font-extrabold text-white break-words">Pengumuman Kota</h3>
         <p id="popup-ann-modal-message" class="text-sm text-zinc-300 leading-relaxed whitespace-pre-line break-words"></p>
         <div class="pt-2 flex flex-wrap items-center gap-2.5">
-          <a id="popup-ann-modal-cta" href="#" class="hidden min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-white text-sm font-bold transition-all"></a>
+          <a id="popup-ann-modal-cta" href="#" class="hidden min-h-[44px] inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl lh-btn-primary text-sm font-bold transition-all"></a>
           <button id="dismiss-popup-ann-btn" type="button" class="min-h-[44px] px-5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-sm font-semibold transition-colors cursor-pointer">
             Tutup
           </button>
@@ -1326,7 +1344,7 @@
 
           <div class="pt-2 space-y-2.5 border-t border-white/10">
             <label class="flex items-start gap-3 p-3.5 rounded-xl bg-black/35 border border-white/10 cursor-pointer">
-              <input id="prof-anonymous" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-white/20 bg-black/40 text-amber-500" />
+              <input id="prof-anonymous" type="checkbox" class="mt-0.5 w-4 h-4 rounded border-white/20 bg-black/40 text-violet-500" />
               <div>
                 <div class="text-sm font-semibold text-white">Samarkan nama saya sebagai &ldquo;Anonymous Sultan&rdquo; di Hall of Fame</div>
                 <div class="text-xs text-zinc-400 mt-0.5">Menyamarkan nama IC, username Discord, dan foto profil Anda di podium publik.</div>
@@ -1359,8 +1377,8 @@
         <!-- Tab 2: Order & Kontribusi -->
         <div id="hub-panel-orders" class="hub-panel hidden space-y-4">
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-            <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/30">
-              <div class="text-[10px] uppercase tracking-wider text-amber-300 font-bold">Tier Donatur Saat Ini</div>
+            <div class="p-3.5 rounded-xl bg-violet-500/10 border border-violet-400/30">
+              <div class="text-[10px] uppercase tracking-wider text-violet-300 font-bold">Tier Donatur Saat Ini</div>
               <div id="prof-summary-tier" class="text-sm font-extrabold text-white mt-1">Warga Reguler</div>
             </div>
             <div class="p-3.5 rounded-xl bg-black/40 border border-white/10">
@@ -1369,7 +1387,7 @@
             </div>
             <div class="p-3.5 rounded-xl bg-black/40 border border-white/10">
               <div class="text-[10px] uppercase tracking-wider text-zinc-400 font-bold">Total All-Time</div>
-              <div id="prof-summary-alltime" class="text-sm font-extrabold text-amber-300 mt-1">Rp 0</div>
+              <div id="prof-summary-alltime" class="text-sm font-extrabold text-violet-300 mt-1">Rp 0</div>
             </div>
           </div>
           <div>
@@ -1608,7 +1626,7 @@
     role="dialog"
     aria-label="Saran Instalasi Aplikasi LogHorizon City"
     aria-hidden="true"
-    class="pwa-install-banner hidden fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-5 left-3 right-3 sm:left-auto sm:right-6 sm:w-[390px] z-[47] rounded-2xl pro-card bg-[#111116]/98 backdrop-blur-xl border border-amber-400/35 p-4 shadow-2xl"
+    class="pwa-install-banner hidden fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-5 left-3 right-3 sm:left-auto sm:right-6 sm:w-[390px] z-[47] rounded-2xl pro-card bg-[#111116]/98 backdrop-blur-xl border border-violet-400/35 p-4 shadow-2xl"
   >
     <button
       id="pwa-close-btn"
@@ -1623,23 +1641,23 @@
         src="./assets/logo.png"
         onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
         alt="Icon LogHorizon City"
-        class="w-11 h-11 rounded-xl object-contain bg-amber-500/10 border border-amber-400/30 p-1 shrink-0"
+        class="w-11 h-11 rounded-xl object-contain bg-violet-500/10 border border-violet-400/30 p-1 shrink-0"
       />
       <div class="min-w-0">
-        <div class="text-[10px] font-extrabold uppercase tracking-widest text-amber-300">Opsional • Akses Cepat</div>
+        <div class="text-[10px] font-extrabold uppercase tracking-widest text-violet-300">Opsional • Akses Cepat</div>
         <h3 class="font-display text-base font-bold text-white leading-tight mt-0.5">Pasang Aplikasi LogHorizon City</h3>
         <p id="pwa-install-desc" class="text-xs text-zinc-300 mt-1 leading-relaxed">Buka portal, cek status server, &amp; pantau tiket langsung seperti aplikasi.</p>
       </div>
     </div>
     <div id="pwa-ios-steps" class="hidden mt-3 p-3 rounded-xl bg-black/40 border border-white/10 text-[11px] text-zinc-200 space-y-1">
-      <div>1. Ketuk ikon <strong class="text-amber-300">Share</strong> (kotak dengan panah ke atas) di Safari.</div>
-      <div>2. Pilih <strong class="text-amber-300">Add to Home Screen</strong> lalu ketuk Tambah.</div>
+      <div>1. Ketuk ikon <strong class="text-violet-300">Share</strong> (kotak dengan panah ke atas) di Safari.</div>
+      <div>2. Pilih <strong class="text-violet-300">Add to Home Screen</strong> lalu ketuk Tambah.</div>
     </div>
     <div class="mt-3.5 flex flex-wrap items-center gap-2">
       <button
         id="pwa-install-action-btn"
         type="button"
-        class="flex-1 min-h-[40px] px-3.5 py-2 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-black text-xs font-extrabold transition-colors cursor-pointer"
+        class="flex-1 min-h-[40px] px-3.5 py-2 rounded-xl lh-btn-primary text-xs font-extrabold transition-colors cursor-pointer"
       >
         Pasang App
       </button>
@@ -1659,7 +1677,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261214-v35"></script>
-  <script src="./js/app.js?v=20261214-v35"></script>
+  <script src="./js/shared.js?v=20261214-v36"></script>
+  <script src="./js/app.js?v=20261214-v36"></script>
 </body>
 </html>

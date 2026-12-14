@@ -7,6 +7,12 @@
 
   const $ = (id) => document.getElementById(id);
   const safeRun = (fn) => { try { fn(); } catch (e) { console.error('[LHC]', e); } };
+  const sanitizeLegacyIpText = (str) =>
+    String(str ?? '')
+      .replace(/38\.46\.204\.69:7035/g, '82.25.36.26:7035')
+      .replace(/38\.46\.204\.69/g, '82.25.36.26')
+      .replace(/95\.135\.92\.147:5032/g, '82.25.36.26:7035')
+      .replace(/95\.135\.92\.147/g, '82.25.36.26');
   const FALLBACK_IMG = './assets/vehicle-placeholder.svg';
   const SESSION_KEY = 'lh_user_session';
   const SESSION_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -452,7 +458,7 @@
         $('discord-nav-role-badge').textContent = roleBadgeShort;
         $('discord-nav-role-badge').className = 'hidden lg:inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider ' + (
           isFounder
-            ? 'bg-amber-500/20 text-amber-300 border border-amber-400/40'
+            ? 'bg-violet-500/20 text-violet-300 border border-violet-400/40'
             : role === 'admin'
               ? 'bg-purple-500/20 text-purple-200 border border-purple-400/35'
               : canStaffPanel
@@ -463,7 +469,7 @@
       if ($('discord-dropdown-role-label')) {
         $('discord-dropdown-role-label').textContent = roleBadgeLong;
         $('discord-dropdown-role-label').className = 'font-bold ' + (
-          isFounder ? 'text-amber-300' : role === 'admin' ? 'text-purple-300' : canStaffPanel ? 'text-emerald-300' : 'text-zinc-200'
+          isFounder ? 'text-violet-300' : role === 'admin' ? 'text-purple-300' : canStaffPanel ? 'text-emerald-300' : 'text-zinc-200'
         );
       }
       if ($('mobile-drawer-avatar')) {
@@ -473,7 +479,7 @@
       $('mobile-drawer-crown')?.classList.toggle('hidden', !isFounder);
       if ($('mobile-drawer-role-badge')) {
         $('mobile-drawer-role-badge').textContent = roleBadgeLong;
-        $('mobile-drawer-role-badge').classList.toggle('text-amber-300', isFounder);
+        $('mobile-drawer-role-badge').classList.toggle('text-violet-300', isFounder);
       }
       if ($('mobile-drawer-name')) {
         $('mobile-drawer-name').textContent = u.displayName || u.username || 'Warga';
@@ -730,7 +736,7 @@
             const stBadge =
               o.status === 'rejected'
                 ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">Ditolak</span>'
-                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30">Pending</span>';
+                : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-500/15 text-violet-300 border border-violet-500/30">Pending</span>';
             return `
               <div class="p-3 rounded-xl bg-black/35 border border-white/10 flex items-center justify-between gap-3">
                 <div class="min-w-0">
@@ -1275,14 +1281,14 @@
       const promoBadgeText = basePricing.discountType === 'fixed'
         ? `⚡ HEMAT ${formatRp(basePricing.savedAmount)}`
         : `${basePricing.isFlashSaleActive ? '⚡ FLASH SALE' : 'DISKON'} -${basePricing.discountPercent}%`;
-      badges.push(`<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/40 text-[10px] font-extrabold text-amber-300">${promoBadgeText}</span>`);
+      badges.push(`<span class="px-1.5 py-0.5 rounded bg-violet-500/20 border border-violet-400/40 text-[10px] font-extrabold text-violet-300">${promoBadgeText}</span>`);
     }
     if (hasVoucher) {
       const bonusTxt = selectedVoucher.voucher?.bonus_item ? ` + ${selectedVoucher.voucher.bonus_item}` : '';
       const discPart = voucherCut > 0 ? ` (-${formatRp(voucherCut)})` : '';
       badges.push(`<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 border border-emerald-400/40 text-[10px] font-extrabold text-emerald-200">KODE ${escapeHtml(selectedVoucher.code)}${escapeHtml(discPart)}${escapeHtml(bonusTxt)}</span>`);
     }
-    el.innerHTML = `${totalSaved > 0 ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-sm line-through text-zinc-500 font-semibold tabular-nums">${formatRp(basePricing.originalPrice)}</span>${badges.join('')}</div>` : `<div class="flex flex-wrap items-center gap-1.5 mb-1">${badges.join('')}</div>`}<div class="text-xl font-bold text-amber-400 tabular-nums">${formatRp(finalTotal)}</div>${totalSaved > 0 ? `<div class="text-[11px] font-semibold text-emerald-300 tabular-nums">Total Hemat: ${formatRp(totalSaved)}</div>` : ''}`;
+    el.innerHTML = `${totalSaved > 0 ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-sm line-through text-zinc-500 font-semibold tabular-nums">${formatRp(basePricing.originalPrice)}</span>${badges.join('')}</div>` : `<div class="flex flex-wrap items-center gap-1.5 mb-1">${badges.join('')}</div>`}<div class="text-xl font-bold text-violet-400 tabular-nums">${formatRp(finalTotal)}</div>${totalSaved > 0 ? `<div class="text-[11px] font-semibold text-emerald-300 tabular-nums">Total Hemat: ${formatRp(totalSaved)}</div>` : ''}`;
   }
 
   function renderVehicles() {
@@ -1317,7 +1323,7 @@
       const bar = !unlimited ? `<div class="w-full h-1.5 bg-white/10 rounded-full overflow-hidden mt-2"><div class="h-full ${out ? 'bg-rose-500' : 'bg-indigo-500'}" style="width:${pct}%"></div></div>` : '';
       const description = v.description || v.specs || SPECS[String(v.name || '').toLowerCase()] || '';
       const cardHighlight = pricing.isFlashSaleActive
-        ? 'flash-sale-card bg-gradient-to-b from-amber-500/[0.08] via-[#131217] to-[#111114]'
+        ? 'flash-sale-card bg-gradient-to-b from-violet-500/[0.08] via-[#131217] to-[#111114]'
         : isPopular
           ? 'border-indigo-500/40 bg-gradient-to-b from-indigo-500/[0.06] to-[#111114]'
           : '';
@@ -1332,16 +1338,16 @@
             ? `⚡ FLASH SALE -${pricing.discountPercent}%`
             : `DISKON ${pricing.discountPercent}%`;
       const promoCornerBadge = pricing.isDiscountActive
-        ? `<span class="absolute bottom-2.5 left-3 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${pricing.isFlashSaleActive ? 'bg-amber-500' : 'bg-amber-400'} text-black shadow-lg">${promoBadgeLabel}</span>`
+        ? `<span class="absolute bottom-2.5 left-3 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${pricing.isFlashSaleActive ? 'bg-violet-500' : 'bg-violet-400'} text-black shadow-lg">${promoBadgeLabel}</span>`
         : '';
       const priceBlockHtml = pricing.isDiscountActive
         ? `<div class="mt-2.5 space-y-1">
              <div class="flex flex-wrap items-center gap-2">
                <span class="text-sm font-semibold line-through text-zinc-500 tabular-nums">${formatRp(pricing.originalPrice)}</span>
-               <span class="px-2 py-0.5 rounded-md bg-amber-500/15 border border-amber-400/35 text-[10px] font-extrabold text-amber-300">${promoBadgeLabel}</span>
+               <span class="px-2 py-0.5 rounded-md bg-violet-500/15 border border-violet-400/35 text-[10px] font-extrabold text-violet-300">${promoBadgeLabel}</span>
              </div>
-             <div class="text-xl sm:text-2xl font-bold text-amber-400 tabular-nums">${formatRp(pricing.effectivePrice)}</div>
-             ${pricing.isFlashSaleActive && pricing.flashSaleEndAt ? `<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/50 border border-amber-400/30 text-[10px] font-mono text-amber-200"><span>⏳</span><span data-flash-countdown="${escapeHtml(pricing.flashSaleEndAt)}">${formatFlashCountdown(pricing.remainingMs)}</span></div>` : ''}
+             <div class="text-xl sm:text-2xl font-bold text-violet-400 tabular-nums">${formatRp(pricing.effectivePrice)}</div>
+             ${pricing.isFlashSaleActive && pricing.flashSaleEndAt ? `<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/50 border border-violet-400/30 text-[10px] font-mono text-zinc-200"><span>⏳</span><span data-flash-countdown="${escapeHtml(pricing.flashSaleEndAt)}">${formatFlashCountdown(pricing.remainingMs)}</span></div>` : ''}
            </div>`
         : `<div class="text-2xl font-extrabold text-indigo-300 mt-2">${formatRp(pricing.effectivePrice)}</div>`;
 
@@ -1365,7 +1371,7 @@
           </div>
         </div>
         <div class="px-5 pb-5">
-          <button type="button" ${out ? 'disabled' : ''} data-vid="${escapeHtml(v.id)}" class="order-veh-btn min-h-[46px] w-full py-2.5 rounded-xl font-bold text-sm transition-colors ${out ? 'bg-white/5 text-zinc-500 border border-white/10 cursor-not-allowed' : pricing.isFlashSaleActive ? 'bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-black font-extrabold cursor-pointer' : 'bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer'}">${out ? 'Slot Penuh' : pricing.isFlashSaleActive ? '⚡ Ambil Flash Sale via Discord' : 'Beli via Discord'}</button>
+          <button type="button" ${out ? 'disabled' : ''} data-vid="${escapeHtml(v.id)}" class="order-veh-btn min-h-[46px] w-full py-2.5 rounded-xl font-bold text-sm transition-colors ${out ? 'bg-white/5 text-zinc-500 border border-white/10 cursor-not-allowed' : pricing.isFlashSaleActive ? 'lh-btn-primary font-extrabold cursor-pointer' : 'bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer'}">${out ? 'Slot Penuh' : pricing.isFlashSaleActive ? '⚡ Ambil Flash Sale via Discord' : 'Beli via Discord'}</button>
         </div>
       </div>`;
     }).join('');
@@ -1488,7 +1494,7 @@
       const show = ann && ann.active !== false && ann.text;
       $('announcement-bar').classList.toggle('hidden', !show);
       if (show) {
-        if ($('announcement-text')) $('announcement-text').textContent = ann.text;
+        if ($('announcement-text')) $('announcement-text').textContent = sanitizeLegacyIpText(ann.text);
         if ($('announcement-link')) $('announcement-link').setAttribute('href', safeLinkUrl(ann.link, '#update'));
       }
     }
@@ -1803,10 +1809,10 @@
             ${founders
               .map(
                 (m) => `
-              <div class="pro-card rounded-2xl p-6 text-center flex flex-col items-center justify-center founder-card-surface border border-amber-400/50 transition-transform duration-200 hover:-translate-y-1">
+              <div class="pro-card rounded-2xl p-6 text-center flex flex-col items-center justify-center founder-card-surface border border-violet-400/50 transition-transform duration-200 hover:-translate-y-1">
                 <div class="relative inline-flex">
-                  ${avCircle(m, 'w-16 h-16 founder-avatar-ring', 'border-amber-400')}
-                  <span class="absolute -top-2 -right-1.5 w-6 h-6 rounded-full bg-[#09090b] border border-amber-400/80 flex items-center justify-center shadow-lg pointer-events-none" aria-hidden="true">${crownSvg('w-3.5 h-3.5')}</span>
+                  ${avCircle(m, 'w-16 h-16 founder-avatar-ring', 'border-violet-400')}
+                  <span class="absolute -top-2 -right-1.5 w-6 h-6 rounded-full bg-[#09090b] border border-violet-400/80 flex items-center justify-center shadow-lg pointer-events-none" aria-hidden="true">${crownSvg('w-3.5 h-3.5')}</span>
                 </div>
                 <span class="mt-3.5 founder-badge-pill inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider">👑 FOUNDER / OWNER</span>
                 <h3 class="font-display font-extrabold text-lg sm:text-xl founder-name-gold mt-2">${escapeHtml(m.name)}</h3>
@@ -1840,7 +1846,7 @@
       case 'Website & Portal':
         return { label: 'Website & Portal', cls: 'bg-indigo-500/15 text-indigo-300 border-indigo-500/30', dot: 'bg-indigo-400' };
       case 'Perbaikan Bug':
-        return { label: 'Perbaikan Bug', cls: 'bg-amber-500/15 text-amber-300 border-amber-500/30', dot: 'bg-amber-400' };
+        return { label: 'Perbaikan Bug', cls: 'bg-violet-500/15 text-violet-300 border-violet-500/30', dot: 'bg-violet-400' };
       case 'Event Kota':
         return { label: 'Event Kota', cls: 'bg-rose-500/15 text-rose-300 border-rose-500/30', dot: 'bg-rose-400' };
       default:
@@ -1866,11 +1872,11 @@
           <div class="flex flex-wrap items-center gap-2">
             <span class="px-2.5 py-0.5 rounded-md bg-white/[0.06] border border-white/10 font-mono text-[11px] font-bold text-white">${escapeHtml(item.version || 'Update')}</span>
             <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wider ${cat.cls}">${escapeHtml(cat.label)}</span>
-            ${pinned ? '<span class="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-400/35 text-[10px] font-bold uppercase tracking-wider text-amber-200">Disematkan</span>' : ''}
+            ${pinned ? '<span class="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/35 text-[10px] font-bold uppercase tracking-wider text-zinc-200">Disematkan</span>' : ''}
           </div>
           <time class="text-[11px] font-mono text-zinc-400" datetime="${escapeHtml(item.created_at || '')}">${escapeHtml(dateStr)}</time>
         </div>
-        <h3 class="font-display text-lg sm:text-xl font-bold text-white leading-snug">${escapeHtml(item.title || '')}</h3>
+        <h3 class="font-display text-lg sm:text-xl font-bold text-white leading-snug">${escapeHtml(sanitizeLegacyIpText(item.title || ''))}</h3>
         ${mediaUrl ? `
           <div data-lightbox-src="${escapeHtml(mediaUrl)}" data-lightbox-title="${escapeHtml(item.title || 'Catatan Pembaruan')}" data-lightbox-caption="${escapeHtml(`${item.version || 'Update'} • ${cat.label}`)}" class="mt-3 relative aspect-video max-w-md rounded-xl overflow-hidden border border-white/10 bg-[#09090d] group cursor-zoom-in">
             <img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(item.title || 'Foto Update')}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
@@ -1882,7 +1888,7 @@
             ${highlights.map((pt) => `
               <li class="flex items-start gap-2.5">
                 <span class="mt-2 w-1 h-1 rounded-full bg-zinc-400 shrink-0" aria-hidden="true"></span>
-                <span>${escapeHtml(pt)}</span>
+                <span>${escapeHtml(sanitizeLegacyIpText(pt))}</span>
               </li>`).join('')}
           </ul>` : ''}
       </article>`;
@@ -1929,7 +1935,7 @@
     if (Number.isFinite(endMs) && nowMs > endMs) {
       return { code: 'ended', label: 'Selesai', cls: 'bg-zinc-800 text-zinc-400 border-white/10' };
     }
-    return { code: 'upcoming', label: 'Akan Datang', cls: 'bg-amber-500/15 text-amber-300 border-amber-400/35' };
+    return { code: 'upcoming', label: 'Akan Datang', cls: 'bg-violet-500/15 text-violet-300 border-violet-400/35' };
   }
 
   function updateEventCountdownDom(targetEvent) {
@@ -2094,7 +2100,7 @@
           <div class="px-4 sm:px-5 pb-4 sm:pb-5 pt-3 border-t border-white/10 space-y-1 text-[11px]">
             <div class="font-mono text-indigo-300">🗓️ ${escapeHtml(formatWibDateTime(ev.start_at))}</div>
             <div class="text-zinc-300 truncate">📍 ${escapeHtml(ev.location_ic || 'Los Santos')}</div>
-            ${ev.reward ? `<div class="text-amber-300 font-semibold truncate">🏆 ${escapeHtml(ev.reward)}</div>` : ''}
+            ${ev.reward ? `<div class="text-violet-300 font-semibold truncate">🏆 ${escapeHtml(ev.reward)}</div>` : ''}
           </div>
         </article>`;
     }).join('');
@@ -2118,23 +2124,23 @@
       const safeImg = escapeHtml(safeMediaUrl(a.cover_image, FALLBACK_IMG));
       const href = `/news?slug=${encodeURIComponent(a.slug || String(a.id || ''))}`;
       return `
-        <a href="${href}" class="pro-card rounded-2xl overflow-hidden flex flex-col justify-between hover:border-amber-400/40 transition-colors group">
+        <a href="${href}" class="pro-card rounded-2xl overflow-hidden flex flex-col justify-between hover:border-violet-400/40 transition-colors group">
           <div>
             <div class="relative aspect-video bg-[#0c0c10] overflow-hidden">
               <img src="${safeImg}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(a.title)}" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
               <div class="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5">
                 ${a.is_breaking ? '<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-extrabold uppercase">BREAKING</span>' : ''}
-                <span class="px-2 py-0.5 rounded-full bg-black/75 border border-white/15 text-[10px] font-bold text-amber-300">${escapeHtml(a.category || 'Berita')}</span>
+                <span class="px-2 py-0.5 rounded-full bg-black/75 border border-white/15 text-[10px] font-bold text-violet-300">${escapeHtml(a.category || 'Berita')}</span>
               </div>
             </div>
             <div class="p-4 space-y-1.5">
-              <h3 class="font-display text-base font-bold text-white leading-snug line-clamp-2 group-hover:text-amber-200 transition-colors">${escapeHtml(a.title)}</h3>
+              <h3 class="font-display text-base font-bold text-white leading-snug line-clamp-2 group-hover:text-zinc-200 transition-colors">${escapeHtml(a.title)}</h3>
               <p class="text-xs text-zinc-400 leading-relaxed line-clamp-2">${escapeHtml(a.summary || '')}</p>
             </div>
           </div>
           <div class="px-4 pb-4 pt-2.5 border-t border-white/10 flex items-center justify-between text-[11px] text-zinc-400">
             <span class="truncate">Oleh: <strong class="text-zinc-200">${escapeHtml(a.author_ic_name || 'Redaksi')}</strong></span>
-            <span class="text-amber-300 font-semibold shrink-0">Baca &rarr;</span>
+            <span class="text-violet-300 font-semibold shrink-0">Baca &rarr;</span>
           </div>
         </a>`;
     }).join('');
@@ -2305,12 +2311,12 @@
     const podiumStyles = {
       1: {
         orderClass: 'order-1 md:order-2 md:-translate-y-4',
-        cardClass: 'border-amber-400/50 bg-gradient-to-b from-amber-500/20 via-[#161224] to-[#0d0d14] shadow-[0_0_40px_rgba(245,158,11,0.18)]',
+        cardClass: 'border-violet-400/50 bg-gradient-to-b from-violet-500/15 via-[#161224] to-[#0d0d14] shadow-[0_0_40px_rgba(139, 92, 246,0.18)]',
         crown: '👑',
         rankLabel: 'RANK #1 • EMAS',
-        rankBadge: 'bg-amber-400/20 text-amber-300 border-amber-400/40',
-        avatarRing: 'border-amber-400 bg-amber-500/20 text-amber-200 w-20 h-20 text-2xl avatar-frame-sultan',
-        amountClass: 'text-amber-300',
+        rankBadge: 'bg-violet-400/20 text-violet-300 border-violet-400/40',
+        avatarRing: 'border-violet-400 bg-violet-500/20 text-zinc-200 w-20 h-20 text-2xl avatar-frame-sultan',
+        amountClass: 'text-violet-300',
       },
       2: {
         orderClass: 'order-2 md:order-1',
@@ -2390,7 +2396,7 @@
             </div>
           </div>
           <div class="flex items-center gap-3 sm:gap-4 ml-auto">
-            <span class="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-300 border border-amber-500/25 whitespace-nowrap">${escapeHtml(badgeTitle)}</span>
+            <span class="px-2.5 py-1 rounded-full text-[10px] font-semibold bg-violet-500/10 text-violet-300 border border-violet-500/25 whitespace-nowrap">${escapeHtml(badgeTitle)}</span>
             <span class="font-display font-bold text-sm sm:text-base text-white whitespace-nowrap">${formatRp(sp.total_donasi)}</span>
           </div>
         </div>`;
@@ -2519,10 +2525,10 @@
         x.classList.toggle('text-white', isActive);
         x.classList.toggle('font-bold', isActive);
         x.classList.toggle('bg-gradient-to-r', isActive);
-        x.classList.toggle('from-amber-500/80', isActive);
+        x.classList.toggle('from-violet-600/80', isActive);
         x.classList.toggle('to-purple-600/80', isActive);
         x.classList.toggle('border', isActive);
-        x.classList.toggle('border-amber-400/30', isActive);
+        x.classList.toggle('border-violet-400/30', isActive);
         x.classList.toggle('text-zinc-300', !isActive);
         x.classList.toggle('font-semibold', !isActive);
       });
@@ -2557,7 +2563,7 @@
       const rawCode = String(codeInput?.value || '').trim().toUpperCase();
       if (!rawCode) {
         selectedVoucher = null;
-        if (statusEl) { statusEl.textContent = 'Masukkan kode voucher terlebih dahulu.'; statusEl.className = 'mt-1.5 text-[11px] font-medium text-amber-300'; statusEl.classList.remove('hidden'); }
+        if (statusEl) { statusEl.textContent = 'Masukkan kode voucher terlebih dahulu.'; statusEl.className = 'mt-1.5 text-[11px] font-medium text-violet-300'; statusEl.classList.remove('hidden'); }
         refreshOrderModalPriceDisplay();
         return;
       }
@@ -2720,7 +2726,7 @@
             const helpful = fbBtn.getAttribute('data-helpful') === '1';
             try {
               await fetch('/api/ai-memory', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'feedback', logId, helpful }) });
-              fbBtn.parentElement.innerHTML = helpful ? '<span class="text-emerald-300">✓ Membantu</span>' : '<span class="text-amber-300">✓ Dicatat</span>';
+              fbBtn.parentElement.innerHTML = helpful ? '<span class="text-emerald-300">✓ Membantu</span>' : '<span class="text-violet-300">✓ Dicatat</span>';
             } catch {}
           });
         });
@@ -2994,8 +3000,8 @@
       }
     }
     if (badgeEl) badgeEl.textContent = popup.badge || 'PENGUMUMAN PENTING';
-    if (titleEl) titleEl.textContent = popup.title || 'Pengumuman LogHorizon City';
-    if (msgEl) msgEl.textContent = popup.message || '';
+    if (titleEl) titleEl.textContent = sanitizeLegacyIpText(popup.title || 'Pengumuman LogHorizon City');
+    if (msgEl) msgEl.textContent = sanitizeLegacyIpText(popup.message || '');
     if (ctaEl) {
       const ctaText = String(popup.ctaText || '').trim();
       const rawCtaUrl = String(popup.ctaUrl || '').trim();
@@ -3494,7 +3500,7 @@
       case 'REJECTED':
         return { label: 'Ditolak', cls: 'bg-rose-500/15 text-rose-300 border-rose-400/35' };
       default:
-        return { label: 'Terbuka (OPEN)', cls: 'bg-amber-500/15 text-amber-300 border-amber-400/35' };
+        return { label: 'Terbuka (OPEN)', cls: 'bg-violet-500/15 text-violet-300 border-violet-400/35' };
     }
   }
 
@@ -3547,7 +3553,7 @@
               ${replies.map((rep) => {
                 const isFounderReply = Boolean(rep.is_founder);
                 const cardCls = isFounderReply
-                  ? 'founder-card-surface border border-amber-400/50'
+                  ? 'founder-card-surface border border-violet-400/50'
                   : rep.is_staff
                     ? 'bg-indigo-950/35 border border-indigo-500/30'
                     : 'bg-black/40 border border-white/10';
@@ -3630,7 +3636,7 @@
           if (!file || !window.LHShared?.uploadCompressedImage) return;
           if (statusEl) {
             statusEl.textContent = 'Mengompres & mengunggah lampiran...';
-            statusEl.className = 'citizen-reply-attach-status text-[11px] text-amber-300';
+            statusEl.className = 'citizen-reply-attach-status text-[11px] text-violet-300';
             statusEl.classList.remove('hidden');
           }
           try {

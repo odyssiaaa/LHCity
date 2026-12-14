@@ -1,5 +1,5 @@
-const STATIC_CACHE = 'lhc-static-v4';
-const RUNTIME_CACHE = 'lhc-runtime-v4';
+const STATIC_CACHE = 'lhc-static-v5';
+const RUNTIME_CACHE = 'lhc-runtime-v5';
 const CORE_SHELL_ASSETS = [
   '/',
   '/news',
@@ -7,6 +7,9 @@ const CORE_SHELL_ASSETS = [
   '/css/style.css',
   '/js/shared.js',
   '/assets/logo.png',
+  '/assets/icon-192.png',
+  '/assets/icon-512.png',
+  '/assets/apple-touch-icon.png',
   '/assets/logo-fallback.svg',
   '/assets/vehicle-placeholder.svg',
   '/data/site-data.json',
