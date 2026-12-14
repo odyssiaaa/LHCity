@@ -13,6 +13,7 @@ import {
   resolveCanonicalStaffRole,
   sanitizeSafeMediaUrl,
 } from './_db.js';
+import { onRequestGet as fetchLiveServerStatus } from './api/status.js';
 
 const BASE_URL = 'https://logcity.web.id';
 const DEFAULT_OG_IMAGE = `${BASE_URL}/assets/gallery-los-santos.jpg`;
@@ -68,27 +69,70 @@ function formatWibDate(isoStr) {
   }
 }
 
+const STAFF_DIVISION_PRIORITY = {
+  Founder: 0,
+  Developer: 1,
+  Admin: 2,
+  Pengurus: 3,
+  'Staff & Helper': 4,
+  'Official Streamer': 5,
+};
+
+function getDivisionRank(div) {
+  return Object.prototype.hasOwnProperty.call(STAFF_DIVISION_PRIORITY, div)
+    ? STAFF_DIVISION_PRIORITY[div]
+    : 99;
+}
+
 function normalizeStaffForPublicSsr(rawStaff) {
-  const expanded = [];
+  const byPerson = new Map();
   for (const m of Array.isArray(rawStaff) ? rawStaff : []) {
     if (!m || !m.name) continue;
+    const cleanName = String(m.name).trim();
+    const personKey = String(m.discordId || cleanName.toLowerCase()).trim();
     const canonical = resolveCanonicalStaffRole(m.role, m.division);
-    const base = {
-      name: String(m.name).trim(),
-      role: canonical.role,
-      division: canonical.division,
-      avatar: sanitizeSafeMediaUrl(m.avatar, ''),
-    };
-    expanded.push(base);
+    const rolesFound = [{ division: canonical.division, role: canonical.role }];
     if (Array.isArray(m.extraRoles)) {
       for (const er of m.extraRoles) {
         if (!er || (!er.role && !er.key)) continue;
         const c = resolveCanonicalStaffRole(er.role || er.key, er.division);
-        expanded.push({ ...base, division: c.division, role: c.role });
+        rolesFound.push({ division: c.division, role: c.role });
       }
     }
+
+    const existing = byPerson.get(personKey);
+    if (!existing) {
+      byPerson.set(personKey, {
+        name: cleanName,
+        avatar: sanitizeSafeMediaUrl(m.avatar, ''),
+        entries: rolesFound,
+      });
+    } else {
+      if (!existing.avatar && m.avatar) {
+        existing.avatar = sanitizeSafeMediaUrl(m.avatar, '');
+      }
+      existing.entries.push(...rolesFound);
+    }
   }
-  return expanded;
+
+  const deduped = [];
+  for (const person of byPerson.values()) {
+    person.entries.sort((a, b) => getDivisionRank(a.division) - getDivisionRank(b.division));
+    const primary = person.entries[0];
+    const uniqueRoles = [];
+    for (const e of person.entries) {
+      if (e.role && !uniqueRoles.some((r) => r.toLowerCase() === e.role.toLowerCase())) {
+        uniqueRoles.push(e.role);
+      }
+    }
+    deduped.push({
+      name: person.name,
+      division: primary.division,
+      role: uniqueRoles.join(' • '),
+      avatar: person.avatar,
+    });
+  }
+  return deduped;
 }
 
 function buildStaffSsrHtml(staffList) {
@@ -205,14 +249,220 @@ function buildRulesSsrHtml(items, badgeCls, fallbackPrefix) {
 function buildFaqSsrHtml(faqList) {
   if (!Array.isArray(faqList) || !faqList.length) return '';
   return faqList
-    .map(
-      (it) => `
+    .map((it) => {
+      const normalizedAnswer = String(it.answer || '').replace(/Order via Discord/gi, 'Beli via Discord');
+      return `
       <article class="accordion-item pro-card rounded-2xl p-5 space-y-2">
         <h3 class="font-semibold text-sm sm:text-base text-white">${escapeHtml(it.question || '')}</h3>
-        <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">${escapeHtml(it.answer || '')}</p>
+        <p class="text-xs sm:text-sm text-zinc-400 leading-relaxed">${escapeHtml(normalizedAnswer)}</p>
+      </article>`;
+    })
+    .join('');
+}
+
+const DEFAULT_JOIN_STEPS_SSR = [
+  {
+    step: '01',
+    title: 'Join Discord & Verifikasi',
+    description: 'Masuk ke server Discord resmi LogHorizon City untuk verifikasi warga, info terbaru, dan pendaftaran akun UCP.',
+  },
+  {
+    step: '02',
+    title: 'Daftar Akun UCP',
+    description: 'Registrasi akun UCP melalui bot Discord agar nama karakter RP Anda terdaftar di database server.',
+  },
+  {
+    step: '03',
+    title: 'Install SA-MP (PC / Android)',
+    description: 'Gunakan klien SA-MP 0.3.DL + SA-MP Voice untuk PC atau SA-MP Launcher di Android, lalu tambahkan IP 82.25.36.26:7035.',
+  },
+  {
+    step: '04',
+    title: 'Masuk Kota & Klaim Starterpack',
+    description: 'Login ke kota, buat karakter Roleplay, dan langsung klaim Starterpack warga baru gratis di Bandara.',
+  },
+];
+
+function buildQuickStartSsrHtml(joinSteps) {
+  const steps = Array.isArray(joinSteps) && joinSteps.length ? joinSteps : DEFAULT_JOIN_STEPS_SSR;
+  return steps
+    .slice(0, 4)
+    .map(
+      (s, idx) => `
+      <article class="pro-card rounded-2xl p-5 flex flex-col justify-between gap-3">
+        <div>
+          <span class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-indigo-500/15 border border-indigo-400/30 font-mono text-xs font-extrabold text-indigo-300">LANGKAH ${escapeHtml(s.step || String(idx + 1).padStart(2, '0'))}</span>
+          <h3 class="font-display text-lg font-bold text-white mt-3 leading-snug">${escapeHtml(s.title || '')}</h3>
+          <p class="text-xs sm:text-sm text-zinc-400 mt-1.5 leading-relaxed">${escapeHtml(s.description || '')}</p>
+        </div>
       </article>`
     )
     .join('');
+}
+
+const DEFAULT_GALLERY_SSR = [
+  {
+    title: 'Pusat Kota Los Santos',
+    caption: 'Suasana pusat kota LogHorizon City dengan sistem ekonomi aktif dan lalu lintas warga.',
+    image: './assets/gallery-los-santos.jpg',
+  },
+  {
+    title: 'Patroli Kepolisian Daerah',
+    caption: 'Aksi roleplay penegakan hukum Kepolisian Daerah menjaga keamanan seluruh distrik.',
+    image: './assets/gallery-police.jpg',
+  },
+  {
+    title: 'Komunitas Otomotif & Street Race',
+    caption: 'Kumpul komunitas kendaraan custom dan balap resmi di jalanan LogHorizon City.',
+    image: './assets/gallery-meet.jpg',
+  },
+];
+
+function buildGallerySsrHtml(galleryList) {
+  const list = Array.isArray(galleryList) && galleryList.length ? galleryList : DEFAULT_GALLERY_SSR;
+  return list
+    .map((item) => {
+      const imgUrl = sanitizeSafeMediaUrl(item.image || item.imageUrl, './assets/vehicle-placeholder.svg');
+      return `
+      <figure class="pro-card pro-card-interactive rounded-2xl overflow-hidden group cursor-zoom-in">
+        <div class="relative aspect-video w-full bg-[#09090d] overflow-hidden">
+          <img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(item.title || 'Galeri LogHorizon City')}" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+        </div>
+        <figcaption class="p-4">
+          <h3 class="font-display text-base font-bold text-white leading-snug">${escapeHtml(item.title || 'Suasana Kota')}</h3>
+          ${item.caption ? `<p class="text-xs text-zinc-400 mt-1 leading-relaxed">${escapeHtml(item.caption)}</p>` : ''}
+        </figcaption>
+      </figure>`;
+    })
+    .join('');
+}
+
+function buildServerUpdatesSsrHtml(updatesList) {
+  const list = Array.isArray(updatesList) ? updatesList : [];
+  if (!list.length) {
+    return '<div class="text-center py-8 rounded-2xl bg-[#111114] border border-white/10 text-sm text-zinc-400">Belum ada catatan pembaruan kota.</div>';
+  }
+  return list
+    .slice(0, 6)
+    .map((u) => {
+      const imgUrl = sanitizeSafeMediaUrl(u.imageUrl || u.image_url || u.image, '');
+      const highlights = Array.isArray(u.highlights) ? u.highlights : [];
+      return `
+      <article class="pro-card rounded-2xl p-5 space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2">
+            ${u.version ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">${escapeHtml(u.version)}</span>` : ''}
+            ${u.category ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-white/10 text-zinc-200">${escapeHtml(u.category)}</span>` : ''}
+          </div>
+          <span class="text-[11px] font-mono text-zinc-400">${escapeHtml(u.date || '')}</span>
+        </div>
+        <h3 class="font-display text-lg font-bold text-white">${escapeHtml(u.title || '')}</h3>
+        ${u.summary ? `<p class="text-xs sm:text-sm text-zinc-300 leading-relaxed">${escapeHtml(u.summary)}</p>` : ''}
+        ${imgUrl ? `<div class="rounded-xl overflow-hidden border border-white/10 bg-[#09090d] aspect-video max-h-52"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(u.title || 'Update')}" loading="lazy" decoding="async" class="w-full h-full object-cover" /></div>` : ''}
+        ${highlights.length ? `<ul class="list-disc list-inside text-xs text-zinc-400 space-y-1">${highlights.slice(0, 4).map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>` : ''}
+      </article>`;
+    })
+    .join('');
+}
+
+function buildCityEventsSsrHtml(eventsList) {
+  const list = Array.isArray(eventsList) ? eventsList : [];
+  if (!list.length) return '';
+  return list
+    .slice(0, 6)
+    .map((ev) => {
+      const imgUrl = sanitizeSafeMediaUrl(ev.imageUrl || ev.image_url || ev.bannerUrl, '');
+      return `
+      <article class="pro-card rounded-2xl overflow-hidden flex flex-col justify-between">
+        <div>
+          ${imgUrl ? `<div class="aspect-video w-full bg-[#09090d] overflow-hidden border-b border-white/10"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(ev.title || 'Event Kota')}" loading="lazy" decoding="async" class="w-full h-full object-cover" /></div>` : ''}
+          <div class="p-4 space-y-1.5">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-indigo-500/20 text-indigo-200 border border-indigo-400/30">${escapeHtml(ev.category || 'Event Komunitas')}</span>
+            </div>
+            <h3 class="font-display text-base font-bold text-white leading-snug">${escapeHtml(ev.title || '')}</h3>
+            ${ev.description ? `<p class="text-xs text-zinc-400 line-clamp-2">${escapeHtml(ev.description)}</p>` : ''}
+          </div>
+        </div>
+        <div class="px-4 pb-4 text-[11px] text-zinc-400 space-y-1">
+          <div class="font-mono text-indigo-300">${escapeHtml(formatWibDate(ev.startAt || ev.start_at))}</div>
+          ${ev.location ? `<div class="truncate">📍 ${escapeHtml(ev.location)}</div>` : ''}
+        </div>
+      </article>`;
+    })
+    .join('');
+}
+
+function buildTopSpendersSsr(topSpenders) {
+  const list = Array.isArray(topSpenders)
+    ? topSpenders.filter((s) => Number(s?.totalMonthly ?? s?.total ?? s?.amount ?? 0) > 0)
+    : [];
+  if (!list.length) {
+    return { hasData: false, podiumHtml: '', listHtml: '' };
+  }
+  const sorted = [...list].sort(
+    (a, b) => Number(b.totalMonthly ?? b.total ?? b.amount ?? 0) - Number(a.totalMonthly ?? a.total ?? a.amount ?? 0)
+  );
+  const displayName = (s) => (s.is_anonymous || s.isAnonymous ? 'Anonymous Sultan' : String(s.name || s.icName || 'Donatur'));
+  const top3 = sorted.slice(0, 3);
+  const rest = sorted.slice(3, 10);
+  const podiumHtml = top3
+    .map((s, idx) => `
+      <article class="pro-card rounded-2xl p-5 text-center space-y-2 border ${idx === 0 ? 'border-violet-400/50 bg-violet-950/20' : 'border-white/10'}">
+        <div class="text-xs font-extrabold uppercase tracking-wider text-violet-300">#${idx + 1} TOP SULTAN</div>
+        <div class="font-display text-lg font-bold text-white truncate">${escapeHtml(displayName(s))}</div>
+        <div class="font-mono text-sm font-extrabold text-emerald-300">${escapeHtml(formatRupiah(s.totalMonthly ?? s.total ?? s.amount ?? 0))}</div>
+      </article>`)
+    .join('');
+  const listHtml = rest
+    .map((s, idx) => `
+      <div class="px-5 py-3 flex items-center justify-between gap-3 text-xs sm:text-sm">
+        <div class="flex items-center gap-3 min-w-0">
+          <span class="font-mono font-bold text-zinc-400 w-6">#${idx + 4}</span>
+          <span class="font-semibold text-white truncate">${escapeHtml(displayName(s))}</span>
+        </div>
+        <span class="font-mono font-bold text-emerald-300 shrink-0">${escapeHtml(formatRupiah(s.totalMonthly ?? s.total ?? s.amount ?? 0))}</span>
+      </div>`)
+    .join('');
+  return { hasData: true, podiumHtml, listHtml };
+}
+
+async function resolveEdgeServerStatus(env, serverAddress) {
+  let cached = null;
+  try {
+    const row = await env.DB
+      .prepare('SELECT value, updated_at FROM site_config WHERE key = ? LIMIT 1')
+      .bind('server_status_cache')
+      .first();
+    if (row?.value) {
+      const parsed = JSON.parse(row.value);
+      if (String(parsed.ip || '') === String(serverAddress) && parsed.players !== null && parsed.players !== undefined) {
+        const ageMs = Date.now() - new Date(row.updated_at || parsed.updatedAt || 0).getTime();
+        cached = { ...parsed, ageMs };
+        if (ageMs <= 2 * 60 * 1000) return cached;
+      }
+    }
+  } catch {
+    // continue to live race
+  }
+
+  try {
+    const liveRes = await Promise.race([
+      fetchLiveServerStatus({ env }),
+      new Promise((_, reject) => setTimeout(() => reject(new Error('edge-status-timeout')), 1800)),
+    ]);
+    if (liveRes && liveRes.ok) {
+      const data = await liveRes.json();
+      if (data && data.players !== null && data.players !== undefined) {
+        return data;
+      }
+    }
+  } catch {
+    // fallback to cached or default
+  }
+
+  if (cached) return cached;
+  return { players: 0, maxPlayers: 100, ping: 64 };
 }
 
 function buildHomeNewsSsrHtml(newsList) {
@@ -340,9 +590,17 @@ export async function hydrateHomePageHtml(response, env) {
     const siteData = await getSiteDataFromDb(env.DB);
     if (!siteData) return response;
 
-    const newsList = Array.isArray(siteData.cityNews) && siteData.cityNews.length
-      ? siteData.cityNews
-      : await getCityNewsFromDb(env.DB, { onlyPublished: true, limit: 6 });
+    const serverIp = String(
+      siteData.globalSettings?.serverIp ||
+        (siteData.server?.ip ? `${siteData.server.ip}:${siteData.server.port || 7035}` : '82.25.36.26:7035')
+    ).trim();
+
+    const [newsList, edgeStatus] = await Promise.all([
+      Array.isArray(siteData.cityNews) && siteData.cityNews.length
+        ? Promise.resolve(siteData.cityNews)
+        : getCityNewsFromDb(env.DB, { onlyPublished: true, limit: 6 }),
+      resolveEdgeServerStatus(env, serverIp),
+    ]);
 
     const discordUrl = sanitizeSafeMediaUrl(
       siteData.globalSettings?.discordInviteUrl || siteData.server?.discordUrl,
@@ -357,14 +615,138 @@ export async function hydrateHomePageHtml(response, env) {
     const glossHtml = buildRulesSsrHtml(siteData.rules?.rpGlossary, 'bg-purple-600/20 text-purple-300', 'RP-');
     const faqHtml = buildFaqSsrHtml(siteData.faq);
     const newsHtml = buildHomeNewsSsrHtml(newsList);
+    const quickStartHtml = buildQuickStartSsrHtml(siteData.joinSteps);
+    const galleryHtml = buildGallerySsrHtml(siteData.gallery);
+    const updatesList = Array.isArray(siteData.serverUpdates) ? siteData.serverUpdates : [];
+    const updatesHtml = buildServerUpdatesSsrHtml(updatesList);
+    const eventsList = Array.isArray(siteData.events) ? siteData.events : [];
+    const eventsHtml = buildCityEventsSsrHtml(eventsList);
+    const topSpendersSsr = buildTopSpendersSsr(siteData.topSpenders);
     const jsonLdPayload = safeJsonLd(buildHomeJsonLd(siteData, staffPublicList, newsList));
+
+    const playersVal = Number(edgeStatus?.players ?? 0);
+    const maxPlayersVal = Number(edgeStatus?.maxPlayers ?? siteData.server?.maxPlayers ?? 100) || 100;
+    const pingVal = Number(edgeStatus?.ping ?? 64);
 
     const rewriter = new HTMLRewriter()
       .on('#lh-jsonld', {
         element(el) {
           el.setInnerContent(jsonLdPayload, { html: true });
         },
+      })
+      .on('#status-players', {
+        element(el) {
+          el.setInnerContent(`${playersVal} / ${maxPlayersVal} Pemain`);
+        },
+      })
+      .on('#status-ping', {
+        element(el) {
+          el.setInnerContent(`${Number.isFinite(pingVal) && pingVal > 0 ? Math.round(pingVal) : 64} ms`);
+        },
+      })
+      .on('#update-count-pill', {
+        element(el) {
+          el.setInnerContent(String(updatesList.length));
+        },
+      })
+      .on('#quick-start-grid', {
+        element(el) {
+          el.setInnerContent(quickStartHtml, { html: true });
+        },
+      })
+      .on('#gallery-grid', {
+        element(el) {
+          el.setInnerContent(galleryHtml, { html: true });
+        },
+      })
+      .on('#server-updates-timeline', {
+        element(el) {
+          el.setInnerContent(updatesHtml, { html: true });
+        },
       });
+
+    if (eventsList.length === 0) {
+      rewriter.on('#city-events-empty', {
+        element(el) {
+          const cls = String(el.getAttribute('class') || '').replace(/\bhidden\b/g, '').trim();
+          el.setAttribute('class', cls);
+          el.setInnerContent('Belum ada jadwal event mendatang.');
+        },
+      });
+    } else {
+      const primaryEv = eventsList.find((e) => e.isPinned || e.is_pinned) || eventsList[0];
+      rewriter
+        .on('#next-big-event-card', {
+          element(el) {
+            const cls = String(el.getAttribute('class') || '').replace(/\bhidden\b/g, '').trim();
+            el.setAttribute('class', cls);
+          },
+        })
+        .on('#next-event-title', {
+          element(el) {
+            el.setInnerContent(String(primaryEv.title || 'Event Kota'));
+          },
+        })
+        .on('#next-event-category', {
+          element(el) {
+            el.setInnerContent(String(primaryEv.category || 'Event Komunitas'));
+          },
+        })
+        .on('#next-event-desc', {
+          element(el) {
+            el.setInnerContent(String(primaryEv.description || ''));
+          },
+        })
+        .on('#next-event-time', {
+          element(el) {
+            el.setInnerContent(formatWibDate(primaryEv.startAt || primaryEv.start_at));
+          },
+        })
+        .on('#next-event-location', {
+          element(el) {
+            el.setInnerContent(`📍 ${String(primaryEv.location || 'Los Santos')}`);
+          },
+        })
+        .on('#next-event-reward', {
+          element(el) {
+            el.setInnerContent(`🏆 ${String(primaryEv.reward || 'Hadiah Menarik')}`);
+          },
+        })
+        .on('#city-events-grid', {
+          element(el) {
+            el.setInnerContent(eventsHtml, { html: true });
+          },
+        });
+    }
+
+    if (topSpendersSsr.hasData) {
+      rewriter.on('#top-spenders-podium', {
+        element(el) {
+          el.setInnerContent(topSpendersSsr.podiumHtml, { html: true });
+        },
+      });
+      if (topSpendersSsr.listHtml) {
+        rewriter.on('#top-spenders-list', {
+          element(el) {
+            el.setInnerContent(topSpendersSsr.listHtml, { html: true });
+          },
+        });
+      }
+    } else {
+      rewriter
+        .on('#top-spenders-list-wrap', {
+          element(el) {
+            const cls = String(el.getAttribute('class') || '');
+            if (!/\bhidden\b/.test(cls)) el.setAttribute('class', `${cls} hidden`.trim());
+          },
+        })
+        .on('#top-spenders-empty', {
+          element(el) {
+            const cls = String(el.getAttribute('class') || '').replace(/\bhidden\b/g, '').trim();
+            el.setAttribute('class', cls);
+          },
+        });
+    }
 
     if (newsHtml) {
       rewriter.on('#home-news-grid', {

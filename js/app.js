@@ -449,7 +449,12 @@
         $('discord-nav-avatar').classList.toggle('founder-avatar-ring', isFounder);
       }
       $('discord-nav-crown')?.classList.toggle('hidden', !isFounder);
-      $('discord-dropdown-founder-banner')?.classList.toggle('hidden', !isFounder);
+      const founderSlot = $('discord-dropdown-founder-slot');
+      if (founderSlot) {
+        founderSlot.innerHTML = isFounder
+          ? '<div id="discord-dropdown-founder-banner" class="mb-1.5 px-2.5 py-1.5 rounded-xl founder-card-surface border text-center"><span class="founder-badge-pill inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider">👑 FOUNDER / OWNER</span></div>'
+          : '';
+      }
       if ($('discord-nav-name')) {
         $('discord-nav-name').textContent = u.displayName || u.username || 'Warga';
         $('discord-nav-name').classList.toggle('founder-name-gold', isFounder);
@@ -485,29 +490,35 @@
         $('mobile-drawer-name').textContent = u.displayName || u.username || 'Warga';
         $('mobile-drawer-name').classList.toggle('founder-name-gold', isFounder);
       }
-      if ($('discord-admin-link')) {
-        $('discord-admin-link').classList.toggle('hidden', !canAdminPanel);
-        $('discord-admin-link').setAttribute('href', '/admin');
+
+      const navPanelSlot = $('discord-nav-panel-links');
+      if (navPanelSlot) {
+        const navParts = [];
+        if (canAdminPanel) {
+          navParts.push('<a id="discord-admin-link" href="/admin" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-indigo-300 hover:bg-indigo-500/20 hover:text-white"><span>Admin Panel</span><span class="px-1.5 py-0.5 rounded bg-indigo-500/20 text-[9px] font-bold uppercase text-indigo-200">CMS</span></a>');
+        }
+        if (canStaffPanel) {
+          navParts.push('<a id="discord-staff-link" href="/staff" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 hover:text-white"><span>Staff Panel</span><span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-[9px] font-bold uppercase text-emerald-200">Ops</span></a>');
+        }
+        if (canNewsPanel) {
+          navParts.push('<a id="discord-news-link" href="/news-panel" class="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold text-violet-300 hover:bg-violet-500/20 hover:text-white"><span>Redaksi LHNews</span><span class="px-1.5 py-0.5 rounded bg-violet-500/20 text-[9px] font-bold uppercase text-zinc-200">Pers</span></a>');
+        }
+        navPanelSlot.innerHTML = navParts.join('');
       }
-      if ($('discord-staff-link')) {
-        $('discord-staff-link').classList.toggle('hidden', !canStaffPanel);
-        $('discord-staff-link').setAttribute('href', '/staff');
-      }
-      if ($('mobile-discord-admin')) {
-        $('mobile-discord-admin').classList.toggle('hidden', !canAdminPanel);
-        $('mobile-discord-admin').setAttribute('href', '/admin');
-      }
-      if ($('mobile-discord-staff')) {
-        $('mobile-discord-staff').classList.toggle('hidden', !canStaffPanel);
-        $('mobile-discord-staff').setAttribute('href', '/staff');
-      }
-      if ($('discord-news-link')) {
-        $('discord-news-link').classList.toggle('hidden', !canNewsPanel);
-        $('discord-news-link').setAttribute('href', '/news-panel');
-      }
-      if ($('mobile-discord-news')) {
-        $('mobile-discord-news').classList.toggle('hidden', !canNewsPanel);
-        $('mobile-discord-news').setAttribute('href', '/news-panel');
+
+      const mobilePanelSlot = $('mobile-drawer-panel-links');
+      if (mobilePanelSlot) {
+        const mobParts = [];
+        if (canAdminPanel) {
+          mobParts.push('<a id="mobile-discord-admin" href="/admin" class="min-h-[44px] w-full flex items-center justify-center rounded-xl bg-indigo-600/20 border border-indigo-500/40 text-xs text-indigo-200 font-bold">Admin Panel</a>');
+        }
+        if (canStaffPanel) {
+          mobParts.push('<a id="mobile-discord-staff" href="/staff" class="min-h-[44px] w-full flex items-center justify-center rounded-xl bg-emerald-600/20 border border-emerald-500/40 text-xs text-emerald-200 font-bold">Staff Panel</a>');
+        }
+        if (canNewsPanel) {
+          mobParts.push('<a id="mobile-discord-news" href="/news-panel" class="min-h-[44px] w-full flex items-center justify-center rounded-xl bg-violet-600/20 border border-violet-500/40 text-xs text-zinc-200 font-bold">Redaksi LHNews</a>');
+        }
+        mobilePanelSlot.innerHTML = mobParts.join('');
       }
     } else {
       loginEls.forEach((el) => {
@@ -517,14 +528,10 @@
       $('discord-profile-wrapper')?.classList.add('hidden');
       $('mobile-drawer-profile')?.classList.add('hidden');
       $('discord-nav-crown')?.classList.add('hidden');
-      $('discord-dropdown-founder-banner')?.classList.add('hidden');
       $('mobile-drawer-crown')?.classList.add('hidden');
-      $('discord-admin-link')?.classList.add('hidden');
-      $('discord-staff-link')?.classList.add('hidden');
-      $('discord-news-link')?.classList.add('hidden');
-      $('mobile-discord-admin')?.classList.add('hidden');
-      $('mobile-discord-staff')?.classList.add('hidden');
-      $('mobile-discord-news')?.classList.add('hidden');
+      if ($('discord-dropdown-founder-slot')) $('discord-dropdown-founder-slot').innerHTML = '';
+      if ($('discord-nav-panel-links')) $('discord-nav-panel-links').innerHTML = '';
+      if ($('mobile-drawer-panel-links')) $('mobile-drawer-panel-links').innerHTML = '';
     }
   }
 
@@ -762,6 +769,24 @@
     document.body.classList.toggle('modal-open', Boolean(hasOpenModal || mobileMenuOpen));
   }
 
+  function showModalEl(modal) {
+    if (!modal) return;
+    modal.classList.remove('hidden');
+    modal.setAttribute('aria-hidden', 'false');
+    requestAnimationFrame(() => modal.classList.add('open'));
+    syncBodyModalLock();
+  }
+
+  function hideModalEl(modal) {
+    if (!modal) return;
+    modal.classList.remove('open');
+    modal.setAttribute('aria-hidden', 'true');
+    syncBodyModalLock();
+    setTimeout(() => {
+      if (!modal.classList.contains('open')) modal.classList.add('hidden');
+    }, 220);
+  }
+
   let activeHubTab = 'identity';
 
   function switchCitizenHubTab(tabId = 'identity', bugSubTab = 'create') {
@@ -820,18 +845,14 @@
     $('prof-error')?.classList.add('hidden');
     $('bug-form-error')?.classList.add('hidden');
     switchCitizenHubTab(initialTab, bugSubTab);
-    modal.classList.add('open');
-    modal.setAttribute('aria-hidden', 'false');
-    syncBodyModalLock();
+    showModalEl(modal);
   }
 
   function initCitizenHubModal() {
     const modal = $('citizen-hub-modal');
     if (!modal) return;
     const closeHub = () => {
-      modal.classList.remove('open');
-      modal.setAttribute('aria-hidden', 'true');
-      syncBodyModalLock();
+      hideModalEl(modal);
     };
     $('close-citizen-hub-btn')?.addEventListener('click', closeHub);
     modal.addEventListener('click', (e) => { if (e.target === modal) closeHub(); });
@@ -1300,12 +1321,18 @@
     if (list.length === 0) {
       if (!isInitialDataLoaded) return;
       grid.innerHTML = '';
-      empty?.classList.remove('hidden');
+      if (empty) {
+        empty.innerHTML = '<p class="text-zinc-300 font-semibold">Kendaraan tidak ditemukan.</p>';
+        empty.classList.remove('hidden');
+      }
       toggleWrap?.classList.add('hidden');
       updateFlashSaleBannerAndTimer();
       return;
     }
-    empty?.classList.add('hidden');
+    if (empty) {
+      empty.innerHTML = '';
+      empty.classList.add('hidden');
+    }
     const canCollapse = activeCategory === 'Semua' && !q && list.length > 9;
     const visibleList = canCollapse && !showAllVehicles ? list.slice(0, 9) : list;
     if (toggleWrap && toggleBtn) {
@@ -1414,9 +1441,7 @@
     if (af) { af.classList.toggle('hidden', !u); if (u) af.textContent = `Terhubung sebagai Discord: @${u.username}`; }
     if ($('ucp-name')) $('ucp-name').value = userProfile?.ucp_name || '';
     if ($('character-name')) $('character-name').value = userProfile?.ic_name || '';
-    $('order-modal').classList.add('open');
-    $('order-modal').setAttribute('aria-hidden', 'false');
-    syncBodyModalLock();
+    showModalEl($('order-modal'));
   }
 
   function classifyFactionGroup(f) {
@@ -1504,8 +1529,9 @@
     if ($('dl-samp-android')) $('dl-samp-android').setAttribute('href', safeLinkUrl(dl.androidLauncherUrl));
     if ($('dl-samp-voice')) $('dl-samp-voice').setAttribute('href', safeLinkUrl(dl.voicePluginUrl));
 
-    if ($('quick-start-grid')) {
-      $('quick-start-grid').innerHTML = (siteData.joinSteps || []).map((it, i) => {
+    if ($('quick-start-grid') && ((siteData.joinSteps || []).length > 0 || isInitialDataLoaded)) {
+      const stepsToRender = (siteData.joinSteps || []).length > 0 ? siteData.joinSteps : EMBEDDED_DATA.joinSteps;
+      $('quick-start-grid').innerHTML = stepsToRender.map((it, i) => {
         const isDiscordStep = it.icon === 'ucp' || /discord\.(?:gg|com\/invite)/i.test(String(it.ctaUrl || ''));
         const stepCtaUrl = isDiscordStep ? dUrl : safeLinkUrl(it.ctaUrl, dUrl);
         return `
@@ -1542,11 +1568,13 @@
         </div>`;
     }
 
-    if ($('gallery-grid')) {
-      const galleryList = Array.isArray(siteData.gallery) ? siteData.gallery : [];
+    if ($('gallery-grid') && ((siteData.gallery || []).length > 0 || isInitialDataLoaded)) {
+      const galleryList = Array.isArray(siteData.gallery) && siteData.gallery.length > 0
+        ? siteData.gallery
+        : (EMBEDDED_DATA.gallery || []);
       $('gallery-grid').innerHTML = galleryList.map((g, idx) => `
         <button type="button" data-gallery-idx="${idx}" class="gallery-card-btn pro-card pro-card-interactive rounded-2xl overflow-hidden group text-left cursor-pointer w-full">
-          <div class="aspect-video w-full overflow-hidden bg-[#0d0d10]"><img src="${escapeHtml(safeMediaUrl(g.image))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(g.title)}" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" /></div>
+          <div class="aspect-video w-full overflow-hidden bg-[#0d0d10]"><img src="${escapeHtml(safeMediaUrl(g.image || g.imageUrl))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(g.title)}" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" /></div>
           <div class="p-4 flex items-center justify-between gap-2"><div><h3 class="font-bold text-white text-sm sm:text-base">${escapeHtml(g.title)}</h3><p class="text-xs text-zinc-400 mt-1">${escapeHtml(g.caption)}</p></div><span class="text-xs text-indigo-400 opacity-75 group-hover:opacity-100 shrink-0">🔍</span></div>
         </button>`).join('');
       $('gallery-grid').querySelectorAll('.gallery-card-btn').forEach((btn) => {
@@ -1554,22 +1582,23 @@
           const item = galleryList[Number(btn.getAttribute('data-gallery-idx'))];
           const modal = $('gallery-lightbox-modal');
           if (!item || !modal) return;
-          if ($('gallery-lightbox-img')) $('gallery-lightbox-img').src = safeMediaUrl(item.image, FALLBACK_IMG);
+          if ($('gallery-lightbox-img')) $('gallery-lightbox-img').src = safeMediaUrl(item.image || item.imageUrl, FALLBACK_IMG);
           if ($('gallery-lightbox-title')) $('gallery-lightbox-title').textContent = item.title || 'Galeri Kota';
           if ($('gallery-lightbox-caption')) $('gallery-lightbox-caption').textContent = item.caption || '';
-          modal.classList.add('open');
-          modal.setAttribute('aria-hidden', 'false');
-          syncBodyModalLock();
+          showModalEl(modal);
         });
       });
     }
 
     if ($('faq-accordion') && ((siteData.faq || []).length > 0 || isInitialDataLoaded)) {
-      $('faq-accordion').innerHTML = (siteData.faq || []).map((it) => `
+      $('faq-accordion').innerHTML = (siteData.faq || []).map((it) => {
+        const answerText = String(it.answer || '').replace(/Order via Discord/gi, 'Beli via Discord');
+        return `
         <div class="accordion-item pro-card rounded-2xl">
           <button type="button" aria-expanded="false" class="accordion-trigger w-full flex items-center justify-between gap-3 p-5 text-left font-semibold text-sm sm:text-base text-white cursor-pointer"><span>${escapeHtml(it.question)}</span><svg class="accordion-chevron w-5 h-5 text-indigo-400 transition-transform duration-200 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg></button>
-          <div class="accordion-content"><div class="accordion-inner px-5 pb-5 text-xs sm:text-sm text-zinc-400 leading-relaxed">${escapeHtml(it.answer)}</div></div>
-        </div>`).join('');
+          <div class="accordion-content"><div class="accordion-inner px-5 pb-5 text-xs sm:text-sm text-zinc-400 leading-relaxed">${escapeHtml(answerText)}</div></div>
+        </div>`;
+      }).join('');
       $('faq-accordion').querySelectorAll('.accordion-trigger').forEach((tr) => tr.addEventListener('click', () => {
         const item = tr.closest('.accordion-item'), wasOpen = item?.classList.contains('open');
         $('faq-accordion').querySelectorAll('.accordion-item').forEach((el) => {
@@ -1585,24 +1614,48 @@
 
     if ($('staff-grid') && ((siteData.staff || []).length > 0 || isInitialDataLoaded)) {
       const rawStaff = Array.isArray(siteData.staff) ? siteData.staff : [];
-      const expandedStaff = [];
+      const DIV_RANK = { Founder: 0, Developer: 1, Admin: 2, Pengurus: 3, 'Staff & Helper': 4, 'Official Streamer': 5 };
+      const getDivRank = (div) => (Object.prototype.hasOwnProperty.call(DIV_RANK, div) ? DIV_RANK[div] : 99);
+      const personMap = new Map();
 
       rawStaff.forEach((m) => {
-        if (!m) return;
+        if (!m || !m.name) return;
+        const personKey = m.discordId ? `id:${String(m.discordId).trim()}` : `name:${String(m.name).toLowerCase().trim()}`;
         const canonical = resolveCanonicalStaffRole(m.role, m.division);
-        const normalizedPrimary = { ...m, division: canonical.division, role: canonical.role };
-        expandedStaff.push(normalizedPrimary);
+        const roleEntries = [{ division: canonical.division, role: canonical.role }];
         if (Array.isArray(m.extraRoles)) {
           m.extraRoles.forEach((er) => {
             if (!er || (!er.role && !er.key)) return;
             const c = resolveCanonicalStaffRole(er.role || er.key, er.division);
-            expandedStaff.push({
-              ...normalizedPrimary,
-              division: c.division,
-              role: c.role,
-            });
+            roleEntries.push({ division: c.division, role: c.role });
           });
         }
+        const existing = personMap.get(personKey);
+        if (!existing) {
+          personMap.set(personKey, { base: { ...m }, entries: roleEntries });
+        } else {
+          if (!existing.base.avatar && m.avatar) existing.base.avatar = m.avatar;
+          if (!existing.base.streamUrl && m.streamUrl) existing.base.streamUrl = m.streamUrl;
+          existing.entries.push(...roleEntries);
+        }
+      });
+
+      const expandedStaff = [];
+      personMap.forEach(({ base, entries }) => {
+        entries.sort((a, b) => getDivRank(a.division) - getDivRank(b.division));
+        const primary = entries[0];
+        const uniqueRoles = [];
+        entries.forEach((e) => {
+          if (e.role && !uniqueRoles.some((r) => r.toLowerCase() === e.role.toLowerCase())) {
+            uniqueRoles.push(e.role);
+          }
+        });
+        expandedStaff.push({
+          ...base,
+          division: primary.division,
+          role: uniqueRoles.join(' • '),
+          primaryRole: primary.role,
+        });
       });
 
       const dedupeByPerson = (list) => {
@@ -2539,17 +2592,13 @@
     $('rules-search')?.addEventListener('input', (e) => { rulesSearchQuery = e.target.value || ''; renderRules(); });
 
     const closeGalleryLightbox = () => {
-      $('gallery-lightbox-modal')?.classList.remove('open');
-      $('gallery-lightbox-modal')?.setAttribute('aria-hidden', 'true');
-      syncBodyModalLock();
+      hideModalEl($('gallery-lightbox-modal'));
     };
     $('close-gallery-lightbox-btn')?.addEventListener('click', closeGalleryLightbox);
     $('gallery-lightbox-modal')?.addEventListener('click', (e) => { if (e.target === $('gallery-lightbox-modal')) closeGalleryLightbox(); });
 
     const closeOrd = () => {
-      $('order-modal')?.classList.remove('open');
-      $('order-modal')?.setAttribute('aria-hidden', 'true');
-      syncBodyModalLock();
+      hideModalEl($('order-modal'));
     };
     $('close-modal-btn')?.addEventListener('click', closeOrd);
     $('order-modal')?.addEventListener('click', (e) => { if (e.target === $('order-modal')) closeOrd(); });
@@ -2920,9 +2969,7 @@
   function closePopupAnnouncementModal({ forever = false } = {}) {
     const modal = $('server-announcement-modal');
     if (!modal) return;
-    modal.classList.remove('open');
-    modal.setAttribute('aria-hidden', 'true');
-    syncBodyModalLock();
+    hideModalEl(modal);
     const versionKey = modal.dataset.versionKey || '';
     if (versionKey) {
       sessionClosedPopupVersions.add(versionKey);
@@ -3075,9 +3122,7 @@
       } catch {}
     }
 
-    modal.classList.add('open');
-    modal.setAttribute('aria-hidden', 'false');
-    syncBodyModalLock();
+    showModalEl(modal);
   }
 
   function maybeShowPopupAnnouncement() {
@@ -3422,19 +3467,15 @@
       lastTriggerEl = document.activeElement instanceof HTMLElement ? document.activeElement : null;
       input.value = '';
       renderResults('');
-      modal.classList.add('open');
-      modal.setAttribute('aria-hidden', 'false');
+      showModalEl(modal);
       input.setAttribute('aria-expanded', 'true');
-      syncBodyModalLock();
       requestAnimationFrame(() => input.focus());
     };
 
     const closePalette = () => {
       if (!modal.classList.contains('open')) return;
-      modal.classList.remove('open');
-      modal.setAttribute('aria-hidden', 'true');
+      hideModalEl(modal);
       input.setAttribute('aria-expanded', 'false');
-      syncBodyModalLock();
       if (lastTriggerEl && typeof lastTriggerEl.focus === 'function') {
         lastTriggerEl.focus();
       }
@@ -3715,9 +3756,7 @@
       if ($('gallery-lightbox-img')) $('gallery-lightbox-img').src = safeMediaUrl(url, FALLBACK_IMG);
       if ($('gallery-lightbox-title')) $('gallery-lightbox-title').textContent = title || 'Preview Media';
       if ($('gallery-lightbox-caption')) $('gallery-lightbox-caption').textContent = caption || 'Klik di luar atau tombol X untuk menutup preview';
-      lb.classList.add('open');
-      lb.setAttribute('aria-hidden', 'false');
-      syncBodyModalLock();
+      showModalEl(lb);
     };
     if (!document.body.dataset.lhLightboxBound) {
       document.body.dataset.lhLightboxBound = '1';
@@ -3861,18 +3900,27 @@
 
     if (isIOS) {
       if (descEl) descEl.textContent = 'Tambahkan portal ke layar utama iPhone / iPad Anda dalam 2 langkah mudah:';
-      iosStepsEl?.classList.remove('hidden');
+      if (iosStepsEl) {
+        iosStepsEl.innerHTML = '<div>1. Ketuk ikon <strong class="text-violet-300">Share</strong> (kotak dengan panah ke atas) di Safari.</div><div>2. Pilih <strong class="text-violet-300">Add to Home Screen</strong> lalu ketuk Tambah.</div>';
+        iosStepsEl.classList.remove('hidden');
+      }
       actionBtn?.classList.add('hidden');
       if (dismissBtn) dismissBtn.textContent = 'Tutup / Lanjut di Safari';
     } else if (isAndroid) {
       if (descEl) descEl.textContent = 'Pasang di layar utama HP Android untuk akses 1-ketuk (100% opsional).';
-      iosStepsEl?.classList.add('hidden');
+      if (iosStepsEl) {
+        iosStepsEl.innerHTML = '';
+        iosStepsEl.classList.add('hidden');
+      }
       actionBtn?.classList.remove('hidden');
       if (actionBtn) actionBtn.textContent = 'Pasang di HP';
       if (dismissBtn) dismissBtn.textContent = 'Lanjut di Browser';
     } else {
       if (descEl) descEl.textContent = 'Pasang sebagai aplikasi ringan di Desktop Anda (opsional, kapan saja bisa dihapus).';
-      iosStepsEl?.classList.add('hidden');
+      if (iosStepsEl) {
+        iosStepsEl.innerHTML = '';
+        iosStepsEl.classList.add('hidden');
+      }
       actionBtn?.classList.remove('hidden');
       if (actionBtn) actionBtn.textContent = 'Pasang di Desktop';
       if (dismissBtn) dismissBtn.textContent = 'Lanjut di Browser';
@@ -3996,8 +4044,7 @@
       ['order-modal', 'citizen-hub-modal', 'gallery-lightbox-modal'].forEach((id) => {
         const m = $(id);
         if (m?.classList.contains('open')) {
-          m.classList.remove('open');
-          m.setAttribute('aria-hidden', 'true');
+          hideModalEl(m);
         }
       });
       syncBodyModalLock();
