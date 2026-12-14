@@ -54,8 +54,8 @@
       if (!data?.authenticated) return;
       const loginBtn = $('news-nav-login-btn');
       const userPill = $('news-nav-user-pill');
-      const panelBtn = $('news-nav-panel-btn');
-      const drawerPanelBtn = $('news-drawer-panel-btn');
+      const navPanelSlot = $('news-nav-panel-slot');
+      const drawerPanelSlot = $('news-drawer-panel-slot');
       const drawerLoginBtn = $('news-drawer-login-btn');
       if (loginBtn) loginBtn.classList.add('hidden');
       if (drawerLoginBtn) drawerLoginBtn.classList.add('hidden');
@@ -85,11 +85,15 @@
         }
       }
       const showRedaksi = Boolean(data.canAccessNewsPanel || data.isOwner || data.isLhNews);
-      if (panelBtn) {
-        panelBtn.classList.toggle('hidden', !showRedaksi);
+      if (navPanelSlot) {
+        navPanelSlot.innerHTML = showRedaksi
+          ? '<a id="news-nav-panel-btn" href="/news-panel" class="min-h-[36px] inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/40 text-xs font-bold text-zinc-200 transition-colors"><span>Redaksi LHNews</span></a>'
+          : '';
       }
-      if (drawerPanelBtn) {
-        drawerPanelBtn.classList.toggle('hidden', !showRedaksi);
+      if (drawerPanelSlot) {
+        drawerPanelSlot.innerHTML = showRedaksi
+          ? '<a id="news-drawer-panel-btn" href="/news-panel" class="min-h-[44px] px-3.5 py-2.5 rounded-xl bg-violet-500/20 hover:bg-violet-500/30 border border-violet-400/40 flex items-center justify-between text-sm font-bold text-zinc-200"><span>Redaksi LHNews</span><span class="text-[10px] uppercase">Pers</span></a>'
+          : '';
       }
     } catch {}
   }
@@ -236,6 +240,9 @@
     modal.classList.remove('open');
     modal.setAttribute('aria-hidden', 'true');
     document.body.classList.remove('modal-open');
+    setTimeout(() => {
+      if (!modal.classList.contains('open')) modal.classList.add('hidden');
+    }, 220);
     try {
       const url = new URL(window.location.href);
       if (url.searchParams.has('slug')) {
@@ -250,8 +257,9 @@
     if (!modal || !slugOrId) return;
     const localMatch = allArticles.find((a) => a.slug === slugOrId || String(a.id) === String(slugOrId));
     if (localMatch) populateReaderModal(localMatch);
-    modal.classList.add('open');
+    modal.classList.remove('hidden');
     modal.setAttribute('aria-hidden', 'false');
+    requestAnimationFrame(() => modal.classList.add('open'));
     document.body.classList.add('modal-open');
 
     try {
@@ -337,7 +345,9 @@
     const newsDrawer = $('news-mobile-drawer');
     const newsBackdrop = $('news-mobile-backdrop');
     const openNewsDrawer = () => {
-      newsDrawer?.classList.remove('translate-x-full');
+      newsDrawer?.classList.remove('hidden');
+      newsDrawer?.classList.add('flex');
+      requestAnimationFrame(() => newsDrawer?.classList.remove('translate-x-full'));
       newsDrawer?.setAttribute('aria-hidden', 'false');
       newsBackdrop?.classList.remove('hidden');
       document.body.classList.add('modal-open');
@@ -346,6 +356,12 @@
       newsDrawer?.classList.add('translate-x-full');
       newsDrawer?.setAttribute('aria-hidden', 'true');
       newsBackdrop?.classList.add('hidden');
+      setTimeout(() => {
+        if (newsDrawer?.classList.contains('translate-x-full')) {
+          newsDrawer.classList.add('hidden');
+          newsDrawer.classList.remove('flex');
+        }
+      }, 220);
       if (!$('news-reader-modal')?.classList.contains('open')) {
         document.body.classList.remove('modal-open');
       }
