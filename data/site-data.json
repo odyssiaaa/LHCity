@@ -247,6 +247,62 @@
       "name": "odyssia",
       "color": "amber",
       "discordId": "706661230835925042"
+    },
+    {
+      "initials": "NV",
+      "division": "Developer",
+      "role": "Lead Developer",
+      "name": "novan3653",
+      "color": "indigo"
+    },
+    {
+      "initials": "KV",
+      "division": "Admin",
+      "role": "Head Admin",
+      "name": "Kevinputra09",
+      "color": "purple"
+    },
+    {
+      "initials": "TM",
+      "division": "Admin",
+      "role": "Admin",
+      "name": "timen",
+      "color": "purple"
+    },
+    {
+      "initials": "FK",
+      "division": "Staff & Helper",
+      "role": "Staff & Helper",
+      "name": "Fikkk01",
+      "color": "emerald"
+    },
+    {
+      "initials": "HK",
+      "division": "Staff & Helper",
+      "role": "Staff & Helper",
+      "name": "haikal.e",
+      "color": "emerald"
+    },
+    {
+      "initials": "AF",
+      "division": "Staff & Helper",
+      "role": "Staff & Helper",
+      "name": "Afriza",
+      "color": "emerald"
+    },
+    {
+      "initials": "RZ",
+      "division": "Staff & Helper",
+      "role": "Staff & Helper",
+      "name": "Reza",
+      "color": "emerald"
+    },
+    {
+      "initials": "VG",
+      "division": "Staff & Helper",
+      "role": "Staff & Helper",
+      "name": "Vigo",
+      "color": "emerald"
     }
   ],
   "divisionHeads": [],

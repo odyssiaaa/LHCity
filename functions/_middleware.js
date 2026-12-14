@@ -7,6 +7,7 @@ import {
   verifyNewsroomRequestSession,
   verifyStaffRequestSession,
 } from './_auth.js';
+import { hydrateHomePageHtml, hydrateNewsPageHtml } from './_seo.js';
 
 const buckets = new Map();
 function limited(key, max, windowMs) {
@@ -195,6 +196,14 @@ export async function onRequest({ request, env, next }) {
       const headers = new Headers(response.headers);
       headers.delete('Content-Length');
       return new Response(source, { status: response.status, statusText: response.statusText, headers });
+    }
+    if (method === 'GET' && response.ok) {
+      if (path === '/' || path === '/index.html') {
+        return hydrateHomePageHtml(response, env);
+      }
+      if (path === '/news' || path === '/news.html') {
+        return hydrateNewsPageHtml(response, env, url);
+      }
     }
     return response;
   } catch (err) {

@@ -1,1 +1,1 @@
-{"version":1,"include":["/admin","/admin.html","/staff","/staff.html","/news-panel","/news-panel.html","/helper","/helper.html","/api/*","/js/app.js","/js/admin.js"],"exclude":[]}
+{"version":1,"include":["/","/index.html","/news","/news.html","/sitemap.xml","/admin","/admin.html","/staff","/staff.html","/news-panel","/news-panel.html","/helper","/helper.html","/api/*","/js/app.js","/js/admin.js"],"exclude":[]}

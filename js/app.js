@@ -1429,6 +1429,7 @@
     const list = activeFactionFilter === 'Semua'
       ? allFactions
       : allFactions.filter((f) => classifyFactionGroup(f) === activeFactionFilter);
+    if (allFactions.length === 0 && !isInitialDataLoaded) return;
 
     grid.innerHTML = list.map((f) => {
       const open = f.isOpen !== undefined ? Boolean(f.isOpen) : String(f.status || 'Open Recruitment').toLowerCase().includes('open');
@@ -1557,7 +1558,7 @@
       });
     }
 
-    if ($('faq-accordion')) {
+    if ($('faq-accordion') && ((siteData.faq || []).length > 0 || isInitialDataLoaded)) {
       $('faq-accordion').innerHTML = (siteData.faq || []).map((it) => `
         <div class="accordion-item pro-card rounded-2xl">
           <button type="button" aria-expanded="false" class="accordion-trigger w-full flex items-center justify-between gap-3 p-5 text-left font-semibold text-sm sm:text-base text-white cursor-pointer"><span>${escapeHtml(it.question)}</span><svg class="accordion-chevron w-5 h-5 text-indigo-400 transition-transform duration-200 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg></button>
@@ -1576,7 +1577,7 @@
       }));
     }
 
-    if ($('staff-grid')) {
+    if ($('staff-grid') && ((siteData.staff || []).length > 0 || isInitialDataLoaded)) {
       const rawStaff = Array.isArray(siteData.staff) ? siteData.staff : [];
       const expandedStaff = [];
 
@@ -2219,6 +2220,7 @@
     const cityList = filterList(rules.cityRules);
     const crimList = filterList(rules.criminalRules);
     const glossList = filterList(rules.rpGlossary);
+    if (!isInitialDataLoaded && !cityList.length && !crimList.length && !glossList.length) return;
     if ($('tab-city-rules')) $('tab-city-rules').innerHTML = renderRuleAccordion(cityList, 'bg-indigo-600/20 text-indigo-300', (i) => String(i + 1).padStart(2, '0'));
     if ($('tab-kriminal')) $('tab-kriminal').innerHTML = renderRuleAccordion(crimList, 'bg-rose-600/20 text-rose-300', (i) => `KR-0${i + 1}`);
     if ($('tab-kamus-rp')) $('tab-kamus-rp').innerHTML = renderRuleAccordion(glossList, 'bg-purple-600/20 text-purple-300', () => 'RP');

@@ -1,0 +1,18 @@
+User-agent: *
+Allow: /
+Allow: /news
+Allow: /news.html
+
+Disallow: /admin
+Disallow: /admin.html
+Disallow: /staff
+Disallow: /staff.html
+Disallow: /news-panel
+Disallow: /news-panel.html
+Disallow: /helper
+Disallow: /helper.html
+Disallow: /settings
+Disallow: /settings.html
+Disallow: /api/
+
+Sitemap: https://logcity.web.id/sitemap.xml
