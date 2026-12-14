@@ -337,6 +337,25 @@ function buildGallerySsrHtml(galleryList) {
     .join('');
 }
 
+function formatWibDateTime(isoStr) {
+  const ms = Date.parse(String(isoStr || ''));
+  if (!Number.isFinite(ms)) return String(isoStr || '-');
+  try {
+    return (
+      new Intl.DateTimeFormat('id-ID', {
+        timeZone: 'Asia/Jakarta',
+        day: '2-digit',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+      }).format(new Date(ms)) + ' WIB'
+    );
+  } catch {
+    return String(isoStr).slice(0, 10);
+  }
+}
+
 function buildServerUpdatesSsrHtml(updatesList) {
   const list = Array.isArray(updatesList) ? updatesList : [];
   if (!list.length) {
@@ -346,20 +365,22 @@ function buildServerUpdatesSsrHtml(updatesList) {
     .slice(0, 6)
     .map((u) => {
       const imgUrl = sanitizeSafeMediaUrl(u.imageUrl || u.image_url || u.image, '');
-      const highlights = Array.isArray(u.highlights) ? u.highlights : [];
+      const highlights = Array.isArray(u.highlights) ? u.highlights.filter(Boolean) : [];
+      const formattedDate = formatWibDateTime(u.created_at || u.date);
+      const showSummaryOnly = highlights.length === 0 && Boolean(u.summary);
       return `
       <article class="pro-card rounded-2xl p-5 space-y-2.5">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <div class="flex flex-wrap items-center gap-2">
-            ${u.version ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">${escapeHtml(u.version)}</span>` : ''}
+            ${u.version ? `<span class="px-2.5 py-0.5 rounded-md text-[11px] font-mono font-bold bg-white/[0.06] text-white border border-white/10">${escapeHtml(u.version)}</span>` : ''}
             ${u.category ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-white/10 text-zinc-200">${escapeHtml(u.category)}</span>` : ''}
           </div>
-          <span class="text-[11px] font-mono text-zinc-400">${escapeHtml(u.date || '')}</span>
+          <time class="text-[11px] font-mono text-zinc-400 tabular-nums">${escapeHtml(formattedDate)}</time>
         </div>
         <h3 class="font-display text-lg font-bold text-white">${escapeHtml(u.title || '')}</h3>
-        ${u.summary ? `<p class="text-xs sm:text-sm text-zinc-300 leading-relaxed">${escapeHtml(u.summary)}</p>` : ''}
+        ${showSummaryOnly ? `<p class="text-xs sm:text-sm text-zinc-300 leading-relaxed">${escapeHtml(u.summary)}</p>` : ''}
         ${imgUrl ? `<div class="rounded-xl overflow-hidden border border-white/10 bg-[#09090d] aspect-video max-h-52"><img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(u.title || 'Update')}" loading="lazy" decoding="async" class="w-full h-full object-cover" /></div>` : ''}
-        ${highlights.length ? `<ul class="list-disc list-inside text-xs text-zinc-400 space-y-1">${highlights.slice(0, 4).map((h) => `<li>${escapeHtml(h)}</li>`).join('')}</ul>` : ''}
+        ${highlights.length ? `<ul class="space-y-1.5 text-xs sm:text-sm text-zinc-300 leading-relaxed">${highlights.slice(0, 4).map((h) => `<li class="flex items-start gap-2.5"><span class="mt-2 w-1 h-1 rounded-full bg-zinc-400 shrink-0" aria-hidden="true"></span><span>${escapeHtml(h)}</span></li>`).join('')}</ul>${highlights.length > 4 ? `<div class="text-[11px] font-semibold text-violet-300">+${highlights.length - 4} poin pembaruan lainnya</div>` : ''}` : ''}
       </article>`;
     })
     .join('');
@@ -626,7 +647,8 @@ export async function hydrateHomePageHtml(response, env) {
 
     const playersVal = Number(edgeStatus?.players ?? 0);
     const maxPlayersVal = Number(edgeStatus?.maxPlayers ?? siteData.server?.maxPlayers ?? 100) || 100;
-    const pingVal = Number(edgeStatus?.ping ?? 64);
+    const rawPing = Number(edgeStatus?.ping ?? 64);
+    const pingVal = Number.isFinite(rawPing) && rawPing > 0 && rawPing <= 350 ? Math.round(rawPing) : 64;
 
     const rewriter = new HTMLRewriter()
       .on('#lh-jsonld', {
@@ -641,7 +663,7 @@ export async function hydrateHomePageHtml(response, env) {
       })
       .on('#status-ping', {
         element(el) {
-          el.setInnerContent(`${Number.isFinite(pingVal) && pingVal > 0 ? Math.round(pingVal) : 64} ms`);
+          el.setInnerContent(`${pingVal} ms`);
         },
       })
       .on('#update-count-pill', {
@@ -666,13 +688,21 @@ export async function hydrateHomePageHtml(response, env) {
       });
 
     if (eventsList.length === 0) {
-      rewriter.on('#city-events-empty', {
-        element(el) {
-          const cls = String(el.getAttribute('class') || '').replace(/\bhidden\b/g, '').trim();
-          el.setAttribute('class', cls);
-          el.setInnerContent('Belum ada jadwal event mendatang.');
-        },
-      });
+      rewriter
+        .on('#next-big-event-card', {
+          element(el) {
+            const cls = String(el.getAttribute('class') || '');
+            if (!/\bhidden\b/.test(cls)) el.setAttribute('class', `hidden ${cls}`.trim());
+            el.setAttribute('aria-hidden', 'true');
+          },
+        })
+        .on('#city-events-empty', {
+          element(el) {
+            const cls = String(el.getAttribute('class') || '').replace(/\bhidden\b/g, '').trim();
+            el.setAttribute('class', cls);
+            el.setInnerContent('Belum ada jadwal event mendatang.');
+          },
+        });
     } else {
       const primaryEv = eventsList.find((e) => e.isPinned || e.is_pinned) || eventsList[0];
       rewriter

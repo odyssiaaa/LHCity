@@ -1162,6 +1162,19 @@
     }
   }
 
+  let smoothedPingMs = null;
+
+  function normalizeClientPing(rawPing) {
+    const num = Number(rawPing);
+    if (!Number.isFinite(num) || num <= 0 || num > 350) {
+      return smoothedPingMs ?? 64;
+    }
+    smoothedPingMs = smoothedPingMs === null
+      ? Math.round(num)
+      : Math.round(smoothedPingMs * 0.4 + num * 0.6);
+    return smoothedPingMs;
+  }
+
   async function checkServerStatus() {
     const lbl = $('status-label'), ply = $('status-players'), png = $('status-ping'), gm = $('status-gamemode'), dot = $('status-dot'), ring = $('status-ping-ring');
     const gs = getGlobalSettings();
@@ -1189,9 +1202,10 @@
         if (gm) gm.textContent = modeTxt;
         if (lbl) { lbl.textContent = ipPort; lbl.className = 'font-mono font-semibold text-emerald-400 tracking-wide'; }
         if (ply) ply.textContent = `${pCount} / ${pMax} Pemain`;
-        if (png) png.textContent = `${data.ping ?? 64} ms`;
+        const cleanPing = normalizeClientPing(data.ping);
+        if (png) png.textContent = `${cleanPing} ms`;
         if (!data.standby) {
-          try { localStorage.setItem('lh_last_server_status', JSON.stringify({ ...data, ip: ipPort, savedAt: Date.now() })); } catch {}
+          try { localStorage.setItem('lh_last_server_status', JSON.stringify({ ...data, ping: cleanPing, ip: ipPort, savedAt: Date.now() })); } catch {}
         }
         if (dot) dot.className = 'relative inline-flex rounded-full h-2.5 w-2.5 bg-emerald-500';
         if (ring) ring.className = 'animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75';
@@ -1929,13 +1943,19 @@
   function buildChangelogCardHtml(item, { timeline = true } = {}) {
     const cat = getUpdateCategoryMeta(item.category);
     const pinned = Boolean(item.is_pinned);
-    const highlights = Array.isArray(item.highlights) ? item.highlights : [];
-    const dateStr = formatDateShortId(item.created_at);
+    const highlights = Array.isArray(item.highlights) ? item.highlights.filter(Boolean) : [];
+    const dateStr = formatWibDateTime(item.created_at || item.date);
     const surfaceCls = pinned
       ? 'bg-[#13131b] border-indigo-500/35'
       : 'bg-[#111114] border-white/10 hover:border-white/20';
     const mediaRaw = item.imageUrl || item.image_url || '';
     const mediaUrl = mediaRaw ? safeMediaUrl(mediaRaw, '') : '';
+    const hasOverflowPoints = highlights.length > 4;
+    const renderPointLi = (pt, hiddenExtra = false) => `
+      <li class="${hiddenExtra ? 'update-extra-point hidden ' : ''}flex items-start gap-2.5">
+        <span class="mt-2 w-1 h-1 rounded-full bg-zinc-400 shrink-0" aria-hidden="true"></span>
+        <span>${escapeHtml(sanitizeLegacyIpText(pt))}</span>
+      </li>`;
 
     return `
       <article class="relative rounded-2xl border p-4 sm:p-5 transition-colors ${surfaceCls}">
@@ -1946,23 +1966,20 @@
             <span class="px-2.5 py-0.5 rounded-full border text-[10px] font-bold uppercase tracking-wider ${cat.cls}">${escapeHtml(cat.label)}</span>
             ${pinned ? '<span class="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/35 text-[10px] font-bold uppercase tracking-wider text-zinc-200">Disematkan</span>' : ''}
           </div>
-          <time class="text-[11px] font-mono text-zinc-400" datetime="${escapeHtml(item.created_at || '')}">${escapeHtml(dateStr)}</time>
+          <time class="text-[11px] font-mono text-zinc-400 tabular-nums" datetime="${escapeHtml(item.created_at || item.date || '')}">${escapeHtml(dateStr)}</time>
         </div>
         <h3 class="font-display text-lg sm:text-xl font-bold text-white leading-snug">${escapeHtml(sanitizeLegacyIpText(item.title || ''))}</h3>
         ${mediaUrl ? `
           <div data-lightbox-src="${escapeHtml(mediaUrl)}" data-lightbox-title="${escapeHtml(item.title || 'Catatan Pembaruan')}" data-lightbox-caption="${escapeHtml(`${item.version || 'Update'} • ${cat.label}`)}" class="mt-3 relative aspect-video max-w-md rounded-xl overflow-hidden border border-white/10 bg-[#09090d] group cursor-zoom-in">
             <img src="${escapeHtml(mediaUrl)}" alt="${escapeHtml(item.title || 'Foto Update')}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
             <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent pointer-events-none"></div>
-            <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/15 text-[10px] font-semibold text-zinc-200 pointer-events-none">🔍 Perbesar</span>
+            <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/75 border border-white/15 text-[10px] font-semibold text-zinc-200 pointer-events-none">Perbesar</span>
           </div>` : ''}
         ${highlights.length > 0 ? `
           <ul class="mt-2.5 space-y-1.5 text-xs sm:text-sm text-zinc-300 leading-relaxed">
-            ${highlights.map((pt) => `
-              <li class="flex items-start gap-2.5">
-                <span class="mt-2 w-1 h-1 rounded-full bg-zinc-400 shrink-0" aria-hidden="true"></span>
-                <span>${escapeHtml(sanitizeLegacyIpText(pt))}</span>
-              </li>`).join('')}
-          </ul>` : ''}
+            ${highlights.map((pt, idx) => renderPointLi(pt, idx >= 4)).join('')}
+          </ul>
+          ${hasOverflowPoints ? `<button type="button" class="update-expand-btn mt-2.5 inline-flex items-center gap-1 text-xs font-semibold text-violet-300 hover:text-white cursor-pointer" data-expanded="false" data-extra-count="${highlights.length - 4}">Lihat selengkapnya (+${highlights.length - 4} poin)</button>` : ''}` : (item.summary ? `<p class="mt-2.5 text-xs sm:text-sm text-zinc-300 leading-relaxed">${escapeHtml(sanitizeLegacyIpText(item.summary))}</p>` : '')}
       </article>`;
   }
 
@@ -2253,6 +2270,17 @@
       timelineEl.innerHTML = visible
         .map((item) => buildChangelogCardHtml(item, { timeline: true }))
         .join('');
+      timelineEl.querySelectorAll('.update-expand-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const card = btn.closest('article');
+          const expanded = btn.getAttribute('data-expanded') === 'true';
+          const next = !expanded;
+          btn.setAttribute('data-expanded', next ? 'true' : 'false');
+          card?.querySelectorAll('.update-extra-point').forEach((li) => li.classList.toggle('hidden', !next));
+          const extraCount = btn.getAttribute('data-extra-count') || '';
+          btn.textContent = next ? 'Tampilkan lebih sedikit' : `Lihat selengkapnya (+${extraCount} poin)`;
+        });
+      });
     }
 
     const canExpand = filtered.length > 3;
@@ -4024,12 +4052,42 @@
     setTimeout(() => showPwaBanner(false), 2500);
   }
 
+  function initScrollReveal() {
+    const sections = Array.from(document.querySelectorAll('main > section[id]'));
+    if (!sections.length) return;
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+    if (reduced || typeof IntersectionObserver === 'undefined') {
+      sections.forEach((el) => el.classList.add('is-visible'));
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            observer.unobserve(entry.target);
+          }
+        });
+      },
+      { rootMargin: '0px 0px -40px 0px', threshold: 0.04 }
+    );
+    sections.forEach((el, idx) => {
+      if (idx === 0) {
+        el.classList.add('is-visible');
+        return;
+      }
+      el.classList.add('lh-reveal');
+      observer.observe(el);
+    });
+  }
+
   function init() {
     try {
       if (localStorage.getItem('lh_compact_mobile') === '1') {
         document.body.classList.add('compact-mobile');
       }
     } catch {}
+    safeRun(initScrollReveal);
     safeRun(renderAllSections);
     safeRun(initAuthUI);
     safeRun(initBugReportModal);

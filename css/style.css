@@ -716,10 +716,39 @@ html.light #announcement-text {
   color: #18181b !important;
 }
 
+.lh-reveal {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
+}
+
+.lh-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  will-change: auto;
+}
+
+button:not(:disabled):active,
+a.lh-btn-primary:active,
+.pro-card-interactive:active {
+  transform: scale(0.985);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .skeleton-shimmer,
-  .founder-crown-anim {
-    animation: none;
+  .founder-crown-anim,
+  .animate-ping {
+    animation: none !important;
+  }
+  .lh-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
   .modal-backdrop,
   .modal-panel,
@@ -731,8 +760,10 @@ html.light #announcement-text {
   .cmdk-item,
   .lh-switch,
   .lh-switch-thumb,
-  .settings-save-bar {
-    transition: none;
+  .settings-save-bar,
+  .pwa-install-banner,
+  .toast-container {
+    transition: none !important;
   }
 }
 

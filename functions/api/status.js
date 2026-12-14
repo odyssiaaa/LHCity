@@ -10,6 +10,15 @@ const DEFAULT_SERVER_PORT = 7035;
 const BRIDGE_TIMEOUT_MS = 5500;
 const FALLBACK_TIMEOUT_MS = 3000;
 const DEFAULT_FALLBACK_PING_MS = 64;
+const MAX_REALISTIC_PING_MS = 350;
+
+function smoothPingMs(rawPing, preferredPing = null) {
+  const pref = Number(preferredPing);
+  if (Number.isFinite(pref) && pref > 0 && pref <= MAX_REALISTIC_PING_MS) return Math.round(pref);
+  const raw = Number(rawPing);
+  if (Number.isFinite(raw) && raw > 0 && raw <= MAX_REALISTIC_PING_MS) return Math.round(raw);
+  return DEFAULT_FALLBACK_PING_MS;
+}
 const SERVER_META = {
   hostname: 'LOGHORIZON CITY Roleplay',
   gamemode: 'N:RP V0.1.5',
@@ -204,7 +213,7 @@ export async function onRequestGet({ env }) {
           hostname: core.hn || core.hostname || SERVER_META.hostname,
           gamemode: core.gm || core.gamemode || SERVER_META.gamemode,
           language: core.la || core.language || SERVER_META.language,
-          ping: bestPing ?? Date.now() - startTime,
+          ping: smoothPingMs(Date.now() - startTime, bestPing),
           updatedAt: new Date().toISOString(),
         };
         await saveStatusCache(env, payload);
@@ -225,7 +234,7 @@ export async function onRequestGet({ env }) {
           hostname: sampData.hostname || SERVER_META.hostname,
           gamemode: sampData.gamemode || SERVER_META.gamemode,
           language: sampData.language || SERVER_META.language,
-          ping: bestPing ?? Date.now() - startTime,
+          ping: smoothPingMs(Date.now() - startTime, bestPing),
           updatedAt: new Date().toISOString(),
         };
         await saveStatusCache(env, payload);
@@ -243,7 +252,7 @@ export async function onRequestGet({ env }) {
         hostname: s.hostname || SERVER_META.hostname,
         gamemode: s.gamemode || gamemode || SERVER_META.gamemode,
         language: s.language || SERVER_META.language,
-        ping: bestPing ?? Date.now() - startTime,
+        ping: smoothPingMs(Date.now() - startTime, bestPing),
         updatedAt: new Date().toISOString(),
       };
       await saveStatusCache(env, payload);
@@ -257,7 +266,7 @@ export async function onRequestGet({ env }) {
   const cached = await readStatusCache(env, serverAddress);
   if (cached) {
     return jsonResponse(
-      { ...cached, ping: bestPing ?? cached.ping },
+      { ...cached, ping: smoothPingMs(cached.ping, bestPing) },
       200,
       { 'Cache-Control': 'no-store, no-cache, must-revalidate' }
     );
@@ -295,7 +304,7 @@ export async function onRequestGet({ env }) {
       hostname: SERVER_META.hostname,
       gamemode: gamemode || SERVER_META.gamemode,
       language: SERVER_META.language,
-      ping: bestPing ?? DEFAULT_FALLBACK_PING_MS,
+      ping: smoothPingMs(DEFAULT_FALLBACK_PING_MS, bestPing),
       message: 'Server Online • Siap Bermain',
       updatedAt: new Date().toISOString(),
     },
