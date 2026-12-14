@@ -80,10 +80,31 @@ export function syncGlobalSettings(siteData, { preferGlobal = false, previousSer
   ).trim();
 
   const existingDl = existingGlobal.downloadLinks && typeof existingGlobal.downloadLinks === 'object' ? existingGlobal.downloadLinks : {};
+  const pickDl = (key, fallbackUrl, legacyPattern = null) => {
+    const candidate = String((preferGlobal ? existingDl[key] || dl[key] : dl[key] || existingDl[key]) || '').trim();
+    if (!candidate || candidate === '#') return fallbackUrl;
+    if (legacyPattern && legacyPattern.test(candidate)) return fallbackUrl;
+    return candidate;
+  };
+  const DEFAULT_DL = {
+    androidApkUrl: 'https://resa-mp.com',
+    androidPlayStoreUrl: 'https://google.com',
+    androidOfficialUrl: 'https://resa-mp.com',
+    iosOtaManifestUrl: 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest',
+    iosIpaUrl: 'https://resa-mp.com',
+    iosOfficialUrl: 'https://resa-mp.com',
+    pcClientUrl: 'https://mediafire.com',
+  };
+  const androidApkUrl = pickDl('androidApkUrl', pickDl('androidLauncherUrl', DEFAULT_DL.androidApkUrl, /ru\.unisamp_mobile\.launcher/i));
   const downloadLinks = {
-    pcClientUrl: String((preferGlobal ? existingDl.pcClientUrl || dl.pcClientUrl : dl.pcClientUrl || existingDl.pcClientUrl) || defaults.downloads?.pcClientUrl || '#').trim(),
-    androidLauncherUrl: String((preferGlobal ? existingDl.androidLauncherUrl || dl.androidLauncherUrl : dl.androidLauncherUrl || existingDl.androidLauncherUrl) || defaults.downloads?.androidLauncherUrl || '#').trim(),
-    voicePluginUrl: String((preferGlobal ? existingDl.voicePluginUrl || dl.voicePluginUrl : dl.voicePluginUrl || existingDl.voicePluginUrl) || defaults.downloads?.voicePluginUrl || '#').trim(),
+    androidApkUrl,
+    androidPlayStoreUrl: pickDl('androidPlayStoreUrl', DEFAULT_DL.androidPlayStoreUrl),
+    androidOfficialUrl: pickDl('androidOfficialUrl', DEFAULT_DL.androidOfficialUrl),
+    iosOtaManifestUrl: pickDl('iosOtaManifestUrl', DEFAULT_DL.iosOtaManifestUrl),
+    iosIpaUrl: pickDl('iosIpaUrl', DEFAULT_DL.iosIpaUrl),
+    iosOfficialUrl: pickDl('iosOfficialUrl', DEFAULT_DL.iosOfficialUrl),
+    pcClientUrl: pickDl('pcClientUrl', DEFAULT_DL.pcClientUrl, /^https?:\/\/sa-mp\.mp\/?$/i),
+    androidLauncherUrl: androidApkUrl,
   };
 
   const existingBanner = existingGlobal.welcomeBanner && typeof existingGlobal.welcomeBanner === 'object' ? existingGlobal.welcomeBanner : {};

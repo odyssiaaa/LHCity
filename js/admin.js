@@ -86,7 +86,16 @@
       discordUrl: DEFAULT_GLOBAL_CFG.discordInviteUrl || 'https://discord.gg/XkyGGmVaH3',
     },
     announcement: { active: true, text: '', link: '#cara-main' },
-    downloads: { pcClientUrl: '', androidLauncherUrl: '', voicePluginUrl: '' },
+    downloads: {
+      androidApkUrl: 'https://resa-mp.com',
+      androidPlayStoreUrl: 'https://google.com',
+      androidOfficialUrl: 'https://resa-mp.com',
+      iosOtaManifestUrl: 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest',
+      iosIpaUrl: 'https://resa-mp.com',
+      iosOfficialUrl: 'https://resa-mp.com',
+      pcClientUrl: 'https://mediafire.com',
+      androidLauncherUrl: 'https://resa-mp.com',
+    },
     gallery: [],
     vehicles: [],
     rules: { cityRules: [], criminalRules: [], rpGlossary: [] },
@@ -963,9 +972,14 @@
         popupMediaControl?.sync();
       }
     }
-    document.getElementById('dl-pc-url').value = cmsData.downloads?.pcClientUrl || '';
-    document.getElementById('dl-android-url').value = cmsData.downloads?.androidLauncherUrl || '';
-    document.getElementById('dl-voice-url').value = cmsData.downloads?.voicePluginUrl || '';
+    const dlSrc = cmsData.globalSettings?.downloadLinks || cmsData.downloads || {};
+    if (document.getElementById('dl-android-apk-url')) document.getElementById('dl-android-apk-url').value = dlSrc.androidApkUrl || dlSrc.androidLauncherUrl || 'https://resa-mp.com';
+    if (document.getElementById('dl-android-playstore-url')) document.getElementById('dl-android-playstore-url').value = dlSrc.androidPlayStoreUrl || 'https://google.com';
+    if (document.getElementById('dl-android-official-url')) document.getElementById('dl-android-official-url').value = dlSrc.androidOfficialUrl || 'https://resa-mp.com';
+    if (document.getElementById('dl-ios-ota-url')) document.getElementById('dl-ios-ota-url').value = dlSrc.iosOtaManifestUrl || 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest';
+    if (document.getElementById('dl-ios-ipa-url')) document.getElementById('dl-ios-ipa-url').value = dlSrc.iosIpaUrl || 'https://resa-mp.com';
+    if (document.getElementById('dl-ios-official-url')) document.getElementById('dl-ios-official-url').value = dlSrc.iosOfficialUrl || 'https://resa-mp.com';
+    if (document.getElementById('dl-pc-url')) document.getElementById('dl-pc-url').value = dlSrc.pcClientUrl || 'https://mediafire.com';
     if (document.getElementById('gs-update-channel-id')) {
       document.getElementById('gs-update-channel-id').value = cmsData.globalSettings?.discordUpdateChannelId || '1575522888981946473';
     }
@@ -4175,11 +4189,20 @@
           version: cmsData.popupAnnouncement?.version || 1,
         };
       }
+      const nextAndroidApk = document.getElementById('dl-android-apk-url')?.value.trim() || 'https://resa-mp.com';
       cmsData.downloads = {
-        pcClientUrl: document.getElementById('dl-pc-url').value.trim() || '#',
-        androidLauncherUrl: document.getElementById('dl-android-url').value.trim() || '#',
-        voicePluginUrl: document.getElementById('dl-voice-url').value.trim() || '#',
+        androidApkUrl: nextAndroidApk,
+        androidPlayStoreUrl: document.getElementById('dl-android-playstore-url')?.value.trim() || 'https://google.com',
+        androidOfficialUrl: document.getElementById('dl-android-official-url')?.value.trim() || 'https://resa-mp.com',
+        iosOtaManifestUrl: document.getElementById('dl-ios-ota-url')?.value.trim() || 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest',
+        iosIpaUrl: document.getElementById('dl-ios-ipa-url')?.value.trim() || 'https://resa-mp.com',
+        iosOfficialUrl: document.getElementById('dl-ios-official-url')?.value.trim() || 'https://resa-mp.com',
+        pcClientUrl: document.getElementById('dl-pc-url')?.value.trim() || 'https://mediafire.com',
+        androidLauncherUrl: nextAndroidApk,
       };
+      if (cmsData.globalSettings && typeof cmsData.globalSettings === 'object') {
+        cmsData.globalSettings.downloadLinks = { ...cmsData.downloads };
+      }
       cmsData.badsideImport = {
         ...(cmsData.badsideImport || { tracks: ['Gangster', 'Motorcycle Club (MC)', 'Cartel', 'Mafia'] }),
         status: document.getElementById('badside-status').value,
@@ -4751,9 +4774,11 @@
 
     const oldDl = oldData.downloads || {};
     const newDl = newData.downloads || {};
-    if ((oldDl.pcClientUrl || '') !== (newDl.pcClientUrl || '')) diffs.push(`Link SA-MP PC: ${oldDl.pcClientUrl || '-'} → ${newDl.pcClientUrl || '-'}`);
-    if ((oldDl.androidLauncherUrl || '') !== (newDl.androidLauncherUrl || '')) diffs.push(`Link SA-MP Android: ${oldDl.androidLauncherUrl || '-'} → ${newDl.androidLauncherUrl || '-'}`);
-    if ((oldDl.voicePluginUrl || '') !== (newDl.voicePluginUrl || '')) diffs.push(`Link SA-MP Voice: ${oldDl.voicePluginUrl || '-'} → ${newDl.voicePluginUrl || '-'}`);
+    if ((oldDl.androidApkUrl || '') !== (newDl.androidApkUrl || '')) diffs.push(`Link Android APK: ${oldDl.androidApkUrl || '-'} → ${newDl.androidApkUrl || '-'}`);
+    if ((oldDl.androidPlayStoreUrl || '') !== (newDl.androidPlayStoreUrl || '')) diffs.push(`Link Android Play Store: ${oldDl.androidPlayStoreUrl || '-'} → ${newDl.androidPlayStoreUrl || '-'}`);
+    if ((oldDl.iosOtaManifestUrl || '') !== (newDl.iosOtaManifestUrl || '')) diffs.push(`Link iOS OTA Manifest diperbarui`);
+    if ((oldDl.iosIpaUrl || '') !== (newDl.iosIpaUrl || '')) diffs.push(`Link iOS IPA: ${oldDl.iosIpaUrl || '-'} → ${newDl.iosIpaUrl || '-'}`);
+    if ((oldDl.pcClientUrl || '') !== (newDl.pcClientUrl || '')) diffs.push(`Link Paket PC: ${oldDl.pcClientUrl || '-'} → ${newDl.pcClientUrl || '-'}`);
 
     // Katalog Kendaraan
     const oldVehicles = Array.isArray(oldData.vehicles) ? oldData.vehicles : [];

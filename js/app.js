@@ -99,9 +99,14 @@
       heroVideoActive: true,
       heroVideoUrl: './assets/bg-hero.mp4',
       downloadLinks: {
-        pcClientUrl: 'https://sa-mp.mp/',
-        androidLauncherUrl: 'https://play.google.com/store/apps/details?id=ru.unisamp_mobile.launcher',
-        voicePluginUrl: 'https://github.com/CyberMor/sampvoice/releases',
+        androidApkUrl: 'https://resa-mp.com',
+        androidPlayStoreUrl: 'https://google.com',
+        androidOfficialUrl: 'https://resa-mp.com',
+        iosOtaManifestUrl: 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest',
+        iosIpaUrl: 'https://resa-mp.com',
+        iosOfficialUrl: 'https://resa-mp.com',
+        pcClientUrl: 'https://mediafire.com',
+        androidLauncherUrl: 'https://resa-mp.com',
       },
       welcomeBanner: {
         active: true,
@@ -174,7 +179,16 @@
         created_at: '2026-12-08T16:00:00.000Z',
       },
     ],
-    downloads: { pcClientUrl: 'https://sa-mp.mp/', androidLauncherUrl: 'https://play.google.com/store/apps/details?id=ru.unisamp_mobile.launcher', voicePluginUrl: 'https://github.com/CyberMor/sampvoice/releases' },
+    downloads: {
+      androidApkUrl: 'https://resa-mp.com',
+      androidPlayStoreUrl: 'https://google.com',
+      androidOfficialUrl: 'https://resa-mp.com',
+      iosOtaManifestUrl: 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest',
+      iosIpaUrl: 'https://resa-mp.com',
+      iosOfficialUrl: 'https://resa-mp.com',
+      pcClientUrl: 'https://mediafire.com',
+      androidLauncherUrl: 'https://resa-mp.com',
+    },
     joinSteps: [
       { step: '01', icon: 'download', title: 'Download SA-MP / Launcher', description: 'Unduh klien SA-MP 0.3.DL untuk PC atau SA-MP Launcher di Android beserta plugin SA-MP Voice.' },
       { step: '02', icon: 'ucp', title: 'Buat Akun UCP', description: 'Gabung Discord resmi, verifikasi akun, lalu daftar UCP lewat bot untuk mendapatkan PIN akses.', ctaLabel: 'Gabung Discord', ctaUrl: DEFAULT_DISCORD_INVITE_URL },
@@ -1525,9 +1539,14 @@
     }
 
     const dl = gs.downloadLinks || {};
-    if ($('dl-samp-pc')) $('dl-samp-pc').setAttribute('href', safeLinkUrl(dl.pcClientUrl));
-    if ($('dl-samp-android')) $('dl-samp-android').setAttribute('href', safeLinkUrl(dl.androidLauncherUrl));
-    if ($('dl-samp-voice')) $('dl-samp-voice').setAttribute('href', safeLinkUrl(dl.voicePluginUrl));
+    const safeIosInstallUrl = Shared.safeIosInstallUrl || ((u, fb = 'https://resa-mp.com') => (/^itms-services:\/\/\?action=download-manifest&url=/i.test(String(u || '').trim()) ? String(u).trim() : safeLinkUrl(u, fb)));
+    if ($('dl-android-apk')) $('dl-android-apk').setAttribute('href', safeLinkUrl(dl.androidApkUrl || dl.androidLauncherUrl, 'https://resa-mp.com'));
+    if ($('dl-android-playstore')) $('dl-android-playstore').setAttribute('href', safeLinkUrl(dl.androidPlayStoreUrl, 'https://google.com'));
+    if ($('dl-android-official')) $('dl-android-official').setAttribute('href', safeLinkUrl(dl.androidOfficialUrl, 'https://resa-mp.com'));
+    if ($('dl-ios-ota')) $('dl-ios-ota').setAttribute('href', safeIosInstallUrl(dl.iosOtaManifestUrl, 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest'));
+    if ($('dl-ios-ipa')) $('dl-ios-ipa').setAttribute('href', safeLinkUrl(dl.iosIpaUrl, 'https://resa-mp.com'));
+    if ($('dl-ios-official')) $('dl-ios-official').setAttribute('href', safeLinkUrl(dl.iosOfficialUrl, 'https://resa-mp.com'));
+    if ($('dl-samp-pc')) $('dl-samp-pc').setAttribute('href', safeLinkUrl(dl.pcClientUrl, 'https://mediafire.com'));
 
     if ($('quick-start-grid') && ((siteData.joinSteps || []).length > 0 || isInitialDataLoaded)) {
       const stepsToRender = (siteData.joinSteps || []).length > 0 ? siteData.joinSteps : EMBEDDED_DATA.joinSteps;
@@ -2525,21 +2544,27 @@
     });
 
     const switchPlatformTab = (tab) => {
-      const target = tab === 'android' ? 'android' : 'pc';
+      const target = tab === 'ios' ? 'ios' : tab === 'pc' ? 'pc' : 'android';
       document.querySelectorAll('.platform-tab-btn').forEach((b) => {
         const active = b.getAttribute('data-platform-tab') === target;
         b.classList.toggle('active', active);
         b.setAttribute('aria-selected', active ? 'true' : 'false');
         b.classList.toggle('text-zinc-300', !active);
       });
-      $('platform-panel-pc')?.classList.toggle('hidden', target !== 'pc');
       $('platform-panel-android')?.classList.toggle('hidden', target !== 'android');
+      $('platform-panel-ios')?.classList.toggle('hidden', target !== 'ios');
+      $('platform-panel-pc')?.classList.toggle('hidden', target !== 'pc');
     };
     document.querySelectorAll('.platform-tab-btn').forEach((b) => {
-      b.addEventListener('click', () => switchPlatformTab(b.getAttribute('data-platform-tab') || 'pc'));
+      b.addEventListener('click', () => switchPlatformTab(b.getAttribute('data-platform-tab') || 'android'));
     });
-    if (/Android/i.test(navigator.userAgent)) {
+    const uaPlatform = navigator.userAgent || '';
+    if (/iPad|iPhone|iPod/i.test(uaPlatform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+      switchPlatformTab('ios');
+    } else if (/Android/i.test(uaPlatform)) {
       switchPlatformTab('android');
+    } else {
+      switchPlatformTab('pc');
     }
 
     $('order-custom-property-btn')?.addEventListener('click', () => {

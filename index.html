@@ -747,55 +747,32 @@
           <!-- Populated from data/site-data.json -->
         </div>
 
-        <!-- Anchor Compatibilitas & Download Center Terpadu -->
+        <!-- Anchor Compatibilitas & Download Center Terpadu (Android, iOS, PC) -->
         <div id="spesifikasi" class="scroll-mt-24 mt-8 pro-card rounded-2xl p-5 sm:p-7 space-y-6">
           <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-white/10 pb-5">
             <div>
               <span class="text-[11px] font-bold tracking-[0.2em] text-indigo-400 uppercase">Download Center &amp; Spesifikasi</span>
-              <h3 class="font-display text-xl sm:text-2xl font-bold text-white mt-0.5">Kesiapan Perangkat &amp; Installer Resmi</h3>
-              <p class="text-xs sm:text-sm text-zinc-400 mt-0.5">Pilih platform Anda untuk melihat kebutuhan perangkat dan tautan unduhan resmi.</p>
+              <h3 class="font-display text-xl sm:text-2xl font-bold text-white mt-0.5">Kesiapan Perangkat &amp; Launcher Resmi</h3>
+              <p class="text-xs sm:text-sm text-zinc-400 mt-0.5">Pilih platform Anda (Android, iOS, atau PC) untuk mengunduh launcher resmi dan panduan masuk ke <span class="font-mono text-emerald-300">82.25.36.26:7035</span>.</p>
             </div>
-            <div class="inline-grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-[#09090b] border border-white/10 self-start md:self-auto" role="tablist" aria-label="Pilih Platform Perangkat">
-              <button type="button" role="tab" aria-selected="true" data-platform-tab="pc" class="platform-tab-btn active min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">
-                PC / Desktop
-              </button>
-              <button type="button" role="tab" aria-selected="false" data-platform-tab="android" class="platform-tab-btn min-h-[40px] px-4 py-1.5 rounded-lg text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer transition-colors">
+            <div class="mobile-scroll-tabs inline-flex sm:inline-grid sm:grid-cols-3 gap-1.5 p-1 rounded-xl bg-[#09090b] border border-white/10 self-start md:self-auto" role="tablist" aria-label="Pilih Platform Perangkat">
+              <button type="button" role="tab" aria-selected="true" data-platform-tab="android" class="platform-tab-btn active shrink-0 min-h-[40px] px-3.5 sm:px-4 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition-colors">
                 Android Mobile
               </button>
+              <button type="button" role="tab" aria-selected="false" data-platform-tab="ios" class="platform-tab-btn shrink-0 min-h-[40px] px-3.5 sm:px-4 py-1.5 rounded-lg text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer transition-colors">
+                iOS / iPhone
+              </button>
+              <button type="button" role="tab" aria-selected="false" data-platform-tab="pc" class="platform-tab-btn shrink-0 min-h-[40px] px-3.5 sm:px-4 py-1.5 rounded-lg text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer transition-colors">
+                PC / Desktop
+              </button>
             </div>
           </div>
 
-          <!-- Panel PC -->
-          <div id="platform-panel-pc" class="platform-panel grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
-            <div>
-              <h4 class="font-display text-lg font-bold text-white mb-1">Spesifikasi Minimum PC / Desktop</h4>
-              <p class="text-xs text-indigo-400 mb-3">Klien SA-MP 0.3.DL + SA-MP Voice</p>
-              <dl class="space-y-2.5 text-sm">
-                <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">OS</dt><dd class="font-semibold text-white text-right">Windows 7 / 10 / 11</dd></div>
-                <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">CPU</dt><dd class="font-semibold text-white text-right">Intel Core i3 / Ryzen 3</dd></div>
-                <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">RAM</dt><dd class="font-semibold text-white text-right">4 GB RAM</dd></div>
-                <div class="flex justify-between gap-3 py-2"><dt class="text-zinc-400 shrink-0">Storage</dt><dd class="font-semibold text-white text-right">6 GB Ruang Kosong</dd></div>
-              </dl>
-            </div>
-            <div class="p-5 rounded-2xl bg-black/35 border border-white/10 space-y-3">
-              <div class="text-xs font-bold uppercase tracking-wider text-zinc-300">Unduhan Resmi Pengguna PC</div>
-              <p class="text-xs text-zinc-400 leading-relaxed">Pasang SA-MP 0.3.DL beserta Voice Plugin ke folder GTA San Andreas Clean Anda, lalu hubungkan ke <span class="font-mono text-emerald-300">82.25.36.26:7035</span>.</p>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <a id="dl-samp-pc" href="#" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs sm:text-sm font-bold text-white transition-colors">
-                  Download SA-MP 0.3.DL (PC)
-                </a>
-                <a id="dl-samp-voice" href="#" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-white/5 hover:bg-indigo-600/20 border border-white/10 text-xs sm:text-sm font-semibold text-white transition-colors">
-                  SA-MP Voice Plugin
-                </a>
-              </div>
-            </div>
-          </div>
-
-          <!-- Panel Android -->
-          <div id="platform-panel-android" class="platform-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-6 items-center">
+          <!-- Panel Android Mobile (Resa-MP) -->
+          <div id="platform-panel-android" class="platform-panel grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
             <div>
               <h4 class="font-display text-lg font-bold text-white mb-1">Spesifikasi Minimum Android Mobile</h4>
-              <p class="text-xs text-indigo-400 mb-3">SA-MP Launcher (Support Voice &amp; Cache Kota)</p>
+              <p class="text-xs text-indigo-400 mb-3">Resa-MP Launcher (Support SA-MP Voice &amp; Cache Kota)</p>
               <dl class="space-y-2.5 text-sm">
                 <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">OS</dt><dd class="font-semibold text-white text-right">Android 9.0+</dd></div>
                 <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">Chipset</dt><dd class="font-semibold text-white text-right">Snapdragon 665 / Helio G85+</dd></div>
@@ -803,12 +780,91 @@
                 <div class="flex justify-between gap-3 py-2"><dt class="text-zinc-400 shrink-0">Storage</dt><dd class="font-semibold text-white text-right">4.5 GB Ruang Kosong</dd></div>
               </dl>
             </div>
-            <div class="p-5 rounded-2xl bg-black/35 border border-white/10 space-y-3">
-              <div class="text-xs font-bold uppercase tracking-wider text-zinc-300">Unduhan Resmi Pengguna Android</div>
-              <p class="text-xs text-zinc-400 leading-relaxed">Unduh aplikasi SA-MP Launcher melalui Play Store / APK resmi, unduh data game, lalu tambahkan IP server <span class="font-mono text-emerald-300">82.25.36.26:7035</span> pada tab Favorites.</p>
-              <div class="grid grid-cols-1 gap-3 pt-1">
-                <a id="dl-samp-android" href="#" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-xs sm:text-sm font-bold text-white transition-colors">
-                  Download SA-MP Launcher (Android)
+            <div class="p-5 rounded-2xl bg-black/35 border border-white/10 space-y-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-xs font-bold uppercase tracking-wider text-zinc-300">Unduhan Resmi Android (Resa-MP)</div>
+                <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-[10px] font-bold text-emerald-300">APK &amp; Play Store</span>
+              </div>
+              <ol class="list-decimal list-inside text-xs text-zinc-400 space-y-1 leading-relaxed">
+                <li>Unduh &amp; pasang aplikasi <strong class="text-zinc-200">Resa-MP</strong> via APK atau Play Store.</li>
+                <li>Buka launcher, unduh data game, lalu masuk ke tab <strong class="text-zinc-200">Favorites</strong>.</li>
+                <li>Tambahkan IP <code class="font-mono text-emerald-300">82.25.36.26:7035</code> dan masuk dengan akun UCP-mu.</li>
+              </ol>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <a id="dl-android-apk" href="https://resa-mp.com" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl lh-btn-primary text-xs sm:text-sm font-bold transition-colors text-center">
+                  APK Direct Download
+                </a>
+                <a id="dl-android-playstore" href="https://google.com" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs sm:text-sm font-semibold text-white transition-colors text-center">
+                  Google Play Store
+                </a>
+                <a id="dl-android-official" href="https://resa-mp.com" target="_blank" rel="noopener noreferrer" class="sm:col-span-2 min-h-[42px] inline-flex items-center justify-center px-4 py-2 rounded-xl bg-white/[0.03] hover:bg-white/10 border border-white/10 text-xs font-semibold text-zinc-300 hover:text-white transition-colors text-center">
+                  Halaman Download Resmi Resa-MP &rarr;
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel iOS / iPhone & iPad (Resa-MP) -->
+          <div id="platform-panel-ios" class="platform-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            <div>
+              <h4 class="font-display text-lg font-bold text-white mb-1">Spesifikasi Minimum iOS / iPhone &amp; iPad</h4>
+              <p class="text-xs text-violet-300 mb-3">Resa-MP iOS (OTA Direct Install &amp; File IPA)</p>
+              <dl class="space-y-2.5 text-sm">
+                <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">OS</dt><dd class="font-semibold text-white text-right">iOS / iPadOS 14.0+</dd></div>
+                <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">Perangkat</dt><dd class="font-semibold text-white text-right">iPhone 8 / SE 2 / iPad Air 3+</dd></div>
+                <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">RAM</dt><dd class="font-semibold text-white text-right">Minimal 3 GB</dd></div>
+                <div class="flex justify-between gap-3 py-2"><dt class="text-zinc-400 shrink-0">Storage</dt><dd class="font-semibold text-white text-right">5 GB Ruang Kosong</dd></div>
+              </dl>
+            </div>
+            <div class="p-5 rounded-2xl bg-black/35 border border-white/10 space-y-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-xs font-bold uppercase tracking-wider text-zinc-300">Unduhan Resmi iOS (Resa-MP)</div>
+                <span class="px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/35 text-[10px] font-bold text-violet-300">OTA &amp; IPA</span>
+              </div>
+              <ol class="list-decimal list-inside text-xs text-zinc-400 space-y-1 leading-relaxed">
+                <li>Buka lewat <strong class="text-zinc-200">Safari</strong> lalu ketuk <strong class="text-zinc-200">Direct Install (OTA)</strong> atau unduh file <strong class="text-zinc-200">IPA</strong>.</li>
+                <li>Percayai profil pengembang di <strong class="text-zinc-200">Settings &rarr; General &rarr; VPN &amp; Device Management</strong> jika diminta.</li>
+                <li>Buka Resa-MP, masuk ke tab <strong class="text-zinc-200">Favorites</strong>, dan tambahkan IP <code class="font-mono text-emerald-300">82.25.36.26:7035</code>.</li>
+              </ol>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
+                <a id="dl-ios-ota" href="itms-services://?action=download-manifest&amp;url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest" class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl lh-btn-primary text-xs sm:text-sm font-bold transition-colors text-center">
+                  Direct Install (OTA)
+                </a>
+                <a id="dl-ios-ipa" href="https://resa-mp.com" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 text-xs sm:text-sm font-semibold text-white transition-colors text-center">
+                  Download File IPA
+                </a>
+                <a id="dl-ios-official" href="https://resa-mp.com" target="_blank" rel="noopener noreferrer" class="sm:col-span-2 min-h-[42px] inline-flex items-center justify-center px-4 py-2 rounded-xl bg-white/[0.03] hover:bg-white/10 border border-white/10 text-xs font-semibold text-zinc-300 hover:text-white transition-colors text-center">
+                  Halaman Download Resmi Resa-MP &rarr;
+                </a>
+              </div>
+            </div>
+          </div>
+
+          <!-- Panel PC / Desktop (Windows) -->
+          <div id="platform-panel-pc" class="platform-panel hidden grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+            <div>
+              <h4 class="font-display text-lg font-bold text-white mb-1">Spesifikasi Minimum PC / Desktop</h4>
+              <p class="text-xs text-indigo-400 mb-3">Paket Bahan GTA SA-MP PC / Laptop (Windows)</p>
+              <dl class="space-y-2.5 text-sm">
+                <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">OS</dt><dd class="font-semibold text-white text-right">Windows 7 / 10 / 11</dd></div>
+                <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">CPU</dt><dd class="font-semibold text-white text-right">Intel Core i3 / Ryzen 3</dd></div>
+                <div class="flex justify-between gap-3 py-2 border-b border-white/5"><dt class="text-zinc-400 shrink-0">RAM</dt><dd class="font-semibold text-white text-right">4 GB RAM</dd></div>
+                <div class="flex justify-between gap-3 py-2"><dt class="text-zinc-400 shrink-0">Storage</dt><dd class="font-semibold text-white text-right">6 GB Ruang Kosong</dd></div>
+              </dl>
+            </div>
+            <div class="p-5 rounded-2xl bg-black/35 border border-white/10 space-y-3.5">
+              <div class="flex items-center justify-between gap-2">
+                <div class="text-xs font-bold uppercase tracking-wider text-zinc-300">Unduhan Resmi PC / Laptop (Windows)</div>
+                <span class="px-2 py-0.5 rounded-full bg-indigo-500/15 border border-indigo-400/30 text-[10px] font-bold text-indigo-300">All-in-One</span>
+              </div>
+              <ol class="list-decimal list-inside text-xs text-zinc-400 space-y-1 leading-relaxed">
+                <li>Unduh &amp; ekstrak <strong class="text-zinc-200">Paket Bahan GTA SA-MP PC / Laptop</strong>.</li>
+                <li>Buka klien SA-MP, klik ikon centang <strong class="text-zinc-200">Add Server</strong> pada tab <strong class="text-zinc-200">Favorites</strong>.</li>
+                <li>Masukkan IP <code class="font-mono text-emerald-300">82.25.36.26:7035</code> lalu klik <strong class="text-zinc-200">Connect</strong> (Mode <code class="font-mono text-zinc-200">N:RP V0.1.5</code>).</li>
+              </ol>
+              <div class="grid grid-cols-1 gap-2.5 pt-1">
+                <a id="dl-samp-pc" href="https://mediafire.com" target="_blank" rel="noopener noreferrer" class="min-h-[44px] inline-flex items-center justify-center px-4 py-2.5 rounded-xl lh-btn-primary text-xs sm:text-sm font-bold transition-colors text-center">
+                  Download Paket Bahan GTA SA-MP PC / Laptop
                 </a>
               </div>
             </div>
@@ -1639,7 +1695,7 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261214-v37"></script>
-  <script src="./js/app.js?v=20261214-v37"></script>
+  <script src="./js/shared.js?v=20261214-v38"></script>
+  <script src="./js/app.js?v=20261214-v38"></script>
 </body>
 </html>

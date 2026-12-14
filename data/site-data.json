@@ -8,9 +8,14 @@
     "heroVideoActive": true,
     "heroVideoUrl": "./assets/bg-hero.mp4?v=1796185011917",
     "downloadLinks": {
-      "pcClientUrl": "https://sa-mp.mp/",
-      "androidLauncherUrl": "https://play.google.com/store/apps/details?id=ru.unisamp_mobile.launcher",
-      "voicePluginUrl": "https://github.com/CyberMor/sampvoice/releases"
+      "androidApkUrl": "https://resa-mp.com",
+      "androidPlayStoreUrl": "https://google.com",
+      "androidOfficialUrl": "https://resa-mp.com",
+      "iosOtaManifestUrl": "itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest",
+      "iosIpaUrl": "https://resa-mp.com",
+      "iosOfficialUrl": "https://resa-mp.com",
+      "pcClientUrl": "https://mediafire.com",
+      "androidLauncherUrl": "https://resa-mp.com"
     },
     "welcomeBanner": {
       "active": true,
@@ -42,9 +47,14 @@
     "version": 20261212
   },
   "downloads": {
-    "pcClientUrl": "https://sa-mp.mp/",
-    "androidLauncherUrl": "https://play.google.com/store/apps/details?id=ru.unisamp_mobile.launcher",
-    "voicePluginUrl": "https://github.com/CyberMor/sampvoice/releases"
+    "androidApkUrl": "https://resa-mp.com",
+    "androidPlayStoreUrl": "https://google.com",
+    "androidOfficialUrl": "https://resa-mp.com",
+    "iosOtaManifestUrl": "itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest",
+    "iosIpaUrl": "https://resa-mp.com",
+    "iosOfficialUrl": "https://resa-mp.com",
+    "pcClientUrl": "https://mediafire.com",
+    "androidLauncherUrl": "https://resa-mp.com"
   },
   "joinSteps": [
     {

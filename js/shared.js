@@ -64,6 +64,22 @@
     return fallback;
   }
 
+  function safeIosInstallUrl(value, fallback = 'https://resa-mp.com') {
+    const url = String(value ?? '').trim();
+    if (/^itms-services:\/\/\?action=download-manifest&url=/i.test(url)) {
+      try {
+        const query = url.slice(url.indexOf('?') + 1);
+        const params = new URLSearchParams(query);
+        const manifestUrl = params.get('url') || '';
+        const parsedManifest = new URL(manifestUrl);
+        if (parsedManifest.protocol === 'https:' && !parsedManifest.username && !parsedManifest.password) {
+          return url;
+        }
+      } catch {}
+    }
+    return safeLinkUrl(url, fallback);
+  }
+
   function formatRupiah(num) {
     return 'Rp ' + (Number(num) || 0).toLocaleString('id-ID');
   }
@@ -749,6 +765,7 @@
     escapeHtml,
     safeMediaUrl,
     safeLinkUrl,
+    safeIosInstallUrl,
     formatRupiah,
     formatDateShortId,
     getJakartaMonthKey,
