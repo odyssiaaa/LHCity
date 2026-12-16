@@ -76,18 +76,104 @@ html.light .lh-morph-indicator {
   pointer-events: none !important;
 }
 
-/* 6. Reduce Motion — Strict Accessibility Override */
+/* 6. 1px GPU Scroll Progress Hairline */
+#lh-scroll-progress {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1px;
+  background: linear-gradient(90deg, rgba(228, 228, 231, 0.45) 0%, rgba(139, 92, 246, 0.85) 100%);
+  transform: scaleX(0);
+  transform-origin: left center;
+  will-change: transform;
+  pointer-events: none;
+  z-index: 5;
+}
+
+html.light #lh-scroll-progress {
+  background: linear-gradient(90deg, rgba(24, 24, 27, 0.28) 0%, rgba(109, 40, 217, 0.82) 100%);
+}
+
+/* 7. Cursor Radial Spotlight (GPU-only, desktop fine-pointer only) */
+@media (hover: hover) and (pointer: fine) {
+  .pro-card,
+  .team-founder-card,
+  .team-head-spotlight-card,
+  .team-pengurus-row-card,
+  .cms-card,
+  .staff-card,
+  .np-card {
+    position: relative;
+  }
+
+  .pro-card[data-spotlight-active="1"]::after,
+  .team-founder-card[data-spotlight-active="1"]::after,
+  .team-head-spotlight-card[data-spotlight-active="1"]::after,
+  .team-pengurus-row-card[data-spotlight-active="1"]::after,
+  .cms-card[data-spotlight-active="1"]::after,
+  .staff-card[data-spotlight-active="1"]::after,
+  .np-card[data-spotlight-active="1"]::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(
+      420px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+      rgba(255, 255, 255, 0.055),
+      transparent 70%
+    );
+    opacity: 1;
+    transition: opacity 220ms ease;
+    z-index: 1;
+  }
+
+  html.light .pro-card[data-spotlight-active="1"]::after,
+  html.light .team-founder-card[data-spotlight-active="1"]::after,
+  html.light .team-head-spotlight-card[data-spotlight-active="1"]::after,
+  html.light .team-pengurus-row-card[data-spotlight-active="1"]::after,
+  html.light .cms-card[data-spotlight-active="1"]::after,
+  html.light .staff-card[data-spotlight-active="1"]::after,
+  html.light .np-card[data-spotlight-active="1"]::after {
+    background: radial-gradient(
+      420px circle at var(--mouse-x, 50%) var(--mouse-y, 50%),
+      rgba(139, 92, 246, 0.045),
+      transparent 70%
+    );
+  }
+}
+
+/* 8. Tactile Micro-Lift on Primary CTAs */
+@media (hover: hover) {
+  .lh-btn-primary,
+  #direct-connect-btn,
+  #copy-ip-btn {
+    transition: transform 200ms var(--lh-ease-out), background-color 180ms ease, border-color 180ms ease, box-shadow 200ms ease;
+  }
+  .lh-btn-primary:hover,
+  #direct-connect-btn:hover,
+  #copy-ip-btn:hover {
+    transform: translate3d(0, -1px, 0);
+  }
+}
+
+/* 9. Reduce Motion — Strict Accessibility Override */
 @media (prefers-reduced-motion: reduce) {
   .lh-stagger-pending,
   .lh-stagger-visible,
   [data-lh-spring],
   .lh-spring-press,
   .lh-morph-indicator,
-  .lh-exiting {
+  .lh-exiting,
+  #lh-scroll-progress {
     animation: none !important;
     transition: none !important;
     transform: none !important;
     opacity: 1 !important;
     will-change: auto !important;
+  }
+  [data-spotlight-active="1"]::after {
+    display: none !important;
   }
 }

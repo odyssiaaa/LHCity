@@ -275,6 +275,100 @@
     });
   }
 
+  /* 8. Cursor Radial Spotlight (single rAF-throttled pointermove, fine-pointer only) */
+  let spotlightBound = false;
+  function initCursorSpotlight() {
+    if (spotlightBound || prefersReducedMotion()) return;
+    const isFinePointer =
+      typeof window !== 'undefined' &&
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+    if (!isFinePointer) return;
+    spotlightBound = true;
+
+    const SELECTOR = '.pro-card, .team-founder-card, .team-head-spotlight-card, .team-pengurus-row-card, .cms-card, .staff-card, .np-card';
+    let activeCard = null;
+    let rafId = 0;
+    let lastX = 0;
+    let lastY = 0;
+    let lastTarget = null;
+
+    const flush = () => {
+      rafId = 0;
+      const card = lastTarget && typeof lastTarget.closest === 'function' ? lastTarget.closest(SELECTOR) : null;
+      if (activeCard && activeCard !== card) {
+        activeCard.removeAttribute('data-spotlight-active');
+      }
+      activeCard = card;
+      if (!card) return;
+      const rect = card.getBoundingClientRect();
+      card.style.setProperty('--mouse-x', `${Math.round(lastX - rect.left)}px`);
+      card.style.setProperty('--mouse-y', `${Math.round(lastY - rect.top)}px`);
+      if (card.getAttribute('data-spotlight-active') !== '1') {
+        card.setAttribute('data-spotlight-active', '1');
+      }
+    };
+
+    document.addEventListener(
+      'pointermove',
+      (e) => {
+        if (e.pointerType && e.pointerType !== 'mouse') return;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        lastTarget = e.target;
+        if (!rafId) rafId = requestAnimationFrame(flush);
+      },
+      { passive: true }
+    );
+
+    document.addEventListener(
+      'pointerleave',
+      () => {
+        if (activeCard) {
+          activeCard.removeAttribute('data-spotlight-active');
+          activeCard = null;
+        }
+      },
+      { passive: true }
+    );
+  }
+
+  /* 9. 1px GPU Scroll Progress Hairline */
+  let scrollProgressBound = false;
+  function initScrollProgress() {
+    if (scrollProgressBound) return;
+    const bar = document.getElementById('lh-scroll-progress');
+    if (!bar) return;
+    scrollProgressBound = true;
+    let rafId = 0;
+
+    const update = () => {
+      rafId = 0;
+      const docEl = document.documentElement;
+      const maxScroll = Math.max(1, (docEl.scrollHeight || 0) - window.innerHeight);
+      const ratio = Math.min(1, Math.max(0, window.scrollY / maxScroll));
+      bar.style.transform = `scaleX(${ratio.toFixed(4)})`;
+    };
+
+    const onScroll = () => {
+      if (!rafId) rafId = requestAnimationFrame(update);
+    };
+
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', onScroll, { passive: true });
+    update();
+  }
+
+  const bootLuxuryMotion = () => {
+    initCursorSpotlight();
+    initScrollProgress();
+  };
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', bootLuxuryMotion);
+  } else {
+    bootLuxuryMotion();
+  }
+
   window.LHMotion = {
     prefersReducedMotion,
     sharedElementFlip,
@@ -286,5 +380,7 @@
     rollNumber,
     exitElement,
     hideWithExit,
+    initCursorSpotlight,
+    initScrollProgress,
   };
 })();

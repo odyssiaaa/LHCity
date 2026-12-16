@@ -157,16 +157,16 @@ function buildStaffSsrHtml(staffList) {
   const getHeadRank = (div) => (Object.prototype.hasOwnProperty.call(HEAD_DIV_RANK, div) ? HEAD_DIV_RANK[div] : 99);
   const isHeadRole = (role) => /\b(head|lead|kepala)\b/i.test(String(role || ''));
 
+  const claimedGlobal = new Set();
   const pickForTier = (predicate, rolePicker) => {
-    const seen = new Set();
     const out = [];
     for (const p of staffList) {
       const k = p._key || String(p.name || '').toLowerCase().trim();
-      if (!k || seen.has(k)) continue;
+      if (!k || claimedGlobal.has(k)) continue;
       const entries = Array.isArray(p.entries) && p.entries.length ? p.entries : [{ division: p.division, role: p.role }];
       const matched = entries.filter(predicate);
       if (!matched.length) continue;
-      seen.add(k);
+      claimedGlobal.add(k);
       const picked = rolePicker ? rolePicker(matched, p) : matched[0];
       out.push({ ...p, tierDivision: picked.division, tierRole: picked.role });
     }
@@ -196,10 +196,10 @@ function buildStaffSsrHtml(staffList) {
   const admins = sortLeadsFirst(
     pickForTier((e) => e.division === 'Admin', (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0])
   );
-  const helpers = sortLeadsFirst(
-    pickForTier((e) => e.division === 'Staff & Helper', (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0])
-  );
   const streamers = pickForTier((e) => e.division === 'Official Streamer');
+  const helpers = sortLeadsFirst(
+    pickForTier((e) => e.division === 'Staff & Helper' || true, (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0])
+  );
 
   const getHeadBadgeMeta = (division) => {
     if (division === 'Developer') {

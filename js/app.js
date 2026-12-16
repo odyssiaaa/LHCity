@@ -1850,14 +1850,14 @@
         });
       });
 
+      const claimedGlobal = new Set();
       const pickForTier = (predicate, rolePicker) => {
-        const seen = new Set();
         const out = [];
         people.forEach((p) => {
-          if (seen.has(p._key)) return;
+          if (claimedGlobal.has(p._key)) return;
           const matched = p.entries.filter(predicate);
           if (!matched.length) return;
-          seen.add(p._key);
+          claimedGlobal.add(p._key);
           const picked = rolePicker ? rolePicker(matched, p) : matched[0];
           out.push({
             ...p,
@@ -1901,14 +1901,14 @@
         )
       );
 
+      const streamers = pickForTier((e) => e.division === 'Official Streamer');
+
       const staffHelper = sortLeadsFirst(
         pickForTier(
-          (e) => e.division === 'Staff & Helper',
+          (e) => e.division === 'Staff & Helper' || !claimedGlobal.has(e.division),
           (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0]
         )
       );
-
-      const streamers = pickForTier((e) => e.division === 'Official Streamer');
 
       const getStreamPlatformLabel = (url) => {
         const low = String(url || '').toLowerCase();

@@ -1789,3 +1789,152 @@ html.light .np-input:focus {
   border-color: #6d28d9 !important;
   background-color: #ffffff !important;
 }
+
+/* ==========================================================================
+   QUIET LUXURY / ARCHITECTURAL MINIMALISM LAYER (Obsidian, Platinum & Violet)
+   ========================================================================== */
+:root {
+  --ql-bg: #070709;
+  --ql-surface: #0e0e12;
+  --ql-elevated: #141419;
+  --ql-border: rgba(255, 255, 255, 0.08);
+  --ql-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
+  --ql-specular-strong: inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
+}
+
+html.dark body {
+  background-color: var(--ql-bg);
+  color: #fafafa;
+}
+
+html.light body {
+  background-color: #f8f8fa !important;
+  color: #09090b;
+}
+
+/* Top Specular Rim on Cards & Modals */
+.pro-card,
+.modal-panel,
+.cms-card,
+.staff-card,
+.np-card,
+.team-division-box,
+.team-roster-panel {
+  background-color: var(--ql-surface);
+  border-color: var(--ql-border);
+  box-shadow: var(--ql-specular);
+}
+
+html.light .pro-card,
+html.light .modal-panel,
+html.light .cms-card,
+html.light .staff-card,
+html.light .np-card,
+html.light .team-division-box,
+html.light .team-roster-panel {
+  background-color: #ffffff !important;
+  border-color: #e4e4e7 !important;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.9), 0 1px 3px rgba(9, 9, 11, 0.04) !important;
+}
+
+/* Frosted Glass Backdrop on Sticky Navbar & Modals */
+#navbar-pill,
+.modal-backdrop {
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
+}
+
+/* Editorial Typography & Tabular Numerals */
+#beranda h1,
+main > section h2 {
+  letter-spacing: -0.03em;
+}
+
+main > section .uppercase.tracking-\[0\.2em\],
+main > section .uppercase.tracking-widest {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  font-weight: 600;
+}
+
+#hero-ip-text,
+#status-players,
+#status-ping,
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sharp Media Micro-Zoom on Hover (500ms smooth ease) */
+#donation-grid img,
+#home-news-grid img,
+#gallery-grid img {
+  transition: transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (hover: hover) {
+  #donation-grid .pro-card:hover img,
+  #home-news-grid a:hover img,
+  #gallery-grid .pro-card:hover img {
+    transform: scale(1.03);
+  }
+}
+
+/* Quiet Luxury #tim — Tier 1 Founder Executive Spotlight (Double Concentric Ring) */
+.team-founder-card {
+  background-color: #0e0e12;
+  border: 1px solid rgba(139, 92, 246, 0.28);
+  box-shadow: var(--ql-specular-strong);
+}
+
+.team-founder-avatar {
+  width: 60px;
+  height: 60px;
+  padding: 2px;
+  background-color: #0e0e12;
+  border: 1px solid rgba(139, 92, 246, 0.48);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.team-founder-avatar img {
+  border-radius: 9999px;
+}
+
+.team-founder-name {
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.team-founder-role {
+  letter-spacing: 0.12em;
+  font-size: 0.65rem;
+}
+
+/* Quiet Luxury #tim — Tier 2 Leadership Bar (Silver Vertical Pillar) */
+.team-head-spotlight-card {
+  background: #0e0e12;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-left: 2px solid #d4d4d8;
+  box-shadow: var(--ql-specular);
+}
+
+.team-tier-label {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+}
+
+/* Metallic Top Spender Podium Accents (Platinum #1, Steel #2, Bronze #3 — No Loud Yellow) */
+#top-spenders-podium > *:nth-child(1) {
+  border-color: rgba(228, 228, 231, 0.36) !important;
+  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.24) !important;
+}
+
+#top-spenders-podium > *:nth-child(2) {
+  border-color: rgba(148, 163, 184, 0.32) !important;
+  box-shadow: inset 0 1px 0 0 rgba(203, 213, 225, 0.16) !important;
+}
+
+#top-spenders-podium > *:nth-child(3) {
+  border-color: rgba(180, 128, 86, 0.34) !important;
+  box-shadow: inset 0 1px 0 0 rgba(214, 158, 114, 0.16) !important;
+}
