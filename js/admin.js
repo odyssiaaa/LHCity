@@ -5647,12 +5647,27 @@
     const modal = document.getElementById('finance-proof-lightbox');
     const img = document.getElementById('finance-lightbox-img');
     const cap = document.getElementById('finance-lightbox-caption');
+    const openLink = document.getElementById('finance-lightbox-open-link');
+    const fallbackNote = document.getElementById('finance-lightbox-fallback');
     if (!modal || !img || !src) return;
+    const resolved = resolveAdminLightboxUrl(src);
+    if (fallbackNote) fallbackNote.classList.add('hidden');
+    if (openLink) {
+      const extUrl = safeLinkUrl(src, '');
+      if (extUrl && !/^data:/i.test(extUrl)) {
+        openLink.href = extUrl;
+        openLink.classList.remove('hidden');
+      } else {
+        openLink.href = '#';
+        openLink.classList.add('hidden');
+      }
+    }
     img.onerror = () => {
       img.onerror = null;
       img.src = './assets/vehicle-placeholder.svg';
+      if (fallbackNote) fallbackNote.classList.remove('hidden');
     };
-    img.src = resolveAdminLightboxUrl(src);
+    img.src = resolved;
     if (cap) cap.textContent = caption || 'Bukti Transaksi';
     modal.classList.remove('hidden');
     syncAdminModalLock();
@@ -6051,18 +6066,7 @@
   document.getElementById('cancel-finance-modal-btn')?.addEventListener('click', closeFinanceModal);
   document.getElementById('export-finance-csv-btn')?.addEventListener('click', exportFinanceCsv);
   window.openLightboxMedia = function openAdminMediaLightbox(url, caption = 'Lampiran Foto') {
-    const lb = document.getElementById('finance-proof-lightbox');
-    const img = document.getElementById('finance-lightbox-img');
-    const cap = document.getElementById('finance-lightbox-caption');
-    if (!lb || !img) return;
-    img.onerror = () => {
-      img.onerror = null;
-      img.src = './assets/vehicle-placeholder.svg';
-    };
-    img.src = resolveAdminLightboxUrl(url);
-    if (cap) cap.textContent = caption || 'Lampiran Foto';
-    lb.classList.remove('hidden');
-    syncAdminModalLock();
+    openFinanceProofLightbox(url, caption || 'Lampiran Foto');
   };
 
   document.getElementById('close-finance-lightbox-btn')?.addEventListener('click', () => {
@@ -6870,8 +6874,13 @@
       evLink.href = safeLinkUrl(r.evidence_url, '#');
       evWrap.classList.remove('hidden');
       const isImg = window.LHShared?.isImageUrl ? window.LHShared.isImageUrl(r.evidence_url) : false;
-      if (isImg && evImgBtn && evThumb) {
-        evThumb.src = safeMediaUrl(r.evidence_url);
+      const thumbSrc = resolveAdminLightboxUrl(r.evidence_url);
+      if (isImg && evImgBtn && evThumb && thumbSrc) {
+        evThumb.onerror = () => {
+          evThumb.onerror = null;
+          evImgBtn.classList.add('hidden');
+        };
+        evThumb.src = thumbSrc;
         evImgBtn.classList.remove('hidden');
         evImgBtn.onclick = () => window.openLightboxMedia(r.evidence_url, `Bukti ${r.ticket_code}`);
       } else if (evImgBtn) {
@@ -6957,6 +6966,9 @@
         if (cardEl && window.LHMotion?.hideWithExit) {
           await window.LHMotion.hideWithExit(cardEl, { duration: 180 });
         }
+        if (Number(activeBugReportId) === Number(targetId)) activeBugReportId = null;
+        syncAdminTicketScopeUI();
+        renderAdminBugList();
         showToast(
           nextIsHistory
             ? `Tiket ditandai ${getAdminBugStatusMeta(nextStatus).label} & dipindahkan ke tab History.`

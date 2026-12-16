@@ -8,9 +8,9 @@
   <meta name="keywords" content="LogHorizon City, Logcity SAMP, GTA SA-MP Roleplay Indonesia, SA-MP Android PC, Server SAMP Indonesia, 82.25.36.26:7035, LogHorizon Studio, LHNews" />
   <meta name="author" content="LogHorizon Studio" />
   <meta name="robots" content="index, follow, max-image-preview:large" />
-  <meta name="theme-color" content="#09090b" />
+  <meta name="theme-color" content="#0b0c10" />
   <script>
-    (function(){try{var t=localStorage.getItem('lhrp_theme')==='light'?'light':'dark';var r=document.documentElement;r.classList.toggle('dark',t==='dark');r.classList.toggle('light',t==='light');r.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='light'?'#ffffff':'#09090b');}catch(e){}})();
+    (function(){try{var t=localStorage.getItem('lhrp_theme')==='light'?'light':'dark';var r=document.documentElement;r.classList.toggle('dark',t==='dark');r.classList.toggle('light',t==='light');r.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='light'?'#f4f5f8':'#0b0c10');}catch(e){}})();
   </script>
   <link rel="canonical" href="https://logcity.web.id/" />
 
@@ -92,17 +92,11 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
 
-  <!-- Pre-compiled Static Tailwind CSS -->
-  <link rel="stylesheet" href="./css/tailwind.css?v=20261216-v50" />
-  <link rel="stylesheet" href="./css/style.css?v=20261216-v50" />
-  <link rel="stylesheet" href="./css/motion.css?v=20261216-v50" />
+  <link rel="stylesheet" href="./css/tailwind.css?v=20261216-v52" />
+  <link rel="stylesheet" href="./css/style.css?v=20261216-v52" />
+  <link rel="stylesheet" href="./css/motion.css?v=20261216-v52" />
 </head>
-<body class="bg-lh-bg text-zinc-100 antialiased overflow-x-hidden selection:bg-indigo-600/40 selection:text-white">
-
-  <!-- Subtle Radial Glow -->
-  <div class="fixed inset-0 pointer-events-none -z-10 overflow-hidden">
-    <div class="absolute -top-48 left-1/2 -translate-x-1/2 w-[720px] h-[420px] rounded-full bg-indigo-600/15 blur-[130px]"></div>
-  </div>
+<body class="bg-lh-bg text-zinc-100 antialiased overflow-x-clip selection:bg-violet-600/40 selection:text-white">
 
   <!-- =====================================================================
        NAVBAR (ADAPTIVE FLOATING PILL • LIQUID GLASS)
@@ -136,15 +130,15 @@
 
         <!-- Compact Mobile Actions (Search + Profile/Login + Hamburger) & Desktop Cluster -->
         <div class="flex items-center gap-1.5 sm:gap-2 shrink-0 whitespace-nowrap md:justify-self-end">
-          <!-- Command Palette Trigger (Ctrl+K) -->
+          <!-- Search Icon Button (38x38px Clean Circle) -->
           <button
             id="navbar-cmdk-btn"
             type="button"
-            aria-label="Pencarian Cepat (Ctrl+K)"
-            title="Pencarian Cepat (Ctrl+K)"
-            class="inline-flex items-center justify-center w-[38px] h-[38px] rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-zinc-200 hover:text-white transition-colors cursor-pointer shrink-0"
+            aria-label="Pencarian Cepat"
+            title="Pencarian Cepat"
+            class="lh-nav-icon-btn bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-zinc-200 hover:text-white transition-colors cursor-pointer"
           >
-            <svg class="w-4 h-4 text-indigo-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <svg class="w-4 h-4 text-violet-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
             </svg>
           </button>
@@ -154,7 +148,7 @@
             type="button"
             aria-label="Beralih ke Mode Terang"
             title="Beralih ke Mode Terang"
-            class="lh-theme-toggle-btn inline-flex items-center justify-center w-[38px] h-[38px] rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-zinc-200 hover:text-white transition-colors cursor-pointer shrink-0"
+            class="lh-theme-toggle-btn lh-nav-icon-btn bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-zinc-200 hover:text-white transition-colors cursor-pointer"
           >
             <span data-theme-icon></span>
           </button>
@@ -167,7 +161,7 @@
             rel="noopener noreferrer"
             aria-label="Join Server Discord"
             title="Join Server Discord"
-            class="discord-link hidden md:inline-flex items-center justify-center w-[38px] h-[38px] rounded-full bg-[#5865F2]/20 hover:bg-[#5865F2]/35 border border-[#5865F2]/40 text-indigo-200 hover:text-white transition-colors shrink-0"
+            class="discord-link lh-nav-icon-btn hidden md:inline-flex bg-[#5865F2]/20 hover:bg-[#5865F2]/35 border border-[#5865F2]/40 text-indigo-200 hover:text-white transition-colors"
           >
             <svg viewBox="0 0 127.14 96.36" class="w-4 h-4 fill-current shrink-0" aria-hidden="true">
               <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/>
@@ -181,7 +175,7 @@
               type="button"
               title="Info Server &amp; Pengumuman"
               aria-label="Info Server dan Pengumuman"
-              class="hidden relative w-[38px] h-[38px] rounded-full bg-violet-500/10 hover:bg-violet-500/20 border border-violet-400/30 text-violet-300 hover:text-zinc-200 items-center justify-center text-xs font-semibold transition-colors cursor-pointer shrink-0"
+              class="hidden lh-nav-icon-btn relative bg-violet-500/10 hover:bg-violet-500/20 border border-violet-400/30 text-violet-300 hover:text-zinc-200 items-center justify-center text-xs font-semibold transition-colors cursor-pointer"
             >
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
@@ -883,8 +877,7 @@
     <!-- ===================================================================
          HALL OF FAME — TOP SPENDER KOTA (TEPAT DI ATAS KATALOG KENDARAAN)
          =================================================================== -->
-    <section id="hall-of-fame" class="scroll-mt-24 py-14 md:py-20 px-4 sm:px-6 lg:px-8 border-t border-white/5 relative overflow-hidden">
-      <div class="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(139, 92, 246,0.08),transparent_60%),radial-gradient(ellipse_at_bottom,rgba(139,92,246,0.08),transparent_60%)]"></div>
+    <section id="hall-of-fame" class="scroll-mt-24 py-14 md:py-20 px-4 sm:px-6 lg:px-8 border-t border-white/5 relative">
       <div class="max-w-6xl mx-auto relative">
         <div class="flex flex-col md:flex-row md:items-end justify-between gap-5 mb-12">
           <div>
@@ -1129,7 +1122,7 @@
               <div class="h-4 w-40 rounded-md skeleton-shimmer"></div>
               <div class="h-6 w-20 rounded-full skeleton-shimmer"></div>
             </div>
-            <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-y-6 gap-x-4">
+            <div class="team-roster-grid">
               <div class="h-20 rounded-2xl skeleton-shimmer"></div>
               <div class="h-20 rounded-2xl skeleton-shimmer"></div>
               <div class="h-20 rounded-2xl skeleton-shimmer"></div>
@@ -1143,7 +1136,7 @@
   <!-- ===================================================================
        FOOTER MINIMALIS (DUA KOLOM BERSIH)
        =================================================================== -->
-  <footer class="border-t border-white/10 bg-[#070709] pt-8 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8 px-4 sm:px-6 lg:px-8">
+  <footer class="lh-site-footer border-t border-white/10 pt-8 pb-[calc(6rem+env(safe-area-inset-bottom))] md:pb-8 px-4 sm:px-6 lg:px-8">
     <div class="max-w-7xl mx-auto flex flex-col md:flex-row items-start md:items-center justify-between gap-6">
       <div class="space-y-2">
         <div class="flex items-center gap-3">
@@ -1170,7 +1163,7 @@
         <a href="/news" class="text-violet-300 hover:text-zinc-200 font-semibold transition-colors">LHNews</a>
         <a href="#update" class="hover:text-white transition-colors">Update Kota</a>
         <a href="#cara-main" class="hover:text-white transition-colors">Cara Main</a>
-        <a href="#karir" class="hover:text-white transition-colors">Fraksi</a>
+        <a href="#fraksi" class="hover:text-white transition-colors">Fraksi</a>
         <a href="#peraturan" class="hover:text-white transition-colors">Peraturan</a>
         <a href="#faq" class="hover:text-white transition-colors">FAQ</a>
         <button id="footer-open-bug-report" type="button" class="hover:text-violet-300 text-violet-300 font-semibold transition-colors cursor-pointer">Lapor Bug</button>
@@ -1479,9 +1472,9 @@
   </div>
 
   <!-- Modal Lightbox Galeri & Bukti Foto -->
-  <div id="gallery-lightbox-modal" class="hidden modal-backdrop fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-5 bg-black/90 backdrop-blur-md" aria-hidden="true">
-    <div class="modal-panel w-[95vw] sm:w-full max-w-3xl rounded-2xl pro-card bg-[#0f0f14] border-white/15 overflow-hidden max-h-[88dvh] sm:max-h-[90dvh] flex flex-col shadow-2xl relative">
-      <div class="px-4 py-3 border-b border-white/10 bg-[#121218] flex items-center justify-between gap-3 shrink-0">
+  <div id="gallery-lightbox-modal" class="hidden modal-backdrop lh-lightbox-backdrop" aria-hidden="true">
+    <div class="modal-panel lh-lightbox-panel">
+      <div class="lh-lightbox-header">
         <div class="min-w-0">
           <h3 id="gallery-lightbox-title" class="font-display text-base sm:text-lg font-bold text-white truncate">Galeri Kota</h3>
           <p id="gallery-lightbox-caption" class="text-[11px] sm:text-xs text-zinc-400 truncate"></p>
@@ -1490,8 +1483,8 @@
           ✕ Tutup
         </button>
       </div>
-      <div class="p-3 sm:p-4 bg-black/85 flex items-center justify-center min-h-[220px] max-h-[76vh] overflow-auto">
-        <img id="gallery-lightbox-img" src="./assets/vehicle-placeholder.svg" alt="Preview Galeri" class="block max-w-full max-h-[72vh] w-auto h-auto rounded-xl object-contain mx-auto shrink-0" />
+      <div class="lh-lightbox-body">
+        <img id="gallery-lightbox-img" src="./assets/vehicle-placeholder.svg" alt="Preview Galeri" class="lh-lightbox-img" />
       </div>
     </div>
   </div>
@@ -1502,13 +1495,13 @@
     type="button"
     aria-label="Kembali ke atas"
     title="Kembali ke atas"
-    class="hidden fixed right-4 md:right-5 bottom-[calc(132px+env(safe-area-inset-bottom))] md:bottom-20 z-[41] w-11 h-11 rounded-full pro-card bg-[#111116]/96 hover:border-indigo-500/50 text-white shadow-lg items-center justify-center opacity-0 pointer-events-none translate-y-3 transition-all duration-200 cursor-pointer"
+    class="hidden lh-btt-fab pro-card hover:border-violet-400/60 text-white shadow-lg items-center justify-center opacity-0 pointer-events-none translate-y-3 transition-all duration-200 cursor-pointer"
   >
     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
   </button>
 
   <!-- Floating AI Widget: Tanya AI Kota -->
-  <div id="ai-widget-root" class="fixed bottom-[calc(74px+env(safe-area-inset-bottom))] md:bottom-5 right-4 md:right-5 z-[43] flex flex-col items-end gap-2.5 max-w-[calc(100vw-24px)]">
+  <div id="ai-widget-root" class="flex flex-col items-end gap-2.5 max-w-[calc(100vw-24px)]">
     <div id="ai-chat-window" class="hidden w-[calc(100vw-24px)] max-w-md rounded-2xl pro-card bg-[#111116]/98 backdrop-blur-xl border-indigo-500/40 shadow-2xl overflow-hidden flex flex-col max-h-[75dvh]">
       <div class="px-4 py-3 bg-indigo-950/60 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
         <div class="flex items-center gap-2.5 min-w-0">
@@ -1566,7 +1559,7 @@
   </div>
 
   <!-- Floating Bottom-Left Hero Audio Control Button (Single Circular Shape) -->
-  <div id="hero-audio-fab-wrap" class="lh-audio-fab-wrap fixed left-4 md:left-5 bottom-[calc(74px+env(safe-area-inset-bottom))] md:bottom-5 z-40">
+  <div id="hero-audio-fab-wrap" class="lh-audio-fab-wrap">
     <button
       id="hero-mute-btn"
       type="button"
@@ -1704,8 +1697,8 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261216-v50"></script>
-  <script src="./js/motion.js?v=20261216-v50"></script>
-  <script src="./js/app.js?v=20261216-v50"></script>
+  <script src="./js/shared.js?v=20261216-v52"></script>
+  <script src="./js/motion.js?v=20261216-v52"></script>
+  <script src="./js/app.js?v=20261216-v52"></script>
 </body>
 </html>

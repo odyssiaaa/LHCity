@@ -165,7 +165,7 @@ function buildStaffSsrHtml(staffList) {
       const k = p._key || String(p.name || '').toLowerCase().trim();
       if (!k || seen.has(k)) continue;
       const entries = Array.isArray(p.entries) && p.entries.length ? p.entries : [{ division: p.division, role: p.role }];
-      const matched = entries.filter(predicate);
+      const matched = entries.filter((e) => predicate(e, p));
       if (!matched.length) continue;
       seen.add(k);
       matchedDivisions.add(k);
@@ -193,7 +193,7 @@ function buildStaffSsrHtml(staffList) {
   const streamers = pickForDivision((e) => e.division === 'Official Streamer');
   const helpers = sortLeadsFirst(
     pickForDivision(
-      (e, p) => e.division === 'Staff & Helper',
+      (e, p) => e.division === 'Staff & Helper' || !matchedDivisions.has(p._key),
       (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0]
     )
   );
@@ -304,7 +304,7 @@ function buildStaffSsrHtml(staffList) {
           </div>
           <span class="team-division-count tabular-nums whitespace-nowrap">${countLabel}</span>
         </div>
-        <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-y-7 gap-x-4 text-center">
+        <div class="team-roster-grid">
           ${items
             .map((m) => {
               const isStaffLead = variant === 'staff' && isHeadRole(m.tierRole);

@@ -1,23 +1,93 @@
 /* ==========================================================================
-   LogHorizon City — Lightweight Dark-Mode Gaming Stylesheet
-   Web Architecture & Powered by LogHorizon Studio
+   LogHorizon City — Unified Modern Flagship Roleplay Portal Design System
+   Zero Design Drift across index.html, news.html, admin.html, staff.html, news-panel.html
    ========================================================================== */
 
 :root {
-  --bg: #09090b;
-  --surface: #121215;
-  --surface-muted: #18181b;
-  --border: rgba(255, 255, 255, 0.08);
-  --text-primary: #f4f4f5;
-  --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
-  --btn-bg: #fafafa;
-  --btn-text: #09090b;
-  --bg-primary: var(--bg);
-  --surface-card: var(--surface);
-  --border-subtle: var(--border);
-  --accent-indigo: #8b5cf6;
-  --accent-violet: #a855f7;
+  --bg: #0b0c10;
+  --lh-bg: #0b0c10;
+  --surface: #12141c;
+  --lh-surface: #12141c;
+  --surface-muted: #181b25;
+  --lh-elevated: #181b25;
+  --border: rgba(255, 255, 255, 0.11);
+  --lh-border: rgba(255, 255, 255, 0.11);
+  --lh-border-strong: rgba(255, 255, 255, 0.18);
+  --text-primary: #f4f5f8;
+  --text-secondary: #a9b0c2;
+  --text-muted: #7e8599;
+  --accent: #8b5cf6;
+  --accent-hover: #7c3aed;
+  --platinum: #d4d8e2;
+  --modal-surface: rgba(15, 16, 22, 0.97);
+  --card-shadow: 0 10px 28px -12px rgba(0, 0, 0, 0.55), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+  --btn-bg: #8b5cf6;
+  --btn-text: #ffffff;
+  --bg-primary: var(--lh-bg);
+  --surface-card: var(--lh-surface);
+  --border-subtle: var(--lh-border);
+  --accent-indigo: var(--accent);
+  --accent-violet: var(--accent);
+  color-scheme: dark;
+}
+
+:root[data-theme="light"],
+html.light {
+  --bg: #f4f5f8;
+  --lh-bg: #f4f5f8;
+  --surface: #ffffff;
+  --lh-surface: #ffffff;
+  --surface-muted: #eceef3;
+  --lh-elevated: #eceef3;
+  --border: #d8dce6;
+  --lh-border: #d8dce6;
+  --lh-border-strong: #c0c6d4;
+  --text-primary: #0f172a;
+  --text-secondary: #334155;
+  --text-muted: #475569;
+  --accent: #7c3aed;
+  --accent-hover: #6d28d9;
+  --platinum: #475569;
+  --modal-surface: rgba(255, 255, 255, 0.98);
+  --card-shadow: 0 8px 24px -12px rgba(15, 23, 42, 0.10), 0 1px 2px rgba(15, 23, 42, 0.05);
+  --btn-bg: #7c3aed;
+  --btn-text: #ffffff;
+  color-scheme: light;
+  color: var(--text-primary);
+}
+
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+  position: relative;
+  background-color: var(--lh-bg);
+  color: var(--text-primary);
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body.modal-open {
+  overflow: hidden;
+}
+
+html.light,
+html.light body,
+[data-theme="light"],
+[data-theme="light"] body {
+  background-color: var(--lh-bg) !important;
+  color: var(--text-primary) !important;
+}
+
+.font-display {
+  font-family: 'Rajdhani', 'Plus Jakarta Sans', sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
 }
 
 section[id],
@@ -32,44 +102,583 @@ main > section[id] {
   }
 }
 
-/* Consistent Hero Video Scrim (Dark & Light Mode) */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+::-webkit-scrollbar-track {
+  background: var(--lh-bg);
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--accent);
+}
+
+/* Accessible focus-visible indicator */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   GLOBAL SURFACES, CARDS, INPUTS, HEADERS & FOOTERS (ALL 5 PAGES)
+   ========================================================================== */
+.pro-card,
+.cms-card,
+.staff-card,
+.np-card {
+  background-color: var(--lh-surface);
+  border: 1px solid var(--lh-border);
+  box-shadow: var(--card-shadow);
+  transition: border-color 180ms ease, background-color 180ms ease, transform 180ms ease, box-shadow 180ms ease;
+}
+
+.pro-card:hover {
+  border-color: var(--lh-border-strong);
+}
+
+.pro-card-interactive:hover {
+  transform: translateY(-2px);
+  border-color: rgba(139, 92, 246, 0.45);
+}
+
+.cms-card .cms-card,
+.staff-card .staff-card,
+.np-card .np-card {
+  background-color: var(--lh-elevated);
+  border-color: var(--lh-border);
+  box-shadow: none;
+}
+
+.cms-input,
+.staff-input,
+.np-input {
+  background-color: #0d0f15;
+  border: 1px solid var(--lh-border);
+  color: var(--text-primary);
+  transition: border-color 150ms ease, background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.cms-input:focus,
+.staff-input:focus,
+.np-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background-color: var(--lh-elevated);
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.22);
+}
+
+html.light .pro-card:not(.lh-keep-dark):not(#hero-mute-btn):not(#hero-status-pill),
+html.light .cms-card:not(.lh-keep-dark),
+html.light .staff-card:not(.lh-keep-dark),
+html.light .np-card:not(.lh-keep-dark) {
+  background-color: var(--lh-surface) !important;
+  border-color: var(--lh-border) !important;
+  box-shadow: var(--card-shadow) !important;
+}
+
+html.light .cms-card .cms-card,
+html.light .staff-card .staff-card,
+html.light .np-card .np-card {
+  background-color: var(--lh-elevated) !important;
+}
+
+html.light input:not([type="checkbox"]):not([type="radio"]),
+html.light select,
+html.light textarea,
+html.light .cms-input,
+html.light .staff-input,
+html.light .np-input {
+  background-color: #ffffff !important;
+  border-color: var(--lh-border-strong) !important;
+  color: var(--text-primary) !important;
+}
+
+html.light input::placeholder,
+html.light textarea::placeholder {
+  color: #64748b !important;
+}
+
+html.light .cms-input:focus,
+html.light .staff-input:focus,
+html.light .np-input:focus {
+  border-color: var(--accent) !important;
+  background-color: #ffffff !important;
+}
+
+/* Unified Panel Sidebars & Navigation Items */
+.cms-nav-btn,
+.staff-nav-btn {
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  letter-spacing: -0.01em;
+  border: 1px solid transparent;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.cms-nav-btn.active,
+.staff-nav-btn.active {
+  background: rgba(139, 92, 246, 0.16) !important;
+  border-color: rgba(139, 92, 246, 0.45) !important;
+  color: #ffffff !important;
+}
+
+.cms-nav-btn.active svg,
+.staff-nav-btn.active svg {
+  color: #c4b5fd !important;
+}
+
+html.light .cms-nav-btn,
+html.light .staff-nav-btn {
+  color: #334155 !important;
+}
+
+html.light .cms-nav-btn:hover,
+html.light .staff-nav-btn:hover {
+  background: rgba(15, 23, 42, 0.05) !important;
+  color: #0f172a !important;
+}
+
+html.light .cms-nav-btn.active,
+html.light .staff-nav-btn.active {
+  background: rgba(124, 58, 237, 0.12) !important;
+  border-color: rgba(124, 58, 237, 0.35) !important;
+  color: #4c1d95 !important;
+}
+
+html.light .cms-nav-btn.active svg,
+html.light .staff-nav-btn.active svg {
+  color: #6d28d9 !important;
+}
+
+.cms-tab-panel h1,
+.staff-tab-panel h1 {
+  letter-spacing: -0.02em;
+}
+
+.cms-tab-panel .font-display,
+.staff-tab-panel .font-display {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Unified Solid Primary Button (Compass Violet) */
+.lh-btn-primary {
+  background-color: var(--accent) !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(167, 139, 250, 0.55) !important;
+  box-shadow: 0 6px 18px -6px rgba(139, 92, 246, 0.5);
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease, box-shadow 160ms ease;
+}
+
+.lh-btn-primary:hover {
+  background-color: var(--accent-hover) !important;
+  border-color: rgba(196, 181, 253, 0.7) !important;
+  color: #ffffff !important;
+}
+
+/* Clean 38x38px Navbar Action Buttons */
+.lh-nav-icon-btn {
+  width: 38px !important;
+  height: 38px !important;
+  min-width: 38px !important;
+  min-height: 38px !important;
+  padding: 0 !important;
+  border-radius: 9999px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  flex-shrink: 0 !important;
+}
+
+/* Unified Solid Panel Header & Footer */
+.lh-panel-header {
+  background-color: rgba(11, 12, 16, 0.94) !important;
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border-bottom: 1px solid var(--lh-border) !important;
+}
+
+html.light .lh-panel-header {
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  border-bottom-color: var(--lh-border) !important;
+}
+
+.lh-site-footer {
+  background-color: #0b0c10 !important;
+  border-top: 1px solid var(--lh-border) !important;
+}
+
+html.light .lh-site-footer {
+  background-color: #eceef3 !important;
+  border-top-color: var(--lh-border) !important;
+  color: var(--text-secondary) !important;
+}
+
+/* Data Tables */
+table th,
+table td {
+  font-variant-numeric: tabular-nums;
+}
+
+html.light table thead {
+  color: #475569 !important;
+  border-color: var(--lh-border) !important;
+}
+
+html.light table tbody tr {
+  border-color: var(--lh-border) !important;
+}
+
+/* ==========================================================================
+   NAVBAR & MOBILE DOCK
+   ========================================================================== */
+.floating-nav-pill {
+  background: rgba(15, 16, 22, 0.88);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--lh-border);
+  box-shadow: 0 14px 34px -12px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease-out, border-color 200ms ease-out;
+}
+
+.floating-nav-pill.navbar-compact {
+  background: rgba(11, 12, 16, 0.96);
+  border-color: var(--lh-border-strong);
+  transform: translate3d(0, -2px, 0) scale(0.988);
+}
+
+.nav-brand-subtitle {
+  transition: opacity 160ms ease-out;
+}
+
+.floating-nav-pill.navbar-compact .nav-brand-subtitle {
+  opacity: 0.65;
+}
+
+#nav-active-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+  width: 100px;
+  border-radius: 9999px;
+  background: rgba(139, 92, 246, 0.22);
+  border: 1px solid rgba(139, 92, 246, 0.45);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  transform-origin: left center;
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease-out;
+}
+
+#desktop-nav .nav-link[aria-current="page"] {
+  color: #ffffff;
+}
+
+.mobile-bottom-dock {
+  background: rgba(15, 16, 22, 0.94);
+  backdrop-filter: blur(18px) saturate(140%);
+  -webkit-backdrop-filter: blur(18px) saturate(140%);
+  border: 1px solid var(--lh-border-strong);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.72), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.mobile-dock-btn {
+  position: relative;
+  min-height: 52px;
+  transition: color 160ms ease-out, background-color 160ms ease-out;
+}
+
+.mobile-dock-btn::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 50%;
+  width: 24px;
+  height: 3px;
+  border-radius: 9999px;
+  background: var(--accent);
+  transform: translate3d(-50%, 0, 0) scaleX(0);
+  opacity: 0;
+  transition: transform 180ms ease-out, opacity 180ms ease-out;
+}
+
+.mobile-dock-btn[aria-current="page"] {
+  color: #ffffff;
+  background: rgba(139, 92, 246, 0.18);
+}
+
+.mobile-dock-btn[aria-current="page"]::before {
+  transform: translate3d(-50%, 0, 0) scaleX(1);
+  opacity: 1;
+}
+
+/* ==========================================================================
+   SOLID FROSTED DROPDOWNS, MODALS, DRAWERS & SIDEBARS (DARK & LIGHT)
+   ========================================================================== */
+#discord-nav-dropdown,
+.modal-panel,
+#mobile-menu,
+#news-mobile-drawer,
+#np-mobile-drawer,
+#admin-sidebar,
+#staff-sidebar,
+#ai-chat-window,
+#pwa-install-banner,
+#admin-auth-gate > div,
+#staff-auth-gate > div,
+#np-auth-gate > div,
+#vehicle-edit-modal > div,
+#finance-tx-modal > div,
+#perm-confirm-modal > div {
+  background-color: var(--modal-surface) !important;
+  backdrop-filter: blur(18px) saturate(140%) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(140%) !important;
+  border-color: var(--lh-border-strong) !important;
+}
+
+#discord-nav-dropdown {
+  border: 1px solid var(--lh-border-strong) !important;
+  box-shadow: 0 20px 44px -10px rgba(0, 0, 0, 0.72), inset 0 1px 0 0 rgba(255, 255, 255, 0.08) !important;
+}
+
+html.light #discord-nav-dropdown {
+  box-shadow: 0 18px 40px -10px rgba(15, 23, 42, 0.16) !important;
+}
+
+html.light #admin-auth-gate,
+html.light #staff-auth-gate,
+html.light #np-auth-gate {
+  background-color: var(--lh-bg) !important;
+}
+
+.modal-backdrop {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  overscroll-behavior: contain;
+  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  transition: opacity 0.2s ease, visibility 0.2s ease;
+}
+
+.modal-backdrop.open {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+.modal-panel {
+  max-height: 90dvh;
+  overscroll-behavior: contain;
+  transform: translateY(10px) scale(0.97);
+  transition: transform 0.22s ease;
+}
+
+.modal-backdrop.open .modal-panel {
+  transform: translateY(0) scale(1);
+}
+
+/* ==========================================================================
+   UNIFIED EVIDENCE & GALLERY LIGHTBOX (INDEX, ADMIN, STAFF)
+   ========================================================================== */
+.lh-lightbox-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+  background: rgba(7, 8, 12, 0.88);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  overscroll-behavior: contain;
+}
+
+.lh-lightbox-backdrop.hidden {
+  display: none !important;
+}
+
+.lh-lightbox-panel {
+  width: min(95vw, 48rem);
+  max-height: 90dvh;
+  border-radius: 1rem;
+  background-color: var(--modal-surface);
+  border: 1px solid var(--lh-border-strong);
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.lh-lightbox-header {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--lh-border);
+  background-color: var(--lh-elevated);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-shrink: 0;
+}
+
+.lh-lightbox-body {
+  padding: 0.875rem;
+  background-color: #08090d;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.625rem;
+  min-height: 240px;
+  max-height: 80vh;
+  overflow: auto;
+}
+
+html.light .lh-lightbox-body {
+  background-color: #11131a;
+}
+
+.lh-lightbox-img {
+  display: block;
+  max-width: 100%;
+  max-height: calc(80vh - 2.5rem);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+  border-radius: 0.75rem;
+  margin: 0 auto;
+}
+
+.lh-evidence-thumb-btn {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: stretch;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  border: 1px solid var(--lh-border-strong);
+  background-color: #0b0c10;
+  cursor: zoom-in;
+  max-width: 220px;
+}
+
+.lh-evidence-thumb {
+  display: block;
+  height: 96px;
+  width: auto;
+  min-width: 120px;
+  max-width: 220px;
+  object-fit: cover;
+  background-color: #12141c;
+}
+
+/* ==========================================================================
+   HERO & FLOATING ACTION BUTTONS (ZERO MOBILE OVERLAP)
+   ========================================================================== */
+#beranda {
+  background-color: #0b0c10 !important;
+}
+
 #hero-video-overlay {
-  background: linear-gradient(180deg, rgba(9, 9, 11, 0.52) 0%, rgba(9, 9, 11, 0.72) 100%) !important;
+  background: linear-gradient(180deg, rgba(11, 12, 16, 0.56) 0%, rgba(11, 12, 16, 0.78) 100%) !important;
 }
 
-/* Floating Bottom-Left Audio Control Button + Idle & Equalizer GPU Animations */
-@keyframes lhAudioIdlePulse {
-  0%, 100% {
-    transform: scale(1);
-    opacity: 0.42;
-  }
-  50% {
-    transform: scale(1.18);
-    opacity: 0.06;
-  }
+#hero-video-gradient,
+html.light #hero-video-gradient {
+  background: linear-gradient(to top, rgba(11, 12, 16, 0.86) 0%, transparent 55%, rgba(11, 12, 16, 0.42) 100%) !important;
 }
 
-@keyframes lhAudioIdleBreath {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(0, -1.5px, 0) scale(1.04);
-  }
+#copy-ip-btn,
+html.light #copy-ip-btn {
+  background: #12141c !important;
+  color: #f4f5f8 !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
 }
 
-@keyframes lhAudioEqBar {
-  0%, 100% {
-    transform: scaleY(0.32);
-  }
-  50% {
-    transform: scaleY(1);
-  }
+#copy-ip-btn:hover,
+html.light #copy-ip-btn:hover {
+  background: #181b25 !important;
+  border-color: rgba(139, 92, 246, 0.55) !important;
 }
 
+html.light #copy-ip-btn #hero-ip-text {
+  color: #c4b5fd !important;
+}
+
+#direct-connect-btn,
+html.light #direct-connect-btn {
+  background-color: #8b5cf6 !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(196, 181, 253, 0.45) !important;
+}
+
+#direct-connect-btn:hover,
+html.light #direct-connect-btn:hover {
+  background-color: #7c3aed !important;
+}
+
+#hero-discord-btn,
+html.light #hero-discord-btn {
+  background-color: #5865F2 !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, 0.22) !important;
+}
+
+html.light #hero-update-badge {
+  background: rgba(18, 20, 28, 0.92) !important;
+  color: #f4f5f8 !important;
+  border: 1px solid rgba(255, 255, 255, 0.24) !important;
+}
+
+html.light #hero-update-badge-version {
+  color: #c4b5fd !important;
+}
+
+html.light #hero-status-pill {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border: 1px solid rgba(15, 23, 42, 0.16) !important;
+  color: #0f172a !important;
+  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.28) !important;
+}
+
+html.light #hero-status-pill #status-label {
+  color: #047857 !important;
+}
+html.light #hero-status-pill #status-players {
+  color: #0f172a !important;
+}
+html.light #hero-status-pill #status-ping,
+html.light #hero-status-pill .text-zinc-600 {
+  color: #334155 !important;
+}
+html.light #hero-status-pill #status-gamemode {
+  color: #6d28d9 !important;
+}
+
+/* Bottom-Left Audio Button: Single Clean Circle 44x44px (No Double Shape) */
 .lh-audio-fab-wrap {
+  position: fixed;
+  left: 16px;
+  bottom: calc(74px + env(safe-area-inset-bottom));
+  z-index: 42;
   display: inline-flex;
   align-items: center;
+}
+
+@media (min-width: 768px) {
+  .lh-audio-fab-wrap {
+    left: 20px;
+    bottom: 20px;
+  }
 }
 
 .lh-audio-fab {
@@ -78,46 +687,28 @@ main > section[id] {
   height: 44px;
   padding: 0;
   border-radius: 9999px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
   appearance: none;
   -webkit-appearance: none;
   cursor: pointer;
-  background: rgba(17, 17, 20, 0.94);
-  color: #f4f4f5;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.55);
+  background-color: #12141c;
+  color: #f4f5f8;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 8px 22px -6px rgba(0, 0, 0, 0.55);
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, background-color 180ms ease, color 180ms ease;
 }
 
-.lh-audio-fab::before {
-  content: '';
-  position: absolute;
-  inset: -4px;
-  border-radius: 9999px;
-  border: 1.5px solid rgba(139, 92, 246, 0.55);
-  pointer-events: none;
-  opacity: 0;
-}
-
-.lh-audio-fab[data-muted="true"]::before {
-  animation: lhAudioIdlePulse 2.8s ease-in-out infinite;
-}
-
 .lh-audio-fab[data-muted="false"] {
-  border-color: rgba(139, 92, 246, 0.55);
-  background: rgba(24, 20, 36, 0.96);
+  border-color: rgba(139, 92, 246, 0.65);
+  background-color: #181b25;
   color: #c4b5fd;
-}
-
-.lh-audio-fab[data-muted="false"]::before {
-  display: none;
 }
 
 @media (hover: hover) {
   .lh-audio-fab:hover {
-    border-color: rgba(139, 92, 246, 0.65);
+    border-color: rgba(139, 92, 246, 0.72);
     transform: translate3d(0, -1px, 0);
   }
 }
@@ -147,9 +738,9 @@ main > section[id] {
   transform: translate3d(-4px, -50%, 0);
   padding: 5px 10px;
   border-radius: 8px;
-  background: rgba(12, 12, 16, 0.96);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  color: #f4f4f5;
+  background: var(--modal-surface);
+  border: 1px solid var(--lh-border-strong);
+  color: var(--text-primary);
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
@@ -168,187 +759,51 @@ main > section[id] {
 }
 
 html.light .lh-audio-fab {
-  background: rgba(255, 255, 255, 0.96) !important;
-  color: #18181b !important;
-  border-color: #d4d4d8 !important;
-  box-shadow: 0 8px 20px -6px rgba(9, 9, 11, 0.16);
+  background-color: rgba(255, 255, 255, 0.96) !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
+  box-shadow: 0 8px 20px -6px rgba(15, 23, 42, 0.22) !important;
 }
 
 html.light .lh-audio-fab[data-muted="false"] {
-  border-color: rgba(109, 40, 217, 0.5) !important;
+  border-color: #7c3aed !important;
   color: #6d28d9 !important;
 }
 
-html.light .lh-audio-tooltip {
-  background: #18181b !important;
-  border-color: #27272a !important;
-  color: #fafafa !important;
+/* Bottom-Right Floating Stack: Tanya AI Kota + Scroll to Top Directly Above */
+#ai-widget-root {
+  position: fixed;
+  right: 16px;
+  bottom: calc(74px + env(safe-area-inset-bottom));
+  z-index: 43;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .lh-audio-fab,
-  .lh-audio-fab::before {
-    animation: none !important;
-    transition: none !important;
+#back-to-top-btn,
+.lh-btt-fab {
+  position: fixed;
+  right: 16px;
+  bottom: calc(132px + env(safe-area-inset-bottom));
+  z-index: 42;
+  width: 44px;
+  height: 44px;
+  border-radius: 9999px;
+}
+
+@media (min-width: 768px) {
+  #ai-widget-root {
+    right: 20px;
+    bottom: 20px;
+  }
+  #back-to-top-btn,
+  .lh-btt-fab {
+    right: 20px;
+    bottom: 76px;
   }
 }
 
-#copy-ip-btn {
-  background: #18181b !important;
-  color: #fafafa !important;
-  border: 1px solid rgba(255, 255, 255, 0.22) !important;
-}
-#copy-ip-btn:hover {
-  background: #27272a !important;
-  border-color: rgba(255, 255, 255, 0.36) !important;
-}
-
-html,
-body {
-  max-width: 100vw;
-  overflow-x: hidden;
-  overflow-x: clip;
-  position: relative;
-  background-color: var(--bg-primary);
-}
-
-body.modal-open {
-  overflow: hidden;
-}
-
-html {
-  scroll-behavior: smooth;
-  color: #f4f4f5;
-}
-
-body {
-  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
-}
-
-.font-display {
-  font-family: 'Rajdhani', 'Plus Jakarta Sans', sans-serif;
-}
-
-::-webkit-scrollbar {
-  width: 8px;
-}
-::-webkit-scrollbar-track {
-  background: #09090b;
-}
-::-webkit-scrollbar-thumb {
-  background: #3f3f46;
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #6366f1;
-}
-
-/* Solid Dark Card Surface (Flat Minimalist) */
-.pro-card {
-  background-color: var(--surface-card);
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
-}
-
-.pro-card:hover {
-  border-color: rgba(255, 255, 255, 0.18);
-}
-
-.pro-card-interactive:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
-  border-color: rgba(99, 102, 241, 0.35);
-}
-
-/* Liquid Glass Floating Pill Navbar */
-.floating-nav-pill {
-  background: rgba(13, 13, 19, 0.76);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.11);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 14px 36px -10px rgba(0, 0, 0, 0.65);
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), background-color 200ms ease-out, border-color 200ms ease-out;
-}
-
-.floating-nav-pill.navbar-compact {
-  background: rgba(9, 9, 14, 0.9);
-  border-color: rgba(255, 255, 255, 0.16);
-  transform: translate3d(0, -2px, 0) scale(0.985);
-}
-
-.nav-brand-subtitle {
-  transition: opacity 160ms ease-out;
-}
-
-.floating-nav-pill.navbar-compact .nav-brand-subtitle {
-  opacity: 0.6;
-}
-
-/* Sliding Active Pill Indicator (100% GPU-composited via transform + opacity) */
-#nav-active-pill {
-  position: absolute;
-  top: 0;
-  left: 0;
-  height: 100%;
-  width: 100px;
-  border-radius: 9999px;
-  background: rgba(99, 102, 241, 0.22);
-  border: 1px solid rgba(129, 140, 248, 0.4);
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-  transform-origin: left center;
-  opacity: 0;
-  pointer-events: none;
-  transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), opacity 160ms ease-out;
-}
-
-#desktop-nav .nav-link[aria-current="page"] {
-  color: #ffffff;
-}
-
-/* Mobile Floating Bottom Dock */
-.mobile-bottom-dock {
-  background: rgba(13, 13, 19, 0.86);
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.12),
-    0 12px 32px rgba(0, 0, 0, 0.72);
-}
-
-.mobile-dock-btn {
-  position: relative;
-  min-height: 52px;
-  transition: color 160ms ease-out, background-color 160ms ease-out;
-}
-
-.mobile-dock-btn::before {
-  content: '';
-  position: absolute;
-  top: 2px;
-  left: 50%;
-  width: 24px;
-  height: 3px;
-  border-radius: 9999px;
-  background: #818cf8;
-  transform: translate3d(-50%, 0, 0) scaleX(0);
-  opacity: 0;
-  transition: transform 180ms ease-out, opacity 180ms ease-out;
-}
-
-.mobile-dock-btn[aria-current="page"] {
-  color: #ffffff;
-  background: rgba(99, 102, 241, 0.16);
-}
-
-.mobile-dock-btn[aria-current="page"]::before {
-  transform: translate3d(-50%, 0, 0) scaleX(1);
-  opacity: 1;
-}
-
-/* Command Palette */
+/* ==========================================================================
+   COMMAND PALETTE, TABS, ACCORDION, SWITCHES, SAVE BAR & TOASTS
+   ========================================================================== */
 .cmdk-kbd {
   display: inline-flex;
   align-items: center;
@@ -359,9 +814,9 @@ body {
   font-size: 10px;
   font-weight: 600;
   line-height: 1.2;
-  color: #a1a1aa;
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: var(--text-secondary);
+  background: var(--lh-elevated);
+  border: 1px solid var(--lh-border);
 }
 
 .cmdk-item {
@@ -369,22 +824,11 @@ body {
 }
 
 .cmdk-item[aria-selected="true"] {
-  background: rgba(99, 102, 241, 0.18);
-  border-color: rgba(129, 140, 248, 0.45);
+  background: rgba(139, 92, 246, 0.18);
+  border-color: rgba(139, 92, 246, 0.45);
   color: #ffffff;
 }
 
-/* Accessible focus-visible indicator */
-a:focus-visible,
-button:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible {
-  outline: 2px solid #818cf8;
-  outline-offset: 2px;
-}
-
-/* Active Tab & Filter */
 .tab-btn.active,
 .filter-btn.active,
 .faction-filter-btn.active,
@@ -394,9 +838,9 @@ textarea:focus-visible {
 .news-filter-btn.active,
 .info-hub-tab-btn.active,
 .event-filter-btn.active {
-  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
-  color: #ffffff;
-  border-color: rgba(139, 92, 246, 0.6);
+  background: var(--accent) !important;
+  color: #ffffff !important;
+  border-color: rgba(167, 139, 250, 0.55) !important;
 }
 
 @keyframes lh-ticker {
@@ -413,16 +857,10 @@ textarea:focus-visible {
   animation-play-state: paused;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .lh-ticker-track {
-    animation: none;
-  }
+.accordion-item.open {
+  border-color: rgba(139, 92, 246, 0.45);
 }
 
-/* Accordion */
-.accordion-item.open {
-  border-color: rgba(99, 102, 241, 0.35);
-}
 .accordion-content {
   display: grid;
   grid-template-rows: 0fr;
@@ -441,59 +879,6 @@ textarea:focus-visible {
   transform: rotate(180deg);
 }
 
-/* Modal */
-.modal-backdrop {
-  opacity: 0;
-  visibility: hidden;
-  pointer-events: none;
-  overscroll-behavior: contain;
-  padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
-  transition: opacity 0.2s ease, visibility 0.2s ease;
-}
-
-.modal-backdrop.open {
-  opacity: 1;
-  visibility: visible;
-  pointer-events: auto;
-}
-
-.modal-panel {
-  max-height: 90dvh;
-  overscroll-behavior: contain;
-  transform: translateY(10px) scale(0.97);
-  transition: transform 0.22s ease;
-}
-
-.modal-backdrop.open .modal-panel {
-  transform: translateY(0) scale(1);
-}
-
-/* Lightweight Luxury Avatar Frames */
-.avatar-frame-default {
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.22);
-}
-
-.avatar-frame-indigo {
-  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.78), 0 0 14px rgba(99, 102, 241, 0.22);
-}
-
-.avatar-frame-sultan {
-  box-shadow: 0 0 0 2px rgba(244, 244, 245, 0.85), 0 0 20px rgba(139, 92, 246, 0.28);
-}
-
-.avatar-frame-silver {
-  box-shadow: 0 0 0 2px rgba(226, 232, 240, 0.78), 0 0 16px rgba(148, 163, 184, 0.24);
-}
-
-.avatar-frame-bronze {
-  box-shadow: 0 0 0 2px rgba(161, 161, 170, 0.78), 0 0 16px rgba(113, 113, 122, 0.24);
-}
-
-.avatar-frame-founder {
-  box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.85), 0 0 18px rgba(139, 92, 246, 0.28);
-}
-
-/* Scrollbar hiding & horizontal scrollable tab/filter strips on mobile */
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
@@ -521,7 +906,6 @@ textarea:focus-visible {
   }
 }
 
-/* Accessible Toggle Switch (.lh-switch) */
 .lh-switch {
   position: relative;
   display: inline-flex;
@@ -531,15 +915,19 @@ textarea:focus-visible {
   padding: 2px;
   border-radius: 9999px;
   background-color: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.14);
+  border: 1px solid var(--lh-border);
   cursor: pointer;
   flex-shrink: 0;
   transition: background-color 160ms ease-out, border-color 160ms ease-out;
 }
 
+html.light .lh-switch {
+  background-color: #cbd5e1;
+}
+
 .lh-switch[aria-checked="true"] {
-  background-color: #6366f1;
-  border-color: rgba(129, 140, 248, 0.8);
+  background-color: var(--accent);
+  border-color: rgba(139, 92, 246, 0.8);
 }
 
 .lh-switch-thumb {
@@ -547,7 +935,7 @@ textarea:focus-visible {
   height: 18px;
   border-radius: 9999px;
   background-color: #ffffff;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35);
   transform: translate3d(0, 0, 0);
   transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -556,7 +944,6 @@ textarea:focus-visible {
   transform: translate3d(20px, 0, 0);
 }
 
-/* Smart Floating Save Bar (GPU-composited) */
 .settings-save-bar {
   opacity: 0;
   visibility: hidden;
@@ -572,559 +959,6 @@ textarea:focus-visible {
   transform: translate3d(-50%, 0, 0);
 }
 
-/* Compact mobile UI density & Mobile-First Ergonomics (< 768px / < 640px) */
-@media (max-width: 767px) {
-  body.compact-mobile main section {
-    padding-top: 2.5rem;
-    padding-bottom: 2.5rem;
-  }
-
-  /* Prevent iOS Safari / Mobile browsers auto-zoom when focusing form inputs */
-  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
-  select,
-  textarea {
-    font-size: 16px !important;
-  }
-
-  /* Keep floating PWA card and Back-to-Top clear when AI chat drawer is open */
-  body.ai-chat-open #pwa-install-banner,
-  body.ai-chat-open #back-to-top-btn,
-  body.ai-chat-open #hero-mute-btn {
-    opacity: 0 !important;
-    pointer-events: none !important;
-    visibility: hidden !important;
-  }
-}
-
-@media (max-width: 639px) {
-  .modal-backdrop {
-    align-items: flex-end;
-    padding: max(0.5rem, env(safe-area-inset-top)) 0.5rem max(0.5rem, env(safe-area-inset-bottom)) 0.5rem;
-  }
-
-  .modal-panel {
-    width: 95vw !important;
-    max-width: 95vw !important;
-    max-height: 88dvh !important;
-    border-radius: 1.25rem !important;
-  }
-
-  /* Safe text wrapping inside dense mobile cards */
-  .pro-card,
-  .cms-card,
-  .staff-card,
-  .np-card {
-    min-width: 0;
-    overflow-wrap: break-word;
-  }
-}
-
-/* Founder / Monochrome Obsidian + Soft Violet Identity */
-@keyframes founderCrownFloat {
-  0%, 100% {
-    transform: translate3d(0, 0, 0) scale(1);
-    filter: drop-shadow(0 0 6px rgba(168, 85, 247, 0.65));
-  }
-  50% {
-    transform: translate3d(0, -1.5px, 0) scale(1.06);
-    filter: drop-shadow(0 0 11px rgba(139, 92, 246, 0.92));
-  }
-}
-
-.founder-crown-anim {
-  color: #c4b5fd;
-  animation: founderCrownFloat 2.8s ease-in-out infinite;
-}
-
-.founder-avatar-ring {
-  box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.85), 0 0 18px rgba(139, 92, 246, 0.36) !important;
-}
-
-.founder-card-surface {
-  border-color: rgba(168, 85, 247, 0.42) !important;
-  background: linear-gradient(155deg, rgba(139, 92, 246, 0.14) 0%, rgba(18, 18, 21, 0.96) 55%, rgba(63, 63, 70, 0.16) 100%);
-  box-shadow: 0 0 28px -8px rgba(139, 92, 246, 0.24);
-}
-
-.founder-name-gold {
-  background: linear-gradient(90deg, #fafafa 0%, #d4d4d8 48%, #c4b5fd 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-.founder-badge-pill {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.12) 0%, rgba(139, 92, 246, 0.22) 100%);
-  border: 1px solid rgba(167, 139, 250, 0.45);
-  color: #f4f4f5;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14);
-}
-
-.flash-sale-card {
-  border-color: rgba(168, 85, 247, 0.45) !important;
-  box-shadow: 0 0 24px -10px rgba(139, 92, 246, 0.28);
-}
-
-.flash-sale-banner {
-  background: linear-gradient(90deg, rgba(139, 92, 246, 0.16) 0%, rgba(18, 18, 21, 0.96) 55%, rgba(39, 39, 42, 0.5) 100%);
-  border: 1px solid rgba(168, 85, 247, 0.38);
-}
-
-/* Primary Monochrome CTA Button */
-.lh-btn-primary {
-  background-color: #fafafa;
-  color: #09090b;
-  border: 1px solid rgba(255, 255, 255, 0.9);
-  transition: background-color 0.16s ease, color 0.16s ease, border-color 0.16s ease, transform 0.16s ease;
-}
-.lh-btn-primary:hover {
-  background-color: #ffffff;
-  color: #09090b;
-}
-
-/* Light Mode Theme Overrides (Zero-Flash, High-Contrast Neutral Clean White/Zinc) */
-:root[data-theme="light"],
-html.light {
-  --bg: #fafafa;
-  --surface: #ffffff;
-  --surface-muted: #f4f4f5;
-  --border: #e4e4e7;
-  --text-primary: #09090b;
-  --text-secondary: #3f3f46;
-  --text-muted: #52525b;
-  --btn-bg: #18181b;
-  --btn-text: #fafafa;
-  --bg-primary: var(--bg);
-  --surface-card: var(--surface);
-  --border-subtle: var(--border);
-  color-scheme: light;
-  color: var(--text-primary);
-}
-
-html.light,
-html.light body,
-[data-theme="light"],
-[data-theme="light"] body {
-  background-color: var(--bg) !important;
-  color: var(--text-primary) !important;
-}
-
-html.light ::-webkit-scrollbar-track {
-  background: #f4f4f5;
-}
-html.light ::-webkit-scrollbar-thumb {
-  background: #d4d4d8;
-}
-html.light ::-webkit-scrollbar-thumb:hover {
-  background: #8b5cf6;
-}
-
-html.light .lh-btn-primary {
-  background-color: var(--btn-bg) !important;
-  color: var(--btn-text) !important;
-  border-color: var(--btn-bg) !important;
-}
-html.light .lh-btn-primary:hover {
-  background-color: #27272a !important;
-  color: #ffffff !important;
-}
-
-/* Keep Hero Section Video Overlay & Dark Controls Crisp in Light Mode */
-html.light #beranda {
-  background-color: #09090b !important;
-}
-html.light #hero-video-overlay {
-  background: linear-gradient(180deg, rgba(9, 9, 11, 0.52) 0%, rgba(9, 9, 11, 0.72) 100%) !important;
-}
-html.light #hero-video-gradient {
-  background: linear-gradient(to top, rgba(9, 9, 11, 0.78) 0%, transparent 55%, rgba(9, 9, 11, 0.35) 100%) !important;
-}
-html.light #hero-mute-btn {
-  background: rgba(24, 24, 27, 0.88) !important;
-  color: #fafafa !important;
-  border: 1px solid rgba(255, 255, 255, 0.22) !important;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35) !important;
-}
-html.light #hero-mute-btn svg {
-  color: #c4b5fd !important;
-}
-html.light #copy-ip-btn {
-  background: #18181b !important;
-  color: #fafafa !important;
-  border: 1px solid rgba(255, 255, 255, 0.22) !important;
-}
-html.light #copy-ip-btn #hero-ip-text {
-  color: #c4b5fd !important;
-}
-html.light #hero-update-badge {
-  background: rgba(24, 24, 27, 0.88) !important;
-  color: #fafafa !important;
-  border: 1px solid rgba(255, 255, 255, 0.22) !important;
-}
-html.light #hero-update-badge-version {
-  color: #c4b5fd !important;
-}
-
-/* Hero Server Status Pill in Light Mode (Solid White + High-Contrast Dark Text) */
-html.light #hero-status-pill {
-  background: rgba(255, 255, 255, 0.94) !important;
-  border: 1px solid rgba(24, 24, 27, 0.14) !important;
-  color: #18181b !important;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.24) !important;
-}
-html.light #hero-status-pill #status-label {
-  color: #047857 !important;
-}
-html.light #hero-status-pill #status-players {
-  color: #18181b !important;
-}
-html.light #hero-status-pill #status-ping,
-html.light #hero-status-pill .text-zinc-600 {
-  color: #3f3f46 !important;
-}
-html.light #hero-status-pill #status-gamemode {
-  color: #5b21b6 !important;
-}
-
-html.light .pro-card:not(.lh-keep-dark):not(#hero-mute-btn):not(#hero-status-pill),
-html.light .cms-card:not(.lh-keep-dark),
-html.light .staff-card:not(.lh-keep-dark),
-html.light .np-card:not(.lh-keep-dark) {
-  background-color: var(--surface) !important;
-  border-color: var(--border) !important;
-  box-shadow: 0 2px 10px -2px rgba(9, 9, 11, 0.05);
-}
-
-html.light .pro-card:not(.lh-keep-dark):hover {
-  border-color: #d4d4d8 !important;
-}
-
-/* Navbar, Links, Round Icon Buttons & Role Badges in Light Mode */
-html.light .floating-nav-pill {
-  background: rgba(255, 255, 255, 0.92) !important;
-  border-color: #e4e4e7 !important;
-  box-shadow: 0 10px 30px -10px rgba(9, 9, 11, 0.12) !important;
-}
-
-html.light .floating-nav-pill.navbar-compact {
-  background: rgba(255, 255, 255, 0.98) !important;
-  border-color: #d4d4d8 !important;
-}
-
-html.light #desktop-nav {
-  background-color: #f4f4f5 !important;
-  border-color: #e4e4e7 !important;
-}
-
-html.light #desktop-nav .nav-link {
-  color: #3f3f46 !important;
-}
-html.light #desktop-nav .nav-link:hover,
-html.light #desktop-nav .nav-link[aria-current="page"] {
-  color: #09090b !important;
-}
-
-html.light #nav-active-pill {
-  background: rgba(139, 92, 246, 0.14);
-  border-color: rgba(139, 92, 246, 0.35);
-}
-
-/* Right-side Navbar Icon Buttons (Search Ctrl K, Theme Toggle, Discord, Bell Info, Login, Mobile Menu) */
-html.light #navbar-cmdk-btn,
-html.light .lh-theme-toggle-btn,
-html.light #navbar-discord-btn,
-html.light #navbar-info-server-btn,
-html.light #navbar-mobile-menu-btn,
-html.light #discord-login-btn,
-html.light #discord-profile-btn,
-html.light #news-mobile-search-btn,
-html.light #news-mobile-menu-btn,
-html.light #news-nav-login-btn {
-  background-color: #f4f4f5 !important;
-  border: 1px solid #d4d4d8 !important;
-  color: #18181b !important;
-}
-html.light #navbar-cmdk-btn:hover,
-html.light .lh-theme-toggle-btn:hover,
-html.light #navbar-discord-btn:hover,
-html.light #navbar-info-server-btn:hover,
-html.light #navbar-mobile-menu-btn:hover,
-html.light #discord-login-btn:hover,
-html.light #discord-profile-btn:hover {
-  background-color: #e4e4e7 !important;
-  border-color: #a1a1aa !important;
-  color: #09090b !important;
-}
-html.light #navbar-cmdk-btn svg,
-html.light .lh-theme-toggle-btn svg,
-html.light #navbar-discord-btn svg,
-html.light #navbar-info-server-btn svg,
-html.light #navbar-mobile-menu-btn svg,
-html.light #discord-login-btn svg,
-html.light #discord-profile-btn svg {
-  color: #18181b !important;
-}
-
-/* Role Badges (OWNER, ADMIN, STAFF, LHNEWS, WARGA) in Light Mode */
-html.light #discord-nav-role-badge,
-html.light #news-nav-role-badge,
-html.light .founder-badge-pill {
-  background-color: #ede9fe !important;
-  color: #4c1d95 !important;
-  border: 1px solid #c4b5fd !important;
-}
-html.light #discord-nav-name {
-  color: #09090b !important;
-}
-
-html.light .mobile-bottom-dock {
-  background: rgba(255, 255, 255, 0.96) !important;
-  border-color: #e4e4e7 !important;
-  box-shadow: 0 10px 28px rgba(9, 9, 11, 0.14) !important;
-}
-
-html.light .mobile-dock-btn {
-  color: #3f3f46 !important;
-}
-html.light .mobile-dock-btn[aria-current="page"] {
-  color: #09090b !important;
-  background: rgba(139, 92, 246, 0.12) !important;
-}
-
-html.light header:not(#navbar),
-html.light aside:not(#mobile-menu),
-html.light #mobile-menu,
-html.light #news-mobile-drawer,
-html.light #np-mobile-drawer,
-html.light #admin-sidebar,
-html.light #staff-sidebar,
-html.light #admin-auth-gate,
-html.light #staff-auth-gate,
-html.light #np-auth-gate,
-html.light .modal-panel,
-html.light #ai-chat-window,
-html.light #discord-nav-dropdown,
-html.light #pwa-install-banner,
-html.light #toast,
-html.light #staff-toast {
-  background-color: var(--surface) !important;
-  border-color: var(--border) !important;
-  color: var(--text-primary) !important;
-}
-
-html.light footer {
-  background-color: var(--surface-muted) !important;
-  border-color: var(--border) !important;
-  color: var(--text-secondary) !important;
-}
-
-/* Light Mode Surface Remapping (Strictly Excludes Hero #beranda & .lh-keep-dark subtrees) */
-html.light [class*="bg-[#09090b]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
-html.light [class*="bg-[#070709]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
-html.light [class*="bg-[#09090d]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
-html.light [class*="bg-[#0c0c10]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
-html.light [class*="bg-[#0d0d10]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
-html.light [class*="bg-[#0d0d12]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
-html.light [class*="bg-[#0d0d14]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
-html.light [class*="bg-[#111114]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
-html.light [class*="bg-[#111116]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
-html.light [class*="bg-[#111118]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
-html.light [class*="bg-[#101016]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
-html.light [class*="bg-[#13131b]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
-html.light [class*="bg-[#18181f]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
-html.light [class*="bg-[#18181b]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
-html.light [class*="bg-zinc-9"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *):not(.lh-btn-primary),
-html.light [class*="bg-zinc-8"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *):not(.lh-btn-primary) {
-  background-color: var(--surface-muted) !important;
-}
-
-html.light [class*="bg-black/"]:not(.modal-backdrop):not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *):not([id$="-backdrop"]):not(#staff-lightbox):not(#finance-proof-lightbox) {
-  background-color: var(--surface-muted) !important;
-}
-
-html.light [class*="bg-white/"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *) {
-  background-color: rgba(9, 9, 11, 0.045) !important;
-}
-
-html.light [class*="border-white/"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *) {
-  border-color: var(--border) !important;
-}
-
-html.light input:not([type="checkbox"]):not([type="radio"]),
-html.light select,
-html.light textarea,
-html.light .cms-input,
-html.light .staff-input,
-html.light .np-input {
-  background-color: #ffffff !important;
-  border-color: #d4d4d8 !important;
-  color: var(--text-primary) !important;
-}
-
-html.light input::placeholder,
-html.light textarea::placeholder {
-  color: #71717a !important;
-}
-
-/* Light Mode Typography Contrast (Strictly Preserves Dark/Primary Buttons & Hero/Keep-Dark) */
-html.light .text-white:not(.lh-keep-dark):not(.lh-keep-dark *):not(#beranda *):not(.lh-btn-primary):not(.lh-btn-primary *):not([class*="bg-indigo-6"]):not([class*="bg-violet-6"]):not([class*="bg-purple-6"]):not([class*="bg-emerald-6"]):not([class*="bg-rose-6"]):not([class*="bg-[#5865F2]"]):not([class*="bg-zinc-9"]) {
-  color: var(--text-primary) !important;
-}
-
-html.light .text-zinc-100:not(.lh-keep-dark):not(.lh-keep-dark *):not(#beranda *):not(.lh-btn-primary),
-html.light .text-zinc-200:not(.lh-keep-dark):not(.lh-keep-dark *):not(#beranda *):not(.lh-btn-primary),
-html.light .text-gray-200:not(.lh-keep-dark):not(.lh-keep-dark *):not(#beranda *):not(.lh-btn-primary) {
-  color: #18181b !important;
-}
-
-html.light .text-zinc-300:not(.lh-keep-dark):not(.lh-keep-dark *):not(#beranda *),
-html.light .text-gray-300:not(.lh-keep-dark):not(.lh-keep-dark *):not(#beranda *) {
-  color: var(--text-secondary) !important;
-}
-
-html.light .text-zinc-400:not(.lh-keep-dark):not(.lh-keep-dark *):not(#beranda *),
-html.light .text-gray-400:not(.lh-keep-dark):not(.lh-keep-dark *):not(#beranda *) {
-  color: var(--text-muted) !important;
-}
-
-html.light .text-zinc-500:not(.lh-keep-dark):not(.lh-keep-dark *):not(#beranda *) {
-  color: #52525b !important;
-}
-
-/* WCAG AA Accent Text Remapping in Light Mode */
-html.light .text-indigo-200:not(#beranda *):not(.lh-keep-dark *),
-html.light .text-indigo-300:not(#beranda *):not(.lh-keep-dark *),
-html.light .text-indigo-400:not(#beranda *):not(.lh-keep-dark *) {
-  color: #4338ca !important;
-}
-html.light .text-violet-300:not(#beranda *):not(.lh-keep-dark *),
-html.light .text-violet-400:not(#beranda *):not(.lh-keep-dark *),
-html.light .text-purple-200:not(#beranda *):not(.lh-keep-dark *),
-html.light .text-purple-300:not(#beranda *):not(.lh-keep-dark *) {
-  color: #5b21b6 !important;
-}
-html.light .text-emerald-200:not(#beranda *):not(.lh-keep-dark *),
-html.light .text-emerald-300:not(#beranda *):not(.lh-keep-dark *),
-html.light .text-emerald-400:not(#beranda *):not(.lh-keep-dark *) {
-  color: #047857 !important;
-}
-html.light .text-rose-200:not(#beranda *):not(.lh-keep-dark *),
-html.light .text-rose-300:not(#beranda *):not(.lh-keep-dark *),
-html.light .text-rose-400:not(#beranda *):not(.lh-keep-dark *) {
-  color: #be123c !important;
-}
-html.light .text-cyan-300:not(#beranda *):not(.lh-keep-dark *) {
-  color: #0e7490 !important;
-}
-
-html.light .founder-card-surface {
-  background: linear-gradient(155deg, rgba(139, 92, 246, 0.1) 0%, #ffffff 60%, #f4f4f5 100%) !important;
-  border-color: rgba(139, 92, 246, 0.35) !important;
-}
-
-html.light .founder-name-gold {
-  background: linear-gradient(90deg, #09090b 0%, #3f3f46 50%, #5b21b6 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-}
-
-html.light .flash-sale-banner {
-  background: linear-gradient(90deg, rgba(139, 92, 246, 0.12) 0%, #ffffff 60%, #f4f4f5 100%) !important;
-  border-color: rgba(139, 92, 246, 0.35) !important;
-}
-
-html.light .cmdk-kbd {
-  background: #ffffff;
-  border-color: #d4d4d8;
-  color: #3f3f46;
-}
-
-html.light #news-breaking-bar {
-  background: #18181b !important;
-  border-color: #27272a !important;
-  color: #fafafa !important;
-}
-
-html.light #announcement-link {
-  background-color: #f4f4f5 !important;
-  border-color: #e4e4e7 !important;
-}
-html.light #announcement-text {
-  color: #18181b !important;
-}
-
-.lh-reveal {
-  opacity: 0;
-  transform: translate3d(0, 14px, 0);
-  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms cubic-bezier(0.22, 1, 0.36, 1);
-  will-change: transform, opacity;
-}
-
-.lh-reveal.is-visible {
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
-  will-change: auto;
-}
-
-button:not(:disabled):active,
-a.lh-btn-primary:active,
-.pro-card-interactive:active {
-  transform: scale(0.985);
-}
-
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .skeleton-shimmer,
-  .founder-crown-anim,
-  .animate-ping {
-    animation: none !important;
-  }
-  .lh-reveal {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
-  }
-  .modal-backdrop,
-  .modal-panel,
-  .pro-card,
-  .floating-nav-pill,
-  #nav-active-pill,
-  .mobile-dock-btn,
-  .mobile-dock-btn::before,
-  .cmdk-item,
-  .lh-switch,
-  .lh-switch-thumb,
-  .settings-save-bar,
-  .pwa-install-banner,
-  .toast-container,
-  .team-member-card,
-  .team-founder-card,
-  .team-head-spotlight-card,
-  .team-pengurus-row-card,
-  .team-roster-avatar,
-  .lh-audio-fab {
-    transition: none !important;
-  }
-  .lh-audio-fab,
-  .lh-audio-idle-ring,
-  .lh-audio-eq-bar {
-    animation: none !important;
-  }
-  .team-member-card:hover,
-  .team-founder-card:hover,
-  .team-head-spotlight-card:hover,
-  .team-pengurus-row-card:hover,
-  .team-avatar-item:hover .team-roster-avatar,
-  .lh-audio-fab:hover {
-    transform: none !important;
-  }
-}
-
-/* Toast */
 .toast-container {
   transform: translateY(16px);
   opacity: 0;
@@ -1149,7 +983,6 @@ a.lh-btn-primary:active,
   animation: lh-shimmer 1.6s ease-in-out infinite;
 }
 
-/* Optional Floating PWA Install Banner */
 .pwa-install-banner {
   transform: translateY(20px);
   opacity: 0;
@@ -1164,7 +997,94 @@ a.lh-btn-primary:active,
 }
 
 /* ==========================================================================
-   Tim Pengelola — Hierarchical Modern Minimalist (IME RP Inspired)
+   FOUNDER / VIP PLATINUM & COMPASS VIOLET IDENTITY (ANTI-SLOP, NO GLOW BLOBS)
+   ========================================================================== */
+.founder-crown-anim {
+  color: #c4b5fd;
+}
+
+html.light .founder-crown-anim {
+  color: #6d28d9;
+}
+
+.founder-avatar-ring {
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.85), 0 0 0 4px rgba(212, 216, 226, 0.14) !important;
+}
+
+.founder-card-surface {
+  border-color: rgba(139, 92, 246, 0.42) !important;
+  background-color: var(--lh-elevated) !important;
+}
+
+.founder-name-gold {
+  color: var(--text-primary);
+}
+
+html.light .founder-name-gold {
+  color: #5b21b6;
+}
+
+.founder-badge-pill {
+  background-color: rgba(139, 92, 246, 0.18);
+  border: 1px solid rgba(167, 139, 250, 0.45);
+  color: #ede9fe;
+}
+
+html.light .founder-badge-pill,
+html.light #discord-nav-role-badge,
+html.light #news-nav-role-badge {
+  background-color: #ede9fe !important;
+  color: #4c1d95 !important;
+  border: 1px solid #c4b5fd !important;
+}
+
+/* Avatar Tier Frames */
+.avatar-frame-default {
+  box-shadow: 0 0 0 2px rgba(212, 216, 226, 0.24);
+}
+.avatar-frame-indigo {
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.72);
+}
+.avatar-frame-sultan {
+  box-shadow: 0 0 0 2px rgba(226, 232, 240, 0.88), 0 0 0 4px rgba(139, 92, 246, 0.25);
+}
+.avatar-frame-silver {
+  box-shadow: 0 0 0 2px rgba(203, 213, 225, 0.78);
+}
+.avatar-frame-bronze {
+  box-shadow: 0 0 0 2px rgba(180, 128, 86, 0.78);
+}
+.avatar-frame-founder {
+  box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.85);
+}
+
+.flash-sale-card {
+  border-color: rgba(139, 92, 246, 0.45) !important;
+}
+
+.flash-sale-banner {
+  background-color: var(--lh-surface);
+  border: 1px solid rgba(139, 92, 246, 0.42);
+}
+
+html.light .flash-sale-banner {
+  background-color: #ffffff !important;
+  border-color: rgba(124, 58, 237, 0.38) !important;
+}
+
+/* Metallic Top Spender Podium Accents (Platinum #1, Steel #2, Bronze #3) */
+#top-spenders-podium > *:nth-child(1) {
+  border-color: rgba(212, 216, 226, 0.42) !important;
+}
+#top-spenders-podium > *:nth-child(2) {
+  border-color: rgba(148, 163, 184, 0.34) !important;
+}
+#top-spenders-podium > *:nth-child(3) {
+  border-color: rgba(180, 128, 86, 0.36) !important;
+}
+
+/* ==========================================================================
+   STRUKTUR MANAJEMEN (#tim) — GAYA IMEROLEPLAY.COM + 100% DATA D1
    ========================================================================== */
 #tim {
   overflow-x: clip;
@@ -1173,152 +1093,50 @@ a.lh-btn-primary:active,
 .team-tier-block {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   min-width: 0;
 }
 
-.team-tier-label-row {
+.team-tier-label-row,
+.team-roster-header {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding-bottom: 10px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  padding-bottom: 12px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--lh-border);
+}
+
+.team-tier-label-row {
+  margin-bottom: 4px;
 }
 
 .team-tier-label {
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  color: #e4e4e7;
+  color: var(--text-primary);
   font-size: 0.75rem;
   font-weight: 800;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   min-width: 0;
 }
 
-.team-tier-label--founder {
+.team-tier-label--founder,
+.team-tier-label--admin,
+.team-tier-label--streamer {
   color: #c4b5fd;
-}
-
-.team-tier-label--head {
-  color: #e4e4e7;
 }
 
 .team-tier-label--dev {
   color: #7dd3fc;
 }
 
-.team-tier-label--admin {
-  color: #c4b5fd;
-}
-
 .team-tier-label--staff {
   color: #6ee7b7;
-}
-
-.team-tier-label--streamer {
-  color: #c4b5fd;
-}
-
-/* Row 2: HEAD / MANAGEMENT Bordered Panel & Cards */
-.team-head-panel {
-  border-color: rgba(139, 92, 246, 0.22);
-}
-
-.team-head-card--dev {
-  border-left-color: rgba(56, 189, 248, 0.72);
-}
-
-.team-head-card--admin {
-  border-left-color: rgba(139, 92, 246, 0.75);
-}
-
-.team-head-card--staff {
-  border-left-color: rgba(16, 185, 129, 0.72);
-}
-
-.team-head-avatar--dev {
-  border-color: rgba(56, 189, 248, 0.6) !important;
-  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
-}
-
-.team-head-avatar--admin {
-  border-color: rgba(139, 92, 246, 0.62) !important;
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.14);
-}
-
-.team-head-avatar--staff {
-  border-color: rgba(16, 185, 129, 0.6) !important;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
-}
-
-.team-head-badge {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 9px;
-  border-radius: 9999px;
-  font-size: 0.675rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  line-height: 1.25;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.team-head-badge--dev {
-  background-color: rgba(14, 165, 233, 0.14);
-  border-color: rgba(56, 189, 248, 0.35);
-  color: #7dd3fc;
-}
-
-.team-head-badge--admin {
-  background-color: rgba(139, 92, 246, 0.16);
-  border-color: rgba(139, 92, 246, 0.4);
-  color: #c4b5fd;
-}
-
-.team-head-badge--staff {
-  background-color: rgba(16, 185, 129, 0.14);
-  border-color: rgba(16, 185, 129, 0.35);
-  color: #6ee7b7;
-}
-
-/* Row 2: 2-Column Bordered Division Panels (DIVISI DEVELOPER & DIVISI ADMIN) */
-.team-division-box {
-  background-color: rgba(18, 18, 22, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-radius: 20px;
-  padding: 16px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-}
-
-@media (min-width: 640px) {
-  .team-division-box {
-    padding: 20px;
-  }
-}
-
-@media (min-width: 1024px) {
-  .team-division-box {
-    padding: 22px;
-  }
-}
-
-.team-pengurus-row-card--lead {
-  border-left: 2.5px solid rgba(139, 92, 246, 0.65);
-}
-
-.team-pengurus-avatar--dev {
-  border-color: rgba(56, 189, 248, 0.45);
-}
-
-.team-pengurus-avatar--admin {
-  border-color: rgba(139, 92, 246, 0.45);
 }
 
 .team-division-count {
@@ -1327,9 +1145,9 @@ a.lh-btn-primary:active,
   justify-content: center;
   padding: 4px 10px;
   border-radius: 9999px;
-  background-color: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.09);
-  color: #a1a1aa;
+  background-color: var(--lh-elevated);
+  border: 1px solid var(--lh-border);
+  color: var(--text-secondary);
   font-size: 0.72rem;
   font-weight: 600;
   line-height: 1.2;
@@ -1338,180 +1156,187 @@ a.lh-btn-primary:active,
   font-variant-numeric: tabular-nums;
 }
 
-/* Row 1: Founder & Owner Top Spotlight Cards */
+/* Baris 1: FOUNDER & OWNER (Centered Portrait Cards, 92px Avatar, 18px Name) */
 .team-founder-card {
   display: flex;
+  flex-direction: column;
   align-items: center;
-  gap: 16px;
-  height: 100%;
-  min-width: 0;
-  background-color: rgba(18, 18, 22, 0.92);
-  border: 1px solid rgba(139, 92, 246, 0.25);
-  border-radius: 18px;
-  padding: 16px 18px;
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease;
-}
-
-@media (min-width: 640px) {
-  .team-founder-card {
-    padding: 18px 20px;
-  }
-}
-
-.team-founder-avatar {
-  width: 56px;
-  height: 56px;
-  border-radius: 9999px;
-  flex-shrink: 0;
-  overflow: hidden;
-  background-color: #18181f;
-  border: 2px solid rgba(139, 92, 246, 0.52);
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.12);
-}
-
-.team-founder-name {
-  color: #fafafa;
-  font-size: 1rem;
-  font-weight: 700;
-  line-height: 1.3;
-}
-
-.team-founder-role {
-  margin-top: 3px;
-  color: #c4b5fd;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  line-height: 1.3;
-}
-
-/* Row 2 Left: Head Admin Spotlight Card */
-.team-head-spotlight-card {
-  display: flex;
-  align-items: center;
+  justify-content: center;
+  text-align: center;
   gap: 14px;
   height: 100%;
   min-width: 0;
-  background: linear-gradient(135deg, rgba(24, 22, 32, 0.96) 0%, rgba(16, 16, 20, 0.92) 100%);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  border-left: 3px solid rgba(139, 92, 246, 0.65);
-  border-radius: 18px;
-  padding: 16px 18px;
+  padding: 28px 20px;
+  border-radius: 20px;
+  background-color: var(--lh-surface);
+  border: 1px solid rgba(139, 92, 246, 0.35);
+  box-shadow: var(--card-shadow);
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease;
 }
 
-@media (min-width: 640px) {
-  .team-head-spotlight-card {
-    gap: 16px;
-    padding: 18px 20px;
-  }
-}
-
-.team-head-avatar {
-  width: 60px;
-  height: 60px;
+.team-founder-avatar {
+  width: 92px;
+  height: 92px;
+  padding: 3px;
   border-radius: 9999px;
   flex-shrink: 0;
   overflow: hidden;
-  background-color: #18181f;
-  border: 2px solid rgba(139, 92, 246, 0.55);
-  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.12);
+  background-color: var(--lh-elevated);
+  border: 2px solid rgba(139, 92, 246, 0.65);
+  box-shadow: 0 0 0 3px rgba(212, 216, 226, 0.12);
 }
 
-.team-head-name {
-  color: #ffffff;
-  font-size: 1rem;
-  font-weight: 800;
-  line-height: 1.25;
+.team-founder-avatar img {
+  border-radius: 9999px;
 }
 
-@media (min-width: 640px) {
-  .team-head-name {
-    font-size: 1.075rem;
-  }
-}
-
-.team-head-role {
-  margin-top: 5px;
-  color: #a1a1aa;
-  font-size: 0.72rem;
+.team-founder-name {
+  color: var(--text-primary);
+  font-size: 18px;
   font-weight: 700;
-  letter-spacing: 0.12em;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+
+.team-founder-role {
+  margin-top: 4px;
+  color: #c4b5fd;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   line-height: 1.3;
 }
 
-/* Row 2 Right: Developer & Admin Stacked Horizontal Cards */
+/* Baris 2: DIVISI DEVELOPER & DIVISI ADMIN (2-Column Side-by-Side, 52px Left Avatar) */
+.team-division-box {
+  background-color: var(--lh-surface);
+  border: 1px solid var(--lh-border);
+  border-radius: 20px;
+  padding: 20px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  box-shadow: var(--card-shadow);
+}
+
+@media (min-width: 1024px) {
+  .team-division-box {
+    padding: 24px;
+  }
+}
+
 .team-pengurus-row-card {
   display: flex;
   align-items: center;
   gap: 14px;
   min-width: 0;
-  background-color: rgba(18, 18, 22, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.09);
+  background-color: var(--lh-elevated);
+  border: 1px solid var(--lh-border);
   border-radius: 16px;
-  padding: 14px 18px;
+  padding: 14px 16px;
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease;
 }
 
+.team-pengurus-row-card--lead {
+  border-left: 2.5px solid rgba(139, 92, 246, 0.65);
+}
+
 .team-pengurus-avatar {
-  width: 48px;
-  height: 48px;
+  width: 52px;
+  height: 52px;
   border-radius: 9999px;
   flex-shrink: 0;
   overflow: hidden;
-  background-color: #18181f;
-  border: 1.5px solid rgba(255, 255, 255, 0.16);
+  background-color: var(--lh-surface);
+  border: 1.5px solid var(--lh-border-strong);
+}
+
+.team-pengurus-avatar--dev {
+  border-color: rgba(56, 189, 248, 0.55);
+}
+
+.team-pengurus-avatar--admin {
+  border-color: rgba(139, 92, 246, 0.55);
 }
 
 .team-pengurus-name {
-  color: #f4f4f5;
-  font-size: 0.95rem;
+  color: var(--text-primary);
+  font-size: 0.96875rem;
   font-weight: 700;
   line-height: 1.3;
 }
 
-.team-pengurus-role {
-  margin-top: 2px;
-  color: #a1a1aa;
+.team-role-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  border-radius: 9999px;
   font-size: 0.6875rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-weight: 700;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  line-height: 1.3;
+  line-height: 1.25;
+  border: 1px solid var(--lh-border);
 }
 
-/* Row 3+: Large Bordered Roster Panels (Staff & Helper, Official Streamer) */
+.team-role-pill--dev {
+  background-color: rgba(14, 165, 233, 0.14);
+  border-color: rgba(56, 189, 248, 0.34);
+  color: #7dd3fc;
+}
+
+.team-role-pill--dev-lead {
+  background-color: rgba(14, 165, 233, 0.22);
+  border-color: rgba(56, 189, 248, 0.54);
+  color: #bae6fd;
+}
+
+.team-role-pill--admin {
+  background-color: rgba(139, 92, 246, 0.14);
+  border-color: rgba(139, 92, 246, 0.34);
+  color: #c4b5fd;
+}
+
+.team-role-pill--admin-lead {
+  background-color: rgba(139, 92, 246, 0.22);
+  border-color: rgba(139, 92, 246, 0.54);
+  color: #ddd6fe;
+}
+
+/* Baris 3: DIVISI STAFF & HELPER + OFFICIAL STREAMER (24px Radius, 72px Avatar Grid) */
 .team-roster-panel {
-  background-color: rgba(18, 18, 22, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 24px;
-  padding: 16px;
+  border: 1px solid var(--lh-border);
+  background-color: var(--lh-surface);
+  box-shadow: var(--card-shadow);
+  padding: 20px;
   min-width: 0;
 }
 
+@media (min-width: 768px) {
+  .team-roster-panel {
+    padding: 28px;
+  }
+}
+
+.team-roster-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1.5rem;
+  text-align: center;
+}
+
 @media (min-width: 640px) {
-  .team-roster-panel {
-    padding: 20px;
+  .team-roster-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 
-@media (min-width: 1024px) {
-  .team-roster-panel {
-    padding: 24px;
+@media (min-width: 768px) {
+  .team-roster-grid {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
   }
-}
-
-.team-roster-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-bottom: 14px;
-  margin-bottom: 20px;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
 }
 
 .team-avatar-item {
@@ -1523,34 +1348,28 @@ a.lh-btn-primary:active,
 }
 
 .team-roster-avatar {
-  width: 64px;
-  height: 64px;
+  width: 72px;
+  height: 72px;
   border-radius: 9999px;
   overflow: hidden;
   flex-shrink: 0;
-  background-color: #18181f;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.1);
+  background-color: var(--lh-elevated);
+  box-shadow: 0 0 0 2px var(--lh-border-strong);
   transition: transform 200ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 200ms ease;
 }
 
 .team-roster-name {
   margin-top: 10px;
   width: 100%;
-  color: #e4e4e7;
-  font-size: 12px;
-  font-weight: 600;
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 700;
   line-height: 1.35;
-}
-
-@media (min-width: 640px) {
-  .team-roster-name {
-    font-size: 13px;
-  }
 }
 
 .team-roster-sub {
   margin-top: 2px;
-  color: #a1a1aa;
+  color: var(--text-secondary);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.04em;
@@ -1559,292 +1378,250 @@ a.lh-btn-primary:active,
 @media (hover: hover) {
   .team-founder-card:hover {
     transform: translate3d(0, -2px, 0);
-    border-color: rgba(139, 92, 246, 0.5);
-  }
-  .team-head-spotlight-card:hover {
-    transform: translate3d(0, -2px, 0);
-    border-color: rgba(139, 92, 246, 0.42);
+    border-color: rgba(139, 92, 246, 0.55);
   }
   .team-pengurus-row-card:hover {
     transform: translate3d(0, -2px, 0);
-    border-color: rgba(255, 255, 255, 0.22);
+    border-color: var(--lh-border-strong);
   }
   .team-avatar-item:hover .team-roster-avatar {
     transform: scale(1.06);
-    box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.35), 0 0 18px rgba(139, 92, 246, 0.25);
   }
   .team-avatar-item:hover .team-roster-avatar--staff {
-    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.65), 0 0 18px rgba(16, 185, 129, 0.24);
+    box-shadow: 0 0 0 2px rgba(16, 185, 129, 0.68);
   }
   .team-avatar-item:hover .team-roster-avatar--streamer {
-    box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.7), 0 0 18px rgba(139, 92, 246, 0.28);
+    box-shadow: 0 0 0 2px rgba(139, 92, 246, 0.72);
   }
 }
 
-/* Light Mode — Tim Pengelola */
+/* Light Mode — #tim Overrides */
 html.light .team-tier-label-row,
 html.light .team-roster-header {
-  border-bottom-color: #e4e4e7 !important;
+  border-bottom-color: var(--lh-border) !important;
 }
-
 html.light .team-tier-label {
-  color: #18181b !important;
+  color: var(--text-primary) !important;
 }
-
 html.light .team-tier-label--founder,
 html.light .team-tier-label--admin,
 html.light .team-tier-label--streamer {
   color: #6d28d9 !important;
 }
-
 html.light .team-tier-label--dev {
   color: #0369a1 !important;
 }
-
 html.light .team-tier-label--staff {
   color: #047857 !important;
 }
-
-html.light .team-division-count {
-  background-color: #f4f4f5 !important;
-  border-color: #e4e4e7 !important;
-  color: #52525b !important;
+html.light .team-founder-role {
+  color: #6d28d9 !important;
 }
-
-html.light .team-founder-card,
-html.light .team-division-box,
-html.light .team-pengurus-row-card,
-html.light .team-roster-panel {
-  background-color: #ffffff !important;
-  border-color: #e4e4e7 !important;
-  box-shadow: 0 1px 3px rgba(9, 9, 11, 0.04);
-}
-
-html.light .team-division-box .team-pengurus-row-card {
-  background-color: #fafafa !important;
-}
-
-html.light .team-pengurus-row-card--lead {
-  border-left-color: #7c3aed !important;
-}
-
-html.light .team-head-spotlight-card {
-  background: #fafafa !important;
-  border-color: #e4e4e7 !important;
-  border-left-color: #7c3aed !important;
-  box-shadow: 0 1px 4px rgba(9, 9, 11, 0.04);
-}
-
-html.light .team-head-card--dev {
-  border-left-color: #0284c7 !important;
-}
-
-html.light .team-head-card--admin {
-  border-left-color: #7c3aed !important;
-}
-
-html.light .team-head-card--staff {
-  border-left-color: #059669 !important;
-}
-
-html.light .team-head-badge--dev {
+html.light .team-role-pill--dev,
+html.light .team-role-pill--dev-lead {
   background-color: #e0f2fe !important;
   border-color: #7dd3fc !important;
   color: #0369a1 !important;
 }
-
-html.light .team-head-badge--admin {
+html.light .team-role-pill--admin,
+html.light .team-role-pill--admin-lead {
   background-color: #f3e8ff !important;
   border-color: #c4b5fd !important;
   color: #6d28d9 !important;
 }
 
-html.light .team-head-badge--staff {
-  background-color: #d1fae5 !important;
-  border-color: #6ee7b7 !important;
+/* ==========================================================================
+   LIGHT MODE NAVIGATION & CONTRAST REMAPPING
+   ========================================================================== */
+html.light .floating-nav-pill {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border-color: var(--lh-border) !important;
+  box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.14) !important;
+}
+
+html.light .floating-nav-pill.navbar-compact {
+  background: rgba(255, 255, 255, 0.98) !important;
+  border-color: var(--lh-border-strong) !important;
+}
+
+html.light #desktop-nav {
+  background-color: var(--lh-elevated) !important;
+  border-color: var(--lh-border) !important;
+}
+
+html.light #desktop-nav .nav-link {
+  color: #334155 !important;
+}
+html.light #desktop-nav .nav-link:hover,
+html.light #desktop-nav .nav-link[aria-current="page"] {
+  color: #0f172a !important;
+}
+
+html.light #nav-active-pill {
+  background: rgba(124, 58, 237, 0.14);
+  border-color: rgba(124, 58, 237, 0.35);
+}
+
+html.light #navbar-cmdk-btn,
+html.light .lh-theme-toggle-btn,
+html.light #navbar-discord-btn,
+html.light #navbar-info-server-btn,
+html.light #navbar-mobile-menu-btn,
+html.light #discord-login-btn,
+html.light #discord-profile-btn,
+html.light #news-mobile-search-btn,
+html.light #news-mobile-menu-btn,
+html.light #news-nav-login-btn {
+  background-color: var(--lh-elevated) !important;
+  border: 1px solid var(--lh-border-strong) !important;
+  color: #0f172a !important;
+}
+
+html.light #navbar-cmdk-btn:hover,
+html.light .lh-theme-toggle-btn:hover,
+html.light #navbar-discord-btn:hover,
+html.light #navbar-info-server-btn:hover,
+html.light #navbar-mobile-menu-btn:hover,
+html.light #discord-login-btn:hover,
+html.light #discord-profile-btn:hover {
+  background-color: #e2e6f0 !important;
+  color: #0f172a !important;
+}
+
+html.light #navbar-cmdk-btn svg,
+html.light .lh-theme-toggle-btn svg,
+html.light #navbar-discord-btn svg,
+html.light #navbar-info-server-btn svg,
+html.light #navbar-mobile-menu-btn svg,
+html.light #discord-login-btn svg,
+html.light #discord-profile-btn svg {
+  color: #0f172a !important;
+}
+
+html.light #discord-nav-name {
+  color: #0f172a !important;
+}
+
+html.light .mobile-bottom-dock {
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-color: var(--lh-border-strong) !important;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14) !important;
+}
+
+html.light .mobile-dock-btn {
+  color: #334155 !important;
+}
+
+html.light .mobile-dock-btn[aria-current="page"] {
+  color: #0f172a !important;
+  background: rgba(124, 58, 237, 0.12) !important;
+}
+
+html.light [class*="bg-[#09090b]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
+html.light [class*="bg-[#070709]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
+html.light [class*="bg-[#09090d]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
+html.light [class*="bg-[#0c0c10]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
+html.light [class*="bg-[#0d0d10]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
+html.light [class*="bg-[#0d0d12]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
+html.light [class*="bg-[#0d0d14]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
+html.light [class*="bg-[#111114]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
+html.light [class*="bg-[#111116]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
+html.light [class*="bg-[#111118]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
+html.light [class*="bg-[#101016]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
+html.light [class*="bg-[#13131b]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
+html.light [class*="bg-[#18181f]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
+html.light [class*="bg-[#18181b]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
+html.light [class*="bg-[#0b0c10]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
+html.light [class*="bg-[#12141c]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
+html.light [class*="bg-[#181b25]"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *),
+html.light [class*="bg-zinc-9"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *):not(.lh-btn-primary),
+html.light [class*="bg-zinc-8"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *):not(.lh-btn-primary) {
+  background-color: var(--lh-elevated) !important;
+}
+
+html.light [class*="bg-black/"]:not(.modal-backdrop):not(.lh-lightbox-backdrop):not(.lh-lightbox-body):not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *):not([id$="-backdrop"]):not(#staff-lightbox):not(#finance-proof-lightbox) {
+  background-color: var(--lh-elevated) !important;
+}
+
+html.light [class*="bg-white/"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *) {
+  background-color: rgba(15, 23, 42, 0.045) !important;
+}
+
+html.light [class*="border-white/"]:not(#beranda):not(#beranda *):not(.lh-keep-dark):not(.lh-keep-dark *) {
+  border-color: var(--lh-border) !important;
+}
+
+html.light .text-white:not(.lh-keep-dark):not(.lh-keep-dark *):not(#beranda *):not(.lh-btn-primary):not(.lh-btn-primary *):not([class*="bg-indigo-6"]):not([class*="bg-violet-6"]):not([class*="bg-purple-6"]):not([class*="bg-emerald-6"]):not([class*="bg-rose-6"]):not([class*="bg-[#5865F2]"]):not([class*="bg-zinc-9"]) {
+  color: var(--text-primary) !important;
+}
+
+html.light .text-zinc-100:not(.lh-keep-dark):not(.lh-keep-dark *):not(#beranda *):not(.lh-btn-primary),
+html.light .text-zinc-200:not(.lh-keep-dark):not(.lh-keep-dark *):not(#beranda *):not(.lh-btn-primary),
+html.light .text-gray-200:not(.lh-keep-dark):not(.lh-keep-dark *):not(#beranda *):not(.lh-btn-primary) {
+  color: #0f172a !important;
+}
+
+html.light .text-zinc-300:not(.lh-keep-dark):not(.lh-keep-dark *):not(#beranda *),
+html.light .text-gray-300:not(.lh-keep-dark):not(.lh-keep-dark *):not(#beranda *) {
+  color: var(--text-secondary) !important;
+}
+
+html.light .text-zinc-400:not(.lh-keep-dark):not(.lh-keep-dark *):not(#beranda *),
+html.light .text-gray-400:not(.lh-keep-dark):not(.lh-keep-dark *):not(#beranda *) {
+  color: var(--text-muted) !important;
+}
+
+html.light .text-zinc-500:not(.lh-keep-dark):not(.lh-keep-dark *):not(#beranda *) {
+  color: #475569 !important;
+}
+
+html.light .text-indigo-200:not(#beranda *):not(.lh-keep-dark *),
+html.light .text-indigo-300:not(#beranda *):not(.lh-keep-dark *),
+html.light .text-indigo-400:not(#beranda *):not(.lh-keep-dark *) {
+  color: #4338ca !important;
+}
+
+html.light .text-violet-300:not(#beranda *):not(.lh-keep-dark *),
+html.light .text-violet-400:not(#beranda *):not(.lh-keep-dark *),
+html.light .text-purple-200:not(#beranda *):not(.lh-keep-dark *),
+html.light .text-purple-300:not(#beranda *):not(.lh-keep-dark *) {
+  color: #5b21b6 !important;
+}
+
+html.light .text-emerald-200:not(#beranda *):not(.lh-keep-dark *),
+html.light .text-emerald-300:not(#beranda *):not(.lh-keep-dark *),
+html.light .text-emerald-400:not(#beranda *):not(.lh-keep-dark *) {
   color: #047857 !important;
 }
 
-html.light .team-founder-avatar,
-html.light .team-head-avatar {
-  background-color: #f4f4f5 !important;
-  border-color: rgba(109, 40, 217, 0.45) !important;
-  box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.08);
+html.light .text-rose-200:not(#beranda *):not(.lh-keep-dark *),
+html.light .text-rose-300:not(#beranda *):not(.lh-keep-dark *),
+html.light .text-rose-400:not(#beranda *):not(.lh-keep-dark *) {
+  color: #be123c !important;
 }
 
-html.light .team-pengurus-avatar {
-  background-color: #f4f4f5 !important;
-  border-color: #d4d4d8 !important;
+html.light .text-cyan-300:not(#beranda *):not(.lh-keep-dark *) {
+  color: #0e7490 !important;
 }
 
-html.light .team-roster-avatar {
-  background-color: #f4f4f5 !important;
-  box-shadow: 0 0 0 2px #e4e4e7;
+html.light #news-breaking-bar {
+  background: #12141c !important;
+  border-color: var(--lh-border) !important;
+  color: #f4f5f8 !important;
 }
 
-html.light .team-founder-name,
-html.light .team-head-name,
-html.light .team-pengurus-name,
-html.light .team-roster-name {
-  color: #09090b !important;
+html.light #announcement-link {
+  background-color: var(--lh-elevated) !important;
+  border-color: var(--lh-border) !important;
 }
 
-html.light .team-founder-role {
-  color: #6d28d9 !important;
-}
-
-html.light .team-head-role,
-html.light .team-pengurus-role,
-html.light .team-roster-sub {
-  color: #52525b !important;
-}
-
-@media (hover: hover) {
-  html.light .team-founder-card:hover,
-  html.light .team-head-spotlight-card:hover {
-    border-color: rgba(109, 40, 217, 0.45) !important;
-  }
-  html.light .team-pengurus-row-card:hover {
-    border-color: #d4d4d8 !important;
-  }
-  html.light .team-avatar-item:hover .team-roster-avatar--staff {
-    box-shadow: 0 0 0 2px rgba(5, 150, 105, 0.6), 0 4px 14px rgba(5, 150, 105, 0.16);
-  }
-  html.light .team-avatar-item:hover .team-roster-avatar--streamer {
-    box-shadow: 0 0 0 2px rgba(109, 40, 217, 0.6), 0 4px 14px rgba(109, 40, 217, 0.16);
-  }
+html.light #announcement-text {
+  color: #0f172a !important;
 }
 
 /* ==========================================================================
-   MODERN MINIMALIST WORKSPACE — /admin, /staff, /news-panel (Linear/Vercel)
-   Flat obsidian surfaces, 1px hairline borders, tabular numerals, zero clutter
+   MOBILE DENSITY, TYPOGRAPHY & REDUCED MOTION
    ========================================================================== */
-.cms-card,
-.staff-card,
-.np-card {
-  background-color: #111114;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  box-shadow: none;
-}
-
-.cms-card .cms-card,
-.staff-card .staff-card,
-.np-card .np-card {
-  background-color: rgba(255, 255, 255, 0.025);
-  border-color: rgba(255, 255, 255, 0.06);
-}
-
-.cms-input,
-.staff-input,
-.np-input {
-  background-color: #0b0b0e;
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  transition: border-color 150ms ease, background-color 150ms ease;
-}
-
-.cms-input:focus,
-.staff-input:focus,
-.np-input:focus {
-  outline: none;
-  border-color: rgba(139, 92, 246, 0.65);
-  background-color: #0d0d12;
-}
-
-.cms-nav-btn,
-.staff-nav-btn {
-  border-radius: 10px;
-  font-size: 0.8125rem;
-  letter-spacing: -0.01em;
-}
-
-.cms-tab-panel h1,
-.staff-tab-panel h1 {
-  letter-spacing: -0.02em;
-}
-
-.cms-tab-panel .font-display,
-.staff-tab-panel .font-display {
-  font-variant-numeric: tabular-nums;
-}
-
-html.light .cms-card,
-html.light .staff-card,
-html.light .np-card {
-  background-color: #ffffff !important;
-  border-color: #e4e4e7 !important;
-  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.03);
-}
-
-html.light .cms-input,
-html.light .staff-input,
-html.light .np-input {
-  background-color: #fafafa !important;
-  border-color: #d4d4d8 !important;
-  color: #09090b !important;
-}
-
-html.light .cms-input:focus,
-html.light .staff-input:focus,
-html.light .np-input:focus {
-  border-color: #6d28d9 !important;
-  background-color: #ffffff !important;
-}
-
-/* ==========================================================================
-   QUIET LUXURY / ARCHITECTURAL MINIMALISM LAYER (Obsidian, Platinum & Violet)
-   ========================================================================== */
-:root {
-  --ql-bg: #070709;
-  --ql-surface: #0e0e12;
-  --ql-elevated: #141419;
-  --ql-border: rgba(255, 255, 255, 0.08);
-  --ql-specular: inset 0 1px 0 0 rgba(255, 255, 255, 0.12);
-  --ql-specular-strong: inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
-}
-
-html.dark body {
-  background-color: var(--ql-bg);
-  color: #fafafa;
-}
-
-html.light body {
-  background-color: #f8f8fa !important;
-  color: #09090b;
-}
-
-/* Top Specular Rim on Cards & Modals */
-.pro-card,
-.modal-panel,
-.cms-card,
-.staff-card,
-.np-card,
-.team-division-box,
-.team-roster-panel {
-  background-color: var(--ql-surface);
-  border-color: var(--ql-border);
-  box-shadow: var(--ql-specular);
-}
-
-html.light .pro-card,
-html.light .modal-panel,
-html.light .cms-card,
-html.light .staff-card,
-html.light .np-card,
-html.light .team-division-box,
-html.light .team-roster-panel {
-  background-color: #ffffff !important;
-  border-color: #e4e4e7 !important;
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.9), 0 1px 3px rgba(9, 9, 11, 0.04) !important;
-}
-
-/* Frosted Glass Backdrop on Sticky Navbar & Modals */
-#navbar-pill,
-.modal-backdrop {
-  backdrop-filter: blur(16px) saturate(140%);
-  -webkit-backdrop-filter: blur(16px) saturate(140%);
-}
-
-/* Editorial Typography & Tabular Numerals */
 #beranda h1,
 main > section h2 {
   letter-spacing: -0.03em;
@@ -1857,14 +1634,6 @@ main > section .uppercase.tracking-widest {
   font-weight: 600;
 }
 
-#hero-ip-text,
-#status-players,
-#status-ping,
-.tabular-nums {
-  font-variant-numeric: tabular-nums;
-}
-
-/* Sharp Media Micro-Zoom on Hover (500ms smooth ease) */
 #donation-grid img,
 #home-news-grid img,
 #gallery-grid img {
@@ -1879,212 +1648,103 @@ main > section .uppercase.tracking-widest {
   }
 }
 
-/* ==========================================================================
-   SOLID FROSTED FLOATING MENUS, DRAWERS & IME-STYLE TEAM HIERARCHY (#tim)
-   ========================================================================== */
-#discord-nav-dropdown {
-  background: rgba(12, 12, 16, 0.96) !important;
-  backdrop-filter: blur(20px) saturate(140%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.14) !important;
-  box-shadow: 0 20px 44px -10px rgba(0, 0, 0, 0.72), inset 0 1px 0 0 rgba(255, 255, 255, 0.12) !important;
+.lh-reveal {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition: transform 380ms cubic-bezier(0.22, 1, 0.36, 1), opacity 380ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform, opacity;
 }
 
-html.light #discord-nav-dropdown {
-  background: rgba(255, 255, 255, 0.98) !important;
-  border: 1px solid #e4e4e7 !important;
-  box-shadow: 0 18px 40px -10px rgba(9, 9, 11, 0.16) !important;
+.lh-reveal.is-visible {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+  will-change: auto;
 }
 
-#mobile-menu,
-#news-mobile-drawer,
-#admin-sidebar,
-#staff-sidebar,
-#np-mobile-drawer,
-#ai-chat-window,
-#pwa-install-banner {
-  background-color: rgba(12, 12, 16, 0.98) !important;
-  backdrop-filter: blur(20px) saturate(140%) !important;
-  -webkit-backdrop-filter: blur(20px) saturate(140%) !important;
+button:not(:disabled):active,
+a.lh-btn-primary:active,
+.pro-card-interactive:active {
+  transform: scale(0.985);
 }
 
-html.light #mobile-menu,
-html.light #news-mobile-drawer,
-html.light #admin-sidebar,
-html.light #staff-sidebar,
-html.light #np-mobile-drawer,
-html.light #ai-chat-window,
-html.light #pwa-install-banner {
-  background-color: rgba(255, 255, 255, 0.98) !important;
-}
+@media (max-width: 767px) {
+  body.compact-mobile main section {
+    padding-top: 2.5rem;
+    padding-bottom: 2.5rem;
+  }
 
-/* IME-Style Tier 1: FOUNDER & OWNER (Centered Portrait Cards, 96px Avatar) */
-.team-founder-card {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-  gap: 14px;
-  padding: 28px 20px;
-  border-radius: 20px;
-  background-color: #0f0f13;
-  border: 1px solid rgba(139, 92, 246, 0.28);
-  box-shadow: var(--ql-specular-strong);
-}
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
 
-.team-founder-avatar {
-  width: 96px;
-  height: 96px;
-  padding: 3px;
-  border-radius: 9999px;
-  background-color: #0f0f13;
-  border: 1.5px solid rgba(139, 92, 246, 0.56);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
-}
-
-.team-founder-avatar img {
-  border-radius: 9999px;
-}
-
-.team-founder-name {
-  font-size: 1.125rem;
-  font-weight: 700;
-  letter-spacing: -0.015em;
-  color: #fafafa;
-}
-
-.team-founder-role {
-  margin-top: 4px;
-  letter-spacing: 0.14em;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: #c4b5fd;
-}
-
-/* IME-Style Tier 2: DIVISI DEVELOPER & DIVISI ADMIN (54px Avatar + Pill Badge) */
-.team-division-box {
-  padding: 20px;
-  border-radius: 20px;
-  background-color: #0f0f13;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-}
-
-.team-pengurus-row-card {
-  padding: 16px 20px;
-  border-radius: 16px;
-  gap: 16px;
-  background-color: #131319;
-  border: 1px solid rgba(255, 255, 255, 0.09);
-}
-
-.team-pengurus-avatar {
-  width: 54px;
-  height: 54px;
-  border-radius: 9999px;
-}
-
-.team-pengurus-name {
-  font-size: 0.96875rem;
-  font-weight: 700;
-  color: #fafafa;
-}
-
-.team-role-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 3px 10px;
-  border-radius: 9999px;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  line-height: 1.25;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
-.team-role-pill--dev {
-  background-color: rgba(14, 165, 233, 0.12);
-  border-color: rgba(56, 189, 248, 0.3);
-  color: #7dd3fc;
-}
-
-.team-role-pill--dev-lead {
-  background-color: rgba(14, 165, 233, 0.2);
-  border-color: rgba(56, 189, 248, 0.52);
-  color: #bae6fd;
-}
-
-.team-role-pill--admin {
-  background-color: rgba(139, 92, 246, 0.12);
-  border-color: rgba(139, 92, 246, 0.3);
-  color: #c4b5fd;
-}
-
-.team-role-pill--admin-lead {
-  background-color: rgba(139, 92, 246, 0.22);
-  border-color: rgba(139, 92, 246, 0.54);
-  color: #ddd6fe;
-}
-
-html.light .team-role-pill--dev,
-html.light .team-role-pill--dev-lead {
-  background-color: #e0f2fe !important;
-  border-color: #7dd3fc !important;
-  color: #0369a1 !important;
-}
-
-html.light .team-role-pill--admin,
-html.light .team-role-pill--admin-lead {
-  background-color: #f3e8ff !important;
-  border-color: #c4b5fd !important;
-  color: #6d28d9 !important;
-}
-
-/* IME-Style Tier 3: DIVISI STAFF & HELPER + OFFICIAL STREAMER (28px Radius, 72px Avatars) */
-.team-roster-panel {
-  border-radius: 28px;
-  border: 1px solid rgba(139, 92, 246, 0.25);
-  background-color: #0f0f13;
-  padding: 18px;
-}
-
-@media (min-width: 768px) {
-  .team-roster-panel {
-    padding: 28px;
+  body.ai-chat-open #pwa-install-banner,
+  body.ai-chat-open #back-to-top-btn,
+  body.ai-chat-open #hero-audio-fab-wrap,
+  body.ai-chat-open #hero-mute-btn {
+    opacity: 0 !important;
+    pointer-events: none !important;
+    visibility: hidden !important;
   }
 }
 
-.team-roster-avatar {
-  width: 72px;
-  height: 72px;
-  border-radius: 9999px;
+@media (max-width: 639px) {
+  .modal-backdrop {
+    align-items: flex-end;
+    padding: max(0.5rem, env(safe-area-inset-top)) 0.5rem max(0.5rem, env(safe-area-inset-bottom)) 0.5rem;
+  }
+
+  .modal-panel {
+    width: 95vw !important;
+    max-width: 95vw !important;
+    max-height: 88dvh !important;
+    border-radius: 1.25rem !important;
+  }
+
+  .pro-card,
+  .cms-card,
+  .staff-card,
+  .np-card {
+    min-width: 0;
+    overflow-wrap: break-word;
+  }
 }
 
-.team-roster-name {
-  font-size: 13px;
-  font-weight: 600;
-  margin-top: 10px;
-}
-
-.team-tier-label {
-  font-size: 11px;
-  letter-spacing: 0.14em;
-}
-
-/* Metallic Top Spender Podium Accents (Platinum #1, Steel #2, Bronze #3 — No Loud Yellow) */
-#top-spenders-podium > *:nth-child(1) {
-  border-color: rgba(228, 228, 231, 0.36) !important;
-  box-shadow: inset 0 1px 0 0 rgba(255, 255, 255, 0.24) !important;
-}
-
-#top-spenders-podium > *:nth-child(2) {
-  border-color: rgba(148, 163, 184, 0.32) !important;
-  box-shadow: inset 0 1px 0 0 rgba(203, 213, 225, 0.16) !important;
-}
-
-#top-spenders-podium > *:nth-child(3) {
-  border-color: rgba(180, 128, 86, 0.34) !important;
-  box-shadow: inset 0 1px 0 0 rgba(214, 158, 114, 0.16) !important;
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-shimmer,
+  .animate-ping,
+  .lh-ticker-track {
+    animation: none !important;
+  }
+  .lh-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .modal-backdrop,
+  .modal-panel,
+  .pro-card,
+  .floating-nav-pill,
+  #nav-active-pill,
+  .mobile-dock-btn,
+  .mobile-dock-btn::before,
+  .cmdk-item,
+  .lh-switch,
+  .lh-switch-thumb,
+  .settings-save-bar,
+  .pwa-install-banner,
+  .toast-container,
+  .team-founder-card,
+  .team-pengurus-row-card,
+  .team-roster-avatar,
+  .lh-audio-fab {
+    transition: none !important;
+  }
+  .team-founder-card:hover,
+  .team-pengurus-row-card:hover,
+  .team-avatar-item:hover .team-roster-avatar,
+  .lh-audio-fab:hover {
+    transform: none !important;
+  }
 }

@@ -153,8 +153,9 @@
     if (/^(?:\/|\.\/)assets\/.+\.(?:png|jpe?g|webp|gif|avif|svg)(?:[?#].*)?$/i.test(url)) return true;
     try {
       const parsed = new URL(url);
-      if (/\.(?:png|jpe?g|webp|gif|avif|bmp)$/i.test(parsed.pathname)) return true;
-      if (/(?:imgur\.com|discordapp\.net|discordapp\.com|discord\.com)$/i.test(parsed.hostname)) return true;
+      if (/\.(?:png|jpe?g|webp|gif|avif|bmp)(?:$|\?)/i.test(parsed.pathname + parsed.search)) return true;
+      if (/(?:imgur\.com|discordapp\.net|discordapp\.com|discord\.com|ibb\.co|postimg\.cc|postimg\.org|gyazo\.com|googleusercontent\.com|githubusercontent\.com|r2\.dev|logcity\.web\.id|open\.mp)$/i.test(parsed.hostname)) return true;
+      if (parsed.protocol === 'https:' && /\/(?:media|uploads|images|img|attachments|files|screenshots?)\//i.test(parsed.pathname)) return true;
     } catch {}
     return false;
   }
@@ -773,7 +774,7 @@
     root.setAttribute('data-theme', normalized);
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', normalized === 'light' ? '#ffffff' : '#09090b');
+      metaTheme.setAttribute('content', normalized === 'light' ? '#f4f5f8' : '#0b0c10');
     }
     if (persist) {
       try { localStorage.setItem(THEME_STORAGE_KEY, normalized); } catch {}

@@ -3,9 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="theme-color" content="#09090b" />
+  <meta name="theme-color" content="#0b0c10" />
   <script>
-    (function(){try{var t=localStorage.getItem('lhrp_theme')==='light'?'light':'dark';var r=document.documentElement;r.classList.toggle('dark',t==='dark');r.classList.toggle('light',t==='light');r.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='light'?'#ffffff':'#09090b');}catch(e){}})();
+    (function(){try{var t=localStorage.getItem('lhrp_theme')==='light'?'light':'dark';var r=document.documentElement;r.classList.toggle('dark',t==='dark');r.classList.toggle('light',t==='light');r.setAttribute('data-theme',t);var m=document.querySelector('meta[name="theme-color"]');if(m)m.setAttribute('content',t==='light'?'#f4f5f8':'#0b0c10');}catch(e){}})();
   </script>
   <meta name="robots" content="noindex, nofollow" />
   <title>Redaksi LHNews — Ruang Jurnalis LogHorizon City</title>
@@ -17,17 +17,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,700;6..72,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/tailwind.css?v=20261216-v50" />
-  <link rel="stylesheet" href="./css/style.css?v=20261216-v50" />
-  <link rel="stylesheet" href="./css/motion.css?v=20261216-v50" />
-  <style>
-    body { background-color: #09090b; color: #f4f4f5; }
-    .np-card { background: #111116; border: 1px solid rgba(255, 255, 255, 0.08); }
-    .np-input { background: #09090d; border: 1px solid rgba(255, 255, 255, 0.12); transition: border-color 0.2s ease; }
-    .np-input:focus { outline: none; border-color: #8b5cf6; }
-  </style>
+  <link rel="stylesheet" href="./css/tailwind.css?v=20261216-v52" />
+  <link rel="stylesheet" href="./css/style.css?v=20261216-v52" />
+  <link rel="stylesheet" href="./css/motion.css?v=20261216-v52" />
 </head>
-<body class="bg-[#09090b] text-zinc-100 antialiased min-h-screen overflow-x-hidden">
+<body class="bg-[#0b0c10] text-zinc-100 antialiased min-h-screen overflow-x-clip">
   <!-- Auth Guard Overlay -->
   <div id="np-auth-gate" class="fixed inset-0 z-[70] bg-[#09090b] flex items-center justify-center p-4">
     <div class="w-full max-w-md np-card rounded-2xl p-6 text-center space-y-4 shadow-2xl">
@@ -95,7 +89,7 @@
   </aside>
 
   <!-- Header -->
-  <header class="sticky top-0 z-30 bg-[#09090b]/95 backdrop-blur-xl border-b border-white/10">
+  <header class="lh-panel-header sticky top-0 z-30">
     <div class="max-w-7xl mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-2.5 sm:gap-3 min-w-0">
       <div class="flex items-center gap-2.5 sm:gap-3 min-w-0">
         <button id="np-mobile-menu-btn" type="button" aria-label="Buka menu redaksi" class="md:hidden size-10 rounded-xl bg-white/[0.05] hover:bg-white/10 border border-white/10 flex items-center justify-center text-zinc-200 shrink-0 cursor-pointer">
@@ -256,7 +250,7 @@
     </div>
   </main>
 
-  <footer class="border-t border-white/10 bg-[#070709] py-5 px-4 text-center text-xs text-zinc-500">
+  <footer class="lh-site-footer py-5 px-4 text-center text-xs text-zinc-500">
     LHNews Redaksi Panel &mdash; LogHorizon City &bull; <a href="/news" class="text-violet-300 hover:text-zinc-200 underline">Koran Publik</a> &bull; <a href="/" class="text-zinc-300 hover:text-white underline">Portal Utama</a>
   </footer>
 
@@ -266,8 +260,8 @@
     <span id="toast-message" class="text-xs sm:text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261216-v50"></script>
-  <script src="./js/motion.js?v=20261216-v50"></script>
-  <script src="./js/news-panel.js?v=20261216-v50"></script>
+  <script src="./js/shared.js?v=20261216-v52"></script>
+  <script src="./js/motion.js?v=20261216-v52"></script>
+  <script src="./js/news-panel.js?v=20261216-v52"></script>
 </body>
 </html>

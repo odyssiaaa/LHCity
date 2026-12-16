@@ -28,13 +28,27 @@
     const lb = document.getElementById('staff-lightbox');
     const img = document.getElementById('staff-lightbox-img');
     const cap = document.getElementById('staff-lightbox-caption');
-    if (!lb || !img) return;
+    const openLink = document.getElementById('staff-lightbox-open-link');
+    const fallbackNote = document.getElementById('staff-lightbox-fallback');
+    if (!lb || !img || !url) return;
     const resolved = Shared.safeEvidenceImageUrl
       ? Shared.safeEvidenceImageUrl(url, './assets/vehicle-placeholder.svg')
       : safeMediaUrl(url, './assets/vehicle-placeholder.svg');
+    if (fallbackNote) fallbackNote.classList.add('hidden');
+    if (openLink) {
+      const extUrl = safeLinkUrl(url, '');
+      if (extUrl && !/^data:/i.test(extUrl)) {
+        openLink.href = extUrl;
+        openLink.classList.remove('hidden');
+      } else {
+        openLink.href = '#';
+        openLink.classList.add('hidden');
+      }
+    }
     img.onerror = () => {
       img.onerror = null;
       img.src = './assets/vehicle-placeholder.svg';
+      if (fallbackNote) fallbackNote.classList.remove('hidden');
     };
     img.src = resolved;
     if (cap) cap.textContent = caption || 'Lampiran Foto';
@@ -493,8 +507,15 @@
     if (r.evidence_url && evWrap) {
       evWrap.classList.remove('hidden');
       const isImg = Shared.isImageUrl ? Shared.isImageUrl(r.evidence_url) : false;
-      if (isImg && evImgBtn && evThumb) {
-        evThumb.src = safeMediaUrl(r.evidence_url);
+      const thumbSrc = Shared.safeEvidenceImageUrl
+        ? Shared.safeEvidenceImageUrl(r.evidence_url, '')
+        : safeMediaUrl(r.evidence_url, '');
+      if (isImg && evImgBtn && evThumb && thumbSrc) {
+        evThumb.onerror = () => {
+          evThumb.onerror = null;
+          evImgBtn.classList.add('hidden');
+        };
+        evThumb.src = thumbSrc;
         evImgBtn.classList.remove('hidden');
         evImgBtn.onclick = () => openLightbox(r.evidence_url, `Bukti ${r.ticket_code}`);
       } else if (evImgBtn) {
@@ -568,6 +589,9 @@
         if (cardEl && window.LHMotion?.hideWithExit) {
           await window.LHMotion.hideWithExit(cardEl, { duration: 180 });
         }
+        if (Number(activeReportId) === Number(targetId)) activeReportId = null;
+        syncStaffTicketScopeUI();
+        renderBugList();
         const movedMsg = nextIsHistory
           ? `Tiket ditandai ${getStatusMeta(nextStatus).label} & dipindahkan ke tab History.`
           : 'Tiket dibuka kembali & dipindahkan ke Antrean Aktif.';

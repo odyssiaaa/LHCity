@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lhrp-cache-v2026-12-16-d1-backend-v51';
+const CACHE_NAME = 'lhrp-cache-v2026-12-16-flagship-ui-v52';
 const STATIC_CACHE = `${CACHE_NAME}-static`;
 const RUNTIME_CACHE = `${CACHE_NAME}-runtime`;
 const CORE_SHELL_ASSETS = [

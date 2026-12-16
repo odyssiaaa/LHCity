@@ -1306,11 +1306,17 @@
     }
 
     if (activeFlashVehicles.length === 0) {
-      banner?.classList.add('hidden');
+      if (banner) {
+        banner.classList.add('hidden');
+        banner.setAttribute('aria-hidden', 'true');
+      }
       return;
     }
 
-    banner?.classList.remove('hidden');
+    if (banner) {
+      banner.classList.remove('hidden');
+      banner.setAttribute('aria-hidden', 'false');
+    }
     if (subEl) {
       const maxPct = activeFlashVehicles.reduce((m, x) => Math.max(m, x.pricing.discountPercent || 0), 0);
       subEl.textContent = `${activeFlashVehicles.length} unit promo aktif${maxPct > 0 ? ` (hemat hingga ${maxPct}%)` : ''} • otomatis kembali normal saat waktu habis.`;
@@ -1319,11 +1325,13 @@
     const tick = () => {
       const tickNow = Date.now();
       let anyJustExpired = false;
+      let anyTimed = false;
       let nearestRemainingMs = 0;
 
       for (const { v } of activeFlashVehicles) {
         const endMs = v.flash_sale_end_at ? Date.parse(v.flash_sale_end_at) : NaN;
         if (Number.isFinite(endMs)) {
+          anyTimed = true;
           const rem = endMs - tickNow;
           if (rem <= 0) {
             anyJustExpired = true;
@@ -1333,7 +1341,11 @@
         }
       }
 
-      if (anyJustExpired) {
+      if (anyJustExpired || (anyTimed && nearestRemainingMs <= 0)) {
+        if (banner) {
+          banner.classList.add('hidden');
+          banner.setAttribute('aria-hidden', 'true');
+        }
         renderVehicles();
         return;
       }
@@ -1856,7 +1868,7 @@
         const out = [];
         people.forEach((p) => {
           if (seen.has(p._key)) return;
-          const matched = p.entries.filter(predicate);
+          const matched = p.entries.filter((e) => predicate(e, p));
           if (!matched.length) return;
           seen.add(p._key);
           matchedDivisions.add(p._key);
@@ -1898,7 +1910,7 @@
 
       const staffHelper = sortLeadsFirst(
         pickForDivision(
-          (e) => e.division === 'Staff & Helper' || !matchedDivisions.has(p._key),
+          (e, p) => e.division === 'Staff & Helper' || !matchedDivisions.has(p._key),
           (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0]
         )
       );
@@ -2067,7 +2079,7 @@
               </div>
               <span class="team-division-count tabular-nums whitespace-nowrap">${countLabel}</span>
             </div>
-            <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-y-7 gap-x-4 text-center">
+            <div class="team-roster-grid">
               ${members
                 .map((m) => {
                   const avSrc = resolveAvatarSrc(m);
@@ -2283,7 +2295,10 @@
     }
 
     if (events.length === 0) {
-      if (heroCard) heroCard.classList.add('hidden');
+      if (heroCard) {
+        heroCard.classList.add('hidden');
+        heroCard.setAttribute('aria-hidden', 'true');
+      }
       if (gridEl) {
         gridEl.innerHTML = '';
         gridEl.classList.add('hidden');
@@ -2312,6 +2327,7 @@
 
     if (heroCard) {
       heroCard.classList.toggle('hidden', !primaryEvent);
+      heroCard.setAttribute('aria-hidden', primaryEvent ? 'false' : 'true');
     }
     if (primaryEvent) {
       const st = resolveEventStatus(primaryEvent, nowMs);
@@ -3391,11 +3407,7 @@
     const modal = $('command-palette-modal');
     const input = $('cmdk-input');
     const resultsEl = $('cmdk-results');
-    const kbdHint = $('navbar-cmdk-kbd');
     if (!modal || !input || !resultsEl) return;
-
-    const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
-    if (kbdHint) kbdHint.textContent = isMac ? '⌘K' : 'Ctrl K';
 
     let flatItems = [];
     let selectedIndex = 0;
