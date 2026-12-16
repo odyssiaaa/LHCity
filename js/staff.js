@@ -276,10 +276,10 @@
   // =========================================================================
   // BUG TRACKER & TIKET WARGA (ANTREAN AKTIF vs HISTORY)
   // =========================================================================
-  const HISTORY_TICKET_STATUSES = new Set(['RESOLVED', 'REJECTED']);
+  const isHistoryStatus = (s) => /resolved|selesai|fixed|closed|ditolak|rejected/i.test(String(s || ''));
   let staffTicketScope = 'active'; // 'active' | 'history'
 
-  const isHistoryTicket = (r) => HISTORY_TICKET_STATUSES.has(String(r?.status || '').toUpperCase());
+  const isHistoryTicket = (r) => isHistoryStatus(r?.status);
 
   function syncStaffTicketScopeUI() {
     const activeCount = staffReports.filter((r) => !isHistoryTicket(r)).length;
@@ -535,10 +535,11 @@
   async function mutateBugStatus(payloadBody, successMsg) {
     if (!activeReportId) return;
     const targetId = activeReportId;
-    const nextStatus = String(payloadBody?.status || '').toUpperCase();
+    const nextStatus = String(payloadBody?.status || '');
+    const nextIsHistory = isHistoryStatus(nextStatus);
     const movingAcrossTab =
-      (staffTicketScope === 'active' && HISTORY_TICKET_STATUSES.has(nextStatus)) ||
-      (staffTicketScope === 'history' && nextStatus && !HISTORY_TICKET_STATUSES.has(nextStatus));
+      (staffTicketScope === 'active' && nextIsHistory) ||
+      (staffTicketScope === 'history' && Boolean(nextStatus) && !nextIsHistory);
     try {
       const { res, data: json } = await apiFetch('/api/bug-reports', {
         method: 'PUT',
@@ -546,13 +547,15 @@
         body: JSON.stringify({ id: targetId, ...payloadBody }),
       });
       if (!res.ok || !json?.success) throw new Error(json?.message || json?.error || 'Gagal memperbarui tiket.');
+      const targetRow = staffReports.find((r) => Number(r.id) === Number(targetId));
+      if (targetRow && nextStatus) targetRow.status = nextStatus;
 
       if (movingAcrossTab) {
         const cardEl = document.querySelector(`.s-bug-item[data-s-bug-id="${targetId}"]`);
         if (cardEl && window.LHMotion?.hideWithExit) {
           await window.LHMotion.hideWithExit(cardEl, { duration: 180 });
         }
-        const movedMsg = HISTORY_TICKET_STATUSES.has(nextStatus)
+        const movedMsg = nextIsHistory
           ? `Tiket ditandai ${getStatusMeta(nextStatus).label} & dipindahkan ke tab History.`
           : 'Tiket dibuka kembali & dipindahkan ke Antrean Aktif.';
         showToast(movedMsg);

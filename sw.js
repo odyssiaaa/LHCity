@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lhrp-cache-v2026-12-16-workspace-v2';
+const CACHE_NAME = 'lhrp-cache-v2026-12-16-fix-v47';
 const STATIC_CACHE = `${CACHE_NAME}-static`;
 const RUNTIME_CACHE = `${CACHE_NAME}-runtime`;
 const CORE_SHELL_ASSETS = [

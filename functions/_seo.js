@@ -360,6 +360,20 @@ function buildStaffSsrHtml(staffList) {
   return sections.filter(Boolean).join('');
 }
 
+const DEFAULT_FACTION_SKINS_SSR = {
+  'kepolisian-daerah': 'https://assets.open.mp/assets/images/skins/280.png',
+  'paramedis-kota': 'https://assets.open.mp/assets/images/skins/274.png',
+  'pring-sewu-beach-club': 'https://assets.open.mp/assets/images/skins/167.png',
+  'pemerintah-daerah': 'https://assets.open.mp/assets/images/skins/147.png',
+  'bennys-automotive': 'https://assets.open.mp/assets/images/skins/50.png',
+  uber: 'https://assets.open.mp/assets/images/skins/255.png',
+  'pinky-tiger-club': 'https://assets.open.mp/assets/images/skins/172.png',
+  'pewarta-berita-kota': 'https://assets.open.mp/assets/images/skins/187.png',
+  'driftking-workshop': 'https://assets.open.mp/assets/images/skins/268.png',
+  'jaya-abadi': 'https://assets.open.mp/assets/images/skins/309.png',
+  'sri-mersing-resto': 'https://assets.open.mp/assets/images/skins/168.png',
+};
+
 function buildFactionsSsrHtml(factions, discordUrl) {
   if (!Array.isArray(factions) || !factions.length) return '';
   return factions
@@ -368,17 +382,28 @@ function buildFactionsSsrHtml(factions, discordUrl) {
         f.isOpen !== undefined
           ? Boolean(f.isOpen)
           : String(f.status || 'Open Recruitment').toLowerCase().includes('open');
+      const customPhoto = sanitizeSafeMediaUrl(f.imageUrl || f.image_url, '');
+      const skinUrl =
+        sanitizeSafeMediaUrl(f.skinImage, '') ||
+        DEFAULT_FACTION_SKINS_SSR[String(f.id || '').toLowerCase().trim()] ||
+        './assets/logo-fallback.svg';
+      const statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${open ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' : 'bg-rose-500/20 text-rose-200 border-rose-400/40'}">${escapeHtml(f.status || 'Open Recruitment')}</span>`;
+      const mediaHeader = customPhoto
+        ? `<div class="relative aspect-video w-full bg-[#09090d] overflow-hidden border-b border-white/10"><img src="${escapeHtml(customPhoto)}" alt="${escapeHtml(f.name || '')}" loading="lazy" decoding="async" class="w-full h-full object-cover" /><div class="absolute top-2.5 left-2.5">${statusBadge}</div></div>`
+        : `<div class="relative h-40 w-full bg-gradient-to-b from-zinc-900/90 via-[#111116] to-[#0d0d12] overflow-hidden border-b border-white/10 flex items-end justify-center pt-4"><div class="absolute top-2.5 left-2.5 z-10">${statusBadge}</div><img src="${escapeHtml(skinUrl)}" alt="Karakter ${escapeHtml(f.name || '')}" loading="lazy" decoding="async" class="h-32 w-auto object-contain" /></div>`;
       return `
-      <article class="pro-card pro-card-interactive rounded-2xl p-5 flex flex-col justify-between gap-3">
+      <article class="pro-card pro-card-interactive rounded-2xl overflow-hidden flex flex-col justify-between">
         <div>
-          <div class="flex items-center justify-between gap-2 mb-2.5">
-            <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${open ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/15 text-rose-300 border-rose-500/30'}">${escapeHtml(f.status || 'Open Recruitment')}</span>
-            ${f.category ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/10 text-indigo-300 border border-indigo-500/25 truncate">${escapeHtml(f.category)}</span>` : ''}
+          ${mediaHeader}
+          <div class="p-5 pb-3">
+            ${f.category ? `<div class="mb-2"><span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/10 text-indigo-300 border border-indigo-500/25 truncate">${escapeHtml(f.category)}</span></div>` : ''}
+            <h3 class="font-display text-lg font-bold text-white leading-tight">${escapeHtml(f.name || '')}</h3>
+            <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">${escapeHtml(f.description || '')}</p>
           </div>
-          <h3 class="font-display text-lg font-bold text-white leading-tight">${escapeHtml(f.name || '')}</h3>
-          <p class="text-xs text-zinc-400 mt-1 leading-relaxed">${escapeHtml(f.description || '')}</p>
         </div>
-        <a href="${escapeHtml(discordUrl)}" target="_blank" rel="noopener noreferrer" class="min-h-[42px] w-full inline-flex items-center justify-center rounded-xl font-bold text-xs ${open ? 'bg-indigo-600/20 border border-indigo-500/40 text-indigo-200' : 'bg-white/5 text-zinc-500'}">${open ? 'Daftar di Discord' : 'Tutup'}</a>
+        <div class="px-5 pb-5 pt-2">
+          <a href="${escapeHtml(discordUrl)}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full inline-flex items-center justify-center rounded-xl font-bold text-xs ${open ? 'bg-indigo-600/20 border border-indigo-500/40 text-indigo-200' : 'bg-white/5 text-zinc-500'}">${open ? 'Daftar di Discord' : 'Tutup'}</a>
+        </div>
       </article>`;
     })
     .join('');

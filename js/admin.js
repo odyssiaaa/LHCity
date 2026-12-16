@@ -6680,9 +6680,9 @@
     }
   }
 
-  const ADMIN_HISTORY_STATUSES = new Set(['RESOLVED', 'REJECTED']);
+  const isHistoryStatus = (s) => /resolved|selesai|fixed|closed|ditolak|rejected/i.test(String(s || ''));
   let adminTicketScope = 'active';
-  const isAdminHistoryTicket = (r) => ADMIN_HISTORY_STATUSES.has(String(r?.status || '').toUpperCase());
+  const isAdminHistoryTicket = (r) => isHistoryStatus(r?.status);
 
   function syncAdminTicketScopeUI() {
     const activeCount = adminBugReports.filter((r) => !isAdminHistoryTicket(r)).length;
@@ -6923,10 +6923,10 @@
   async function updateSelectedBugStatus(nextStatus) {
     if (!activeBugReportId) return;
     const targetId = activeBugReportId;
-    const upperNext = String(nextStatus || '').toUpperCase();
+    const nextIsHistory = isHistoryStatus(nextStatus);
     const movingAcrossTab =
-      (adminTicketScope === 'active' && ADMIN_HISTORY_STATUSES.has(upperNext)) ||
-      (adminTicketScope === 'history' && upperNext && !ADMIN_HISTORY_STATUSES.has(upperNext));
+      (adminTicketScope === 'active' && nextIsHistory) ||
+      (adminTicketScope === 'history' && Boolean(nextStatus) && !nextIsHistory);
     try {
       const { res, data: json } = await safeApiFetch('/api/bug-reports', {
         method: 'PUT',
@@ -6935,18 +6935,20 @@
         body: JSON.stringify({ id: targetId, status: nextStatus }),
       });
       if (!res.ok || !json?.success) throw new Error(json?.message || json?.error || 'Gagal memperbarui status.');
+      const targetRow = adminBugReports.find((r) => Number(r.id) === Number(targetId));
+      if (targetRow) targetRow.status = nextStatus;
       if (movingAcrossTab) {
         const cardEl = document.querySelector(`.admin-bug-item[data-bug-id="${targetId}"]`);
         if (cardEl && window.LHMotion?.hideWithExit) {
           await window.LHMotion.hideWithExit(cardEl, { duration: 180 });
         }
         showToast(
-          ADMIN_HISTORY_STATUSES.has(upperNext)
-            ? `Tiket ditandai ${getAdminBugStatusMeta(upperNext).label} & dipindahkan ke tab History.`
+          nextIsHistory
+            ? `Tiket ditandai ${getAdminBugStatusMeta(nextStatus).label} & dipindahkan ke tab History.`
             : 'Tiket dibuka kembali & dipindahkan ke Antrean Aktif.'
         );
       } else {
-        showToast(`Status tiket diperbarui: ${getAdminBugStatusMeta(upperNext).label}`);
+        showToast(`Status tiket diperbarui: ${getAdminBugStatusMeta(nextStatus).label}`);
       }
       await loadBugReports();
     } catch (err) {

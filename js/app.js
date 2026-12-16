@@ -951,14 +951,24 @@
     if ($('current-year')) $('current-year').textContent = String(new Date().getFullYear());
     let lastScrollY = window.scrollY;
     let scrollRaf = 0;
+    let isProgrammaticScrolling = false;
+    let scrollUnlockTimer = null;
     const scrollMilestones = [
-      { id: 'beranda', nav: 'beranda' },
-      { id: 'cara-main', nav: 'cara-main' },
-      { id: 'hall-of-fame', nav: 'donasi' },
-      { id: 'donasi', nav: 'donasi' },
-      { id: 'fraksi', nav: 'fraksi' },
-      { id: 'karir', nav: 'fraksi' },
+      { id: 'beranda', nav: 'beranda', top: 0 },
+      { id: 'cara-main', nav: 'cara-main', top: 0 },
+      { id: 'hall-of-fame', nav: 'donasi', top: 0 },
+      { id: 'donasi', nav: 'donasi', top: 0 },
+      { id: 'fraksi', nav: 'fraksi', top: 0 },
+      { id: 'karir', nav: 'fraksi', top: 0 },
     ];
+
+    const measureMilestones = () => {
+      const y = window.scrollY;
+      for (const m of scrollMilestones) {
+        const el = $(m.id);
+        m.top = el ? Math.round(el.getBoundingClientRect().top + y) : -1;
+      }
+    };
 
     const syncScrollSpy = (y) => {
       const docEl = document.documentElement;
@@ -969,10 +979,7 @@
       const anchorY = y + Math.min(240, Math.round(window.innerHeight * 0.32));
       let nextNav = 'beranda';
       for (const m of scrollMilestones) {
-        const el = $(m.id);
-        if (!el) continue;
-        const absTop = el.getBoundingClientRect().top + y;
-        if (absTop <= anchorY) {
+        if (m.top >= 0 && m.top <= anchorY) {
           nextNav = m.nav;
         }
       }
@@ -984,18 +991,6 @@
     const applyScrollUI = () => {
       scrollRaf = 0;
       const y = window.scrollY;
-      const navPill = $('navbar-pill');
-      if (navPill) {
-        if (y <= 32) {
-          navPill.classList.remove('navbar-compact');
-        } else if (y > 80 && y > lastScrollY + 4) {
-          navPill.classList.add('navbar-compact');
-        } else if (y < lastScrollY - 4) {
-          navPill.classList.remove('navbar-compact');
-        }
-      }
-      lastScrollY = y;
-
       const btt = $('back-to-top-btn');
       if (btt) {
         const show = y >= 650;
@@ -1005,38 +1000,92 @@
         btt.classList.toggle('pointer-events-none', !show);
         btt.classList.toggle('translate-y-3', !show);
       }
-
+      if (isProgrammaticScrolling) {
+        lastScrollY = y;
+        return;
+      }
+      const navPill = $('navbar-pill');
+      if (navPill) {
+        if (y <= 32) {
+          navPill.classList.remove('navbar-compact');
+        } else if (y > 80 && y > lastScrollY + 6) {
+          navPill.classList.add('navbar-compact');
+        } else if (y < lastScrollY - 6) {
+          navPill.classList.remove('navbar-compact');
+        }
+      }
+      lastScrollY = y;
       syncScrollSpy(y);
+    };
+
+    const lockScrollDuringSmoothNav = () => {
+      isProgrammaticScrolling = true;
+      if (scrollUnlockTimer) clearTimeout(scrollUnlockTimer);
+      scrollUnlockTimer = setTimeout(() => {
+        isProgrammaticScrolling = false;
+        measureMilestones();
+      }, 780);
+    };
+
+    const smoothScrollToHash = (hash, navKey) => {
+      const id = String(hash || '').replace(/^#/, '');
+      if (!id) return false;
+      const target = $(id);
+      if (!target) return false;
+      const headerOffset = window.innerWidth >= 1024 ? 104 : 88;
+      const targetTop = Math.max(0, Math.round(target.getBoundingClientRect().top + window.scrollY - headerOffset));
+      if (navKey) updateActiveNav(navKey);
+      lockScrollDuringSmoothNav();
+      $('navbar-pill')?.classList.remove('navbar-compact');
+      window.scrollTo({ top: targetTop, behavior: 'smooth' });
+      try {
+        if (window.location.hash !== `#${id}`) {
+          history.replaceState(null, '', `#${id}`);
+        }
+      } catch {}
+      return true;
     };
 
     const onScroll = () => {
       if (!scrollRaf) scrollRaf = requestAnimationFrame(applyScrollUI);
     };
+    measureMilestones();
     updateActiveNav('beranda');
     applyScrollUI();
     window.addEventListener('scroll', onScroll, { passive: true });
-    $('back-to-top-btn')?.addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
+    window.addEventListener('scrollend', () => {
+      if (isProgrammaticScrolling) {
+        isProgrammaticScrolling = false;
+        if (scrollUnlockTimer) clearTimeout(scrollUnlockTimer);
+        measureMilestones();
+      }
+    }, { passive: true });
+    window.addEventListener('load', measureMilestones, { passive: true });
+    $('back-to-top-btn')?.addEventListener('click', () => {
+      lockScrollDuringSmoothNav();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
 
     let resizeRaf = 0;
     window.addEventListener('resize', () => {
       if (!resizeRaf) {
         resizeRaf = requestAnimationFrame(() => {
           resizeRaf = 0;
+          measureMilestones();
           updateActiveNav(activeNavSection);
         });
       }
     }, { passive: true });
 
-    document.querySelectorAll('#desktop-nav .nav-link[data-nav-section]').forEach((a) => {
-      a.addEventListener('click', () => {
-        const sec = a.getAttribute('data-nav-section');
-        if (sec) updateActiveNav(sec);
-      });
-    });
-    document.querySelectorAll('#mobile-bottom-nav a[data-mobile-tab]').forEach((a) => {
-      a.addEventListener('click', () => {
-        const sec = a.getAttribute('data-mobile-tab');
-        if (sec) updateActiveNav(sec);
+    document.querySelectorAll('#desktop-nav .nav-link[href^="#"], #mobile-bottom-nav a[href^="#"], #mobile-menu a[href^="#"]').forEach((a) => {
+      a.addEventListener('click', (e) => {
+        const href = a.getAttribute('href') || '';
+        const sec = a.getAttribute('data-nav-section') || a.getAttribute('data-mobile-tab') || '';
+        if (href.startsWith('#') && href.length > 1) {
+          if (smoothScrollToHash(href, sec)) {
+            e.preventDefault();
+          }
+        }
       });
     });
 
@@ -1527,6 +1576,27 @@
     return 'Layanan';
   }
 
+  const DEFAULT_FACTION_SKINS = {
+    'kepolisian-daerah': 'https://assets.open.mp/assets/images/skins/280.png',
+    'paramedis-kota': 'https://assets.open.mp/assets/images/skins/274.png',
+    'pring-sewu-beach-club': 'https://assets.open.mp/assets/images/skins/167.png',
+    'pemerintah-daerah': 'https://assets.open.mp/assets/images/skins/147.png',
+    'bennys-automotive': 'https://assets.open.mp/assets/images/skins/50.png',
+    uber: 'https://assets.open.mp/assets/images/skins/255.png',
+    'pinky-tiger-club': 'https://assets.open.mp/assets/images/skins/172.png',
+    'pewarta-berita-kota': 'https://assets.open.mp/assets/images/skins/187.png',
+    'driftking-workshop': 'https://assets.open.mp/assets/images/skins/268.png',
+    'jaya-abadi': 'https://assets.open.mp/assets/images/skins/309.png',
+    'sri-mersing-resto': 'https://assets.open.mp/assets/images/skins/168.png',
+  };
+
+  function resolveFactionSkinUrl(f) {
+    const direct = f?.skinImage ? safeMediaUrl(f.skinImage, '') : '';
+    if (direct) return direct;
+    const key = String(f?.id || '').toLowerCase().trim();
+    return DEFAULT_FACTION_SKINS[key] || './assets/logo-fallback.svg';
+  }
+
   function renderFactions() {
     const grid = $('factions-grid');
     if (!grid) return;
@@ -1541,37 +1611,33 @@
       const open = f.isOpen !== undefined ? Boolean(f.isOpen) : String(f.status || 'Open Recruitment').toLowerCase().includes('open');
       const rawCustomPhoto = f.imageUrl || f.image_url || '';
       const customPhoto = rawCustomPhoto ? safeMediaUrl(rawCustomPhoto, '') : '';
-      const skin = f.skinImage ? safeMediaUrl(f.skinImage, '') : '';
+      const skinUrl = resolveFactionSkinUrl(f);
       const catBadge = f.category ? `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/10 text-indigo-300 border border-indigo-500/25 truncate max-w-[160px]">${f.icon && /[^\x00-\x7F]/.test(String(f.icon)) ? `${escapeHtml(f.icon)} ` : ''}${escapeHtml(f.category)}</span>` : '';
+      const statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${open ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' : 'bg-rose-500/20 text-rose-200 border-rose-400/40'}">${escapeHtml(f.status || 'Open Recruitment')}</span>`;
       return `
-      <div class="pro-card pro-card-interactive rounded-2xl overflow-hidden flex flex-col justify-between">
+      <article class="pro-card pro-card-interactive rounded-2xl overflow-hidden flex flex-col justify-between">
         <div>
           ${customPhoto ? `
             <div data-lightbox-src="${escapeHtml(customPhoto)}" data-lightbox-title="${escapeHtml(f.name)}" data-lightbox-caption="${escapeHtml(f.category || 'Instansi & Bisnis Kota')}" class="relative aspect-video w-full bg-[#09090d] overflow-hidden border-b border-white/10 group cursor-zoom-in">
               <img src="${escapeHtml(customPhoto)}" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
               <div class="absolute inset-0 bg-gradient-to-t from-[#111116]/90 via-black/20 to-transparent pointer-events-none"></div>
-              <span class="absolute top-2.5 left-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${open ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' : 'bg-rose-500/20 text-rose-200 border-rose-400/40'}">${escapeHtml(f.status || 'Open Recruitment')}</span>
+              <div class="absolute top-2.5 left-2.5">${statusBadge}</div>
               <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/70 border border-white/15 text-[10px] font-semibold text-zinc-200 pointer-events-none">🔍</span>
-            </div>` : ''}
+            </div>` : `
+            <div class="relative h-40 w-full bg-gradient-to-b from-zinc-900/90 via-[#111116] to-[#0d0d12] overflow-hidden border-b border-white/10 flex items-end justify-center pt-4">
+              <div class="absolute top-2.5 left-2.5 z-10">${statusBadge}</div>
+              <img src="${escapeHtml(skinUrl)}" alt="Karakter ${escapeHtml(f.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" class="h-32 w-auto object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.65)] transition-transform duration-300 hover:scale-105" />
+            </div>`}
           <div class="p-5 pb-3">
-            ${!customPhoto ? `
-              <div class="flex items-center justify-between gap-2 mb-3">
-                <span class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase border ${open ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30' : 'bg-rose-500/15 text-rose-300 border-rose-500/30'}">${escapeHtml(f.status || 'Open Recruitment')}</span>
-                ${catBadge}
-              </div>` : `<div class="mb-2 flex items-center justify-between gap-2">${catBadge}</div>`}
-            <div class="flex items-center gap-3 mb-2">
-              ${!customPhoto && skin
-                ? `<div class="w-12 h-14 rounded-xl bg-[#0d0d12] border border-white/10 overflow-hidden shrink-0"><img src="${escapeHtml(skin)}" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.style.display='none';" class="w-full h-full object-contain p-0.5" /></div>`
-                : (!customPhoto && f.icon ? `<div class="w-10 h-10 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-center text-lg shrink-0">${escapeHtml(f.icon)}</div>` : '')}
-              <h3 class="font-display text-lg font-bold text-white leading-tight">${escapeHtml(f.name)}</h3>
-            </div>
-            <p class="text-xs text-zinc-400 mt-1 leading-relaxed">${escapeHtml(f.description)}</p>
+            <div class="mb-2 flex items-center justify-between gap-2">${catBadge}</div>
+            <h3 class="font-display text-lg font-bold text-white leading-tight">${escapeHtml(f.name)}</h3>
+            <p class="text-xs text-zinc-400 mt-1.5 leading-relaxed">${escapeHtml(f.description)}</p>
           </div>
         </div>
         <div class="px-5 pb-5 pt-2">
           <a href="${escapeHtml(dUrl)}" target="_blank" rel="noopener noreferrer" class="min-h-[44px] w-full inline-flex items-center justify-center rounded-xl font-bold text-xs ${open ? 'bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-indigo-200' : 'bg-white/5 text-zinc-500 pointer-events-none'}">${open ? 'Daftar di Discord' : 'Tutup'}</a>
         </div>
-      </div>`;
+      </article>`;
     }).join('');
   }
 

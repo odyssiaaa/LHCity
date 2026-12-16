@@ -20,6 +20,18 @@
   --accent-violet: #a855f7;
 }
 
+section[id],
+main > section[id] {
+  scroll-margin-top: 88px;
+}
+
+@media (min-width: 1024px) {
+  section[id],
+  main > section[id] {
+    scroll-margin-top: 104px;
+  }
+}
+
 /* Consistent Hero Video Scrim (Dark & Light Mode) */
 #hero-video-overlay {
   background: linear-gradient(180deg, rgba(9, 9, 11, 0.52) 0%, rgba(9, 9, 11, 0.72) 100%) !important;
