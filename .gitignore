@@ -19,3 +19,7 @@ node_modules/
 # Logs
 *.log
 npm-debug.log*
+
+# Local Agent Skills & Python Cache
+.agents/
+__pycache__/

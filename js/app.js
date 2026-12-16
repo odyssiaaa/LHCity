@@ -1128,7 +1128,9 @@
   }
 
   function initHeroVideo() {
-    const v = $('hero-bg-video'), btn = $('hero-mute-btn'), lbl = $('hero-mute-label');
+    const v = $('hero-bg-video');
+    const btn = $('hero-mute-btn');
+    const tooltip = $('hero-audio-tooltip');
     if (!v) return;
     const gs = getGlobalSettings();
     const nextSrc = safeMediaUrl(gs.heroVideoUrl, './assets/bg-hero.mp4');
@@ -1144,20 +1146,34 @@
       v.setAttribute('src', nextSrc);
       v.load();
     }
+    const syncAudioBtnState = () => {
+      if (!btn) return;
+      const isMuted = Boolean(v.muted);
+      btn.dataset.muted = isMuted ? 'true' : 'false';
+      btn.setAttribute('aria-pressed', isMuted ? 'false' : 'true');
+      const label = isMuted ? 'Aktifkan Suara' : 'Matikan Suara';
+      btn.setAttribute('title', label);
+      btn.setAttribute('aria-label', `${label} video hero`);
+      if (tooltip) tooltip.textContent = label;
+    };
     v.muted = true;
     v.defaultMuted = true;
     v.setAttribute('playsinline', '');
     v.setAttribute('webkit-playsinline', '');
+    syncAudioBtnState();
     v.play().catch(() => {
-      const resume = () => { v.muted = true; v.play().catch(() => {}); };
+      const resume = () => { v.muted = true; syncAudioBtnState(); v.play().catch(() => {}); };
       document.addEventListener('touchstart', resume, { once: true, passive: true });
       document.addEventListener('click', resume, { once: true });
     });
-    if (!btn?.dataset.bound) {
-      if (btn) btn.dataset.bound = '1';
-      btn?.addEventListener('click', () => {
+    if (btn && !btn.dataset.bound) {
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', () => {
         v.muted = !v.muted;
-        if (lbl) lbl.textContent = v.muted ? 'Unmute Video' : 'Mute Video';
+        if (!v.muted && v.paused) {
+          v.play().catch(() => {});
+        }
+        syncAudioBtnState();
       });
     }
   }
@@ -1766,100 +1782,201 @@
         return 'Channel Live';
       };
 
-      const renderMemberAvatar = (m, variant) => {
+      const resolveAvatarSrc = (m) => {
         const directAv = m?.avatar ? safeMediaUrl(m.avatar, '') : '';
         const fetchedAv = m?.discordId ? safeMediaUrl(discordAvatars[String(m.discordId).trim()], '') : '';
-        const avSrc = directAv || fetchedAv || './assets/logo-fallback.svg';
-        const avatarMod =
-          variant === 'founder'
-            ? ' team-member-avatar--founder'
-            : variant === 'staff'
-            ? ' team-member-avatar--staff'
-            : '';
-        return `
-          <div class="team-member-avatar${avatarMod}">
-            <img
-              src="${escapeHtml(avSrc)}"
-              alt="${escapeHtml(m?.name || 'Anggota Tim')}"
-              loading="lazy"
-              decoding="async"
-              onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
-              class="w-full h-full object-cover"
-            />
-          </div>`;
+        return directAv || fetchedAv || './assets/logo-fallback.svg';
       };
 
-      const renderMemberCard = (m, variant, fallbackRole) => {
-        const roleLabel = String(m?.role || fallbackRole || '').trim() || fallbackRole;
-        const badgeClass =
-          variant === 'founder'
-            ? 'team-role-badge--founder'
-            : variant === 'staff'
-            ? 'team-role-badge--staff'
-            : variant === 'streamer'
-            ? 'team-role-badge--streamer'
-            : 'team-role-badge--pengurus';
-        const cardMod = variant === 'founder' ? ' team-member-card--founder' : '';
-        const safeStream = variant === 'streamer' && m?.streamUrl ? safeLinkUrl(m.streamUrl, '') : '';
-        const streamLinkHtml = safeStream
-          ? `<a href="${escapeHtml(safeStream)}" target="_blank" rel="noopener noreferrer" class="team-stream-link"><span>${escapeHtml(getStreamPlatformLabel(safeStream))}</span><span aria-hidden="true">↗</span></a>`
+      const headAdmin =
+        pengurus.find((m) => /\bhead\s*admin\b|\blead\s*admin\b/i.test(m.role || '')) ||
+        pengurus.find((m) => String(m.name || '').toLowerCase().includes('kevinputra')) ||
+        pengurus.find((m) => m.division === 'Admin') ||
+        pengurus[0] ||
+        null;
+
+      const otherPengurus = headAdmin ? pengurus.filter((m) => m !== headAdmin) : pengurus;
+      otherPengurus.sort((a, b) => {
+        const aLead = /\b(lead|head)\b/i.test(a.role || '') ? 0 : 1;
+        const bLead = /\b(lead|head)\b/i.test(b.role || '') ? 0 : 1;
+        if (aLead !== bLead) return aLead - bLead;
+        return getDivRank(a.division) - getDivRank(b.division);
+      });
+
+      const sectionsHtml = [];
+
+      // Row 1: FOUNDER & OWNER (Top Spotlight Cards — 3 symmetrical columns on desktop)
+      if (founders.length) {
+        sectionsHtml.push(`
+          <div class="team-tier-block">
+            <div class="team-tier-label-row">
+              <div class="team-tier-label team-tier-label--founder">
+                ${crownSvg('w-4 h-4 shrink-0')}
+                <span>FOUNDER &amp; OWNER</span>
+              </div>
+              <span class="team-division-count tabular-nums whitespace-nowrap">${founders.length} Anggota</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-stretch">
+              ${founders
+                .map((m) => {
+                  const avSrc = resolveAvatarSrc(m);
+                  const roleLabel = String(m.role || 'FOUNDER / OWNER').trim();
+                  return `
+                <article class="team-founder-card team-stagger-card">
+                  <div class="team-founder-avatar">
+                    <img
+                      src="${escapeHtml(avSrc)}"
+                      alt="${escapeHtml(m.name)}"
+                      loading="lazy"
+                      decoding="async"
+                      onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+                      class="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <h4 class="team-founder-name truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</h4>
+                    <div class="team-founder-role truncate" title="${escapeHtml(roleLabel)}">${escapeHtml(roleLabel)}</div>
+                  </div>
+                </article>`;
+                })
+                .join('')}
+            </div>
+          </div>`);
+      }
+
+      // Row 2: DIVISI PENGURUS (Split 2 Columns: Head Admin Spotlight + Developer & Admin Vertical List)
+      if (headAdmin || otherPengurus.length) {
+        const headColHtml = headAdmin
+          ? `
+            <div class="${otherPengurus.length ? 'lg:col-span-5' : 'lg:col-span-12'} flex flex-col gap-3 min-w-0">
+              <div class="team-tier-label-row">
+                <div class="team-tier-label">
+                  <svg class="w-4 h-4 shrink-0 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+                  <span>MANAGEMENT</span>
+                </div>
+                <span class="team-division-count tabular-nums whitespace-nowrap">Head Admin</span>
+              </div>
+              <article class="team-head-spotlight-card team-stagger-card">
+                <div class="team-head-avatar">
+                  <img
+                    src="${escapeHtml(resolveAvatarSrc(headAdmin))}"
+                    alt="${escapeHtml(headAdmin.name)}"
+                    loading="lazy"
+                    decoding="async"
+                    onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+                    class="w-full h-full object-cover"
+                  />
+                </div>
+                <div class="min-w-0 flex-1">
+                  <h4 class="team-head-name truncate" title="${escapeHtml(headAdmin.name)}">${escapeHtml(headAdmin.name)}</h4>
+                  <div class="team-head-role">${escapeHtml(String(headAdmin.role || 'HEAD ADMIN').trim())}</div>
+                </div>
+              </article>
+            </div>`
           : '';
-        return `
-          <article class="team-member-card${cardMod} h-full flex items-center gap-3.5 min-w-0">
-            ${renderMemberAvatar(m, variant)}
-            <div class="min-w-0 flex-1">
-              <h4 class="team-member-name truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</h4>
-              <span class="team-role-badge ${badgeClass} max-w-full leading-tight">${escapeHtml(roleLabel)}</span>
-              ${streamLinkHtml}
-            </div>
-          </article>`;
-      };
 
-      const renderDivisionPanel = ({ title, members, variant, fallbackRole }) => {
+        const pengurusListColHtml = otherPengurus.length
+          ? `
+            <div class="${headAdmin ? 'lg:col-span-7' : 'lg:col-span-12'} flex flex-col gap-3 min-w-0">
+              <div class="team-tier-label-row">
+                <div class="team-tier-label">
+                  <svg class="w-4 h-4 shrink-0 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+                  <span>DEVELOPER &amp; ADMIN</span>
+                </div>
+                <span class="team-division-count tabular-nums whitespace-nowrap">${otherPengurus.length} Anggota</span>
+              </div>
+              <div class="flex flex-col gap-3">
+                ${otherPengurus
+                  .map((m) => {
+                    const roleLabel = String(m.role || m.division || 'PENGURUS').trim();
+                    return `
+                  <article class="team-pengurus-row-card team-stagger-card">
+                    <div class="team-pengurus-avatar">
+                      <img
+                        src="${escapeHtml(resolveAvatarSrc(m))}"
+                        alt="${escapeHtml(m.name)}"
+                        loading="lazy"
+                        decoding="async"
+                        onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+                        class="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div class="min-w-0 flex-1">
+                      <h4 class="team-pengurus-name truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</h4>
+                      <div class="team-pengurus-role truncate" title="${escapeHtml(roleLabel)}">${escapeHtml(roleLabel)}</div>
+                    </div>
+                  </article>`;
+                  })
+                  .join('')}
+              </div>
+            </div>`
+          : '';
+
+        sectionsHtml.push(`
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+            ${headColHtml}
+            ${pengurusListColHtml}
+          </div>`);
+      }
+
+      // Row 3+: Large Bordered Panels with Circular Avatar Grid (STAFF & HELPER & OFFICIAL STREAMER)
+      const renderRosterPanel = (title, members, variant) => {
         if (!members.length) return '';
-        const titleMod = variant === 'founder' ? ' team-division-title--founder' : '';
+        const iconSvg =
+          variant === 'streamer'
+            ? '<svg class="w-4 h-4 shrink-0 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>'
+            : '<svg class="w-4 h-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>';
+
+        const countLabel = variant === 'streamer' ? `${members.length} Kreator` : `${members.length} Anggota`;
+        const avatarMod = variant === 'streamer' ? 'team-roster-avatar--streamer' : 'team-roster-avatar--staff';
+        const labelMod = variant === 'streamer' ? 'team-tier-label--streamer' : 'team-tier-label--staff';
+
         return `
-          <div class="team-division-panel">
-            <div class="team-division-header">
-              <h3 class="font-display team-division-title${titleMod}">${escapeHtml(title)}</h3>
-              <span class="team-division-count tabular-nums whitespace-nowrap">${members.length} Anggota</span>
+          <div class="team-roster-panel">
+            <div class="team-roster-header">
+              <div class="team-tier-label ${labelMod}">
+                ${iconSvg}
+                <span>${escapeHtml(title)}</span>
+              </div>
+              <span class="team-division-count tabular-nums whitespace-nowrap">${countLabel}</span>
             </div>
-            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-3.5 items-stretch">
-              ${members.map((m) => renderMemberCard(m, variant, fallbackRole)).join('')}
+            <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-y-6 gap-x-4 text-center">
+              ${members
+                .map((m) => {
+                  const avSrc = resolveAvatarSrc(m);
+                  const safeStream = variant === 'streamer' && m?.streamUrl ? safeLinkUrl(m.streamUrl, '') : '';
+                  const innerHtml = `
+                    <div class="team-roster-avatar ${avatarMod}">
+                      <img
+                        src="${escapeHtml(avSrc)}"
+                        alt="${escapeHtml(m.name)}"
+                        loading="lazy"
+                        decoding="async"
+                        onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+                        class="w-full h-full object-cover"
+                      />
+                    </div>
+                    <div class="team-roster-name truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</div>
+                    ${
+                      safeStream
+                        ? `<span class="team-roster-sub">${escapeHtml(getStreamPlatformLabel(safeStream))} ↗</span>`
+                        : ''
+                    }`;
+                  return safeStream
+                    ? `<a href="${escapeHtml(safeStream)}" target="_blank" rel="noopener noreferrer" class="team-avatar-item team-stagger-card group">${innerHtml}</a>`
+                    : `<div class="team-avatar-item team-stagger-card">${innerHtml}</div>`;
+                })
+                .join('')}
             </div>
           </div>`;
       };
 
-      const divisionGroups = [
-        {
-          title: 'FOUNDER & OWNER',
-          members: founders,
-          variant: 'founder',
-          fallbackRole: 'Founder / Owner',
-        },
-        {
-          title: 'DIVISI PENGURUS (DEVELOPER & ADMIN)',
-          members: pengurus,
-          variant: 'pengurus',
-          fallbackRole: 'Pengurus',
-        },
-        {
-          title: 'STAFF & HELPER',
-          members: staffHelper,
-          variant: 'staff',
-          fallbackRole: 'Staff & Helper',
-        },
-        {
-          title: 'OFFICIAL STREAMER',
-          members: streamers,
-          variant: 'streamer',
-          fallbackRole: 'Official Streamer',
-        },
-      ];
+      sectionsHtml.push(renderRosterPanel('STAFF & HELPER', staffHelper, 'staff'));
+      sectionsHtml.push(renderRosterPanel('OFFICIAL STREAMER', streamers, 'streamer'));
 
       const staffGridEl = $('staff-grid');
-      staffGridEl.innerHTML = divisionGroups.map(renderDivisionPanel).filter(Boolean).join('');
-      window.LHMotion?.observeStagger?.(staffGridEl, '.team-member-card');
+      staffGridEl.innerHTML = sectionsHtml.filter(Boolean).join('');
+      window.LHMotion?.observeStagger?.(staffGridEl, '.team-stagger-card');
     }
 
     safeRun(renderTopSpenders);
@@ -2211,10 +2328,16 @@
       if (!isInitialDataLoaded) return;
       timelineEl.innerHTML = '';
       timelineEl.classList.add('hidden');
-      emptyEl?.classList.remove('hidden');
+      if (emptyEl) {
+        emptyEl.classList.remove('hidden');
+        emptyEl.removeAttribute('aria-hidden');
+      }
     } else {
       timelineEl.classList.remove('hidden');
-      emptyEl?.classList.add('hidden');
+      if (emptyEl) {
+        emptyEl.classList.add('hidden');
+        emptyEl.setAttribute('aria-hidden', 'true');
+      }
       const visible = showAllUpdates ? filtered : filtered.slice(0, 3);
       timelineEl.innerHTML = visible
         .map((item) => buildChangelogCardHtml(item, { timeline: true }))

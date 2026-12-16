@@ -1,5 +1,6 @@
-const STATIC_CACHE = 'lhc-static-v8';
-const RUNTIME_CACHE = 'lhc-runtime-v8';
+const CACHE_NAME = 'lhrp-cache-v2026-12-16-final';
+const STATIC_CACHE = `${CACHE_NAME}-static`;
+const RUNTIME_CACHE = `${CACHE_NAME}-runtime`;
 const CORE_SHELL_ASSETS = [
   '/',
   '/news',
@@ -49,10 +50,18 @@ function isBypassPath(pathname) {
   );
 }
 
-function isStaticAsset(pathname) {
+function isNetworkFirstCodeAsset(pathname) {
   return (
     pathname.startsWith('/css/') ||
     pathname.startsWith('/js/') ||
+    pathname.endsWith('.css') ||
+    pathname.endsWith('.js') ||
+    pathname.endsWith('.html')
+  );
+}
+
+function isMediaOrDataAsset(pathname) {
+  return (
     pathname.startsWith('/assets/') ||
     pathname.startsWith('/data/') ||
     pathname === '/manifest.webmanifest'
@@ -98,8 +107,24 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets: Stale-While-Revalidate for fast perceived load
-  if (isStaticAsset(url.pathname)) {
+  // HTML, CSS, and JS: Network-First so UI updates appear immediately without uninstalling PWA
+  if (isNetworkFirstCodeAsset(url.pathname)) {
+    event.respondWith(
+      fetch(request)
+        .then((response) => {
+          if (response && response.ok) {
+            const copy = response.clone();
+            caches.open(RUNTIME_CACHE).then((cache) => cache.put(request, copy)).catch(() => null);
+          }
+          return response;
+        })
+        .catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // Media & JSON data: Stale-While-Revalidate for fast perceived load
+  if (isMediaOrDataAsset(url.pathname)) {
     event.respondWith(
       caches.open(RUNTIME_CACHE).then((cache) =>
         cache.match(request).then((cached) => {
