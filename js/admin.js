@@ -1061,14 +1061,127 @@
     if (fmtEl) fmtEl.textContent = formatRupiah(officialPrice);
   }
 
+  function getCatalogCategories() {
+    const out = [];
+    const seen = new Set();
+    const push = (raw) => {
+      const clean = String(raw || '').trim().slice(0, 36);
+      if (!clean) return;
+      const key = clean.toLowerCase();
+      if (seen.has(key)) return;
+      seen.add(key);
+      out.push(clean);
+    };
+    CATEGORIES.forEach(push);
+    if (Array.isArray(cmsData.vehicleCategories)) cmsData.vehicleCategories.forEach(push);
+    (cmsData.vehicles || []).forEach((v) => push(v?.category));
+    return out;
+  }
+
+  function renderVehicleCategoriesManager() {
+    const chipsEl = document.getElementById('admin-vehicle-categories-chips');
+    const cats = getCatalogCategories();
+    const defaultSet = new Set(CATEGORIES.map((c) => c.toLowerCase()));
+
+    if (chipsEl) {
+      chipsEl.innerHTML = cats
+        .map((cat) => {
+          const isDefault = defaultSet.has(cat.toLowerCase());
+          const count = (cmsData.vehicles || []).filter((v) => v?.category === cat).length;
+          return `
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-white/[0.05] border border-white/10 text-[11px] font-semibold text-zinc-200">
+              <span>${escapeHtml(cat)}</span>
+              <span class="font-mono text-[10px] text-zinc-400 tabular-nums">${count}</span>
+              ${
+                !isDefault
+                  ? `<button type="button" data-del-vcat="${escapeHtml(cat)}" title="Hapus kategori" class="del-vcat-btn ml-0.5 text-zinc-400 hover:text-rose-300 cursor-pointer">&times;</button>`
+                  : ''
+              }
+            </span>`;
+        })
+        .join('');
+
+      chipsEl.querySelectorAll('.del-vcat-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-del-vcat') || '';
+          if (!target) return;
+          const usedCount = (cmsData.vehicles || []).filter((v) => v?.category === target).length;
+          if (usedCount > 0) {
+            showToast(`Kategori "${target}" masih dipakai oleh ${usedCount} kendaraan. Pindahkan kategorinya terlebih dahulu.`, 'error');
+            return;
+          }
+          cmsData.vehicleCategories = (Array.isArray(cmsData.vehicleCategories) ? cmsData.vehicleCategories : []).filter(
+            (c) => String(c || '').toLowerCase() !== target.toLowerCase()
+          );
+          if (vehicleCategoryFilter === target) vehicleCategoryFilter = 'ALL';
+          setDirty(true);
+          renderVehiclesEditor();
+          showToast(`Kategori "${target}" dihapus.`);
+        });
+      });
+    }
+
+    const filterSel = document.getElementById('admin-vehicle-category');
+    if (filterSel) {
+      const prev = vehicleCategoryFilter || filterSel.value || 'ALL';
+      filterSel.innerHTML =
+        '<option value="ALL">Semua Kategori</option>' +
+        cats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      filterSel.value = prev === 'ALL' || cats.includes(prev) ? prev : 'ALL';
+    }
+
+    const bulkSel = document.getElementById('bulk-promo-category');
+    if (bulkSel) {
+      const prev = bulkSel.value || 'ALL';
+      bulkSel.innerHTML =
+        '<option value="ALL">Semua Kendaraan</option><option value="SINGLE">Satuan Kendaraan Tertentu</option>' +
+        cats.map((c) => `<option value="${escapeHtml(c)}">Kategori: ${escapeHtml(c)}</option>`).join('');
+      if (Array.from(bulkSel.options).some((o) => o.value === prev)) bulkSel.value = prev;
+    }
+  }
+
+  document.getElementById('admin-add-vehicle-cat-btn')?.addEventListener('click', () => {
+    const inp = document.getElementById('admin-new-vehicle-cat-input');
+    const nextCat = String(inp?.value || '').trim().slice(0, 36);
+    if (!nextCat) {
+      showToast('Masukkan nama kategori baru terlebih dahulu.', 'error');
+      return;
+    }
+    const existing = getCatalogCategories();
+    if (existing.some((c) => c.toLowerCase() === nextCat.toLowerCase())) {
+      showToast(`Kategori "${nextCat}" sudah ada.`, 'error');
+      return;
+    }
+    if (!Array.isArray(cmsData.vehicleCategories)) cmsData.vehicleCategories = [...CATEGORIES];
+    cmsData.vehicleCategories.push(nextCat);
+    if (inp) inp.value = '';
+    setDirty(true);
+    renderVehiclesEditor();
+    showToast(`Kategori "${nextCat}" ditambahkan (klik Simpan & Publish untuk live).`);
+  });
+
   function openVehicleEditModal(idx) {
-    const v = (cmsData.vehicles || [])[idx];
+    const isCreate = Number(idx) < 0;
+    const v = isCreate
+      ? {
+          name: '',
+          modelId: '',
+          category: getCatalogCategories()[0] || 'Super Car',
+          price: 50000,
+          sold: 0,
+          maxSlot: 3,
+          isUnlimited: false,
+          description: '',
+          image: '',
+        }
+      : (cmsData.vehicles || [])[idx];
     const modal = document.getElementById('vehicle-edit-modal');
     if (!v || !modal) return;
     const idxEl = document.getElementById('v-edit-idx');
     const headingEl = document.getElementById('v-modal-heading');
     const subEl = document.getElementById('v-modal-sub');
     const nameEl = document.getElementById('v-edit-name');
+    const modelIdEl = document.getElementById('v-edit-modelid');
     const catEl = document.getElementById('v-edit-category');
     const priceEl = document.getElementById('v-edit-price');
     const soldEl = document.getElementById('v-edit-sold');
@@ -1081,7 +1194,9 @@
     const descEl = document.getElementById('v-edit-desc');
     const imgEl = document.getElementById('v-edit-image');
 
-    const maxSlotVal = v.isUnlimited || v.maxSlot === null || v.maxSlot === undefined || Number(v.maxSlot) <= 0 ? -1 : Number(v.maxSlot);
+    const maxSlotVal = isCreate
+      ? 3
+      : (v.isUnlimited || v.maxSlot === null || v.maxSlot === undefined || Number(v.maxSlot) <= 0 ? -1 : Number(v.maxSlot));
     const endLocalVal = (() => {
       if (!v.flash_sale_end_at) return '';
       const d = new Date(v.flash_sale_end_at);
@@ -1089,13 +1204,15 @@
       return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
     })();
 
-    if (idxEl) idxEl.value = String(idx);
-    if (headingEl) headingEl.textContent = v.name || 'Edit Kendaraan';
-    if (subEl) subEl.textContent = `Model ID: ${v.modelId || '-'} • ${v.category || '-'}`;
+    const allCats = getCatalogCategories();
+    if (idxEl) idxEl.value = isCreate ? '-1' : String(idx);
+    if (headingEl) headingEl.textContent = isCreate ? 'Tambah Kendaraan Baru' : (v.name || 'Edit Kendaraan');
+    if (subEl) subEl.textContent = isCreate ? 'Tambahkan unit baru ke katalog donasi Cloudflare D1' : `Model ID: ${v.modelId || '-'} • ${v.category || '-'}`;
     if (nameEl) nameEl.value = v.name || '';
+    if (modelIdEl) modelIdEl.value = v.modelId ? String(v.modelId) : '';
     if (catEl) {
-      catEl.innerHTML = CATEGORIES.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
-      catEl.value = v.category || CATEGORIES[0];
+      catEl.innerHTML = allCats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+      catEl.value = v.category && allCats.includes(v.category) ? v.category : allCats[0];
     }
     if (priceEl) priceEl.value = String(Number(v.price) || 0);
     if (soldEl) soldEl.value = String(Number(v.sold) || 0);
@@ -1121,12 +1238,27 @@
         compact: true,
         allowPaste: true,
         label: 'Upload Foto Kendaraan',
-        hint: 'Drag & drop / pilih file (auto-kompres WebP) atau paste URL di bawah',
+        hint: 'Drag & drop / pilih file (auto-kompres WebP) atau gunakan Auto-Preview SA-MP',
       });
     }
 
     modal.classList.remove('hidden');
   }
+
+  document.getElementById('v-edit-autopreview-btn')?.addEventListener('click', () => {
+    const modelId = Number(document.getElementById('v-edit-modelid')?.value);
+    if (!Number.isFinite(modelId) || modelId < 400 || modelId > 611) {
+      showToast('Masukkan Model ID SA-MP valid (400–611) untuk Auto-Preview.', 'error');
+      return;
+    }
+    const autoUrl = `https://assets.open.mp/assets/images/vehiclePictures/Vehicle_${Math.round(modelId)}.jpg`;
+    const imgEl = document.getElementById('v-edit-image');
+    if (imgEl) {
+      imgEl.value = autoUrl;
+      imgEl.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    showToast(`Auto-Preview gambar Vehicle_${Math.round(modelId)} diterapkan.`);
+  });
 
   function closeVehicleEditModal() {
     document.getElementById('vehicle-edit-modal')?.classList.add('hidden');
@@ -1164,14 +1296,20 @@
   document.getElementById('vehicle-edit-form')?.addEventListener('submit', (e) => {
     e.preventDefault();
     const idx = Number(document.getElementById('v-edit-idx')?.value);
-    const item = (cmsData.vehicles || [])[idx];
-    if (!item) return;
+    const isCreate = Number.isNaN(idx) || idx < 0;
+    if (!Array.isArray(cmsData.vehicles)) cmsData.vehicles = [];
 
     const nextName = String(document.getElementById('v-edit-name')?.value || '').trim();
-    const nextCat = String(document.getElementById('v-edit-category')?.value || item.category || '');
+    if (!nextName) {
+      showToast('Nama kendaraan wajib diisi.', 'error');
+      return;
+    }
+    const rawModelId = Number(document.getElementById('v-edit-modelid')?.value);
+    const nextModelId = Number.isFinite(rawModelId) && rawModelId > 0 ? Math.round(rawModelId) : (9000 + cmsData.vehicles.length + 1);
+    const nextCat = String(document.getElementById('v-edit-category')?.value || 'Super Car').trim().slice(0, 36);
     const nextPrice = Math.max(0, Math.round(Number(document.getElementById('v-edit-price')?.value) || 0));
     const rawMax = Number(document.getElementById('v-edit-maxslot')?.value);
-    const nextMaxSlot = Number.isNaN(rawMax) || rawMax <= 0 ? -1 : Math.min(5, Math.max(1, rawMax));
+    const nextMaxSlot = Number.isNaN(rawMax) || rawMax <= 0 ? -1 : Math.min(99, Math.max(1, Math.round(rawMax)));
     const maxAllowed = nextMaxSlot > 0 ? nextMaxSlot : Number.POSITIVE_INFINITY;
     const nextSold = Math.min(maxAllowed, Math.max(0, Math.round(Number(document.getElementById('v-edit-sold')?.value) || 0)));
     const discType = document.getElementById('v-edit-discount-type')?.value === 'fixed' ? 'fixed' : 'percent';
@@ -1182,26 +1320,64 @@
     const nextDesc = String(document.getElementById('v-edit-desc')?.value || '').trim();
     const nextImg = String(document.getElementById('v-edit-image')?.value || '').trim();
 
-    if (nextName && nextName !== item.name) {
-      item.name = nextName;
-      item.id = nextName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || item.id;
+    let item;
+    if (isCreate) {
+      item = {
+        id: nextName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `veh-${nextModelId}`,
+        name: nextName,
+        modelId: nextModelId,
+        category: nextCat,
+        price: nextPrice,
+        sold: nextSold,
+        maxSlot: nextMaxSlot,
+        isUnlimited: nextMaxSlot <= 0,
+        description: nextDesc || `Kendaraan ${nextCat} eksklusif LogHorizon City.`,
+        image: nextImg || (nextModelId >= 400 && nextModelId <= 611
+          ? `https://assets.open.mp/assets/images/vehiclePictures/Vehicle_${nextModelId}.jpg`
+          : './assets/vehicle-placeholder.svg'),
+        _isCustom: true,
+        _priceOverridden: true,
+        _maxSlotOverridden: true,
+        _categoryOverridden: true,
+        _descriptionOverridden: true,
+        _imageOverridden: true,
+      };
+      cmsData.vehicles.unshift(item);
+    } else {
+      item = cmsData.vehicles[idx];
+      if (!item) return;
+      if (nextName && nextName !== item.name) {
+        item.name = nextName;
+        item.id = nextName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || item.id;
+      }
+      if (Number.isFinite(rawModelId) && rawModelId > 0) {
+        item.modelId = Math.round(rawModelId);
+      }
+      if (nextCat && nextCat !== item.category) {
+        item.category = nextCat;
+        item._categoryOverridden = true;
+      }
+      if (nextPrice !== Number(item.price || 0)) {
+        item.price = nextPrice;
+        item._priceOverridden = true;
+        if (item.original_price && nextPct > 0) item.original_price = nextPrice;
+      }
+      const prevMax = item.isUnlimited || Number(item.maxSlot) <= 0 ? -1 : Number(item.maxSlot);
+      if (nextMaxSlot !== prevMax) {
+        item.maxSlot = nextMaxSlot;
+        item.isUnlimited = nextMaxSlot <= 0;
+        item._maxSlotOverridden = true;
+      }
+      item.sold = nextSold;
+      if (nextDesc !== String(item.description || item.specs || '').trim()) {
+        item.description = nextDesc;
+        item._descriptionOverridden = true;
+      }
+      if (nextImg && nextImg !== String(item.image || '').trim()) {
+        item.image = nextImg;
+        item._imageOverridden = true;
+      }
     }
-    if (nextCat && nextCat !== item.category) {
-      item.category = nextCat;
-      item._categoryOverridden = true;
-    }
-    if (nextPrice !== Number(item.price || 0)) {
-      item.price = nextPrice;
-      item._priceOverridden = true;
-      if (item.original_price && nextPct > 0) item.original_price = nextPrice;
-    }
-    const prevMax = item.isUnlimited || Number(item.maxSlot) <= 0 ? -1 : Number(item.maxSlot);
-    if (nextMaxSlot !== prevMax) {
-      item.maxSlot = nextMaxSlot;
-      item.isUnlimited = nextMaxSlot <= 0;
-      item._maxSlotOverridden = true;
-    }
-    item.sold = nextSold;
 
     if (nextPct > 0) {
       applyPromoToVehicleItem(item, {
@@ -1223,19 +1399,14 @@
       clearPromoFromVehicleItem(item);
     }
 
-    if (nextDesc !== String(item.description || item.specs || '').trim()) {
-      item.description = nextDesc;
-      item._descriptionOverridden = true;
-    }
-    if (nextImg && nextImg !== String(item.image || '').trim()) {
-      item.image = nextImg;
-      item._imageOverridden = true;
-    }
-
     closeVehicleEditModal();
     renderVehiclesEditor();
     setDirty(true);
-    showToast(`Perubahan pada ${item.name} diterapkan (klik Simpan & Publish untuk live).`);
+    showToast(
+      isCreate
+        ? `Kendaraan "${item.name}" ditambahkan ke katalog! Klik Simpan & Publish untuk live.`
+        : `Perubahan pada ${item.name} diterapkan (klik Simpan & Publish untuk live).`
+    );
   });
 
   function computeDiscountedPrice(basePrice, value, type = 'percent') {
@@ -1496,11 +1667,7 @@
               ? `<button type="button" data-v-clear-promo="${idx}" class="v-clear-promo-btn min-h-[36px] px-2.5 py-1.5 rounded-lg bg-violet-500/15 hover:bg-violet-500/25 border border-violet-500/30 text-[11px] font-semibold text-zinc-200 cursor-pointer">Reset</button>`
               : ''
           }
-          ${
-            v._isCustom
-              ? `<button type="button" data-v-del="${idx}" class="v-del-btn min-h-[36px] px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 text-xs font-semibold text-rose-300 cursor-pointer">Hapus</button>`
-              : ''
-          }
+          <button type="button" data-v-del="${idx}" class="v-del-btn min-h-[36px] px-2.5 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/30 border border-rose-500/30 text-xs font-semibold text-rose-300 cursor-pointer">Hapus</button>
         </div>
         ${
           openQuickPromoIndices.has(idx)
@@ -1645,14 +1812,23 @@
     });
 
     container.querySelectorAll('.v-del-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', async () => {
         const idx = Number(btn.getAttribute('data-v-del'));
+        const target = (cmsData.vehicles || [])[idx];
+        if (!target) return;
+        if (!window.confirm(`Hapus kendaraan "${target.name}" dari katalog?`)) return;
+        const cardEl = btn.closest('.rounded-2xl, .cms-card, .p-4');
+        if (cardEl && window.LHMotion?.hideWithExit) {
+          await window.LHMotion.hideWithExit(cardEl, { duration: 180 });
+        }
         cmsData.vehicles.splice(idx, 1);
         setDirty(true);
         renderVehiclesEditor();
+        showToast(`Kendaraan "${target.name}" dihapus (klik Simpan & Publish untuk live).`);
       });
     });
 
+    renderVehicleCategoriesManager();
     syncPromoControlBox();
   }
 
@@ -1666,13 +1842,9 @@
     renderVehiclesEditor();
   });
 
-  const addVehicleButton = document.getElementById('add-vehicle-btn');
-  if (addVehicleButton) {
-    addVehicleButton.disabled = true;
-    addVehicleButton.textContent = '44 Kendaraan Resmi';
-    addVehicleButton.title = 'Katalog resmi dikunci agar tidak ada data duplikat atau nonresmi.';
-    addVehicleButton.classList.add('opacity-60', 'cursor-not-allowed');
-  }
+  document.getElementById('add-vehicle-btn')?.addEventListener('click', () => {
+    openVehicleEditModal(-1);
+  });
 
   // =========================================================================
   // TAB 6: RULES, GALLERY & FAQ (COLLAPSIBLE ACCORDIONS)
@@ -6508,6 +6680,39 @@
     }
   }
 
+  const ADMIN_HISTORY_STATUSES = new Set(['RESOLVED', 'REJECTED']);
+  let adminTicketScope = 'active';
+  const isAdminHistoryTicket = (r) => ADMIN_HISTORY_STATUSES.has(String(r?.status || '').toUpperCase());
+
+  function syncAdminTicketScopeUI() {
+    const activeCount = adminBugReports.filter((r) => !isAdminHistoryTicket(r)).length;
+    const historyCount = adminBugReports.filter((r) => isAdminHistoryTicket(r)).length;
+    const openBadge = document.getElementById('nav-bug-open-count');
+    if (openBadge) openBadge.textContent = String(activeCount);
+    const activePill = document.getElementById('admin-ticket-count-active');
+    if (activePill) activePill.textContent = String(activeCount);
+    const historyPill = document.getElementById('admin-ticket-count-history');
+    if (historyPill) historyPill.textContent = String(historyCount);
+
+    document.querySelectorAll('.admin-ticket-scope-btn').forEach((btn) => {
+      const isSelected = btn.getAttribute('data-admin-ticket-scope') === adminTicketScope;
+      btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+      btn.classList.toggle('bg-white/10', isSelected);
+      btn.classList.toggle('text-white', isSelected);
+      btn.classList.toggle('text-zinc-400', !isSelected);
+    });
+
+    const stSelect = document.getElementById('admin-bug-status-filter');
+    if (stSelect) {
+      const prev = stSelect.value;
+      stSelect.innerHTML =
+        adminTicketScope === 'history'
+          ? '<option value="ALL">Semua Riwayat</option><option value="RESOLVED">Selesai / Fixed</option><option value="REJECTED">Ditolak</option>'
+          : '<option value="ALL">Semua Aktif</option><option value="OPEN">OPEN (Baru)</option><option value="IN_PROGRESS">Sedang Dicek</option><option value="ESCALATED_TO_DEV">Eskalasi ke Dev</option>';
+      stSelect.value = Array.from(stSelect.options).some((o) => o.value === prev) ? prev : 'ALL';
+    }
+  }
+
   async function loadBugReports() {
     try {
       const res = await fetch(`/api/bug-reports?scope=all&t=${Date.now()}`, {
@@ -6519,17 +6724,21 @@
       if (!data?.success) return;
       adminBugReports = Array.isArray(data.reports) ? data.reports : [];
       const sum = data.summary || {};
-      const openBadge = document.getElementById('nav-bug-open-count');
-      const activeTotal = (Number(sum.open) || 0) + (Number(sum.inProgress) || 0) + (Number(sum.escalated) || 0);
-      if (openBadge) openBadge.textContent = String(activeTotal);
       if (document.getElementById('bug-stat-open')) document.getElementById('bug-stat-open').textContent = String(sum.open || 0);
       if (document.getElementById('bug-stat-progress')) document.getElementById('bug-stat-progress').textContent = String(sum.inProgress || 0);
       if (document.getElementById('bug-stat-escalated')) document.getElementById('bug-stat-escalated').textContent = String(sum.escalated || 0);
       if (document.getElementById('bug-stat-resolved')) document.getElementById('bug-stat-resolved').textContent = String(sum.resolved || 0);
+      syncAdminTicketScopeUI();
       renderAdminBugList();
-      if (activeBugReportId) {
-        const found = adminBugReports.find((r) => Number(r.id) === Number(activeBugReportId));
-        if (found) selectAdminBugReport(found.id);
+      const scoped = adminBugReports.filter((r) => (adminTicketScope === 'history' ? isAdminHistoryTicket(r) : !isAdminHistoryTicket(r)));
+      if (activeBugReportId && scoped.some((r) => Number(r.id) === Number(activeBugReportId))) {
+        selectAdminBugReport(activeBugReportId);
+      } else if (scoped.length > 0) {
+        selectAdminBugReport(scoped[0].id);
+      } else {
+        activeBugReportId = null;
+        document.getElementById('admin-bug-detail-content')?.classList.add('hidden');
+        document.getElementById('admin-bug-detail-empty')?.classList.remove('hidden');
       }
     } catch {}
   }
@@ -6542,6 +6751,9 @@
     const catF = document.getElementById('admin-bug-category-filter')?.value || 'ALL';
 
     const filtered = adminBugReports.filter((r) => {
+      const inHistory = isAdminHistoryTicket(r);
+      if (adminTicketScope === 'active' && inHistory) return false;
+      if (adminTicketScope === 'history' && !inHistory) return false;
       if (statusF !== 'ALL' && r.status !== statusF) return false;
       if (catF !== 'ALL' && r.category !== catF) return false;
       if (searchQ) {
@@ -6552,7 +6764,11 @@
     });
 
     if (filtered.length === 0) {
-      listEl.innerHTML = '<div class="cms-card rounded-2xl p-6 text-center text-xs text-gray-400">Belum ada tiket laporan yang sesuai filter.</div>';
+      const emptyMsg =
+        adminTicketScope === 'history'
+          ? 'Belum ada tiket selesai atau ditolak di tab History.'
+          : 'Tidak ada tiket aktif di antrean saat ini.';
+      listEl.innerHTML = `<div class="cms-card rounded-2xl p-6 text-center text-xs text-gray-400">${emptyMsg}</div>`;
       return;
     }
 
@@ -6624,6 +6840,10 @@
     }
     if (document.getElementById('detail-bug-status-select')) {
       document.getElementById('detail-bug-status-select').value = r.status || 'OPEN';
+    }
+    const reopenBtn = document.getElementById('detail-bug-reopen-btn');
+    if (reopenBtn) {
+      reopenBtn.classList.toggle('hidden', !isAdminHistoryTicket(r));
     }
     if (document.getElementById('detail-bug-desc')) document.getElementById('detail-bug-desc').textContent = r.description;
 
@@ -6702,20 +6922,57 @@
 
   async function updateSelectedBugStatus(nextStatus) {
     if (!activeBugReportId) return;
+    const targetId = activeBugReportId;
+    const upperNext = String(nextStatus || '').toUpperCase();
+    const movingAcrossTab =
+      (adminTicketScope === 'active' && ADMIN_HISTORY_STATUSES.has(upperNext)) ||
+      (adminTicketScope === 'history' && upperNext && !ADMIN_HISTORY_STATUSES.has(upperNext));
     try {
       const { res, data: json } = await safeApiFetch('/api/bug-reports', {
         method: 'PUT',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: activeBugReportId, status: nextStatus }),
+        body: JSON.stringify({ id: targetId, status: nextStatus }),
       });
       if (!res.ok || !json?.success) throw new Error(json?.message || json?.error || 'Gagal memperbarui status.');
-      showToast(`Status tiket diperbarui: ${nextStatus}`);
+      if (movingAcrossTab) {
+        const cardEl = document.querySelector(`.admin-bug-item[data-bug-id="${targetId}"]`);
+        if (cardEl && window.LHMotion?.hideWithExit) {
+          await window.LHMotion.hideWithExit(cardEl, { duration: 180 });
+        }
+        showToast(
+          ADMIN_HISTORY_STATUSES.has(upperNext)
+            ? `Tiket ditandai ${getAdminBugStatusMeta(upperNext).label} & dipindahkan ke tab History.`
+            : 'Tiket dibuka kembali & dipindahkan ke Antrean Aktif.'
+        );
+      } else {
+        showToast(`Status tiket diperbarui: ${getAdminBugStatusMeta(upperNext).label}`);
+      }
       await loadBugReports();
     } catch (err) {
       showToast(err?.message || 'Gagal memperbarui status tiket.', 'error');
     }
   }
+
+  document.querySelectorAll('.admin-ticket-scope-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      adminTicketScope = btn.getAttribute('data-admin-ticket-scope') === 'history' ? 'history' : 'active';
+      syncAdminTicketScopeUI();
+      renderAdminBugList();
+      const scoped = adminBugReports.filter((r) => (adminTicketScope === 'history' ? isAdminHistoryTicket(r) : !isAdminHistoryTicket(r)));
+      if (scoped.length > 0) {
+        selectAdminBugReport(scoped[0].id);
+      } else {
+        activeBugReportId = null;
+        document.getElementById('admin-bug-detail-content')?.classList.add('hidden');
+        document.getElementById('admin-bug-detail-empty')?.classList.remove('hidden');
+      }
+    });
+  });
+
+  document.getElementById('detail-bug-reopen-btn')?.addEventListener('click', () => {
+    updateSelectedBugStatus('IN_PROGRESS');
+  });
 
   async function claimSelectedBugReport() {
     if (!activeBugReportId) return;

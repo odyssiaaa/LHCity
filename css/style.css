@@ -55,87 +55,77 @@
   }
 }
 
-.lh-audio-fab {
-  background: rgba(18, 18, 24, 0.92);
-  color: #f4f4f5;
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  box-shadow: 0 10px 26px -6px rgba(0, 0, 0, 0.55);
-  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, background-color 180ms ease;
+.lh-audio-fab-wrap {
+  display: inline-flex;
+  align-items: center;
 }
 
-.lh-audio-fab[data-muted="true"] {
-  animation: lhAudioIdleBreath 2.8s ease-in-out infinite;
+.lh-audio-fab {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 9999px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
+  background: rgba(17, 17, 20, 0.94);
+  color: #f4f4f5;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 8px 20px -6px rgba(0, 0, 0, 0.55);
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease, background-color 180ms ease, color 180ms ease;
+}
+
+.lh-audio-fab::before {
+  content: '';
+  position: absolute;
+  inset: -4px;
+  border-radius: 9999px;
+  border: 1.5px solid rgba(139, 92, 246, 0.55);
+  pointer-events: none;
+  opacity: 0;
+}
+
+.lh-audio-fab[data-muted="true"]::before {
+  animation: lhAudioIdlePulse 2.8s ease-in-out infinite;
 }
 
 .lh-audio-fab[data-muted="false"] {
   border-color: rgba(139, 92, 246, 0.55);
-  background: rgba(24, 20, 36, 0.95);
+  background: rgba(24, 20, 36, 0.96);
   color: #c4b5fd;
+}
+
+.lh-audio-fab[data-muted="false"]::before {
+  display: none;
 }
 
 @media (hover: hover) {
   .lh-audio-fab:hover {
-    border-color: rgba(139, 92, 246, 0.6);
-    transform: translate3d(0, -2px, 0);
+    border-color: rgba(139, 92, 246, 0.65);
+    transform: translate3d(0, -1px, 0);
   }
-}
-
-.lh-audio-idle-ring {
-  position: absolute;
-  inset: -4px;
-  border-radius: 9999px;
-  border: 1.5px solid rgba(139, 92, 246, 0.65);
-  pointer-events: none;
-  animation: lhAudioIdlePulse 2.8s ease-in-out infinite;
-}
-
-.lh-audio-fab[data-muted="false"] .lh-audio-idle-ring {
-  display: none;
 }
 
 .lh-audio-icon-muted {
   display: block;
+  flex-shrink: 0;
+}
+
+.lh-audio-icon-unmuted {
+  display: none;
+  flex-shrink: 0;
 }
 
 .lh-audio-fab[data-muted="false"] .lh-audio-icon-muted {
   display: none;
 }
 
-.lh-audio-eq {
-  display: none;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 3px;
-  height: 15px;
-  width: 16px;
-}
-
-.lh-audio-fab[data-muted="false"] .lh-audio-eq {
-  display: inline-flex;
-}
-
-.lh-audio-eq-bar {
-  width: 3px;
-  height: 100%;
-  border-radius: 9999px;
-  background-color: #a78bfa;
-  transform-origin: bottom center;
-  will-change: transform;
-  animation: lhAudioEqBar 760ms ease-in-out infinite;
-}
-
-.lh-audio-eq-bar:nth-child(1) {
-  animation-delay: 0ms;
-}
-.lh-audio-eq-bar:nth-child(2) {
-  animation-delay: 190ms;
-  animation-duration: 620ms;
-}
-.lh-audio-eq-bar:nth-child(3) {
-  animation-delay: 340ms;
-  animation-duration: 840ms;
+.lh-audio-fab[data-muted="false"] .lh-audio-icon-unmuted {
+  display: block;
 }
 
 .lh-audio-tooltip {
@@ -158,8 +148,8 @@
 }
 
 @media (hover: hover) {
-  .lh-audio-fab:hover .lh-audio-tooltip,
-  .lh-audio-fab:focus-visible .lh-audio-tooltip {
+  .lh-audio-fab-wrap:hover .lh-audio-tooltip,
+  .lh-audio-fab:focus-visible + .lh-audio-tooltip {
     opacity: 1;
     transform: translate3d(0, -50%, 0);
   }
@@ -168,23 +158,27 @@
 html.light .lh-audio-fab {
   background: rgba(255, 255, 255, 0.96) !important;
   color: #18181b !important;
-  border-color: #e4e4e7 !important;
-  box-shadow: 0 8px 22px -6px rgba(9, 9, 11, 0.16);
+  border-color: #d4d4d8 !important;
+  box-shadow: 0 8px 20px -6px rgba(9, 9, 11, 0.16);
 }
 
 html.light .lh-audio-fab[data-muted="false"] {
-  border-color: rgba(109, 40, 217, 0.45) !important;
+  border-color: rgba(109, 40, 217, 0.5) !important;
   color: #6d28d9 !important;
-}
-
-html.light .lh-audio-eq-bar {
-  background-color: #6d28d9 !important;
 }
 
 html.light .lh-audio-tooltip {
   background: #18181b !important;
   border-color: #27272a !important;
   color: #fafafa !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lh-audio-fab,
+  .lh-audio-fab::before {
+    animation: none !important;
+    transition: none !important;
+  }
 }
 
 #copy-ip-btn {
@@ -1707,4 +1701,79 @@ html.light .team-roster-sub {
   html.light .team-avatar-item:hover .team-roster-avatar--streamer {
     box-shadow: 0 0 0 2px rgba(109, 40, 217, 0.6), 0 4px 14px rgba(109, 40, 217, 0.16);
   }
+}
+
+/* ==========================================================================
+   MODERN MINIMALIST WORKSPACE — /admin, /staff, /news-panel (Linear/Vercel)
+   Flat obsidian surfaces, 1px hairline borders, tabular numerals, zero clutter
+   ========================================================================== */
+.cms-card,
+.staff-card,
+.np-card {
+  background-color: #111114;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+}
+
+.cms-card .cms-card,
+.staff-card .staff-card,
+.np-card .np-card {
+  background-color: rgba(255, 255, 255, 0.025);
+  border-color: rgba(255, 255, 255, 0.06);
+}
+
+.cms-input,
+.staff-input,
+.np-input {
+  background-color: #0b0b0e;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  transition: border-color 150ms ease, background-color 150ms ease;
+}
+
+.cms-input:focus,
+.staff-input:focus,
+.np-input:focus {
+  outline: none;
+  border-color: rgba(139, 92, 246, 0.65);
+  background-color: #0d0d12;
+}
+
+.cms-nav-btn,
+.staff-nav-btn {
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  letter-spacing: -0.01em;
+}
+
+.cms-tab-panel h1,
+.staff-tab-panel h1 {
+  letter-spacing: -0.02em;
+}
+
+.cms-tab-panel .font-display,
+.staff-tab-panel .font-display {
+  font-variant-numeric: tabular-nums;
+}
+
+html.light .cms-card,
+html.light .staff-card,
+html.light .np-card {
+  background-color: #ffffff !important;
+  border-color: #e4e4e7 !important;
+  box-shadow: 0 1px 2px rgba(9, 9, 11, 0.03);
+}
+
+html.light .cms-input,
+html.light .staff-input,
+html.light .np-input {
+  background-color: #fafafa !important;
+  border-color: #d4d4d8 !important;
+  color: #09090b !important;
+}
+
+html.light .cms-input:focus,
+html.light .staff-input:focus,
+html.light .np-input:focus {
+  border-color: #6d28d9 !important;
+  background-color: #ffffff !important;
 }

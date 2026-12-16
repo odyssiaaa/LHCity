@@ -274,8 +274,46 @@
   });
 
   // =========================================================================
-  // BUG TRACKER & TIKET WARGA
+  // BUG TRACKER & TIKET WARGA (ANTREAN AKTIF vs HISTORY)
   // =========================================================================
+  const HISTORY_TICKET_STATUSES = new Set(['RESOLVED', 'REJECTED']);
+  let staffTicketScope = 'active'; // 'active' | 'history'
+
+  const isHistoryTicket = (r) => HISTORY_TICKET_STATUSES.has(String(r?.status || '').toUpperCase());
+
+  function syncStaffTicketScopeUI() {
+    const activeCount = staffReports.filter((r) => !isHistoryTicket(r)).length;
+    const historyCount = staffReports.filter((r) => isHistoryTicket(r)).length;
+    const badgeEl = document.getElementById('staff-bug-open-badge');
+    if (badgeEl) badgeEl.textContent = String(activeCount);
+    const activePill = document.getElementById('s-ticket-count-active');
+    if (activePill) activePill.textContent = String(activeCount);
+    const historyPill = document.getElementById('s-ticket-count-history');
+    if (historyPill) historyPill.textContent = String(historyCount);
+
+    document.querySelectorAll('.s-ticket-scope-btn').forEach((btn) => {
+      const isSelected = btn.getAttribute('data-s-ticket-scope') === staffTicketScope;
+      btn.setAttribute('aria-selected', isSelected ? 'true' : 'false');
+      btn.classList.toggle('bg-white/10', isSelected);
+      btn.classList.toggle('text-white', isSelected);
+      btn.classList.toggle('text-zinc-400', !isSelected);
+    });
+
+    const stSelect = document.getElementById('staff-bug-status-filter');
+    if (stSelect) {
+      const prev = stSelect.value;
+      stSelect.innerHTML =
+        staffTicketScope === 'history'
+          ? '<option value="ALL">Semua Riwayat</option><option value="RESOLVED">Selesai</option><option value="REJECTED">Ditolak</option>'
+          : '<option value="ALL">Semua Aktif</option><option value="OPEN">Menunggu</option><option value="IN_PROGRESS">Diproses Staff</option><option value="ESCALATED_TO_DEV">Eskalasi ke Dev</option>';
+      if (Array.from(stSelect.options).some((o) => o.value === prev)) {
+        stSelect.value = prev;
+      } else {
+        stSelect.value = 'ALL';
+      }
+    }
+  }
+
   async function loadBugReports() {
     try {
       const { res, data } = await apiFetch(`/api/bug-reports?scope=all&t=${Date.now()}`, { cache: 'no-store' });
@@ -284,22 +322,25 @@
       const sum = data?.summary || {};
       const openCount = Number(sum.open) || 0;
       const progressCount = Number(sum.inProgress) || 0;
-      const activeTotal = openCount + progressCount + (Number(sum.escalated) || 0);
 
-      const badgeEl = document.getElementById('staff-bug-open-badge');
-      if (badgeEl) badgeEl.textContent = String(activeTotal);
       const kpiOpen = document.getElementById('dash-kpi-open');
       if (kpiOpen) kpiOpen.textContent = String(openCount);
       const kpiProg = document.getElementById('dash-kpi-progress');
       if (kpiProg) kpiProg.textContent = String(progressCount);
 
+      syncStaffTicketScopeUI();
       renderDashboardRecentTickets();
       renderBugList();
-      if (activeReportId) {
-        const current = staffReports.find((r) => Number(r.id) === Number(activeReportId));
-        if (current) selectBugReport(current.id);
-      } else if (staffReports.length > 0) {
-        selectBugReport(staffReports[0].id);
+
+      const scopedList = staffReports.filter((r) => (staffTicketScope === 'history' ? isHistoryTicket(r) : !isHistoryTicket(r)));
+      if (activeReportId && scopedList.some((r) => Number(r.id) === Number(activeReportId))) {
+        selectBugReport(activeReportId);
+      } else if (scopedList.length > 0) {
+        selectBugReport(scopedList[0].id);
+      } else {
+        activeReportId = null;
+        document.getElementById('staff-bug-detail')?.classList.add('hidden');
+        document.getElementById('staff-bug-empty')?.classList.remove('hidden');
       }
     } catch (err) {
       const listEl = document.getElementById('staff-bug-list');
@@ -310,11 +351,12 @@
   function renderDashboardRecentTickets() {
     const el = document.getElementById('dash-recent-tickets');
     if (!el) return;
-    if (staffReports.length === 0) {
-      el.innerHTML = '<div class="py-4 text-center text-zinc-500">Belum ada tiket bug masuk.</div>';
+    const activeOnly = staffReports.filter((r) => !isHistoryTicket(r));
+    if (activeOnly.length === 0) {
+      el.innerHTML = '<div class="py-4 text-center text-zinc-500">Semua tiket aktif sudah terselesaikan.</div>';
       return;
     }
-    el.innerHTML = staffReports.slice(0, 5).map((r) => {
+    el.innerHTML = activeOnly.slice(0, 5).map((r) => {
       const st = getStatusMeta(r.status);
       return `
         <button type="button" data-open-ticket="${r.id}" class="dash-ticket-jump w-full text-left p-3 rounded-xl bg-black/35 hover:bg-white/[0.04] border border-white/10 flex items-center justify-between gap-3 cursor-pointer">
@@ -328,6 +370,8 @@
     el.querySelectorAll('.dash-ticket-jump').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = Number(btn.getAttribute('data-open-ticket'));
+        staffTicketScope = 'active';
+        syncStaffTicketScopeUI();
         switchStaffTab('tickets');
         selectBugReport(id);
       });
@@ -342,6 +386,9 @@
     const catFilter = document.getElementById('staff-bug-cat-filter')?.value || 'ALL';
 
     const filtered = staffReports.filter((r) => {
+      const inHistory = isHistoryTicket(r);
+      if (staffTicketScope === 'active' && inHistory) return false;
+      if (staffTicketScope === 'history' && !inHistory) return false;
       if (stFilter !== 'ALL' && r.status !== stFilter) return false;
       if (catFilter !== 'ALL' && r.category !== catFilter) return false;
       if (q) {
@@ -352,7 +399,11 @@
     });
 
     if (filtered.length === 0) {
-      listEl.innerHTML = '<div class="staff-card rounded-2xl p-6 text-center text-xs text-zinc-400">Tidak ada tiket sesuai filter.</div>';
+      const emptyMsg =
+        staffTicketScope === 'history'
+          ? 'Belum ada tiket selesai atau ditolak di History.'
+          : 'Tidak ada tiket aktif di antrean saat ini.';
+      listEl.innerHTML = `<div class="staff-card rounded-2xl p-6 text-center text-xs text-zinc-400">${emptyMsg}</div>`;
       return;
     }
 
@@ -398,6 +449,10 @@
     document.getElementById('s-detail-reporter').textContent = `Pelapor: @${r.user_discord_name || '-'} | UCP: ${r.ucp_name || '-'} | IC: ${r.character_name || '-'}`;
     document.getElementById('s-detail-desc').textContent = r.description;
     document.getElementById('s-detail-status-select').value = r.status || 'OPEN';
+    const reopenBtn = document.getElementById('s-detail-reopen-btn');
+    if (reopenBtn) {
+      reopenBtn.classList.toggle('hidden', !isHistoryTicket(r));
+    }
 
     const handlerWrap = document.getElementById('s-detail-handler-wrap');
     if (handlerWrap) {
@@ -479,19 +534,56 @@
 
   async function mutateBugStatus(payloadBody, successMsg) {
     if (!activeReportId) return;
+    const targetId = activeReportId;
+    const nextStatus = String(payloadBody?.status || '').toUpperCase();
+    const movingAcrossTab =
+      (staffTicketScope === 'active' && HISTORY_TICKET_STATUSES.has(nextStatus)) ||
+      (staffTicketScope === 'history' && nextStatus && !HISTORY_TICKET_STATUSES.has(nextStatus));
     try {
       const { res, data: json } = await apiFetch('/api/bug-reports', {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: activeReportId, ...payloadBody }),
+        body: JSON.stringify({ id: targetId, ...payloadBody }),
       });
       if (!res.ok || !json?.success) throw new Error(json?.message || json?.error || 'Gagal memperbarui tiket.');
-      showToast(successMsg || json.message || 'Tiket diperbarui.');
+
+      if (movingAcrossTab) {
+        const cardEl = document.querySelector(`.s-bug-item[data-s-bug-id="${targetId}"]`);
+        if (cardEl && window.LHMotion?.hideWithExit) {
+          await window.LHMotion.hideWithExit(cardEl, { duration: 180 });
+        }
+        const movedMsg = HISTORY_TICKET_STATUSES.has(nextStatus)
+          ? `Tiket ditandai ${getStatusMeta(nextStatus).label} & dipindahkan ke tab History.`
+          : 'Tiket dibuka kembali & dipindahkan ke Antrean Aktif.';
+        showToast(movedMsg);
+      } else {
+        showToast(successMsg || json.message || 'Tiket diperbarui.');
+      }
       await loadBugReports();
     } catch (err) {
       showToast(err?.message || 'Gagal memperbarui tiket.', 'error');
     }
   }
+
+  document.querySelectorAll('.s-ticket-scope-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      staffTicketScope = btn.getAttribute('data-s-ticket-scope') === 'history' ? 'history' : 'active';
+      syncStaffTicketScopeUI();
+      renderBugList();
+      const scoped = staffReports.filter((r) => (staffTicketScope === 'history' ? isHistoryTicket(r) : !isHistoryTicket(r)));
+      if (scoped.length > 0) {
+        selectBugReport(scoped[0].id);
+      } else {
+        activeReportId = null;
+        document.getElementById('staff-bug-detail')?.classList.add('hidden');
+        document.getElementById('staff-bug-empty')?.classList.remove('hidden');
+      }
+    });
+  });
+
+  document.getElementById('s-detail-reopen-btn')?.addEventListener('click', () => {
+    mutateBugStatus({ status: 'IN_PROGRESS' }, 'Tiket dibuka kembali ke Antrean Aktif.');
+  });
 
   document.getElementById('s-detail-claim-btn')?.addEventListener('click', () => mutateBugStatus({ action: 'claim' }, 'Anda sekarang menangani kasus ini.'));
   document.getElementById('s-detail-status-save')?.addEventListener('click', () => {

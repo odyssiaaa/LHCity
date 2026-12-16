@@ -259,6 +259,22 @@
     });
   }
 
+  function hideWithExit(el, opts = {}) {
+    if (!el) return Promise.resolve();
+    const { duration = 180, remove = false, onComplete } = opts;
+    return exitElement(el, {
+      duration,
+      onComplete: (target) => {
+        if (remove) {
+          target.remove();
+        } else {
+          target.classList.add('hidden');
+        }
+        if (typeof onComplete === 'function') onComplete(target);
+      },
+    });
+  }
+
   window.LHMotion = {
     prefersReducedMotion,
     sharedElementFlip,
@@ -269,5 +285,6 @@
     layoutFlip,
     rollNumber,
     exitElement,
+    hideWithExit,
   };
 })();

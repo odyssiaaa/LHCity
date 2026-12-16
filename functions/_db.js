@@ -468,7 +468,8 @@ function normalizeSingleVehicleEntry(vehicle, official = null, fallbackIndex = 0
     const hasCategoryOverride = Boolean(vehicle._categoryOverridden);
     const hasDescriptionOverride = Boolean(vehicle._descriptionOverridden);
     const hasImageOverride = Boolean(vehicle._imageOverridden);
-    const category = hasCategoryOverride && VEHICLE_CATEGORY_ORDER.includes(vehicle.category) ? vehicle.category : official.category;
+    const cleanCustomCat = String(vehicle.category || '').trim().slice(0, 40);
+    const category = hasCategoryOverride && cleanCustomCat ? cleanCustomCat : official.category;
     const rawMaxSlot = hasMaxSlotOverride || Number.isFinite(Number(vehicle.maxSlot ?? vehicle.maxSlots))
       ? Number(vehicle.maxSlot ?? vehicle.maxSlots)
       : Number(official.maxSlot);
@@ -516,7 +517,8 @@ function normalizeSingleVehicleEntry(vehicle, official = null, fallbackIndex = 0
   const unlimited = Boolean(vehicle.isUnlimited) || maxSlotRaw <= 0 || !Number.isFinite(maxSlotRaw);
   const normMax = unlimited ? -1 : Math.max(1, Math.round(maxSlotRaw));
   const sold = Math.max(0, Math.round(Number(vehicle.sold ?? vehicle.soldSlots) || 0));
-  const category = VEHICLE_CATEGORY_ORDER.includes(vehicle.category) ? vehicle.category : 'Kendaraan Darat';
+  const cleanCustomCat = String(vehicle.category || '').trim().slice(0, 40);
+  const category = cleanCustomCat || 'Kendaraan Darat';
   const description = String(vehicle.description || vehicle.specs || `Kendaraan ${category} eksklusif LogHorizon City.`).trim();
   const image = sanitizeSafeMediaUrl(vehicle.image ?? vehicle.imageUrl, './assets/vehicle-placeholder.svg');
   const finalSold = unlimited ? sold : Math.min(sold, normMax);
@@ -565,7 +567,11 @@ export function normalizeVehicleCatalog(vehicles, { preserveExactList = false } 
     }
     return exactList
       .sort((a, b) => {
-        const categoryDiff = VEHICLE_CATEGORY_ORDER.indexOf(a.category) - VEHICLE_CATEGORY_ORDER.indexOf(b.category);
+        const ai = VEHICLE_CATEGORY_ORDER.indexOf(a.category);
+        const bi = VEHICLE_CATEGORY_ORDER.indexOf(b.category);
+        const rankA = ai === -1 ? 999 : ai;
+        const rankB = bi === -1 ? 999 : bi;
+        const categoryDiff = rankA - rankB || String(a.category || '').localeCompare(String(b.category || ''));
         return categoryDiff || b.price - a.price || a._catalogIndex - b._catalogIndex;
       })
       .map(({ _catalogIndex, ...vehicle }) => vehicle);

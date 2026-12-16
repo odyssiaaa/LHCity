@@ -1342,7 +1342,52 @@
     el.innerHTML = `${totalSaved > 0 ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-sm line-through text-zinc-500 font-semibold tabular-nums">${formatRp(basePricing.originalPrice)}</span>${badges.join('')}</div>` : `<div class="flex flex-wrap items-center gap-1.5 mb-1">${badges.join('')}</div>`}<div class="text-xl font-bold text-violet-400 tabular-nums">${formatRp(finalTotal)}</div>${totalSaved > 0 ? `<div class="text-[11px] font-semibold text-emerald-300 tabular-nums">Total Hemat: ${formatRp(totalSaved)}</div>` : ''}`;
   }
 
+  function syncPublicVehicleCategoryTabs() {
+    const tabsEl = $('vehicle-category-tabs');
+    if (!tabsEl) return;
+    const defaultOrder = ['Super Car', 'SUV & Offroad', 'Kendaraan Darat', 'Air Vehicle', 'Boats'];
+    const cats = [];
+    const seen = new Set();
+    const push = (c) => {
+      const clean = String(c || '').trim();
+      if (!clean) return;
+      const k = clean.toLowerCase();
+      if (seen.has(k)) return;
+      seen.add(k);
+      cats.push(clean);
+    };
+    const activeInVehicles = new Set((siteData.vehicles || []).map((v) => String(v?.category || '').trim()).filter(Boolean));
+    defaultOrder.forEach((c) => { if (activeInVehicles.size === 0 || activeInVehicles.has(c)) push(c); });
+    if (Array.isArray(siteData.vehicleCategories)) siteData.vehicleCategories.forEach((c) => { if (activeInVehicles.has(c)) push(c); });
+    activeInVehicles.forEach(push);
+
+    const keySig = ['Semua', ...cats].join('|');
+    if (tabsEl.dataset.catsSig !== keySig) {
+      tabsEl.dataset.catsSig = keySig;
+      if (activeCategory !== 'Semua' && !cats.includes(activeCategory)) activeCategory = 'Semua';
+      tabsEl.innerHTML = ['Semua', ...cats]
+        .map((cat) => {
+          const isAct = activeCategory === cat;
+          return `<button type="button" class="filter-btn${isAct ? ' active' : ''} shrink-0 min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold ${isAct ? '' : 'text-zinc-300 hover:text-white'} cursor-pointer" data-filter="${escapeHtml(cat)}">${escapeHtml(cat)}</button>`;
+        })
+        .join('');
+      tabsEl.querySelectorAll('.filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          activeCategory = btn.getAttribute('data-filter') || 'Semua';
+          showAllVehicles = false;
+          tabsEl.querySelectorAll('.filter-btn').forEach((b) => {
+            const act = b === btn;
+            b.classList.toggle('active', act);
+            b.classList.toggle('text-zinc-300', !act);
+          });
+          renderVehicles();
+        });
+      });
+    }
+  }
+
   function renderVehicles() {
+    syncPublicVehicleCategoryTabs();
     const grid = $('donation-grid'), empty = $('catalog-empty'), toggleWrap = $('catalog-toggle-wrap'), toggleBtn = $('catalog-toggle-btn');
     if (!grid) return;
     const nowMs = Date.now();

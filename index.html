@@ -93,9 +93,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
 
   <!-- Pre-compiled Static Tailwind CSS -->
-  <link rel="stylesheet" href="./css/tailwind.css?v=20261216-v45" />
-  <link rel="stylesheet" href="./css/style.css?v=20261216-v45" />
-  <link rel="stylesheet" href="./css/motion.css?v=20261216-v45" />
+  <link rel="stylesheet" href="./css/tailwind.css?v=20261216-v46" />
+  <link rel="stylesheet" href="./css/style.css?v=20261216-v46" />
+  <link rel="stylesheet" href="./css/motion.css?v=20261216-v46" />
 </head>
 <body class="bg-lh-bg text-zinc-100 antialiased overflow-x-hidden selection:bg-indigo-600/40 selection:text-white">
 
@@ -943,7 +943,7 @@
         </div>
 
         <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 mb-8 min-w-0">
-          <div class="mobile-scroll-tabs flex items-center lg:justify-start gap-2 pb-1">
+          <div id="vehicle-category-tabs" class="mobile-scroll-tabs flex items-center lg:justify-start gap-2 pb-1">
             <button type="button" class="filter-btn active shrink-0 min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold cursor-pointer" data-filter="Semua">Semua</button>
             <button type="button" class="filter-btn shrink-0 min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-filter="Super Car">Super Car</button>
             <button type="button" class="filter-btn shrink-0 min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-filter="SUV & Offroad">SUV &amp; Offroad</button>
@@ -1563,8 +1563,8 @@
     </button>
   </div>
 
-  <!-- Floating Bottom-Left Hero Audio Control Button -->
-  <div id="hero-audio-fab-wrap" class="fixed left-4 sm:left-5 bottom-[calc(72px+env(safe-area-inset-bottom))] md:bottom-5 z-40">
+  <!-- Floating Bottom-Left Hero Audio Control Button (Single Circular Shape) -->
+  <div id="hero-audio-fab-wrap" class="lh-audio-fab-wrap fixed left-4 sm:left-5 bottom-[calc(72px+env(safe-area-inset-bottom))] md:bottom-5 z-40">
     <button
       id="hero-mute-btn"
       type="button"
@@ -1572,20 +1572,18 @@
       aria-pressed="false"
       aria-label="Aktifkan suara video hero"
       title="Aktifkan Suara"
-      class="lh-audio-fab group relative w-11 h-11 rounded-full flex items-center justify-center cursor-pointer"
+      class="lh-audio-fab"
     >
-      <span class="lh-audio-idle-ring" aria-hidden="true"></span>
-      <svg class="lh-audio-icon-muted w-[18px] h-[18px]" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+      <svg class="lh-audio-icon-muted" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5L6 9H2v6h4l5 4V5z"/>
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M22 9l-6 6M16 9l6 6"/>
       </svg>
-      <span class="lh-audio-eq" aria-hidden="true">
-        <span class="lh-audio-eq-bar"></span>
-        <span class="lh-audio-eq-bar"></span>
-        <span class="lh-audio-eq-bar"></span>
-      </span>
-      <span id="hero-audio-tooltip" class="lh-audio-tooltip" role="tooltip">Aktifkan Suara</span>
+      <svg class="lh-audio-icon-unmuted" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5L6 9H2v6h4l5 4V5z"/>
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
+      </svg>
     </button>
+    <span id="hero-audio-tooltip" class="lh-audio-tooltip" role="tooltip">Aktifkan Suara</span>
   </div>
 
   <!-- Mobile (<768px) Thumb-Friendly Bottom Tab Bar (Urut Top-to-Bottom + Menu) -->
