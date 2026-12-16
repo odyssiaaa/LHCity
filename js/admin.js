@@ -8,7 +8,13 @@
   const USER_SESSION_KEY = 'lh_user_session';
   const CATEGORIES = ['Super Car', 'SUV & Offroad', 'Kendaraan Darat', 'Air Vehicle', 'Boats'];
   const STAFF_COLORS = ['purple', 'indigo', 'fuchsia', 'amber', 'emerald', 'sky', 'rose'];
-  const STAFF_DIVISIONS = ['Founder', 'Developer', 'Admin', 'Staff & Helper', 'Official Streamer'];
+  const STAFF_DIVISIONS = [
+    { value: 'Founder', label: 'Founder & Owner' },
+    { value: 'Developer', label: 'Developer' },
+    { value: 'Admin', label: 'Admin' },
+    { value: 'Staff & Helper', label: 'Staff & Helper' },
+    { value: 'Official Streamer', label: 'Official Streamer' },
+  ];
   const {
     OFFICIAL_STAFF_ROLES,
     escapeHtml,
@@ -2305,7 +2311,7 @@
           <div>
             <label class="block text-[11px] font-medium text-zinc-400 mb-1">Divisi Utama</label>
             <select data-s-idx="${idx}" data-s-field="division" class="s-input w-full px-3 py-2 rounded-lg cms-input bg-[#0d0d14] text-sm text-white">
-              ${STAFF_DIVISIONS.map((d) => `<option value="${d}" ${(s.division || 'Staff & Helper') === d ? 'selected' : ''}>${d}</option>`).join('')}
+              ${STAFF_DIVISIONS.map((d) => `<option value="${d.value}" ${(resolveCanonicalStaffRole(s.role, s.division).division || 'Staff & Helper') === d.value ? 'selected' : ''}>${d.label}</option>`).join('')}
             </select>
           </div>
 

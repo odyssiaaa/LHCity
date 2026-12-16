@@ -138,6 +138,16 @@ function normalizeStaffForPublicSsr(rawStaff) {
 function buildStaffSsrHtml(staffList) {
   if (!Array.isArray(staffList) || !staffList.length) return '';
 
+  const normalizeDiv = (s) => {
+    const d = String(s?.division || '').trim().toLowerCase();
+    const r = String(s?.role || '').trim().toLowerCase();
+    if (d === 'founder' || d === 'founder & owner' || /\b(founder|owner)\b/.test(r)) return 'Founder';
+    if (d === 'developer' || /\b(dev|developer|scripter)\b/.test(r)) return 'Developer';
+    if (d === 'admin' || d === 'pengurus' || d === 'management' || d === 'developer & admin' || /\b(admin|pengurus|management)\b/.test(r)) return 'Admin';
+    if (d === 'official streamer' || d === 'streamer' || /\b(streamer|creator|konten)\b/.test(r)) return 'Official Streamer';
+    return 'Staff & Helper';
+  };
+
   const assigned = new Set();
   const claim = (list) =>
     list.filter((m) => {
@@ -148,30 +158,27 @@ function buildStaffSsrHtml(staffList) {
       return true;
     });
 
-  const founders = claim(
-    staffList.filter((s) => s.division === 'Founder' || /\bfounder\b|\bowner\b/i.test(s.role || ''))
-  );
-  const pengurusAll = claim(
-    staffList.filter((s) => ['Developer', 'Admin', 'Pengurus'].includes(s.division))
-  );
-  const streamers = claim(
-    staffList.filter((s) => s.division === 'Official Streamer' || /\bstreamer\b/i.test(s.role || ''))
-  );
-  const helpers = claim(
-    staffList.filter((s) => s.division === 'Staff & Helper' || !assigned.has(String(s.name || '').toLowerCase().trim()))
-  );
+  const normalized = staffList.map((s) => ({ ...s, division: normalizeDiv(s) }));
+  const sortLeadsFirst = (list) =>
+    [...list].sort((a, b) => {
+      const aLead = /\b(head|lead|kepala)\b/i.test(a.role || '') ? 0 : 1;
+      const bLead = /\b(head|lead|kepala)\b/i.test(b.role || '') ? 0 : 1;
+      if (aLead !== bLead) return aLead - bLead;
+      return String(a.name || '').localeCompare(String(b.name || ''));
+    });
 
-  const headAdmin =
-    pengurusAll.find((m) => /\bhead\s*admin\b|\blead\s*admin\b/i.test(m.role || '')) ||
-    pengurusAll.find((m) => String(m.name || '').toLowerCase().includes('kevinputra')) ||
-    pengurusAll.find((m) => m.division === 'Admin') ||
-    pengurusAll[0] ||
-    null;
-  const otherPengurus = headAdmin ? pengurusAll.filter((m) => m !== headAdmin) : pengurusAll;
+  const founders = claim(normalized.filter((s) => s.division === 'Founder'));
+  const developers = sortLeadsFirst(claim(normalized.filter((s) => s.division === 'Developer')));
+  const admins = sortLeadsFirst(claim(normalized.filter((s) => s.division === 'Admin')));
+  const streamers = claim(normalized.filter((s) => s.division === 'Official Streamer'));
+  const helpers = sortLeadsFirst(
+    claim(normalized.filter((s) => s.division === 'Staff & Helper' || !assigned.has(String(s.name || '').toLowerCase().trim())))
+  );
 
   const sections = [];
 
   if (founders.length) {
+    const founderCols = founders.length === 1 ? 'sm:grid-cols-1 max-w-md mx-auto' : founders.length === 2 ? 'sm:grid-cols-2 max-w-3xl mx-auto' : 'sm:grid-cols-3';
     sections.push(`
       <div class="team-tier-block">
         <div class="team-tier-label-row">
@@ -181,7 +188,7 @@ function buildStaffSsrHtml(staffList) {
           </div>
           <span class="team-division-count tabular-nums whitespace-nowrap">${founders.length} Anggota</span>
         </div>
-        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 items-stretch">
+        <div class="grid grid-cols-1 ${founderCols} gap-4 items-stretch">
           ${founders
             .map(
               (m) => `
@@ -200,59 +207,47 @@ function buildStaffSsrHtml(staffList) {
       </div>`);
   }
 
-  if (headAdmin || otherPengurus.length) {
-    const leftCol = headAdmin
-      ? `
-        <div class="${otherPengurus.length ? 'lg:col-span-5' : 'lg:col-span-12'} flex flex-col gap-3 min-w-0">
-          <div class="team-tier-label-row">
-            <div class="team-tier-label">
-              <svg class="w-4 h-4 shrink-0 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
-              <span>MANAGEMENT</span>
-            </div>
-            <span class="team-division-count tabular-nums whitespace-nowrap">Head Admin</span>
+  const renderDivisionBox = (title, items, iconSvg, variant) => {
+    if (!items.length) return '';
+    const labelMod = variant === 'developer' ? 'team-tier-label--dev' : 'team-tier-label--admin';
+    const avatarMod = variant === 'developer' ? 'team-pengurus-avatar--dev' : 'team-pengurus-avatar--admin';
+    return `
+      <div class="team-division-box">
+        <div class="team-roster-header">
+          <div class="team-tier-label ${labelMod}">
+            ${iconSvg}
+            <span>${escapeHtml(title)}</span>
           </div>
-          <article class="team-head-spotlight-card">
-            <div class="team-head-avatar">
-              <img src="${escapeHtml(headAdmin.avatar || './assets/logo-fallback.svg')}" alt="${escapeHtml(headAdmin.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
-            </div>
-            <div class="min-w-0 flex-1">
-              <h4 class="team-head-name truncate">${escapeHtml(headAdmin.name)}</h4>
-              <div class="team-head-role">${escapeHtml(headAdmin.role || 'HEAD ADMIN')}</div>
-            </div>
-          </article>
-        </div>`
-      : '';
+          <span class="team-division-count tabular-nums whitespace-nowrap">${items.length} Anggota</span>
+        </div>
+        <div class="flex flex-col gap-3">
+          ${items
+            .map((m) => {
+              const roleLabel = String(m.role || m.division || '').trim();
+              const isLead = /\b(head|lead|kepala)\b/i.test(roleLabel);
+              return `
+            <article class="team-pengurus-row-card${isLead ? ' team-pengurus-row-card--lead' : ''}">
+              <div class="team-pengurus-avatar ${avatarMod}">
+                <img src="${escapeHtml(m.avatar || './assets/logo-fallback.svg')}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <h4 class="team-pengurus-name truncate">${escapeHtml(m.name)}</h4>
+                <div class="team-pengurus-role truncate">${escapeHtml(roleLabel)}</div>
+              </div>
+            </article>`;
+            })
+            .join('')}
+        </div>
+      </div>`;
+  };
 
-    const rightCol = otherPengurus.length
-      ? `
-        <div class="${headAdmin ? 'lg:col-span-7' : 'lg:col-span-12'} flex flex-col gap-3 min-w-0">
-          <div class="team-tier-label-row">
-            <div class="team-tier-label">
-              <svg class="w-4 h-4 shrink-0 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
-              <span>DEVELOPER &amp; ADMIN</span>
-            </div>
-            <span class="team-division-count tabular-nums whitespace-nowrap">${otherPengurus.length} Anggota</span>
-          </div>
-          <div class="flex flex-col gap-3">
-            ${otherPengurus
-              .map(
-                (m) => `
-              <article class="team-pengurus-row-card">
-                <div class="team-pengurus-avatar">
-                  <img src="${escapeHtml(m.avatar || './assets/logo-fallback.svg')}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
-                </div>
-                <div class="min-w-0 flex-1">
-                  <h4 class="team-pengurus-name truncate">${escapeHtml(m.name)}</h4>
-                  <div class="team-pengurus-role truncate">${escapeHtml(m.role || m.division || 'PENGURUS')}</div>
-                </div>
-              </article>`
-              )
-              .join('')}
-          </div>
-        </div>`
-      : '';
+  const devIcon = '<svg class="w-4 h-4 shrink-0 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>';
+  const adminIcon = '<svg class="w-4 h-4 shrink-0 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>';
 
-    sections.push(`<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">${leftCol}${rightCol}</div>`);
+  const devBox = renderDivisionBox('DIVISI DEVELOPER', developers, devIcon, 'developer');
+  const adminBox = renderDivisionBox('DIVISI ADMIN', admins, adminIcon, 'admin');
+  if (devBox || adminBox) {
+    sections.push(`<div class="grid grid-cols-1 ${devBox && adminBox ? 'lg:grid-cols-2' : ''} gap-5 items-stretch">${devBox}${adminBox}</div>`);
   }
 
   const renderRosterPanel = (title, items, variant) => {
@@ -260,7 +255,8 @@ function buildStaffSsrHtml(staffList) {
     const iconSvg =
       variant === 'streamer'
         ? '<svg class="w-4 h-4 shrink-0 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>'
-        : '<svg class="w-4 h-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>';
+        : '<svg class="w-4 h-4 shrink-0 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z"/></svg>';
+    const countLabel = variant === 'streamer' ? `${items.length} Kreator` : `${items.length} Anggota`;
     return `
       <div class="team-roster-panel">
         <div class="team-roster-header">
@@ -268,7 +264,7 @@ function buildStaffSsrHtml(staffList) {
             ${iconSvg}
             <span>${escapeHtml(title)}</span>
           </div>
-          <span class="team-division-count tabular-nums whitespace-nowrap">${items.length} Anggota</span>
+          <span class="team-division-count tabular-nums whitespace-nowrap">${countLabel}</span>
         </div>
         <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-y-6 gap-x-4 text-center">
           ${items
@@ -286,7 +282,7 @@ function buildStaffSsrHtml(staffList) {
       </div>`;
   };
 
-  sections.push(renderRosterPanel('STAFF & HELPER', helpers, 'staff'));
+  sections.push(renderRosterPanel('DIVISI STAFF & HELPER', helpers, 'staff'));
   sections.push(renderRosterPanel('OFFICIAL STREAMER', streamers, 'streamer'));
 
   return sections.filter(Boolean).join('');
@@ -975,7 +971,7 @@ export async function hydrateHomePageHtml(response, env) {
     const transformed = rewriter.transform(response);
     const headers = new Headers(transformed.headers);
     headers.delete('Content-Length');
-    headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+    headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     headers.set('X-Edge-Hydrated', '1');
     return new Response(transformed.body, {
       status: transformed.status,
@@ -1130,7 +1126,7 @@ export async function hydrateNewsPageHtml(response, env, url) {
     const transformed = rewriter.transform(response);
     const headers = new Headers(transformed.headers);
     headers.delete('Content-Length');
-    headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+    headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
     headers.set('X-Edge-Hydrated', '1');
     return new Response(transformed.body, {
       status: transformed.status,

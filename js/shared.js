@@ -11,7 +11,6 @@
     { key: 'Developer', division: 'Developer', role: 'Developer', color: 'sky' },
     { key: 'Head Admin', division: 'Admin', role: 'Head Admin', color: 'purple' },
     { key: 'Admin', division: 'Admin', role: 'Admin', color: 'purple' },
-    { key: 'Pengurus', division: 'Pengurus', role: 'Pengurus', color: 'indigo' },
     { key: 'Head Staff & Helper', division: 'Staff & Helper', role: 'Head Staff & Helper', color: 'emerald' },
     { key: 'Staff & Helper', division: 'Staff & Helper', role: 'Staff & Helper', color: 'emerald' },
     { key: 'Official Streamer', division: 'Official Streamer', role: 'Official Streamer', color: 'rose' },
@@ -118,12 +117,16 @@
   function resolveCanonicalStaffRole(rawRole, rawDivision) {
     const r = String(rawRole || '').trim().toLowerCase();
     const d = String(rawDivision || '').trim().toLowerCase();
-    if (/\b(founder|owner)\b/.test(r) || (d === 'founder' && !r)) return { role: 'Founder', division: 'Founder' };
+    if (/\b(founder|owner)\b/.test(r) || (/\b(founder|owner)\b/.test(d) && !r)) return { role: 'Founder', division: 'Founder' };
     if (/\b(lead|head|kepala)\b.*\b(dev|developer)\b/.test(r)) return { role: 'Lead Developer', division: 'Developer' };
-    if (/\b(dev|developer)\b/.test(r) || (d === 'developer' && !r)) return { role: 'Developer', division: 'Developer' };
+    if (/\b(dev|developer|scripter)\b/.test(r) || (d === 'developer' && !r)) return { role: 'Developer', division: 'Developer' };
     if (/\b(head|lead|kepala)\b.*\badmin\b/.test(r)) return { role: 'Head Admin', division: 'Admin' };
     if (/\badmin\b/.test(r) || (d === 'admin' && !r)) return { role: 'Admin', division: 'Admin' };
-    if (/\bpengurus\b/.test(r) || /\bpengurus\b/.test(d)) return { role: 'Pengurus', division: 'Pengurus' };
+    if (/\b(pengurus|management)\b/.test(r) || /\b(pengurus|management|developer & admin)\b/.test(d)) {
+      return /\b(dev|developer|scripter)\b/.test(r)
+        ? { role: 'Developer', division: 'Developer' }
+        : { role: 'Admin', division: 'Admin' };
+    }
     if (/\b(head|lead|kepala)\b.*\b(staff|helper)\b/.test(r)) return { role: 'Head Staff & Helper', division: 'Staff & Helper' };
     if (/\b(streamer|creator|konten)\b/.test(r) || d === 'official streamer' || d === 'streamer') return { role: 'Official Streamer', division: 'Official Streamer' };
     return { role: 'Staff & Helper', division: 'Staff & Helper' };

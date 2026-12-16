@@ -245,7 +245,6 @@ export const OFFICIAL_STAFF_ROLES = [
   { role: 'Developer', division: 'Developer', color: 'sky' },
   { role: 'Head Admin', division: 'Admin', color: 'purple' },
   { role: 'Admin', division: 'Admin', color: 'purple' },
-  { role: 'Pengurus', division: 'Pengurus', color: 'indigo' },
   { role: 'Head Staff & Helper', division: 'Staff & Helper', color: 'emerald' },
   { role: 'Staff & Helper', division: 'Staff & Helper', color: 'emerald' },
   { role: 'Official Streamer', division: 'Official Streamer', color: 'rose' },
@@ -255,13 +254,13 @@ export function resolveCanonicalStaffRole(rawRole, rawDivision) {
   const r = String(rawRole || '').trim().toLowerCase();
   const d = String(rawDivision || '').trim().toLowerCase();
 
-  if (/\b(founder|owner)\b/.test(r) || (d === 'founder' && !r)) {
+  if (/\b(founder|owner)\b/.test(r) || (/\b(founder|owner)\b/.test(d) && !r)) {
     return { role: 'Founder', division: 'Founder' };
   }
   if (/\b(lead|head|kepala)\b.*\b(dev|developer)\b/.test(r)) {
     return { role: 'Lead Developer', division: 'Developer' };
   }
-  if (/\b(dev|developer)\b/.test(r) || (d === 'developer' && !r)) {
+  if (/\b(dev|developer|scripter)\b/.test(r) || (d === 'developer' && !r)) {
     return { role: 'Developer', division: 'Developer' };
   }
   if (/\b(head|lead|kepala)\b.*\badmin\b/.test(r)) {
@@ -273,8 +272,10 @@ export function resolveCanonicalStaffRole(rawRole, rawDivision) {
   if (/\b(head|lead|kepala)\b.*\b(staff|helper)\b/.test(r)) {
     return { role: 'Head Staff & Helper', division: 'Staff & Helper' };
   }
-  if (/\bpengurus\b/.test(r) || /\bpengurus\b/.test(d)) {
-    return { role: 'Pengurus', division: 'Pengurus' };
+  if (/\b(pengurus|management)\b/.test(r) || /\b(pengurus|management|developer & admin)\b/.test(d)) {
+    return /\b(dev|developer|scripter)\b/.test(r)
+      ? { role: 'Developer', division: 'Developer' }
+      : { role: 'Admin', division: 'Admin' };
   }
   if (/\b(streamer|creator|konten)\b/.test(r) || d === 'official streamer' || d === 'streamer') {
     return { role: 'Official Streamer', division: 'Official Streamer' };

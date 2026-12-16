@@ -1197,12 +1197,55 @@ a.lh-btn-primary:active,
   color: #c4b5fd;
 }
 
+.team-tier-label--dev {
+  color: #7dd3fc;
+}
+
+.team-tier-label--admin {
+  color: #c4b5fd;
+}
+
 .team-tier-label--staff {
   color: #6ee7b7;
 }
 
 .team-tier-label--streamer {
   color: #c4b5fd;
+}
+
+/* Row 2: 2-Column Bordered Division Panels (DIVISI DEVELOPER & DIVISI ADMIN) */
+.team-division-box {
+  background-color: rgba(18, 18, 22, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 20px;
+  padding: 16px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+@media (min-width: 640px) {
+  .team-division-box {
+    padding: 20px;
+  }
+}
+
+@media (min-width: 1024px) {
+  .team-division-box {
+    padding: 22px;
+  }
+}
+
+.team-pengurus-row-card--lead {
+  border-left: 2.5px solid rgba(139, 92, 246, 0.65);
+}
+
+.team-pengurus-avatar--dev {
+  border-color: rgba(56, 189, 248, 0.45);
+}
+
+.team-pengurus-avatar--admin {
+  border-color: rgba(139, 92, 246, 0.45);
 }
 
 .team-division-count {
@@ -1476,8 +1519,13 @@ html.light .team-tier-label {
 }
 
 html.light .team-tier-label--founder,
+html.light .team-tier-label--admin,
 html.light .team-tier-label--streamer {
   color: #6d28d9 !important;
+}
+
+html.light .team-tier-label--dev {
+  color: #0369a1 !important;
 }
 
 html.light .team-tier-label--staff {
@@ -1491,11 +1539,20 @@ html.light .team-division-count {
 }
 
 html.light .team-founder-card,
+html.light .team-division-box,
 html.light .team-pengurus-row-card,
 html.light .team-roster-panel {
   background-color: #ffffff !important;
   border-color: #e4e4e7 !important;
   box-shadow: 0 1px 3px rgba(9, 9, 11, 0.04);
+}
+
+html.light .team-division-box .team-pengurus-row-card {
+  background-color: #fafafa !important;
+}
+
+html.light .team-pengurus-row-card--lead {
+  border-left-color: #7c3aed !important;
 }
 
 html.light .team-head-spotlight-card {
