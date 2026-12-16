@@ -1881,14 +1881,16 @@ main > section .uppercase.tracking-widest {
 
 /* Quiet Luxury #tim — Tier 1 Founder Executive Spotlight (Double Concentric Ring) */
 .team-founder-card {
+  padding: 20px;
+  border-radius: 16px;
   background-color: #0e0e12;
   border: 1px solid rgba(139, 92, 246, 0.28);
   box-shadow: var(--ql-specular-strong);
 }
 
 .team-founder-avatar {
-  width: 60px;
-  height: 60px;
+  width: 56px;
+  height: 56px;
   padding: 2px;
   background-color: #0e0e12;
   border: 1px solid rgba(139, 92, 246, 0.48);
@@ -1900,14 +1902,48 @@ main > section .uppercase.tracking-widest {
 }
 
 .team-founder-name {
-  font-size: 1rem;
-  font-weight: 600;
+  font-size: 1.0625rem;
+  font-weight: 700;
   letter-spacing: -0.015em;
 }
 
 .team-founder-role {
-  letter-spacing: 0.12em;
-  font-size: 0.65rem;
+  letter-spacing: 0.08em;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.team-division-box {
+  padding: 20px;
+  border-radius: 18px;
+}
+
+.team-pengurus-name {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.team-pengurus-role {
+  font-size: 0.75rem;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+
+.team-roster-panel {
+  border-radius: 20px;
+  padding: 24px;
+}
+
+.team-roster-name {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+html.light #discord-nav-dropdown {
+  background-color: #ffffff !important;
+  border-color: #e4e4e7 !important;
+  box-shadow: 0 16px 36px -8px rgba(9, 9, 11, 0.14) !important;
 }
 
 /* Quiet Luxury #tim — Tier 2 Leadership Bar (Silver Vertical Pillar) */

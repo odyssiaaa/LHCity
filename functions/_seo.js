@@ -182,14 +182,6 @@ function buildStaffSsrHtml(staffList) {
     });
 
   const founders = pickForTier((e) => e.division === 'Founder');
-  const heads = pickForTier(
-    (e) => isHeadRole(e.role),
-    (matched) => [...matched].sort((a, b) => getHeadRank(a.division) - getHeadRank(b.division))[0]
-  ).sort((a, b) => {
-    const rankDiff = getHeadRank(a.tierDivision) - getHeadRank(b.tierDivision);
-    if (rankDiff !== 0) return rankDiff;
-    return (a._order ?? 0) - (b._order ?? 0);
-  });
   const developers = sortLeadsFirst(
     pickForTier((e) => e.division === 'Developer', (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0])
   );
@@ -214,7 +206,7 @@ function buildStaffSsrHtml(staffList) {
   const sections = [];
 
   if (founders.length) {
-    const founderCols = founders.length === 1 ? 'sm:grid-cols-1 max-w-md mx-auto' : founders.length === 2 ? 'sm:grid-cols-2 max-w-3xl mx-auto' : 'sm:grid-cols-3';
+    const founderCols = founders.length === 1 ? 'md:grid-cols-1 max-w-md mx-auto' : founders.length === 2 ? 'md:grid-cols-2 max-w-3xl mx-auto' : 'md:grid-cols-3';
     sections.push(`
       <div class="team-tier-block">
         <div class="team-tier-label-row">
@@ -238,40 +230,6 @@ function buildStaffSsrHtml(staffList) {
               </div>
             </article>`
             )
-            .join('')}
-        </div>
-      </div>`);
-  }
-
-  if (heads.length) {
-    const headCols = heads.length === 1 ? 'sm:grid-cols-1 max-w-md mx-auto' : heads.length === 2 ? 'sm:grid-cols-2 max-w-3xl mx-auto' : 'sm:grid-cols-2 lg:grid-cols-3';
-    sections.push(`
-      <div class="team-roster-panel team-head-panel">
-        <div class="team-roster-header">
-          <div class="team-tier-label team-tier-label--head">
-            <svg class="w-4 h-4 shrink-0 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15l-3 5-1.5-3.5L4 15l3.5-5L6 4l6 2.5L18 4l-1.5 6 3.5 5-3.5 1.5L15 20l-3-5z"/></svg>
-            <span>HEAD / MANAGEMENT</span>
-          </div>
-          <span class="team-division-count tabular-nums whitespace-nowrap">${heads.length} Kepala Divisi</span>
-        </div>
-        <div class="grid grid-cols-1 ${headCols} gap-4 items-stretch">
-          ${heads
-            .map((m) => {
-              const roleLabel = String(m.tierRole || m.role || 'Head').trim();
-              const meta = getHeadBadgeMeta(m.tierDivision);
-              return `
-            <article class="team-head-spotlight-card ${meta.cardMod}">
-              <div class="team-head-avatar ${meta.avatarMod}">
-                <img src="${escapeHtml(m.avatar || './assets/logo-fallback.svg')}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
-              </div>
-              <div class="min-w-0 flex-1">
-                <h4 class="team-head-name truncate">${escapeHtml(m.name)}</h4>
-                <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <span class="${meta.pillCls}">${escapeHtml(roleLabel)}</span>
-                </div>
-              </div>
-            </article>`;
-            })
             .join('')}
         </div>
       </div>`);
@@ -336,7 +294,7 @@ function buildStaffSsrHtml(staffList) {
           </div>
           <span class="team-division-count tabular-nums whitespace-nowrap">${countLabel}</span>
         </div>
-        <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-y-6 gap-x-4 text-center">
+        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-5 text-center">
           ${items
             .map((m) => {
               const isStaffLead = variant === 'staff' && isHeadRole(m.tierRole);

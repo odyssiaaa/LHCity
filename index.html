@@ -93,9 +93,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
 
   <!-- Pre-compiled Static Tailwind CSS -->
-  <link rel="stylesheet" href="./css/tailwind.css?v=20261216-v48" />
-  <link rel="stylesheet" href="./css/style.css?v=20261216-v48" />
-  <link rel="stylesheet" href="./css/motion.css?v=20261216-v48" />
+  <link rel="stylesheet" href="./css/tailwind.css?v=20261216-v49" />
+  <link rel="stylesheet" href="./css/style.css?v=20261216-v49" />
+  <link rel="stylesheet" href="./css/motion.css?v=20261216-v49" />
 </head>
 <body class="bg-lh-bg text-zinc-100 antialiased overflow-x-hidden selection:bg-indigo-600/40 selection:text-white">
 
@@ -223,7 +223,7 @@
               <span id="discord-nav-role-badge" class="hidden lg:inline-flex items-center px-1.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider bg-white/10 text-zinc-300">Warga</span>
               <svg class="hidden sm:block w-3.5 h-3.5 text-zinc-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"/></svg>
             </button>
-            <div id="discord-nav-dropdown" class="hidden absolute right-0 mt-2.5 w-60 max-w-[calc(100vw-1.5rem)] rounded-2xl pro-card bg-[#111116]/95 backdrop-blur-xl p-1.5 shadow-2xl z-50">
+            <div id="discord-nav-dropdown" class="hidden absolute right-0 top-[calc(100%+10px)] w-[260px] max-w-[calc(100vw-1.5rem)] rounded-2xl bg-[#121216]/98 backdrop-blur-xl border border-white/12 p-1.5 shadow-2xl z-50">
               <div id="discord-dropdown-founder-slot"></div>
               <div id="discord-dropdown-role-pill" class="mb-1 px-3 py-1.5 rounded-xl bg-white/[0.04] border border-white/10 flex items-center justify-between text-[11px]">
                 <span class="text-zinc-400">Status Role</span>
@@ -425,7 +425,7 @@
       <!-- Balanced Dark & Gradient Overlay for Mobile & Desktop Readability -->
       <div id="hero-video-overlay" class="lh-keep-dark absolute inset-0 z-[1] pointer-events-none"></div>
       <div id="hero-video-gradient" class="lh-keep-dark absolute inset-0 z-[1] pointer-events-none bg-gradient-to-t from-[#09090b]/85 via-transparent to-black/45"></div>
-      <div class="max-w-3xl w-full mx-auto text-center relative z-10 flex flex-col items-center gap-3 sm:gap-4 px-2 sm:px-4">
+      <div class="max-w-3xl w-full mx-auto text-center relative z-10 flex flex-col items-center gap-4 sm:gap-5 px-2 sm:px-4">
         <div class="flex justify-center">
           <img
             src="./assets/logo.png"
@@ -462,7 +462,7 @@
         </p>
 
         <!-- Primary CTAs (Balanced 2-col + full-width Salin IP on Mobile, single row on Tablet/Desktop) -->
-        <div class="grid grid-cols-2 sm:flex sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3 w-full max-w-md sm:max-w-none sm:w-auto mt-1">
+        <div class="grid grid-cols-2 sm:flex sm:flex-row items-stretch sm:items-center justify-center gap-2.5 sm:gap-3 w-full max-w-md sm:max-w-none sm:w-auto mt-2">
           <a
             id="direct-connect-btn"
             href="samp://82.25.36.26:7035"
@@ -583,7 +583,7 @@
         </div>
 
         <!-- Highlight Card: Event Utama (Next Big Event + Live Countdown) -->
-        <div id="next-big-event-card" class="hidden rounded-2xl pro-card bg-gradient-to-br from-indigo-950/35 via-[#111116] to-[#0b0b10] border border-indigo-400/35 p-5 sm:p-6 shadow-xl">
+        <div id="next-big-event-card" aria-hidden="true" class="hidden rounded-2xl pro-card bg-gradient-to-br from-indigo-950/35 via-[#111116] to-[#0b0b10] border border-indigo-400/35 p-5 sm:p-6 shadow-xl">
           <div id="next-event-banner-wrap" class="hidden relative aspect-video max-h-[260px] sm:max-h-[300px] w-full rounded-xl overflow-hidden mb-5 border border-white/10 bg-[#09090d] group cursor-zoom-in">
             <img id="next-event-banner-img" src="./assets/vehicle-placeholder.svg" onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';" alt="Poster Event Utama" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
             <div class="absolute inset-0 bg-gradient-to-t from-[#0b0b10]/90 via-black/25 to-transparent pointer-events-none"></div>
@@ -670,7 +670,7 @@
             <div class="rounded-2xl pro-card p-5 space-y-3 skeleton-shimmer min-h-[120px]"></div>
           </div>
 
-          <div id="server-updates-empty" class="hidden text-center py-10 rounded-2xl bg-[#111114] border border-white/10 text-sm text-zinc-400">
+          <div id="server-updates-empty" aria-hidden="true" class="hidden text-center py-10 rounded-2xl bg-[#111114] border border-white/10 text-sm text-zinc-400">
             Belum ada catatan pembaruan yang cocok dengan filter ini.
           </div>
 
@@ -966,7 +966,7 @@
         </div>
 
         <!-- Flash Sale Banner (Muncul otomatis jika ada item flash sale aktif) -->
-        <div id="flash-sale-banner" class="hidden mb-7 rounded-2xl flash-sale-banner p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div id="flash-sale-banner" aria-hidden="true" class="hidden mb-7 rounded-2xl flash-sale-banner p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex items-center gap-3">
             <span class="px-2.5 py-1 rounded-full bg-violet-500/20 border border-violet-400/50 text-[11px] font-extrabold uppercase tracking-wider text-zinc-200 shrink-0">⚡ FLASH SALE</span>
             <div>
@@ -1120,7 +1120,7 @@
           <h2 class="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold text-white mt-1.5">Tim Pengelola LogHorizon City</h2>
           <p class="text-sm text-zinc-400 mt-2 max-w-2xl mx-auto">Jajaran Founder, Divisi Pengurus, Staff &amp; Helper, serta Official Streamer LogHorizon City.</p>
         </div>
-        <div id="staff-grid" class="max-w-6xl mx-auto space-y-6 md:space-y-8">
+        <div id="staff-grid" class="w-full space-y-6 md:space-y-7">
           <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div class="team-founder-card skeleton-shimmer min-h-[88px]"></div>
             <div class="team-founder-card skeleton-shimmer min-h-[88px]"></div>
@@ -1703,8 +1703,8 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261216-v48"></script>
-  <script src="./js/motion.js?v=20261216-v48"></script>
-  <script src="./js/app.js?v=20261216-v48"></script>
+  <script src="./js/shared.js?v=20261216-v49"></script>
+  <script src="./js/motion.js?v=20261216-v49"></script>
+  <script src="./js/app.js?v=20261216-v49"></script>
 </body>
 </html>

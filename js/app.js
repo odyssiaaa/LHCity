@@ -1878,15 +1878,6 @@
 
       const founders = pickForTier((e) => e.division === 'Founder');
 
-      const heads = pickForTier(
-        (e) => isHeadRole(e.role),
-        (matched) => [...matched].sort((a, b) => getHeadRank(a.division) - getHeadRank(b.division))[0]
-      ).sort((a, b) => {
-        const rankDiff = getHeadRank(a.tierDivision) - getHeadRank(b.tierDivision);
-        if (rankDiff !== 0) return rankDiff;
-        return a._order - b._order;
-      });
-
       const developers = sortLeadsFirst(
         pickForTier(
           (e) => e.division === 'Developer',
@@ -1905,7 +1896,7 @@
 
       const staffHelper = sortLeadsFirst(
         pickForTier(
-          (e) => e.division === 'Staff & Helper' || !claimedGlobal.has(e.division),
+          (e) => e.division === 'Staff & Helper' || true,
           (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0]
         )
       );
@@ -1952,9 +1943,9 @@
 
       const sectionsHtml = [];
 
-      // Tier 1: FOUNDER & OWNER (100% Dinamis dari D1)
+      // Baris 1: FOUNDER & OWNER (Grid 3 Kolom Penuh • 100% Dinamis dari D1)
       if (founders.length) {
-        const founderCols = founders.length === 1 ? 'sm:grid-cols-1 max-w-md mx-auto' : founders.length === 2 ? 'sm:grid-cols-2 max-w-3xl mx-auto' : 'sm:grid-cols-3';
+        const founderCols = founders.length === 1 ? 'md:grid-cols-1 max-w-md mx-auto' : founders.length === 2 ? 'md:grid-cols-2 max-w-3xl mx-auto' : 'md:grid-cols-3';
         sectionsHtml.push(`
           <div class="team-tier-block">
             <div class="team-tier-label-row">
@@ -1992,50 +1983,7 @@
           </div>`);
       }
 
-      // Tier 2: HEAD / MANAGEMENT (Seluruh Jajaran Head dari D1 / CMS Admin Panel)
-      if (heads.length) {
-        const headCols = heads.length === 1 ? 'sm:grid-cols-1 max-w-md mx-auto' : heads.length === 2 ? 'sm:grid-cols-2 max-w-3xl mx-auto' : 'sm:grid-cols-2 lg:grid-cols-3';
-        sectionsHtml.push(`
-          <div class="team-roster-panel team-head-panel">
-            <div class="team-roster-header">
-              <div class="team-tier-label team-tier-label--head">
-                <svg class="w-4 h-4 shrink-0 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15l-3 5-1.5-3.5L4 15l3.5-5L6 4l6 2.5L18 4l-1.5 6 3.5 5-3.5 1.5L15 20l-3-5z"/></svg>
-                <span>HEAD / MANAGEMENT</span>
-              </div>
-              <span class="team-division-count tabular-nums whitespace-nowrap">${heads.length} Kepala Divisi</span>
-            </div>
-            <div class="grid grid-cols-1 ${headCols} gap-4 items-stretch">
-              ${heads
-                .map((m) => {
-                  const avSrc = resolveAvatarSrc(m);
-                  const roleLabel = String(m.tierRole || m.role || 'Head').trim();
-                  const meta = getHeadBadgeMeta(m.tierDivision);
-                  return `
-                <article class="team-head-spotlight-card ${meta.cardMod} team-stagger-card">
-                  <div class="team-head-avatar ${meta.avatarMod}">
-                    <img
-                      src="${escapeHtml(avSrc)}"
-                      alt="${escapeHtml(m.name)}"
-                      loading="lazy"
-                      decoding="async"
-                      onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
-                      class="w-full h-full object-cover"
-                    />
-                  </div>
-                  <div class="min-w-0 flex-1">
-                    <h4 class="team-head-name truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</h4>
-                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
-                      <span class="${meta.pillCls}" title="${escapeHtml(roleLabel)}">${escapeHtml(roleLabel)}</span>
-                    </div>
-                  </div>
-                </article>`;
-                })
-                .join('')}
-            </div>
-          </div>`);
-      }
-
-      // Tier 3: DIVISI DEVELOPER & DIVISI ADMIN (2 Kolom Ber-Border di Desktop)
+      // Baris 2: DIVISI DEVELOPER & DIVISI ADMIN (2 Kolom Ber-Border Sejajar)
       const renderDivisionBox = ({ title, members, iconSvg, variant }) => {
         if (!members.length) return '';
         const labelMod = variant === 'developer' ? 'team-tier-label--dev' : 'team-tier-label--admin';
@@ -2113,7 +2061,7 @@
               </div>
               <span class="team-division-count tabular-nums whitespace-nowrap">${countLabel}</span>
             </div>
-            <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-y-6 gap-x-4 text-center">
+            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-5 text-center">
               ${members
                 .map((m) => {
                   const avSrc = resolveAvatarSrc(m);
@@ -4368,6 +4316,7 @@
     setInterval(() => { if (!document.hidden) safeRun(() => loadAndRenderAllData(true, false)); }, 10000);
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
+      $('discord-nav-dropdown')?.classList.add('hidden');
       const cmdk = $('command-palette-modal');
       if (cmdk?.classList.contains('open')) {
         $('cmdk-close-btn')?.click();
