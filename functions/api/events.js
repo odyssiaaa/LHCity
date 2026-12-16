@@ -19,10 +19,14 @@ export async function onRequestGet({ request, env }) {
   if (!env.DB) {
     return jsonResponse({ success: false, message: 'Binding Database D1 (DB) belum aktif.' }, 500);
   }
-  const url = new URL(request.url);
-  const limit = Number(url.searchParams.get('limit') || 50);
-  const events = await getCityEventsFromDb(env.DB, { limit });
-  return jsonResponse({ success: true, events });
+  try {
+    const url = new URL(request.url);
+    const limit = Number(url.searchParams.get('limit') || 50);
+    const events = await getCityEventsFromDb(env.DB, { limit });
+    return jsonResponse({ success: true, events });
+  } catch (err) {
+    return jsonResponse({ success: false, message: err?.message || 'Gagal memuat jadwal event kota.' }, 500);
+  }
 }
 
 async function handleUpsert(request, env, isUpdate = false) {

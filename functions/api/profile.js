@@ -97,208 +97,225 @@ async function getOfficialFactionNames(db) {
 }
 
 export async function onRequestGet({ request, env }) {
-  const token = extractTokenFromRequest(request);
-  const payload = await verifyTokenPayload(token, env);
-  if (!payload || payload.authType !== 'discord') {
-    return jsonResponse({ success: false, authenticated: false, message: 'Silakan Login Discord terlebih dahulu.' }, 401);
+  try {
+    const token = extractTokenFromRequest(request);
+    const payload = await verifyTokenPayload(token, env);
+    if (!payload || payload.authType !== 'discord') {
+      return jsonResponse({ success: false, authenticated: false, message: 'Silakan Login Discord terlebih dahulu.' }, 401);
+    }
+    if (!env.DB) {
+      return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
+    }
+
+    const dbSv = await getUserSessionVersion(env.DB, payload.discordId);
+    if ((Number(payload.sv) || 1) < dbSv) {
+      return jsonResponse({ success: false, authenticated: false, revoked: true, message: 'Sesi Anda telah dicabut dari perangkat lain.' }, 401);
+    }
+
+    let profile = await getRegisteredUserById(env.DB, payload.discordId);
+    if (!profile) {
+      await upsertRegisteredUser(env.DB, {
+        discordId: payload.discordId,
+        username: payload.username,
+        globalName: payload.username,
+        avatarUrl: payload.avatarUrl || '',
+      });
+      profile = await getRegisteredUserById(env.DB, payload.discordId);
+    }
+
+    const url = new URL(request.url);
+    const includes = String(url.searchParams.get('include') || '')
+      .split(',')
+      .map((item) => item.trim().toLowerCase())
+      .filter(Boolean);
+    const includeTickets = includes.includes('tickets') || includes.includes('all');
+
+    const [{ summary, roleInfo, unlockedFrames, orders, history }, factions, tickets] = await Promise.all([
+      resolveRoleAndSummary(env.DB, payload, env, profile),
+      getOfficialFactionNames(env.DB),
+      includeTickets
+        ? getBugReportsFromDb(env.DB, { discordId: payload.discordId, limit: 50, includeReplies: true })
+        : Promise.resolve(undefined),
+    ]);
+
+    const responseBody = {
+      success: true,
+      authenticated: true,
+      profile,
+      summary,
+      roleInfo,
+      unlockedFrames,
+      orders,
+      history,
+      factions,
+    };
+    if (includeTickets) {
+      responseBody.tickets = Array.isArray(tickets) ? tickets : [];
+    }
+
+    return jsonResponse(responseBody);
+  } catch (err) {
+    return jsonResponse({ success: false, message: err?.message || 'Gagal memuat profil warga.' }, 500);
   }
-  if (!env.DB) {
-    return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
-  }
-
-  const dbSv = await getUserSessionVersion(env.DB, payload.discordId);
-  if ((Number(payload.sv) || 1) < dbSv) {
-    return jsonResponse({ success: false, authenticated: false, revoked: true, message: 'Sesi Anda telah dicabut dari perangkat lain.' }, 401);
-  }
-
-  let profile = await getRegisteredUserById(env.DB, payload.discordId);
-  if (!profile) {
-    await upsertRegisteredUser(env.DB, {
-      discordId: payload.discordId,
-      username: payload.username,
-      globalName: payload.username,
-      avatarUrl: payload.avatarUrl || '',
-    });
-    profile = await getRegisteredUserById(env.DB, payload.discordId);
-  }
-
-  const url = new URL(request.url);
-  const includes = String(url.searchParams.get('include') || '')
-    .split(',')
-    .map((item) => item.trim().toLowerCase())
-    .filter(Boolean);
-  const includeTickets = includes.includes('tickets') || includes.includes('all');
-
-  const [{ summary, roleInfo, unlockedFrames, orders, history }, factions, tickets] = await Promise.all([
-    resolveRoleAndSummary(env.DB, payload, env, profile),
-    getOfficialFactionNames(env.DB),
-    includeTickets
-      ? getBugReportsFromDb(env.DB, { discordId: payload.discordId, limit: 50, includeReplies: true })
-      : Promise.resolve(undefined),
-  ]);
-
-  const responseBody = {
-    success: true,
-    authenticated: true,
-    profile,
-    summary,
-    roleInfo,
-    unlockedFrames,
-    orders,
-    history,
-    factions,
-  };
-  if (includeTickets) {
-    responseBody.tickets = Array.isArray(tickets) ? tickets : [];
-  }
-
-  return jsonResponse(responseBody);
 }
 
 export async function onRequestPut({ request, env }) {
   if (!isAllowedOriginRequest(request)) {
     return jsonResponse({ success: false, message: 'Origin request tidak diizinkan.' }, 403);
   }
-  const token = extractTokenFromRequest(request);
-  const payload = await verifyTokenPayload(token, env);
-  if (!payload || payload.authType !== 'discord') {
-    return jsonResponse({ success: false, message: 'Sesi Discord tidak valid atau sudah berakhir.' }, 401);
-  }
-  if (!env.DB) {
-    return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
-  }
-
-  const dbSv = await getUserSessionVersion(env.DB, payload.discordId);
-  if ((Number(payload.sv) || 1) < dbSv) {
-    return jsonResponse({ success: false, authenticated: false, revoked: true, message: 'Sesi Anda telah dicabut.' }, 401);
-  }
-
-  let body;
   try {
-    body = await request.json();
-  } catch {
-    return jsonResponse({ success: false, message: 'Payload JSON tidak valid.' }, 400);
-  }
-
-  const ucpName = String(body?.ucp_name ?? '').trim();
-  const icName = String(body?.ic_name ?? '').trim();
-  const factionName = String(body?.faction_name ?? '').trim().slice(0, 60);
-  const platform = body?.platform === 'Android' ? 'Android' : 'PC';
-  const bio = String(body?.bio ?? '').trim().slice(0, 120);
-  const rawBanner = String(body?.banner_preset ?? 'obsidian').trim();
-  const bannerPreset = BANNER_PRESETS.has(rawBanner) ? rawBanner : 'obsidian';
-  const rawAvatar = body?.custom_avatar_url !== undefined ? String(body.custom_avatar_url || '').trim() : undefined;
-
-  if (ucpName && !/^[a-zA-Z0-9_.-]{3,32}$/.test(ucpName)) {
-    return jsonResponse({ success: false, message: 'Username UCP harus 3–32 karakter (huruf, angka, _, ., -).' }, 400);
-  }
-  if (icName && !/^[A-Za-z]+_[A-Za-z]+$/.test(icName)) {
-    return jsonResponse({ success: false, message: 'Nama Karakter (IC) harus berformat Firstname_Lastname (contoh: Budi_Santoso).' }, 400);
-  }
-  if (rawAvatar !== undefined && rawAvatar !== '') {
-    const isMediaPath = /^\/api\/media\?id=img_[A-Za-z0-9_-]{6,40}$/.test(rawAvatar);
-    const isDataImg = rawAvatar.length <= 220000 && /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(rawAvatar);
-    let isHttpsImg = false;
-    if (!isMediaPath && !isDataImg) {
-      try {
-        const u = new URL(rawAvatar);
-        isHttpsImg = u.protocol === 'https:' && !u.username && !u.password && rawAvatar.length <= 400;
-      } catch {}
+    const token = extractTokenFromRequest(request);
+    const payload = await verifyTokenPayload(token, env);
+    if (!payload || payload.authType !== 'discord') {
+      return jsonResponse({ success: false, message: 'Sesi Discord tidak valid atau sudah berakhir.' }, 401);
     }
-    if (!isMediaPath && !isDataImg && !isHttpsImg) {
-      return jsonResponse({ success: false, message: 'Format atau ukuran foto profil tidak valid (wajib HTTPS, upload media, atau WebP/PNG/JPEG terkompresi).' }, 400);
+    if (!env.DB) {
+      return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
     }
-  }
 
-  let existing = await getRegisteredUserById(env.DB, payload.discordId);
-  if (!existing) {
-    await upsertRegisteredUser(env.DB, {
-      discordId: payload.discordId,
-      username: payload.username,
-      globalName: payload.username,
-      avatarUrl: payload.avatarUrl || '',
+    const dbSv = await getUserSessionVersion(env.DB, payload.discordId);
+    if ((Number(payload.sv) || 1) < dbSv) {
+      return jsonResponse({ success: false, authenticated: false, revoked: true, message: 'Sesi Anda telah dicabut.' }, 401);
+    }
+
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse({ success: false, message: 'Payload JSON tidak valid.' }, 400);
+    }
+
+    const ucpName = String(body?.ucp_name ?? '').trim();
+    const icName = String(body?.ic_name ?? '').trim();
+    const factionName = String(body?.faction_name ?? '').trim().slice(0, 60);
+    const platform = (body?.platform || body?.device) === 'Android' ? 'Android' : 'PC';
+    const bio = String(body?.bio ?? '').trim().slice(0, 120);
+    const rawBanner = String(body?.banner_preset ?? 'obsidian').trim();
+    const bannerPreset = BANNER_PRESETS.has(rawBanner) ? rawBanner : 'obsidian';
+    const rawAvatar = body?.custom_avatar_url !== undefined ? String(body.custom_avatar_url || '').trim() : undefined;
+
+    if (ucpName && !/^[a-zA-Z0-9_.-]{3,32}$/.test(ucpName)) {
+      return jsonResponse({ success: false, message: 'Username UCP harus 3–32 karakter (huruf, angka, _, ., -).' }, 400);
+    }
+    if (icName && !/^[A-Za-z]+_[A-Za-z]+$/.test(icName)) {
+      return jsonResponse({ success: false, message: 'Nama Karakter (IC) harus berformat Firstname_Lastname (contoh: Budi_Santoso).' }, 400);
+    }
+    if (rawAvatar !== undefined && rawAvatar !== '') {
+      const isMediaPath = /^\/api\/media\?id=img_[A-Za-z0-9_-]{6,40}$/.test(rawAvatar);
+      const isDataImg = rawAvatar.length <= 220000 && /^data:image\/(png|jpeg|jpg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(rawAvatar);
+      let isHttpsImg = false;
+      if (!isMediaPath && !isDataImg) {
+        try {
+          const u = new URL(rawAvatar);
+          isHttpsImg = u.protocol === 'https:' && !u.username && !u.password && rawAvatar.length <= 400;
+        } catch {}
+      }
+      if (!isMediaPath && !isDataImg && !isHttpsImg) {
+        return jsonResponse({ success: false, message: 'Format atau ukuran foto profil tidak valid (wajib HTTPS, upload media, atau WebP/PNG/JPEG terkompresi).' }, 400);
+      }
+    }
+
+    let existing = await getRegisteredUserById(env.DB, payload.discordId);
+    if (!existing) {
+      await upsertRegisteredUser(env.DB, {
+        discordId: payload.discordId,
+        username: payload.username,
+        globalName: payload.username,
+        avatarUrl: payload.avatarUrl || '',
+      });
+      existing = await getRegisteredUserById(env.DB, payload.discordId);
+    }
+
+    const { unlockedFrames } = await resolveRoleAndSummary(env.DB, payload, env, existing);
+    const requestedFrame = String(body?.avatar_frame ?? existing?.avatar_frame ?? 'default').trim();
+    const avatarFrame = unlockedFrames.includes(requestedFrame) ? requestedFrame : 'default';
+    const isAnonInput = typeof body?.is_anonymous_spender === 'boolean'
+      ? body.is_anonymous_spender
+      : typeof body?.is_anonymous_sultan === 'boolean'
+        ? body.is_anonymous_sultan
+        : undefined;
+
+    const updated = await updateRegisteredUserProfile(env.DB, payload.discordId, {
+      ucp_name: ucpName,
+      ic_name: icName,
+      faction_name: factionName,
+      platform,
+      bio,
+      banner_preset: bannerPreset,
+      avatar_frame: avatarFrame,
+      ...(rawAvatar !== undefined ? { custom_avatar_url: rawAvatar } : {}),
+      ...(isAnonInput !== undefined ? { is_anonymous_spender: isAnonInput } : {}),
+      ...(typeof body?.show_online_status === 'boolean' ? { show_online_status: body.show_online_status } : {}),
+      ...(typeof body?.notify_popup === 'boolean' ? { notify_popup: body.notify_popup } : {}),
+      ...(typeof body?.notify_sound === 'boolean' ? { notify_sound: body.notify_sound } : {}),
+      ...(typeof body?.compact_mobile_ui === 'boolean' ? { compact_mobile_ui: body.compact_mobile_ui } : {}),
     });
-    existing = await getRegisteredUserById(env.DB, payload.discordId);
+
+    return jsonResponse({
+      success: true,
+      message: 'Profil & pengaturan akun berhasil disimpan!',
+      profile: updated,
+      unlockedFrames,
+    });
+  } catch (err) {
+    return jsonResponse({ success: false, message: err?.message || 'Gagal menyimpan profil.' }, 500);
   }
-
-  const { unlockedFrames } = await resolveRoleAndSummary(env.DB, payload, env, existing);
-  const requestedFrame = String(body?.avatar_frame ?? existing?.avatar_frame ?? 'default').trim();
-  const avatarFrame = unlockedFrames.includes(requestedFrame) ? requestedFrame : 'default';
-
-  const updated = await updateRegisteredUserProfile(env.DB, payload.discordId, {
-    ucp_name: ucpName,
-    ic_name: icName,
-    faction_name: factionName,
-    platform,
-    bio,
-    banner_preset: bannerPreset,
-    avatar_frame: avatarFrame,
-    ...(rawAvatar !== undefined ? { custom_avatar_url: rawAvatar } : {}),
-    ...(typeof body?.is_anonymous_spender === 'boolean' ? { is_anonymous_spender: body.is_anonymous_spender } : {}),
-    ...(typeof body?.show_online_status === 'boolean' ? { show_online_status: body.show_online_status } : {}),
-    ...(typeof body?.notify_popup === 'boolean' ? { notify_popup: body.notify_popup } : {}),
-    ...(typeof body?.notify_sound === 'boolean' ? { notify_sound: body.notify_sound } : {}),
-    ...(typeof body?.compact_mobile_ui === 'boolean' ? { compact_mobile_ui: body.compact_mobile_ui } : {}),
-  });
-
-  return jsonResponse({
-    success: true,
-    message: 'Profil & pengaturan akun berhasil disimpan!',
-    profile: updated,
-    unlockedFrames,
-  });
 }
 
 export async function onRequestPost({ request, env }) {
   if (!isAllowedOriginRequest(request)) {
     return jsonResponse({ success: false, message: 'Origin request tidak diizinkan.' }, 403);
   }
-  const token = extractTokenFromRequest(request);
-  const payload = await verifyTokenPayload(token, env);
-  if (!payload || payload.authType !== 'discord') {
-    return jsonResponse({ success: false, message: 'Sesi Discord tidak valid atau sudah berakhir.' }, 401);
-  }
-  if (!env.DB) {
-    return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
-  }
-
-  const dbSv = await getUserSessionVersion(env.DB, payload.discordId);
-  if ((Number(payload.sv) || 1) < dbSv) {
-    return jsonResponse({ success: false, authenticated: false, revoked: true, message: 'Sesi Anda telah dicabut.' }, 401);
-  }
-
-  let body;
   try {
-    body = await request.json();
-  } catch {
-    return jsonResponse({ success: false, message: 'Payload JSON tidak valid.' }, 400);
+    const token = extractTokenFromRequest(request);
+    const payload = await verifyTokenPayload(token, env);
+    if (!payload || payload.authType !== 'discord') {
+      return jsonResponse({ success: false, message: 'Sesi Discord tidak valid atau sudah berakhir.' }, 401);
+    }
+    if (!env.DB) {
+      return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
+    }
+
+    const dbSv = await getUserSessionVersion(env.DB, payload.discordId);
+    if ((Number(payload.sv) || 1) < dbSv) {
+      return jsonResponse({ success: false, authenticated: false, revoked: true, message: 'Sesi Anda telah dicabut.' }, 401);
+    }
+
+    let body;
+    try {
+      body = await request.json();
+    } catch {
+      return jsonResponse({ success: false, message: 'Payload JSON tidak valid.' }, 400);
+    }
+
+    if (body?.action !== 'sync_role') {
+      return jsonResponse({ success: false, message: 'Aksi tidak didukung.' }, 400);
+    }
+
+    await upsertRegisteredUser(env.DB, {
+      discordId: payload.discordId,
+      username: payload.username,
+      globalName: payload.username,
+      avatarUrl: payload.avatarUrl || '',
+    });
+    const profile = await getRegisteredUserById(env.DB, payload.discordId);
+    const { roleInfo, unlockedFrames } = await resolveRoleAndSummary(env.DB, payload, env, profile);
+
+    await upsertDiscordUser(env.DB, {
+      id: payload.discordId,
+      username: payload.username,
+      avatar: payload.avatarUrl || '',
+      role: roleInfo.isFounder ? 'founder' : roleInfo.isAdmin ? 'admin' : 'member',
+    });
+
+    return jsonResponse({
+      success: true,
+      syncedAt: new Date().toISOString(),
+      roleInfo,
+      unlockedFrames,
+      message: `Status role berhasil disinkronkan: ${roleInfo.roleBadgeLabel}`,
+    });
+  } catch (err) {
+    return jsonResponse({ success: false, message: err?.message || 'Gagal menyinkronkan role.' }, 500);
   }
-
-  if (body?.action !== 'sync_role') {
-    return jsonResponse({ success: false, message: 'Aksi tidak didukung.' }, 400);
-  }
-
-  await upsertRegisteredUser(env.DB, {
-    discordId: payload.discordId,
-    username: payload.username,
-    globalName: payload.username,
-    avatarUrl: payload.avatarUrl || '',
-  });
-  const profile = await getRegisteredUserById(env.DB, payload.discordId);
-  const { roleInfo, unlockedFrames } = await resolveRoleAndSummary(env.DB, payload, env, profile);
-
-  await upsertDiscordUser(env.DB, {
-    id: payload.discordId,
-    username: payload.username,
-    avatar: payload.avatarUrl || '',
-    role: roleInfo.isFounder ? 'founder' : roleInfo.isAdmin ? 'admin' : 'member',
-  });
-
-  return jsonResponse({
-    success: true,
-    syncedAt: new Date().toISOString(),
-    roleInfo,
-    unlockedFrames,
-    message: `Status role berhasil disinkronkan: ${roleInfo.roleBadgeLabel}`,
-  });
 }

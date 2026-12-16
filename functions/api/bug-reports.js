@@ -42,74 +42,78 @@ function sanitizeEvidenceUrl(raw) {
 }
 
 export async function onRequestGet({ request, env }) {
-  const token = extractTokenFromRequest(request);
-  const payload = await verifyTokenPayload(token, env);
-  if (!payload || payload.authType !== 'discord') {
-    return jsonResponse({ success: false, message: 'Silakan Login Discord terlebih dahulu untuk mengakses laporan bug.' }, 401);
-  }
-  if (!env.DB) {
-    return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
-  }
-
-  const url = new URL(request.url);
-  const scope = url.searchParams.get('scope') || '';
-  const ticketId = url.searchParams.get('id') || '';
-  const status = url.searchParams.get('status') || '';
-  const category = url.searchParams.get('category') || '';
-  const priority = url.searchParams.get('priority') || '';
-  const search = url.searchParams.get('q') || '';
-
-  const staffProfile = await getStaffProfileForDiscordId(payload.discordId, env);
-
-  if (ticketId) {
-    const report = await getBugReportByIdOrCode(env.DB, ticketId);
-    if (!report) {
-      return jsonResponse({ success: false, message: 'Tiket laporan tidak ditemukan.' }, 404);
+  try {
+    const token = extractTokenFromRequest(request);
+    const payload = await verifyTokenPayload(token, env);
+    if (!payload || payload.authType !== 'discord') {
+      return jsonResponse({ success: false, message: 'Silakan Login Discord terlebih dahulu untuk mengakses laporan bug.' }, 401);
     }
-    if (!staffProfile.isAnyStaff && String(report.user_discord_id) !== String(payload.discordId)) {
-      return jsonResponse({ success: false, message: 'Anda tidak memiliki izin melihat tiket laporan ini.' }, 403);
+    if (!env.DB) {
+      return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
     }
-    return jsonResponse({
-      success: true,
-      report,
-      replies: report.replies || [],
-    });
-  }
 
-  if (scope === 'all') {
-    if (!staffProfile.isAnyStaff) {
-      return jsonResponse({ success: false, message: 'Akses ditolak. Khusus jajaran Staff LogHorizon City.' }, 403);
+    const url = new URL(request.url);
+    const scope = url.searchParams.get('scope') || '';
+    const ticketId = url.searchParams.get('id') || '';
+    const status = url.searchParams.get('status') || '';
+    const category = url.searchParams.get('category') || '';
+    const priority = url.searchParams.get('priority') || '';
+    const search = url.searchParams.get('q') || '';
+
+    const staffProfile = await getStaffProfileForDiscordId(payload.discordId, env);
+
+    if (ticketId) {
+      const report = await getBugReportByIdOrCode(env.DB, ticketId);
+      if (!report) {
+        return jsonResponse({ success: false, message: 'Tiket laporan tidak ditemukan.' }, 404);
+      }
+      if (!staffProfile.isAnyStaff && String(report.user_discord_id) !== String(payload.discordId)) {
+        return jsonResponse({ success: false, message: 'Anda tidak memiliki izin melihat tiket laporan ini.' }, 403);
+      }
+      return jsonResponse({
+        success: true,
+        report,
+        replies: report.replies || [],
+      });
     }
+
+    if (scope === 'all') {
+      if (!staffProfile.isAnyStaff) {
+        return jsonResponse({ success: false, message: 'Akses ditolak. Khusus jajaran Staff LogHorizon City.' }, 403);
+      }
+      const reports = await getBugReportsFromDb(env.DB, {
+        status,
+        category,
+        priority,
+        search,
+        limit: 150,
+        includeReplies: true,
+      });
+      const allForCounts = (status || category || priority || search)
+        ? await getBugReportsFromDb(env.DB, { limit: 200, includeReplies: false })
+        : reports;
+      const summary = {
+        total: allForCounts.length,
+        open: allForCounts.filter((r) => r.status === 'OPEN').length,
+        inProgress: allForCounts.filter((r) => r.status === 'IN_PROGRESS').length,
+        escalated: allForCounts.filter((r) => r.status === 'ESCALATED_TO_DEV').length,
+        resolved: allForCounts.filter((r) => r.status === 'RESOLVED').length,
+        rejected: allForCounts.filter((r) => r.status === 'REJECTED').length,
+      };
+      return jsonResponse({ success: true, reports, summary });
+    }
+
     const reports = await getBugReportsFromDb(env.DB, {
+      discordId: payload.discordId,
       status,
       category,
-      priority,
-      search,
-      limit: 150,
+      limit: 50,
       includeReplies: true,
     });
-    const allForCounts = (status || category || priority || search)
-      ? await getBugReportsFromDb(env.DB, { limit: 200, includeReplies: false })
-      : reports;
-    const summary = {
-      total: allForCounts.length,
-      open: allForCounts.filter((r) => r.status === 'OPEN').length,
-      inProgress: allForCounts.filter((r) => r.status === 'IN_PROGRESS').length,
-      escalated: allForCounts.filter((r) => r.status === 'ESCALATED_TO_DEV').length,
-      resolved: allForCounts.filter((r) => r.status === 'RESOLVED').length,
-      rejected: allForCounts.filter((r) => r.status === 'REJECTED').length,
-    };
-    return jsonResponse({ success: true, reports, summary });
+    return jsonResponse({ success: true, reports });
+  } catch (err) {
+    return jsonResponse({ success: false, message: err?.message || 'Gagal memuat tiket laporan.' }, 500);
   }
-
-  const reports = await getBugReportsFromDb(env.DB, {
-    discordId: payload.discordId,
-    status,
-    category,
-    limit: 50,
-    includeReplies: true,
-  });
-  return jsonResponse({ success: true, reports });
 }
 
 export async function onRequestPost({ request, env }) {
@@ -124,123 +128,127 @@ export async function onRequestPost({ request, env }) {
     return jsonResponse({ success: false, message: 'Payload JSON tidak valid.' }, 400);
   }
 
-  const token = extractTokenFromRequest(request, body);
-  const payload = await verifyTokenPayload(token, env);
-  if (!payload || payload.authType !== 'discord') {
-    return jsonResponse({ success: false, message: 'Silakan Login Discord terlebih dahulu.' }, 401);
-  }
-  if (!env.DB) {
-    return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
-  }
-
-  const staffProfile = await getStaffProfileForDiscordId(payload.discordId, env);
-
-  // Branch A: Reply to an existing bug report thread
-  if (body?.action === 'reply') {
-    const reportId = Number(body?.report_id || body?.id);
-    const message = String(body?.message || '').trim();
-    if (!Number.isFinite(reportId) || reportId <= 0) {
-      return jsonResponse({ success: false, message: 'ID tiket laporan tidak valid.' }, 400);
+  try {
+    const token = extractTokenFromRequest(request, body);
+    const payload = await verifyTokenPayload(token, env);
+    if (!payload || payload.authType !== 'discord') {
+      return jsonResponse({ success: false, message: 'Silakan Login Discord terlebih dahulu.' }, 401);
     }
-    if (message.length < 2 || message.length > 2000) {
-      return jsonResponse({ success: false, message: 'Pesan balasan harus 2–2000 karakter.' }, 400);
+    if (!env.DB) {
+      return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
     }
 
-    const report = await getBugReportByIdOrCode(env.DB, reportId);
-    if (!report) {
-      return jsonResponse({ success: false, message: 'Tiket laporan tidak ditemukan.' }, 404);
-    }
-    const isOwner = String(report.user_discord_id) === String(payload.discordId);
-    if (!staffProfile.isAnyStaff && !isOwner) {
-      return jsonResponse({ success: false, message: 'Anda tidak berhak membalas tiket ini.' }, 403);
+    const staffProfile = await getStaffProfileForDiscordId(payload.discordId, env);
+
+    // Branch A: Reply to an existing bug report thread
+    if (body?.action === 'reply') {
+      const reportId = Number(body?.report_id || body?.id);
+      const message = String(body?.message || '').trim();
+      if (!Number.isFinite(reportId) || reportId <= 0) {
+        return jsonResponse({ success: false, message: 'ID tiket laporan tidak valid.' }, 400);
+      }
+      if (message.length < 2 || message.length > 2000) {
+        return jsonResponse({ success: false, message: 'Pesan balasan harus 2–2000 karakter.' }, 400);
+      }
+
+      const report = await getBugReportByIdOrCode(env.DB, reportId);
+      if (!report) {
+        return jsonResponse({ success: false, message: 'Tiket laporan tidak ditemukan.' }, 404);
+      }
+      const isOwner = String(report.user_discord_id) === String(payload.discordId);
+      if (!staffProfile.isAnyStaff && !isOwner) {
+        return jsonResponse({ success: false, message: 'Anda tidak berhak membalas tiket ini.' }, 403);
+      }
+
+      const isStaffReply = Boolean(staffProfile.isAnyStaff);
+      const senderRole = isStaffReply ? staffProfile.staffRole : 'Warga';
+      const attachmentUrl = sanitizeEvidenceUrl(body?.attachment_url);
+      if (attachmentUrl === null) {
+        return jsonResponse({ success: false, message: 'Lampiran gambar balasan harus berupa upload foto atau URL http(s) valid.' }, 400);
+      }
+
+      const reply = await addBugReportReply(env.DB, {
+        reportId: report.id,
+        senderDiscordId: payload.discordId,
+        senderName: payload.username,
+        senderRole,
+        senderAvatar: payload.avatarUrl || staffProfile.staffAvatar || '',
+        isStaff: isStaffReply,
+        isFounder: staffProfile.isFounder,
+        message,
+        attachmentUrl: attachmentUrl || '',
+      });
+
+      const updatedReport = await getBugReportByIdOrCode(env.DB, report.id);
+      if (isStaffReply) {
+        await recordAdminAuditLog(env.DB, {
+          actorDiscordId: payload.discordId,
+          actorName: payload.username,
+          actorRole: staffProfile.staffRole,
+          actionType: 'BUG_REPORT_REPLY',
+          target: updatedReport?.ticket_code || `report:#${report.id}`,
+          summary: `Balas tiket ${updatedReport?.ticket_code || report.id}${attachmentUrl ? ' (+ lampiran foto)' : ''}`,
+          source: 'manual',
+        }).catch(() => {});
+      }
+      return jsonResponse({
+        success: true,
+        message: 'Balasan berhasil dikirim.',
+        reply,
+        report: updatedReport,
+      });
     }
 
-    const isStaffReply = Boolean(staffProfile.isAnyStaff);
-    const senderRole = isStaffReply ? staffProfile.staffRole : 'Warga';
-    const attachmentUrl = sanitizeEvidenceUrl(body?.attachment_url);
-    if (attachmentUrl === null) {
-      return jsonResponse({ success: false, message: 'Lampiran gambar balasan harus berupa upload foto atau URL http(s) valid.' }, 400);
+    // Branch B: Create a new citizen bug report
+    const title = String(body?.title || '').trim();
+    const description = String(body?.description || '').trim();
+    if (title.length < 5 || title.length > 140) {
+      return jsonResponse({ success: false, message: 'Judul laporan wajib 5–140 karakter.' }, 400);
+    }
+    if (description.length < 10 || description.length > 3000) {
+      return jsonResponse({ success: false, message: 'Deskripsi kronologi wajib 10–3000 karakter.' }, 400);
     }
 
-    const reply = await addBugReportReply(env.DB, {
-      reportId: report.id,
-      senderDiscordId: payload.discordId,
-      senderName: payload.username,
-      senderRole,
-      senderAvatar: payload.avatarUrl || staffProfile.staffAvatar || '',
-      isStaff: isStaffReply,
-      isFounder: staffProfile.isFounder,
-      message,
-      attachmentUrl: attachmentUrl || '',
+    const evidenceUrl = sanitizeEvidenceUrl(body?.evidence_url);
+    if (evidenceUrl === null) {
+      return jsonResponse({ success: false, message: 'Link bukti harus berupa URL http:// atau https:// yang valid.' }, 400);
+    }
+
+    let regProfile = null;
+    try {
+      regProfile = await getRegisteredUserById(env.DB, payload.discordId);
+    } catch {}
+
+    const ucpName = String(body?.ucp_name || regProfile?.ucp_name || '').trim().slice(0, 40);
+    const characterName = String(body?.character_name || body?.ic_name || regProfile?.ic_name || '').trim().slice(0, 60);
+
+    const report = await createBugReport(env.DB, {
+      user_discord_id: payload.discordId,
+      user_discord_name: payload.username,
+      ucp_name: ucpName,
+      character_name: characterName,
+      category: body?.category,
+      priority: body?.priority || 'Normal',
+      title,
+      description,
+      evidence_url: evidenceUrl,
     });
 
-    const updatedReport = await getBugReportByIdOrCode(env.DB, report.id);
-    if (isStaffReply) {
-      await recordAdminAuditLog(env.DB, {
-        actorDiscordId: payload.discordId,
-        actorName: payload.username,
-        actorRole: staffProfile.staffRole,
-        actionType: 'BUG_REPORT_REPLY',
-        target: updatedReport?.ticket_code || `report:#${report.id}`,
-        summary: `Balas tiket ${updatedReport?.ticket_code || report.id}${attachmentUrl ? ' (+ lampiran foto)' : ''}`,
-        source: 'manual',
-      }).catch(() => {});
-    }
+    try {
+      const siteData = (await getSiteDataFromDb(env.DB).catch(() => null)) || getDefaultSiteData();
+      if (siteData?.globalSettings?.webhookBugReport) {
+        await sendBugReportWebhook(env, report, siteData.globalSettings);
+      }
+    } catch {}
+
     return jsonResponse({
       success: true,
-      message: 'Balasan berhasil dikirim.',
-      reply,
-      report: updatedReport,
-    });
+      message: `Laporan ${report.ticket_code} berhasil dibuat dan masuk antrean Staff.`,
+      report,
+    }, 201);
+  } catch (err) {
+    return jsonResponse({ success: false, message: err?.message || 'Gagal memproses permintaan tiket.' }, 500);
   }
-
-  // Branch B: Create a new citizen bug report
-  const title = String(body?.title || '').trim();
-  const description = String(body?.description || '').trim();
-  if (title.length < 5 || title.length > 140) {
-    return jsonResponse({ success: false, message: 'Judul laporan wajib 5–140 karakter.' }, 400);
-  }
-  if (description.length < 10 || description.length > 3000) {
-    return jsonResponse({ success: false, message: 'Deskripsi kronologi wajib 10–3000 karakter.' }, 400);
-  }
-
-  const evidenceUrl = sanitizeEvidenceUrl(body?.evidence_url);
-  if (evidenceUrl === null) {
-    return jsonResponse({ success: false, message: 'Link bukti harus berupa URL http:// atau https:// yang valid.' }, 400);
-  }
-
-  let regProfile = null;
-  try {
-    regProfile = await getRegisteredUserById(env.DB, payload.discordId);
-  } catch {}
-
-  const ucpName = String(body?.ucp_name || regProfile?.ucp_name || '').trim().slice(0, 40);
-  const characterName = String(body?.character_name || regProfile?.ic_name || '').trim().slice(0, 60);
-
-  const report = await createBugReport(env.DB, {
-    user_discord_id: payload.discordId,
-    user_discord_name: payload.username,
-    ucp_name: ucpName,
-    character_name: characterName,
-    category: body?.category,
-    priority: body?.priority || 'Normal',
-    title,
-    description,
-    evidence_url: evidenceUrl,
-  });
-
-  try {
-    const siteData = (await getSiteDataFromDb(env.DB).catch(() => null)) || getDefaultSiteData();
-    if (siteData?.globalSettings?.webhookBugReport) {
-      await sendBugReportWebhook(env, report, siteData.globalSettings);
-    }
-  } catch {}
-
-  return jsonResponse({
-    success: true,
-    message: `Laporan ${report.ticket_code} berhasil dibuat dan masuk antrean Staff.`,
-    report,
-  }, 201);
 }
 
 export async function onRequestPut({ request, env }) {

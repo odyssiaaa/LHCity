@@ -23,6 +23,7 @@ function buildAvatarUrl(user) {
 }
 
 export async function onRequestGet({ request, env }) {
+  try {
   const url = new URL(request.url);
   let siteData = null;
 
@@ -107,5 +108,8 @@ export async function onRequestGet({ request, env }) {
     );
   }
 
-  return jsonResponse({ avatars }, 200, { 'Cache-Control': 'public, max-age=300' });
+  return jsonResponse({ avatars }, 200, { 'Cache-Control': 'no-store, no-cache, must-revalidate' });
+  } catch (err) {
+    return jsonResponse({ avatars: {}, success: false, message: err?.message || 'Gagal memuat avatar Discord.' }, 500);
+  }
 }

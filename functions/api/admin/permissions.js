@@ -16,6 +16,7 @@ import {
 } from '../../_auth.js';
 import {
   backfillRegisteredUsers,
+  ensureTables,
   getRegisteredUsersFromDb,
   getSiteDataFromDb,
   normalizeRegisteredRole,
@@ -116,6 +117,7 @@ export async function onRequestGet({ request, env }) {
   }
 
   try {
+    await ensureTables(env.DB);
     const siteData = await getSiteDataFromDb(env.DB);
     const staffList = Array.isArray(siteData?.staff) ? siteData.staff : [];
     await backfillRegisteredUsers(env.DB, staffList);
@@ -222,6 +224,7 @@ export async function onRequestPut({ request, env }) {
       : undefined;
 
   try {
+    await ensureTables(env.DB);
     const existing = await env.DB
       .prepare('SELECT username, global_name, avatar_url FROM registered_users WHERE discord_id = ? LIMIT 1')
       .bind(discordId)

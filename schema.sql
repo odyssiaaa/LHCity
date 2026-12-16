@@ -49,9 +49,12 @@ CREATE TABLE IF NOT EXISTS bug_reports (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   ticket_code TEXT NOT NULL UNIQUE,
   user_discord_id TEXT NOT NULL,
+  discord_id TEXT DEFAULT '',
   user_discord_name TEXT NOT NULL DEFAULT '',
+  username TEXT DEFAULT '',
   ucp_name TEXT DEFAULT '',
   character_name TEXT DEFAULT '',
+  ic_name TEXT DEFAULT '',
   category TEXT NOT NULL DEFAULT 'Bug In-Game / Server',
   priority TEXT NOT NULL DEFAULT 'Normal',
   title TEXT NOT NULL,
@@ -60,9 +63,11 @@ CREATE TABLE IF NOT EXISTS bug_reports (
   status TEXT NOT NULL DEFAULT 'OPEN',
   handled_by_discord_id TEXT DEFAULT '',
   handled_by_name TEXT DEFAULT '',
+  handled_by TEXT DEFAULT '',
   handled_by_role TEXT DEFAULT '',
   handled_by_avatar TEXT DEFAULT '',
   handled_by_is_founder INTEGER NOT NULL DEFAULT 0,
+  replies_json TEXT NOT NULL DEFAULT '[]',
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now'))
 );
@@ -100,6 +105,7 @@ CREATE TABLE IF NOT EXISTS registered_users (
   discord_id TEXT PRIMARY KEY,
   username TEXT NOT NULL,
   global_name TEXT DEFAULT '',
+  avatar TEXT DEFAULT '',
   avatar_url TEXT DEFAULT '',
   custom_avatar_url TEXT DEFAULT '',
   banner_preset TEXT DEFAULT 'obsidian',
@@ -108,8 +114,10 @@ CREATE TABLE IF NOT EXISTS registered_users (
   ic_name TEXT DEFAULT '',
   faction_name TEXT DEFAULT '',
   platform TEXT DEFAULT 'PC',
+  device TEXT DEFAULT 'PC',
   bio TEXT DEFAULT '',
   is_anonymous_spender INTEGER NOT NULL DEFAULT 0,
+  is_anonymous_sultan INTEGER NOT NULL DEFAULT 0,
   show_online_status INTEGER NOT NULL DEFAULT 1,
   notify_popup INTEGER NOT NULL DEFAULT 1,
   notify_sound INTEGER NOT NULL DEFAULT 1,
@@ -122,6 +130,10 @@ CREATE TABLE IF NOT EXISTS registered_users (
   session_token TEXT DEFAULT '',
   session_expires_at TEXT DEFAULT '',
   total_donated INTEGER NOT NULL DEFAULT 0,
+  total_donation_month INTEGER NOT NULL DEFAULT 0,
+  total_donation_all INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now')),
+  updated_at TEXT DEFAULT (datetime('now')),
   last_login_at TEXT DEFAULT (datetime('now'))
 );
 
@@ -138,15 +150,23 @@ CREATE TABLE IF NOT EXISTS user_sessions (
 
 CREATE TABLE IF NOT EXISTS donation_orders (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
+  order_code TEXT DEFAULT '',
   discord_id TEXT NOT NULL,
   discord_username TEXT DEFAULT '',
   ucp_name TEXT NOT NULL,
   ic_name TEXT NOT NULL,
+  item_type TEXT DEFAULT 'vehicle',
+  item_id TEXT DEFAULT '',
+  item_name TEXT DEFAULT '',
   vehicle_id TEXT DEFAULT '',
   vehicle_name TEXT NOT NULL,
   model_id INTEGER DEFAULT 0,
+  base_price INTEGER NOT NULL DEFAULT 0,
+  final_price INTEGER NOT NULL DEFAULT 0,
   price INTEGER NOT NULL DEFAULT 0,
+  promo_code TEXT DEFAULT '',
   voucher_code TEXT NOT NULL DEFAULT '',
+  streamer_name TEXT DEFAULT '',
   discount_amount INTEGER NOT NULL DEFAULT 0,
   status TEXT NOT NULL DEFAULT 'pending',
   created_at TEXT DEFAULT (datetime('now')),
@@ -219,9 +239,25 @@ CREATE TABLE IF NOT EXISTS admin_audit_logs (
   actor_name TEXT NOT NULL DEFAULT 'System',
   actor_role TEXT NOT NULL DEFAULT 'Admin',
   action_type TEXT NOT NULL,
+  action TEXT DEFAULT '',
   target TEXT NOT NULL DEFAULT '',
   summary TEXT NOT NULL,
+  detail TEXT DEFAULT '',
   source TEXT NOT NULL DEFAULT 'manual',
+  created_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS promo_codes (
+  code TEXT PRIMARY KEY,
+  type TEXT NOT NULL DEFAULT 'promo',
+  owner_name TEXT NOT NULL DEFAULT '',
+  discount_percent INTEGER NOT NULL DEFAULT 0,
+  discount_flat INTEGER NOT NULL DEFAULT 0,
+  bonus_item TEXT NOT NULL DEFAULT '',
+  max_uses INTEGER NOT NULL DEFAULT 0,
+  used_count INTEGER NOT NULL DEFAULT 0,
+  total_revenue INTEGER NOT NULL DEFAULT 0,
+  is_active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT DEFAULT (datetime('now'))
 );
 
@@ -236,6 +272,7 @@ CREATE TABLE IF NOT EXISTS promo_vouchers (
   bonus_item TEXT NOT NULL DEFAULT '',
   max_uses INTEGER NOT NULL DEFAULT 0,
   used_count INTEGER NOT NULL DEFAULT 0,
+  total_revenue INTEGER NOT NULL DEFAULT 0,
   is_active INTEGER NOT NULL DEFAULT 1,
   expires_at TEXT NOT NULL DEFAULT '',
   created_at TEXT DEFAULT (datetime('now')),
@@ -273,6 +310,7 @@ CREATE TABLE IF NOT EXISTS city_news (
   status TEXT NOT NULL DEFAULT 'published',
   views INTEGER NOT NULL DEFAULT 0,
   reactions TEXT NOT NULL DEFAULT '{"like":0,"shock":0,"laugh":0}',
+  reactions_json TEXT NOT NULL DEFAULT '{"like":0,"shock":0,"laugh":0}',
   created_at TEXT DEFAULT (datetime('now')),
   updated_at TEXT DEFAULT (datetime('now'))
 );
@@ -281,6 +319,7 @@ CREATE TABLE IF NOT EXISTS news_reactions_log (
   news_id INTEGER NOT NULL,
   user_key TEXT NOT NULL,
   reaction TEXT NOT NULL,
+  reaction_type TEXT DEFAULT '',
   updated_at TEXT DEFAULT (datetime('now')),
   PRIMARY KEY (news_id, user_key)
 );

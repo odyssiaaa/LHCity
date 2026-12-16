@@ -34,6 +34,9 @@ export async function onRequestPost({ request, env }) {
   const tokenPayload = auth.payload;
 
   const siteData = body && body.data;
+  if (siteData && typeof siteData === 'object' && !Array.isArray(siteData.staff) && Array.isArray(siteData.team)) {
+    siteData.staff = siteData.team;
+  }
   if (
     !siteData ||
     typeof siteData !== 'object' ||

@@ -21,6 +21,7 @@ import {
   accumulateTopSpenderDonation,
   createFinanceTransaction,
   createServerUpdate,
+  deleteCityEvent,
   deleteServerUpdate,
   deleteVoucher,
   getBugReportByIdOrCode,
@@ -50,6 +51,7 @@ import {
   touchSiteConfigUpdatedAt,
   updateBugReportStatus,
   updateServerUpdate,
+  upsertCityEvent,
   upsertDiscordUser,
   upsertRegisteredUser,
   upsertVoucher,
@@ -984,6 +986,8 @@ const DIRECT_CMS_ACTIONS = new Set([
   'bulk_update_bug_reports',
   'upsert_voucher',
   'delete_voucher',
+  'upsert_event',
+  'delete_event',
 ]);
 
 function normalizeStructuredActions(parsed, siteData = null) {
@@ -1383,7 +1387,9 @@ function normalizeStructuredActions(parsed, siteData = null) {
       }
       case 'VOUCHER_UPSERT':
       case 'MANAGE_VOUCHERS':
-      case 'CREATE_VOUCHER': {
+      case 'CREATE_VOUCHER':
+      case 'PROMO_CODE_UPSERT':
+      case 'MANAGE_PROMO_CODES': {
         const mode = String(raw.operation || raw.op || raw.mode || '').toLowerCase();
         const targetId = Number(raw.id || 0);
         if ((mode === 'delete' || mode === 'remove') && targetId > 0) {
@@ -1405,6 +1411,32 @@ function normalizeStructuredActions(parsed, siteData = null) {
           max_uses: Number(raw.max_uses ?? raw.maxUses ?? 0) || 0,
           is_active: raw.is_active === false || raw.isActive === false ? false : true,
           expires_at: String(raw.expires_at || raw.expiresAt || '').trim(),
+        });
+        break;
+      }
+      case 'EVENT_UPSERT':
+      case 'MANAGE_EVENTS':
+      case 'CREATE_EVENT':
+      case 'UPDATE_EVENT':
+      case 'DELETE_EVENT': {
+        const mode = String(raw.operation || raw.op || raw.mode || '').toLowerCase();
+        const targetId = Number(raw.id || 0);
+        if ((type === 'DELETE_EVENT' || mode === 'delete' || mode === 'remove') && targetId > 0) {
+          normalized.push({ action: 'delete_event', id: targetId, title: String(raw.title || '') });
+          break;
+        }
+        normalized.push({
+          action: 'upsert_event',
+          ...(targetId > 0 ? { id: targetId } : {}),
+          title: String(raw.title || raw.name || '').trim(),
+          category: String(raw.category || 'Event Komunitas').trim(),
+          start_at: String(raw.start_at || raw.startAt || raw.date || '').trim(),
+          end_at: String(raw.end_at || raw.endAt || '').trim(),
+          location_ic: String(raw.location_ic || raw.location || '').trim(),
+          reward: String(raw.reward || '').trim(),
+          description: String(raw.description || '').trim(),
+          image_url: String(raw.image_url || raw.imageUrl || '').trim(),
+          is_featured: Boolean(raw.is_featured || raw.isPinned),
         });
         break;
       }
@@ -1501,6 +1533,9 @@ function resolveSingleActionType(op) {
     case 'upsert_voucher':
     case 'delete_voucher':
       return 'MANAGE_VOUCHERS';
+    case 'upsert_event':
+    case 'delete_event':
+      return 'MANAGE_EVENTS';
     default:
       return 'CMS_PATCH';
   }
@@ -2256,6 +2291,17 @@ export async function buildDraftActionPreview({ db, siteData, operations, env, a
         );
         summaryParts.push(`${existing ? 'Perbarui' : 'Tambah'} Galeri Kota: ${op.title || existing?.title || 'Lokasi Kota'}`);
       }
+    } else if (op.action === 'upsert_event') {
+      targetId = op.id ? `event:#${op.id}` : `event:${String(op.title || 'baru').slice(0, 32)}`;
+      diffRows.push(
+        { label: 'Jadwal Event Kota', before: op.id ? `Event #${op.id}` : 'Event Baru', after: `${op.title || '-'} (${op.category || 'Event Komunitas'})` },
+        { label: 'Waktu & Lokasi', before: '—', after: `${op.start_at || '-'} • ${op.location_ic || 'Los Santos'}` }
+      );
+      summaryParts.push(`${op.id ? 'Perbarui' : 'Tambah'} Jadwal Event: ${op.title || '-'}`);
+    } else if (op.action === 'delete_event') {
+      targetId = `event:#${op.id}`;
+      diffRows.push({ label: 'Hapus Jadwal Event', before: `Event #${op.id}`, after: 'Dihapus dari kalender kota' });
+      summaryParts.push(`Hapus Jadwal Event #${op.id}`);
     } else if (op.action === 'bulk_update_bug_reports') {
       const nextStatus = normalizeBugReportStatus(op.status || 'RESOLVED');
       const allTickets = db ? await getBugReportsFromDb(db, { limit: 100 }).catch(() => []) : [];
@@ -2985,6 +3031,26 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
       executedActions.push({
         action: 'MANAGE_VOUCHERS',
         message: `Kode Voucher #${operation.id} dihapus dari D1`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'upsert_event') {
+      const savedEvent = await upsertCityEvent(db, operation, actorProfile?.username || 'Admin');
+      mutatedExternalTable = true;
+      executedActions.push({
+        action: 'MANAGE_EVENTS',
+        message: `Jadwal Event "${savedEvent.title}" (${savedEvent.category}) disimpan ke D1`,
+      });
+      continue;
+    }
+
+    if (operation.action === 'delete_event') {
+      await deleteCityEvent(db, operation.id);
+      mutatedExternalTable = true;
+      executedActions.push({
+        action: 'MANAGE_EVENTS',
+        message: `Jadwal Event #${operation.id} dihapus dari D1`,
       });
       continue;
     }
@@ -4742,6 +4808,7 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
       const bugReportsUpdated = cmsOps.some((op) => ['update_bug_report', 'reply_bug_report', 'bulk_update_bug_reports'].includes(op?.action));
       const knowledgeUpdated = cmsOps.some((op) => ['add_ai_knowledge', 'delete_ai_knowledge'].includes(op?.action));
       const vouchersUpdated = cmsOps.some((op) => ['upsert_voucher', 'delete_voucher'].includes(op?.action));
+      const eventsUpdated = cmsOps.some((op) => ['upsert_event', 'delete_event'].includes(op?.action));
       const galleryUpdated = cmsOps.some((op) => ['upsert_gallery', 'delete_gallery'].includes(op?.action));
       const replyText = String(body?.summary || executedActions.map((a) => a.message).join('; ') || 'Perubahan berhasil dieksekusi ke Database D1.');
       try {
@@ -4783,6 +4850,7 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
         ...(bugReportsUpdated ? { bugReportsUpdated: true } : {}),
         ...(knowledgeUpdated ? { knowledgeUpdated: true } : {}),
         ...(vouchersUpdated ? { vouchersUpdated: true } : {}),
+        ...(eventsUpdated ? { eventsUpdated: true } : {}),
         ...(galleryUpdated ? { galleryUpdated: true } : {}),
         ...(taughtKnowledge ? { taughtKnowledge } : {}),
         ...(financeChanges.length > 0 ? { financeRecorded: true } : {}),

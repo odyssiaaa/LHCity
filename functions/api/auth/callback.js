@@ -37,7 +37,7 @@ function cookie(request, name) {
 function failure(url, code, request) {
   const headers = new Headers({
     Location: new URL(`/?auth_error=${encodeURIComponent(code)}`, url.origin).toString(),
-    'Cache-Control': 'no-store',
+    'Cache-Control': 'no-store, no-cache, must-revalidate',
   });
   headers.append('Set-Cookie', clearOAuthStateCookieHeader(request.url));
   headers.append('Set-Cookie', clearOAuthNextCookieHeader(request.url));
@@ -209,6 +209,7 @@ export async function onRequestGet({ request, env }) {
     }
 
     const nextCookie = sanitizeNextPath(cookie(request, 'lh_oauth_next'));
+    const canAccessNews = isFounder || Boolean(profile?.canAccessNewsPanel || profile?.isLhNews);
     let redirectLocation = '/?login=success';
     if (nextCookie === '/admin') {
       redirectLocation = resolvedCanAdmin === 1
@@ -218,13 +219,17 @@ export async function onRequestGet({ request, env }) {
           : '/?unauthorized=1';
     } else if (nextCookie === '/staff') {
       redirectLocation = resolvedCanStaff ? '/staff' : '/?unauthorized=1';
+    } else if (nextCookie === '/news-panel') {
+      redirectLocation = canAccessNews ? '/news-panel' : '/?unauthorized=lhnews';
+    } else if (nextCookie === '/news') {
+      redirectLocation = '/news';
     } else if (nextCookie === '/settings') {
       redirectLocation = '/settings';
     }
 
     const headers = new Headers({
       Location: new URL(redirectLocation, url.origin).toString(),
-      'Cache-Control': 'no-store',
+      'Cache-Control': 'no-store, no-cache, must-revalidate',
     });
     headers.append('Set-Cookie', clearOAuthStateCookieHeader(request.url));
     headers.append('Set-Cookie', clearOAuthNextCookieHeader(request.url));

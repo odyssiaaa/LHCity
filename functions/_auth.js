@@ -2,7 +2,7 @@
  * LogHorizon City — Cloudflare Pages auth and security helpers.
  * Secrets and authorization policy are resolved only from the Worker environment / D1.
  */
-import { resolveCanonicalStaffRole } from './_db.js';
+import { ensureTables, resolveCanonicalStaffRole } from './_db.js';
 
 const encoder = new TextEncoder();
 const decoder = new TextDecoder();
@@ -87,6 +87,7 @@ export async function getUserFinancePermission(id, env = {}) {
   let matchedStaff = [];
   if (env.DB) {
     try {
+      await ensureTables(env.DB);
       const row = await env.DB.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('site_data').first();
       if (row?.value) {
         const siteData = JSON.parse(row.value);
@@ -294,6 +295,7 @@ export async function isDiscordStaff(id, env = {}) {
   if (!/^\d{17,20}$/.test(uid)) return false;
   if (!env.DB) return false;
   try {
+    await ensureTables(env.DB);
     const row = await env.DB.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('site_data').first();
     if (!row?.value) return false;
     const siteData = JSON.parse(row.value);
@@ -337,6 +339,7 @@ export async function getStaffProfileForDiscordId(id, env = {}) {
   let matchedStaff = [];
   if (env.DB) {
     try {
+      await ensureTables(env.DB);
       const row = await env.DB.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('site_data').first();
       if (row?.value) {
         const siteData = JSON.parse(row.value);
@@ -355,7 +358,9 @@ export async function getStaffProfileForDiscordId(id, env = {}) {
       regRow = await env.DB
         .prepare(
           `SELECT role, can_access_admin_panel, is_lhnews, permission_managed, ucp_name, ic_name, faction_name,
-                  platform, avatar_url, custom_avatar_url
+                  platform, device, bio, is_anonymous_spender, is_anonymous_sultan,
+                  total_donated, total_donation_month, total_donation_all,
+                  avatar, avatar_url, custom_avatar_url
            FROM registered_users WHERE discord_id = ? LIMIT 1`
         )
         .bind(uid)
@@ -375,8 +380,15 @@ export async function getStaffProfileForDiscordId(id, env = {}) {
         ucp_name: String(regRow.ucp_name || ''),
         ic_name: String(regRow.ic_name || ''),
         faction_name: String(regRow.faction_name || ''),
-        platform: String(regRow.platform || 'PC'),
-        avatar_url: String(regRow.avatar_url || ''),
+        platform: String(regRow.platform || regRow.device || 'PC'),
+        device: String(regRow.device || regRow.platform || 'PC'),
+        bio: String(regRow.bio || ''),
+        is_anonymous_spender: Boolean(regRow.is_anonymous_spender || regRow.is_anonymous_sultan),
+        is_anonymous_sultan: Boolean(regRow.is_anonymous_spender || regRow.is_anonymous_sultan) ? 1 : 0,
+        total_donation_month: Number(regRow.total_donation_month || 0),
+        total_donation_all: Math.max(Number(regRow.total_donation_all || 0), Number(regRow.total_donated || 0)),
+        avatar: String(regRow.avatar || regRow.avatar_url || ''),
+        avatar_url: String(regRow.avatar_url || regRow.avatar || ''),
         custom_avatar_url: String(regRow.custom_avatar_url || ''),
       }
     : null;

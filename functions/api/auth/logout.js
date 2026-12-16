@@ -15,6 +15,13 @@ export async function onRequestPost({ request, env }) {
     if (env?.DB && payload?.sid) {
       await deleteUserSessionById(env.DB, payload.sid);
     }
+    if (env?.DB && payload?.discordId) {
+      await env.DB
+        .prepare("UPDATE registered_users SET session_token = '', session_expires_at = '' WHERE discord_id = ?")
+        .bind(String(payload.discordId))
+        .run()
+        .catch(() => {});
+    }
   } catch {}
-  return jsonResponse({ success: true }, 200, { 'Set-Cookie': clearAdminCookieHeader(request.url), 'Cache-Control': 'no-store' });
+  return jsonResponse({ success: true }, 200, { 'Set-Cookie': clearAdminCookieHeader(request.url), 'Cache-Control': 'no-store, no-cache, must-revalidate' });
 }

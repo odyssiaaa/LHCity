@@ -35,7 +35,7 @@ export async function onRequestGet({ request, env }) {
 
   const headers = new Headers({
     Location: target.toString(),
-    'Cache-Control': 'no-store',
+    'Cache-Control': 'no-store, no-cache, must-revalidate',
   });
   headers.append('Set-Cookie', buildOAuthStateCookieHeader(state, request.url));
   headers.append('Set-Cookie', buildOAuthNextCookieHeader(nextPath, request.url));

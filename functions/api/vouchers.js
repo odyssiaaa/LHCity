@@ -21,29 +21,33 @@ export async function onRequestGet({ request, env }) {
     return jsonResponse({ success: false, message: 'Binding Database D1 (DB) belum aktif.' }, 500);
   }
 
-  const url = new URL(request.url);
-  const scope = url.searchParams.get('scope') || '';
+  try {
+    const url = new URL(request.url);
+    const scope = url.searchParams.get('scope') || '';
 
-  if (scope === 'admin') {
-    const auth = await verifyAdminRequestSession(request, env);
-    if (!auth.ok) {
-      return jsonResponse({ success: false, message: auth.message }, auth.status);
+    if (scope === 'admin') {
+      const auth = await verifyAdminRequestSession(request, env);
+      if (!auth.ok) {
+        return jsonResponse({ success: false, message: auth.message }, auth.status);
+      }
+      const vouchers = await getVouchersWithStatsFromDb(env.DB);
+      return jsonResponse({ success: true, vouchers });
     }
-    const vouchers = await getVouchersWithStatsFromDb(env.DB);
-    return jsonResponse({ success: true, vouchers });
-  }
 
-  const code = String(url.searchParams.get('code') || '').trim();
-  const price = Number(url.searchParams.get('price') || 0);
-  if (!code) {
-    return jsonResponse({ success: false, valid: false, message: 'Masukkan kode voucher terlebih dahulu.' }, 400);
-  }
+    const code = String(url.searchParams.get('code') || '').trim();
+    const price = Number(url.searchParams.get('price') || 0);
+    if (!code) {
+      return jsonResponse({ success: false, valid: false, message: 'Masukkan kode voucher terlebih dahulu.' }, 400);
+    }
 
-  const result = await validateVoucherCode(env.DB, code, price);
-  return jsonResponse({
-    success: result.valid,
-    ...result,
-  }, result.valid ? 200 : 400);
+    const result = await validateVoucherCode(env.DB, code, price);
+    return jsonResponse({
+      success: result.valid,
+      ...result,
+    }, result.valid ? 200 : 400);
+  } catch (err) {
+    return jsonResponse({ success: false, message: err?.message || 'Gagal memproses permintaan voucher.' }, 500);
+  }
 }
 
 export async function onRequestPost({ request, env }) {

@@ -29,24 +29,28 @@ function buildNewsStats(articles = []) {
 }
 
 export async function onRequestGet({ request, env }) {
-  const auth = await verifyNewsroomRequestSession(request, env);
-  if (!auth.ok) {
-    return jsonResponse({ success: false, message: auth.message }, auth.status);
-  }
-  if (!env.DB) {
-    return jsonResponse({ success: false, message: 'Binding Database D1 (DB) belum aktif.' }, 500);
-  }
+  try {
+    const auth = await verifyNewsroomRequestSession(request, env);
+    if (!auth.ok) {
+      return jsonResponse({ success: false, message: auth.message }, auth.status);
+    }
+    if (!env.DB) {
+      return jsonResponse({ success: false, message: 'Binding Database D1 (DB) belum aktif.' }, 500);
+    }
 
-  const articles = await getCityNewsFromDb(env.DB, { onlyPublished: false, limit: 100 });
-  return jsonResponse({
-    success: true,
-    isOwner: Boolean(auth.staffProfile?.isOwner),
-    currentDiscordId: auth.payload.discordId,
-    authorIcName: auth.staffProfile?.profile?.ic_name || auth.payload?.username || 'Redaksi LHNews',
-    authorRoleTitle: auth.staffProfile?.isOwner ? 'Pemimpin Redaksi / Founder' : 'Pewarta Berita Kota LOGHORIZON CITY',
-    stats: buildNewsStats(articles),
-    articles,
-  });
+    const articles = await getCityNewsFromDb(env.DB, { onlyPublished: false, limit: 100 });
+    return jsonResponse({
+      success: true,
+      isOwner: Boolean(auth.staffProfile?.isOwner),
+      currentDiscordId: auth.payload.discordId,
+      authorIcName: auth.staffProfile?.profile?.ic_name || auth.payload?.username || 'Redaksi LHNews',
+      authorRoleTitle: auth.staffProfile?.isOwner ? 'Pemimpin Redaksi / Founder' : 'Pewarta Berita Kota LOGHORIZON CITY',
+      stats: buildNewsStats(articles),
+      articles,
+    });
+  } catch (err) {
+    return jsonResponse({ success: false, message: err?.message || 'Gagal memuat daftar artikel redaksi.' }, 500);
+  }
 }
 
 async function handleUpsertNews(request, env, isUpdate = false) {

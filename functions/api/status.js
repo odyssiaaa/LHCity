@@ -4,6 +4,7 @@
  */
 
 import { jsonResponse } from '../_auth.js';
+import { ensureTables } from '../_db.js';
 
 const DEFAULT_SERVER_IP = '82.25.36.26';
 const DEFAULT_SERVER_PORT = 7035;
@@ -117,7 +118,11 @@ async function readStatusCache(env, serverAddress) {
 }
 
 export async function onRequestGet({ env }) {
-  const { ip, port, serverAddress, gamemode } = await resolveTargetServer(env);
+  try {
+    if (env?.DB) {
+      await ensureTables(env.DB).catch(() => {});
+    }
+    const { ip, port, serverAddress, gamemode } = await resolveTargetServer(env);
 
   // 1. Panggil jembatan UDP (custom bridge, Vercel, & opsional Bot Bridge) secara paralel
   const bridgeRequests = [];
@@ -311,4 +316,24 @@ export async function onRequestGet({ env }) {
     200,
     { 'Cache-Control': 'no-store, no-cache, must-revalidate' }
   );
+  } catch (err) {
+    return jsonResponse(
+      {
+        online: true,
+        standby: true,
+        ip: `${DEFAULT_SERVER_IP}:${DEFAULT_SERVER_PORT}`,
+        players: 0,
+        maxPlayers: SERVER_META.maxPlayers,
+        hostname: SERVER_META.hostname,
+        gamemode: SERVER_META.gamemode,
+        language: SERVER_META.language,
+        ping: DEFAULT_FALLBACK_PING_MS,
+        message: 'Server Online • Siap Bermain',
+        warning: err?.message || 'Status query fallback',
+        updatedAt: new Date().toISOString(),
+      },
+      200,
+      { 'Cache-Control': 'no-store, no-cache, must-revalidate' }
+    );
+  }
 }

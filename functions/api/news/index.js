@@ -39,47 +39,51 @@ export async function onRequestGet({ request, env }) {
   if (!env.DB) {
     return jsonResponse({ success: false, message: 'Binding Database D1 (DB) belum aktif.' }, 500);
   }
-  const url = new URL(request.url);
-  const slugOrId = String(url.searchParams.get('slug') || url.searchParams.get('id') || '').trim();
+  try {
+    const url = new URL(request.url);
+    const slugOrId = String(url.searchParams.get('slug') || url.searchParams.get('id') || '').trim();
 
-  if (slugOrId) {
-    const article = await getCityNewsByIdOrSlug(env.DB, slugOrId, { onlyPublished: true });
-    if (!article) {
-      return jsonResponse({ success: false, message: 'Artikel berita tidak ditemukan.' }, 404);
+    if (slugOrId) {
+      const article = await getCityNewsByIdOrSlug(env.DB, slugOrId, { onlyPublished: true });
+      if (!article) {
+        return jsonResponse({ success: false, message: 'Artikel berita tidak ditemukan.' }, 404);
+      }
+      const { userKey } = await resolveNewsActorKey(request, env);
+      const [viewRes, userReaction] = await Promise.all([
+        recordUniqueCityNewsView(env.DB, article.id, userKey),
+        getUserNewsReaction(env.DB, article.id, userKey),
+      ]);
+      return jsonResponse({
+        success: true,
+        article: {
+          ...stripPublicNewsFields(article),
+          views: Number.isFinite(viewRes?.views) ? viewRes.views : article.views,
+          userReaction,
+        },
+        userReaction,
+      });
     }
-    const { userKey } = await resolveNewsActorKey(request, env);
-    const [viewRes, userReaction] = await Promise.all([
-      recordUniqueCityNewsView(env.DB, article.id, userKey),
-      getUserNewsReaction(env.DB, article.id, userKey),
-    ]);
+
+    const category = String(url.searchParams.get('category') || '').trim();
+    const query = String(url.searchParams.get('q') || url.searchParams.get('search') || '').trim();
+    const limit = Number(url.searchParams.get('limit') || 50);
+
+    const rawArticles = await getCityNewsFromDb(env.DB, {
+      onlyPublished: true,
+      category,
+      query,
+      limit,
+    });
+    const articles = rawArticles.map(stripPublicNewsFields);
+
     return jsonResponse({
       success: true,
-      article: {
-        ...stripPublicNewsFields(article),
-        views: Number.isFinite(viewRes?.views) ? viewRes.views : article.views,
-        userReaction,
-      },
-      userReaction,
+      articles,
+      breaking: articles.filter((a) => a.is_breaking),
     });
+  } catch (err) {
+    return jsonResponse({ success: false, message: err?.message || 'Gagal memuat berita LHNews.' }, 500);
   }
-
-  const category = String(url.searchParams.get('category') || '').trim();
-  const query = String(url.searchParams.get('q') || url.searchParams.get('search') || '').trim();
-  const limit = Number(url.searchParams.get('limit') || 50);
-
-  const rawArticles = await getCityNewsFromDb(env.DB, {
-    onlyPublished: true,
-    category,
-    query,
-    limit,
-  });
-  const articles = rawArticles.map(stripPublicNewsFields);
-
-  return jsonResponse({
-    success: true,
-    articles,
-    breaking: articles.filter((a) => a.is_breaking),
-  });
 }
 
 export async function onRequestPost({ request, env }) {

@@ -7,7 +7,20 @@ import {
   verifyNewsroomRequestSession,
   verifyStaffRequestSession,
 } from './_auth.js';
+import { ensureTables } from './_db.js';
 import { hydrateHomePageHtml, hydrateNewsPageHtml } from './_seo.js';
+
+function enforceApiNoCache(res, path) {
+  if (!res || !path.startsWith('/api/') || path.startsWith('/api/media')) return res;
+  const headers = new Headers(res.headers);
+  headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
+  headers.set('Pragma', 'no-cache');
+  return new Response(res.body, {
+    status: res.status,
+    statusText: res.statusText,
+    headers,
+  });
+}
 
 const buckets = new Map();
 function limited(key, max, windowMs) {
@@ -56,7 +69,14 @@ export async function onRequest({ request, env, next }) {
   const ip = ipOf(request);
 
   try {
-    if ((path === '/api/auth/discord' || path === '/api/auth/callback') && limited(`oauth:${ip}`, 15, 60000)) {
+    if (
+      env?.DB &&
+      (path.startsWith('/api/') || path === '/' || path === '/index.html' || path === '/news' || path === '/news.html')
+    ) {
+      await ensureTables(env.DB).catch((err) => console.warn('[middleware] ensureTables warning:', err?.message || err));
+    }
+
+    if ((path === '/api/auth/discord' || path === '/api/auth/login' || path === '/api/auth/callback') && limited(`oauth:${ip}`, 15, 60000)) {
       return jsonResponse({ success: false, message: 'Terlalu banyak percobaan autentikasi. Coba lagi sebentar.' }, 429, { 'Retry-After': '60' });
     }
 
@@ -77,7 +97,7 @@ export async function onRequest({ request, env, next }) {
       if (path === '/api/news' && limited(`news_interact:${ip}`, 40, 60000)) {
         return jsonResponse({ success: false, message: 'Terlalu banyak interaksi berita. Coba lagi sebentar.' }, 429, { 'Retry-After': '60' });
       }
-      if (path === '/api/bug-reports' && limited(`bug_post:${ip}`, 15, 60000)) {
+      if ((path === '/api/bug-reports' || path === '/api/tickets') && limited(`bug_post:${ip}`, 15, 60000)) {
         return jsonResponse({ success: false, message: 'Terlalu banyak permintaan tiket. Coba lagi sebentar.' }, 429, { 'Retry-After': '60' });
       }
       if (path === '/api/orders' && limited(`order_post:${ip}`, 15, 60000)) {
@@ -172,7 +192,7 @@ export async function onRequest({ request, env, next }) {
             );
           }
         }
-        return apiRes;
+        return enforceApiNoCache(apiRes, path);
       }
     }
 
@@ -189,6 +209,9 @@ export async function onRequest({ request, env, next }) {
           response.status
         );
       }
+    }
+    if (path.startsWith('/api/')) {
+      return enforceApiNoCache(response, path);
     }
     if ((path === '/js/app.js' || path === '/js/admin.js') && response.ok) {
       let source = await response.text();

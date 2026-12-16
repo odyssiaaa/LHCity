@@ -822,7 +822,7 @@ async function _runEnsureTables(db) {
     ),
     db.prepare("CREATE TABLE IF NOT EXISTS discord_users (id TEXT PRIMARY KEY, username TEXT NOT NULL, avatar TEXT, role TEXT DEFAULT 'member', last_login TEXT DEFAULT (datetime('now')))"),
     db.prepare("CREATE TABLE IF NOT EXISTS top_spenders (id INTEGER PRIMARY KEY AUTOINCREMENT, nama_ic TEXT NOT NULL, discord_id TEXT DEFAULT '', discord_username TEXT DEFAULT '', total_donasi INTEGER NOT NULL DEFAULT 0, badge_title TEXT DEFAULT '🥉 Bronze Citizen', periode TEXT NOT NULL DEFAULT 'monthly', month_key TEXT DEFAULT '', is_anonymous INTEGER NOT NULL DEFAULT 0, avatar TEXT DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"),
-    db.prepare("CREATE TABLE IF NOT EXISTS registered_users (discord_id TEXT PRIMARY KEY, username TEXT NOT NULL, global_name TEXT DEFAULT '', avatar_url TEXT DEFAULT '', custom_avatar_url TEXT DEFAULT '', banner_preset TEXT DEFAULT 'obsidian', avatar_frame TEXT DEFAULT 'default', ucp_name TEXT DEFAULT '', ic_name TEXT DEFAULT '', faction_name TEXT DEFAULT '', platform TEXT DEFAULT 'PC', bio TEXT DEFAULT '', is_anonymous_spender INTEGER NOT NULL DEFAULT 0, show_online_status INTEGER NOT NULL DEFAULT 1, notify_popup INTEGER NOT NULL DEFAULT 1, notify_sound INTEGER NOT NULL DEFAULT 1, compact_mobile_ui INTEGER NOT NULL DEFAULT 0, session_version INTEGER NOT NULL DEFAULT 1, role TEXT NOT NULL DEFAULT 'user', can_access_admin_panel INTEGER NOT NULL DEFAULT 0, is_lhnews INTEGER NOT NULL DEFAULT 0, permission_managed INTEGER NOT NULL DEFAULT 0, session_token TEXT DEFAULT '', session_expires_at TEXT DEFAULT '', total_donated INTEGER NOT NULL DEFAULT 0, last_login_at TEXT DEFAULT (datetime('now')))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS registered_users (discord_id TEXT PRIMARY KEY, username TEXT NOT NULL, global_name TEXT DEFAULT '', avatar TEXT DEFAULT '', avatar_url TEXT DEFAULT '', custom_avatar_url TEXT DEFAULT '', banner_preset TEXT DEFAULT 'obsidian', avatar_frame TEXT DEFAULT 'default', ucp_name TEXT DEFAULT '', ic_name TEXT DEFAULT '', faction_name TEXT DEFAULT '', platform TEXT DEFAULT 'PC', device TEXT DEFAULT 'PC', bio TEXT DEFAULT '', is_anonymous_spender INTEGER NOT NULL DEFAULT 0, is_anonymous_sultan INTEGER NOT NULL DEFAULT 0, show_online_status INTEGER NOT NULL DEFAULT 1, notify_popup INTEGER NOT NULL DEFAULT 1, notify_sound INTEGER NOT NULL DEFAULT 1, compact_mobile_ui INTEGER NOT NULL DEFAULT 0, session_version INTEGER NOT NULL DEFAULT 1, role TEXT NOT NULL DEFAULT 'user', can_access_admin_panel INTEGER NOT NULL DEFAULT 0, is_lhnews INTEGER NOT NULL DEFAULT 0, permission_managed INTEGER NOT NULL DEFAULT 0, session_token TEXT DEFAULT '', session_expires_at TEXT DEFAULT '', total_donated INTEGER NOT NULL DEFAULT 0, total_donation_month INTEGER NOT NULL DEFAULT 0, total_donation_all INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')), last_login_at TEXT DEFAULT (datetime('now')))"),
     db.prepare(
       `CREATE TABLE IF NOT EXISTS user_sessions (
         session_id TEXT PRIMARY KEY,
@@ -835,7 +835,7 @@ async function _runEnsureTables(db) {
         last_active_at TEXT DEFAULT (datetime('now'))
       )`
     ),
-    db.prepare("CREATE TABLE IF NOT EXISTS donation_orders (id INTEGER PRIMARY KEY AUTOINCREMENT, discord_id TEXT NOT NULL, discord_username TEXT DEFAULT '', ucp_name TEXT NOT NULL, ic_name TEXT NOT NULL, vehicle_id TEXT DEFAULT '', vehicle_name TEXT NOT NULL, model_id INTEGER DEFAULT 0, price INTEGER NOT NULL DEFAULT 0, voucher_code TEXT NOT NULL DEFAULT '', discount_amount INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS donation_orders (id INTEGER PRIMARY KEY AUTOINCREMENT, order_code TEXT DEFAULT '', discord_id TEXT NOT NULL, discord_username TEXT DEFAULT '', ucp_name TEXT NOT NULL, ic_name TEXT NOT NULL, item_type TEXT DEFAULT 'vehicle', item_id TEXT DEFAULT '', item_name TEXT DEFAULT '', vehicle_id TEXT DEFAULT '', vehicle_name TEXT NOT NULL, model_id INTEGER DEFAULT 0, base_price INTEGER NOT NULL DEFAULT 0, final_price INTEGER NOT NULL DEFAULT 0, price INTEGER NOT NULL DEFAULT 0, promo_code TEXT DEFAULT '', voucher_code TEXT NOT NULL DEFAULT '', streamer_name TEXT DEFAULT '', discount_amount INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'pending', created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"),
     db.prepare("CREATE TABLE IF NOT EXISTS donation_history (id INTEGER PRIMARY KEY AUTOINCREMENT, discord_id TEXT DEFAULT '', username TEXT DEFAULT '', ic_name TEXT NOT NULL, item_name TEXT NOT NULL DEFAULT 'Donasi Paket / Custom', amount INTEGER NOT NULL DEFAULT 0, month_key TEXT NOT NULL DEFAULT '', created_at TEXT DEFAULT (datetime('now')))"),
     db.prepare(
       `CREATE TABLE IF NOT EXISTS finance_transactions (
@@ -875,9 +875,12 @@ async function _runEnsureTables(db) {
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         ticket_code TEXT NOT NULL UNIQUE,
         user_discord_id TEXT NOT NULL,
+        discord_id TEXT DEFAULT '',
         user_discord_name TEXT NOT NULL DEFAULT '',
+        username TEXT DEFAULT '',
         ucp_name TEXT DEFAULT '',
         character_name TEXT DEFAULT '',
+        ic_name TEXT DEFAULT '',
         category TEXT NOT NULL DEFAULT 'Bug In-Game / Server',
         priority TEXT NOT NULL DEFAULT 'Normal',
         title TEXT NOT NULL,
@@ -886,9 +889,11 @@ async function _runEnsureTables(db) {
         status TEXT NOT NULL DEFAULT 'OPEN',
         handled_by_discord_id TEXT DEFAULT '',
         handled_by_name TEXT DEFAULT '',
+        handled_by TEXT DEFAULT '',
         handled_by_role TEXT DEFAULT '',
         handled_by_avatar TEXT DEFAULT '',
         handled_by_is_founder INTEGER NOT NULL DEFAULT 0,
+        replies_json TEXT NOT NULL DEFAULT '[]',
         created_at TEXT DEFAULT (datetime('now')),
         updated_at TEXT DEFAULT (datetime('now'))
       )`
@@ -925,9 +930,26 @@ async function _runEnsureTables(db) {
         actor_name TEXT NOT NULL DEFAULT 'System',
         actor_role TEXT NOT NULL DEFAULT 'Admin',
         action_type TEXT NOT NULL,
+        action TEXT DEFAULT '',
         target TEXT NOT NULL DEFAULT '',
         summary TEXT NOT NULL,
+        detail TEXT DEFAULT '',
         source TEXT NOT NULL DEFAULT 'manual',
+        created_at TEXT DEFAULT (datetime('now'))
+      )`
+    ),
+    db.prepare(
+      `CREATE TABLE IF NOT EXISTS promo_codes (
+        code TEXT PRIMARY KEY,
+        type TEXT NOT NULL DEFAULT 'promo',
+        owner_name TEXT NOT NULL DEFAULT '',
+        discount_percent INTEGER NOT NULL DEFAULT 0,
+        discount_flat INTEGER NOT NULL DEFAULT 0,
+        bonus_item TEXT NOT NULL DEFAULT '',
+        max_uses INTEGER NOT NULL DEFAULT 0,
+        used_count INTEGER NOT NULL DEFAULT 0,
+        total_revenue INTEGER NOT NULL DEFAULT 0,
+        is_active INTEGER NOT NULL DEFAULT 1,
         created_at TEXT DEFAULT (datetime('now'))
       )`
     ),
@@ -943,6 +965,7 @@ async function _runEnsureTables(db) {
         bonus_item TEXT NOT NULL DEFAULT '',
         max_uses INTEGER NOT NULL DEFAULT 0,
         used_count INTEGER NOT NULL DEFAULT 0,
+        total_revenue INTEGER NOT NULL DEFAULT 0,
         is_active INTEGER NOT NULL DEFAULT 1,
         expires_at TEXT NOT NULL DEFAULT '',
         created_at TEXT DEFAULT (datetime('now')),
@@ -982,6 +1005,7 @@ async function _runEnsureTables(db) {
         status TEXT NOT NULL DEFAULT 'published',
         views INTEGER NOT NULL DEFAULT 0,
         reactions TEXT NOT NULL DEFAULT '{"like":0,"shock":0,"laugh":0}',
+        reactions_json TEXT NOT NULL DEFAULT '{"like":0,"shock":0,"laugh":0}',
         created_at TEXT DEFAULT (datetime('now')),
         updated_at TEXT DEFAULT (datetime('now'))
       )`
@@ -991,6 +1015,7 @@ async function _runEnsureTables(db) {
         news_id INTEGER NOT NULL,
         user_key TEXT NOT NULL,
         reaction TEXT NOT NULL,
+        reaction_type TEXT DEFAULT '',
         updated_at TEXT DEFAULT (datetime('now')),
         PRIMARY KEY (news_id, user_key)
       )`
@@ -1015,6 +1040,24 @@ async function _runEnsureTables(db) {
 
   await ensureVehicleTableSchema(db);
 
+  const safeAddColumns = async (tableName, columns) => {
+    try {
+      const { results } = await db.prepare(`PRAGMA table_info(${tableName})`).all();
+      const existingCols = new Set((Array.isArray(results) ? results : []).map((c) => c.name));
+      for (const [col, def] of columns) {
+        if (!existingCols.has(col)) {
+          try {
+            await db.prepare(`ALTER TABLE ${tableName} ADD COLUMN ${col} ${def}`).run();
+          } catch (colErr) {
+            console.warn(`[D1 ${tableName}.${col} migration warning]:`, colErr?.message || colErr);
+          }
+        }
+      }
+    } catch (err) {
+      console.warn(`[D1 ${tableName} migration warning]:`, err?.message || err);
+    }
+  };
+
   try {
     const { results: tsCols } = await db.prepare('PRAGMA table_info(top_spenders)').all();
     const colNames = new Set((Array.isArray(tsCols) ? tsCols : []).map((c) => c.name));
@@ -1032,104 +1075,145 @@ async function _runEnsureTables(db) {
     console.warn('[D1 top_spenders migration warning]:', err?.message || err);
   }
 
+  await safeAddColumns('registered_users', [
+    ['avatar', "TEXT DEFAULT ''"],
+    ['ucp_name', "TEXT DEFAULT ''"],
+    ['ic_name', "TEXT DEFAULT ''"],
+    ['platform', "TEXT DEFAULT 'PC'"],
+    ['device', "TEXT DEFAULT 'PC'"],
+    ['bio', "TEXT DEFAULT ''"],
+    ['is_anonymous_spender', 'INTEGER NOT NULL DEFAULT 0'],
+    ['is_anonymous_sultan', 'INTEGER NOT NULL DEFAULT 0'],
+    ['notify_popup', 'INTEGER NOT NULL DEFAULT 1'],
+    ['notify_sound', 'INTEGER NOT NULL DEFAULT 1'],
+    ['total_donated', 'INTEGER NOT NULL DEFAULT 0'],
+    ['total_donation_month', 'INTEGER NOT NULL DEFAULT 0'],
+    ['total_donation_all', 'INTEGER NOT NULL DEFAULT 0'],
+    ['avatar_frame', "TEXT DEFAULT 'default'"],
+    ['custom_avatar_url', "TEXT DEFAULT ''"],
+    ['banner_preset', "TEXT DEFAULT 'obsidian'"],
+    ['faction_name', "TEXT DEFAULT ''"],
+    ['show_online_status', 'INTEGER NOT NULL DEFAULT 1'],
+    ['compact_mobile_ui', 'INTEGER NOT NULL DEFAULT 0'],
+    ['session_version', 'INTEGER NOT NULL DEFAULT 1'],
+    ['role', "TEXT NOT NULL DEFAULT 'user'"],
+    ['can_access_admin_panel', 'INTEGER NOT NULL DEFAULT 0'],
+    ['is_lhnews', 'INTEGER NOT NULL DEFAULT 0'],
+    ['permission_managed', 'INTEGER NOT NULL DEFAULT 0'],
+    ['session_token', "TEXT DEFAULT ''"],
+    ['session_expires_at', "TEXT DEFAULT ''"],
+    ['created_at', "TEXT DEFAULT ''"],
+    ['updated_at', "TEXT DEFAULT ''"],
+  ]);
+
+  await safeAddColumns('bug_reports', [
+    ['discord_id', "TEXT DEFAULT ''"],
+    ['username', "TEXT DEFAULT ''"],
+    ['ic_name', "TEXT DEFAULT ''"],
+    ['handled_by_discord_id', "TEXT DEFAULT ''"],
+    ['handled_by', "TEXT DEFAULT ''"],
+    ['handled_by_avatar', "TEXT DEFAULT ''"],
+    ['handled_by_is_founder', 'INTEGER NOT NULL DEFAULT 0'],
+    ['replies_json', "TEXT NOT NULL DEFAULT '[]'"],
+  ]);
+
+  await safeAddColumns('report_replies', [
+    ['is_founder', 'INTEGER NOT NULL DEFAULT 0'],
+    ['attachment_url', "TEXT DEFAULT ''"],
+  ]);
+
+  await safeAddColumns('donation_orders', [
+    ['order_code', "TEXT DEFAULT ''"],
+    ['item_type', "TEXT DEFAULT 'vehicle'"],
+    ['item_id', "TEXT DEFAULT ''"],
+    ['item_name', "TEXT DEFAULT ''"],
+    ['base_price', 'INTEGER NOT NULL DEFAULT 0'],
+    ['final_price', 'INTEGER NOT NULL DEFAULT 0'],
+    ['promo_code', "TEXT DEFAULT ''"],
+    ['voucher_code', "TEXT NOT NULL DEFAULT ''"],
+    ['streamer_name', "TEXT DEFAULT ''"],
+    ['discount_amount', 'INTEGER NOT NULL DEFAULT 0'],
+  ]);
   try {
-    const { results: ruCols } = await db.prepare('PRAGMA table_info(registered_users)').all();
-    const ruColNames = new Set((Array.isArray(ruCols) ? ruCols : []).map((c) => c.name));
-    const ruAdditions = [
-      ['ucp_name', "TEXT DEFAULT ''"],
-      ['ic_name', "TEXT DEFAULT ''"],
-      ['platform', "TEXT DEFAULT 'PC'"],
-      ['bio', "TEXT DEFAULT ''"],
-      ['is_anonymous_spender', 'INTEGER NOT NULL DEFAULT 0'],
-      ['notify_popup', 'INTEGER NOT NULL DEFAULT 1'],
-      ['notify_sound', 'INTEGER NOT NULL DEFAULT 1'],
-      ['total_donated', 'INTEGER NOT NULL DEFAULT 0'],
-      ['avatar_frame', "TEXT DEFAULT 'default'"],
-      ['custom_avatar_url', "TEXT DEFAULT ''"],
-      ['banner_preset', "TEXT DEFAULT 'obsidian'"],
-      ['faction_name', "TEXT DEFAULT ''"],
-      ['show_online_status', 'INTEGER NOT NULL DEFAULT 1'],
-      ['compact_mobile_ui', 'INTEGER NOT NULL DEFAULT 0'],
-      ['session_version', 'INTEGER NOT NULL DEFAULT 1'],
-      ['role', "TEXT NOT NULL DEFAULT 'user'"],
-      ['can_access_admin_panel', 'INTEGER NOT NULL DEFAULT 0'],
-      ['is_lhnews', 'INTEGER NOT NULL DEFAULT 0'],
-      ['permission_managed', 'INTEGER NOT NULL DEFAULT 0'],
-      ['session_token', "TEXT DEFAULT ''"],
-      ['session_expires_at', "TEXT DEFAULT ''"],
-    ];
-    for (const [col, def] of ruAdditions) {
-      if (!ruColNames.has(col)) {
-        await db.prepare(`ALTER TABLE registered_users ADD COLUMN ${col} ${def}`).run();
-      }
-    }
+    await db
+      .prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_donation_orders_order_code ON donation_orders(order_code) WHERE order_code IS NOT NULL AND order_code != ''")
+      .run();
   } catch (err) {
-    console.warn('[D1 registered_users migration warning]:', err?.message || err);
+    console.warn('[D1 donation_orders index warning]:', err?.message || err);
   }
 
-  try {
-    const { results: brCols } = await db.prepare('PRAGMA table_info(bug_reports)').all();
-    const brNames = new Set((Array.isArray(brCols) ? brCols : []).map((c) => c.name));
-    if (!brNames.has('handled_by_discord_id')) {
-      await db.prepare("ALTER TABLE bug_reports ADD COLUMN handled_by_discord_id TEXT DEFAULT ''").run();
-    }
-    if (!brNames.has('handled_by_avatar')) {
-      await db.prepare("ALTER TABLE bug_reports ADD COLUMN handled_by_avatar TEXT DEFAULT ''").run();
-    }
-    if (!brNames.has('handled_by_is_founder')) {
-      await db.prepare('ALTER TABLE bug_reports ADD COLUMN handled_by_is_founder INTEGER NOT NULL DEFAULT 0').run();
-    }
-  } catch (err) {
-    console.warn('[D1 bug_reports migration warning]:', err?.message || err);
-  }
+  await safeAddColumns('promo_vouchers', [
+    ['promo_type', "TEXT NOT NULL DEFAULT 'promo'"],
+    ['bonus_item', "TEXT NOT NULL DEFAULT ''"],
+    ['total_revenue', 'INTEGER NOT NULL DEFAULT 0'],
+  ]);
 
-  try {
-    const { results: rrCols } = await db.prepare('PRAGMA table_info(report_replies)').all();
-    const rrNames = new Set((Array.isArray(rrCols) ? rrCols : []).map((c) => c.name));
-    if (!rrNames.has('is_founder')) {
-      await db.prepare('ALTER TABLE report_replies ADD COLUMN is_founder INTEGER NOT NULL DEFAULT 0').run();
-    }
-    if (!rrNames.has('attachment_url')) {
-      await db.prepare("ALTER TABLE report_replies ADD COLUMN attachment_url TEXT DEFAULT ''").run();
-    }
-  } catch (err) {
-    console.warn('[D1 report_replies migration warning]:', err?.message || err);
-  }
+  await safeAddColumns('promo_codes', [
+    ['total_revenue', 'INTEGER NOT NULL DEFAULT 0'],
+    ['bonus_item', "TEXT NOT NULL DEFAULT ''"],
+  ]);
 
-  try {
-    const { results: doCols } = await db.prepare('PRAGMA table_info(donation_orders)').all();
-    const doNames = new Set((Array.isArray(doCols) ? doCols : []).map((c) => c.name));
-    if (!doNames.has('voucher_code')) {
-      await db.prepare("ALTER TABLE donation_orders ADD COLUMN voucher_code TEXT NOT NULL DEFAULT ''").run();
-    }
-    if (!doNames.has('discount_amount')) {
-      await db.prepare('ALTER TABLE donation_orders ADD COLUMN discount_amount INTEGER NOT NULL DEFAULT 0').run();
-    }
-  } catch (err) {
-    console.warn('[D1 donation_orders migration warning]:', err?.message || err);
-  }
+  await safeAddColumns('city_news', [
+    ['reactions_json', 'TEXT NOT NULL DEFAULT \'{"like":0,"shock":0,"laugh":0}\''],
+  ]);
 
-  try {
-    const { results: pvCols } = await db.prepare('PRAGMA table_info(promo_vouchers)').all();
-    const pvNames = new Set((Array.isArray(pvCols) ? pvCols : []).map((c) => c.name));
-    if (!pvNames.has('promo_type')) {
-      await db.prepare("ALTER TABLE promo_vouchers ADD COLUMN promo_type TEXT NOT NULL DEFAULT 'promo'").run();
-    }
-    if (!pvNames.has('bonus_item')) {
-      await db.prepare("ALTER TABLE promo_vouchers ADD COLUMN bonus_item TEXT NOT NULL DEFAULT ''").run();
-    }
-  } catch (err) {
-    console.warn('[D1 promo_vouchers migration warning]:', err?.message || err);
-  }
+  await safeAddColumns('news_reactions_log', [
+    ['reaction_type', "TEXT DEFAULT ''"],
+  ]);
 
-  try {
-    const { results: suCols } = await db.prepare('PRAGMA table_info(server_updates)').all();
-    const suNames = new Set((Array.isArray(suCols) ? suCols : []).map((c) => c.name));
-    if (!suNames.has('image_url')) {
-      await db.prepare("ALTER TABLE server_updates ADD COLUMN image_url TEXT NOT NULL DEFAULT ''").run();
-    }
-  } catch (err) {
-    console.warn('[D1 server_updates migration warning]:', err?.message || err);
+  await safeAddColumns('admin_audit_logs', [
+    ['action', "TEXT DEFAULT ''"],
+    ['detail', "TEXT DEFAULT ''"],
+  ]);
+
+  await safeAddColumns('server_updates', [
+    ['image_url', "TEXT NOT NULL DEFAULT ''"],
+  ]);
+
+  // Backfill alias columns & sinkronisasi dua arah promo_vouchers <-> promo_codes (aman dijalankan berulang)
+  const syncStmts = [
+    db.prepare("UPDATE registered_users SET avatar = avatar_url WHERE COALESCE(avatar, '') = '' AND COALESCE(avatar_url, '') != ''"),
+    db.prepare("UPDATE registered_users SET device = platform WHERE COALESCE(device, '') = '' AND COALESCE(platform, '') != ''"),
+    db.prepare('UPDATE registered_users SET is_anonymous_sultan = is_anonymous_spender WHERE is_anonymous_sultan = 0 AND is_anonymous_spender = 1'),
+    db.prepare('UPDATE registered_users SET total_donation_all = total_donated WHERE total_donation_all = 0 AND total_donated > 0'),
+    db.prepare("UPDATE registered_users SET created_at = last_login_at WHERE COALESCE(created_at, '') = '' AND COALESCE(last_login_at, '') != ''"),
+    db.prepare("UPDATE registered_users SET updated_at = last_login_at WHERE COALESCE(updated_at, '') = '' AND COALESCE(last_login_at, '') != ''"),
+    db.prepare("UPDATE donation_orders SET item_id = vehicle_id WHERE COALESCE(item_id, '') = '' AND COALESCE(vehicle_id, '') != ''"),
+    db.prepare("UPDATE donation_orders SET item_name = vehicle_name WHERE COALESCE(item_name, '') = '' AND COALESCE(vehicle_name, '') != ''"),
+    db.prepare('UPDATE donation_orders SET final_price = price WHERE final_price = 0 AND price > 0'),
+    db.prepare('UPDATE donation_orders SET base_price = price + discount_amount WHERE base_price = 0 AND price > 0'),
+    db.prepare("UPDATE donation_orders SET promo_code = voucher_code WHERE COALESCE(promo_code, '') = '' AND COALESCE(voucher_code, '') != ''"),
+    db.prepare("UPDATE donation_orders SET order_code = 'ORD-' || id WHERE COALESCE(order_code, '') = ''"),
+    db.prepare("UPDATE bug_reports SET discord_id = user_discord_id WHERE COALESCE(discord_id, '') = '' AND COALESCE(user_discord_id, '') != ''"),
+    db.prepare("UPDATE bug_reports SET username = user_discord_name WHERE COALESCE(username, '') = '' AND COALESCE(user_discord_name, '') != ''"),
+    db.prepare("UPDATE bug_reports SET ic_name = character_name WHERE COALESCE(ic_name, '') = '' AND COALESCE(character_name, '') != ''"),
+    db.prepare("UPDATE bug_reports SET handled_by = handled_by_name WHERE COALESCE(handled_by, '') = '' AND COALESCE(handled_by_name, '') != ''"),
+    db.prepare("UPDATE city_news SET reactions_json = reactions WHERE COALESCE(reactions_json, '') IN ('', '{}') AND COALESCE(reactions, '') != ''"),
+    db.prepare("UPDATE news_reactions_log SET reaction_type = reaction WHERE COALESCE(reaction_type, '') = '' AND COALESCE(reaction, '') != ''"),
+    db.prepare("UPDATE admin_audit_logs SET action = action_type WHERE COALESCE(action, '') = '' AND COALESCE(action_type, '') != ''"),
+    db.prepare("UPDATE admin_audit_logs SET detail = summary WHERE COALESCE(detail, '') = '' AND COALESCE(summary, '') != ''"),
+    db.prepare(
+      `INSERT OR IGNORE INTO promo_codes (code, type, owner_name, discount_percent, discount_flat, bonus_item, max_uses, used_count, total_revenue, is_active, created_at)
+       SELECT UPPER(code), promo_type, streamer_name,
+              CASE WHEN discount_type = 'percent' THEN discount_value ELSE 0 END,
+              CASE WHEN discount_type = 'fixed' THEN discount_value ELSE 0 END,
+              bonus_item, max_uses, used_count, COALESCE(total_revenue, 0), is_active, created_at
+       FROM promo_vouchers`
+    ),
+    db.prepare(
+      `INSERT OR IGNORE INTO promo_vouchers (code, promo_type, label, streamer_name, discount_type, discount_value, bonus_item, max_uses, used_count, total_revenue, is_active, expires_at, created_at, updated_at)
+       SELECT UPPER(code), type, CASE WHEN COALESCE(owner_name, '') != '' THEN 'Promo ' || owner_name ELSE 'Promo ' || UPPER(code) END,
+              owner_name,
+              CASE WHEN discount_flat > 0 AND discount_percent = 0 THEN 'fixed' ELSE 'percent' END,
+              CASE WHEN discount_flat > 0 AND discount_percent = 0 THEN discount_flat ELSE discount_percent END,
+              bonus_item, max_uses, used_count, COALESCE(total_revenue, 0), is_active, '', created_at, created_at
+       FROM promo_codes`
+    ),
+  ];
+  for (const stmt of syncStmts) {
+    try {
+      await stmt.run();
+    } catch {}
   }
 
   try {
@@ -1387,9 +1471,19 @@ export async function accumulateTopSpenderDonation(db, input = {}) {
   }
   if (discordId && amount > 0) {
     try {
+      const monthColClause = periode === 'monthly' ? ', total_donation_month = COALESCE(total_donation_month, 0) + ?' : '';
+      const binds = periode === 'monthly'
+        ? [amount, amount, amount, nowIso, discordId]
+        : [amount, amount, nowIso, discordId];
       await db
-        .prepare('UPDATE registered_users SET total_donated = COALESCE(total_donated, 0) + ? WHERE discord_id = ?')
-        .bind(amount, discordId)
+        .prepare(
+          `UPDATE registered_users
+           SET total_donated = COALESCE(total_donated, 0) + ?,
+               total_donation_all = COALESCE(total_donation_all, 0) + ?${monthColClause},
+               updated_at = ?
+           WHERE discord_id = ?`
+        )
+        .bind(...binds)
         .run();
     } catch {}
   }
@@ -1519,19 +1613,21 @@ export async function upsertRegisteredUser(
   await db
     .prepare(
       `INSERT INTO registered_users (
-         discord_id, username, global_name, avatar_url, role, can_access_admin_panel, is_lhnews,
-         session_token, session_expires_at, last_login_at
+         discord_id, username, global_name, avatar, avatar_url, role, can_access_admin_panel, is_lhnews,
+         session_token, session_expires_at, created_at, updated_at, last_login_at
        )
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(discord_id) DO UPDATE SET
          username = excluded.username,
          global_name = excluded.global_name,
+         avatar = excluded.avatar,
          avatar_url = excluded.avatar_url,
          role = ?,
          can_access_admin_panel = ?,
          is_lhnews = ?,
          session_token = CASE WHEN ? != '' THEN ? ELSE registered_users.session_token END,
          session_expires_at = CASE WHEN ? != '' THEN ? ELSE registered_users.session_expires_at END,
+         updated_at = excluded.updated_at,
          last_login_at = excluded.last_login_at`
     )
     .bind(
@@ -1539,11 +1635,14 @@ export async function upsertRegisteredUser(
       String(username || 'User'),
       String(globalName || username || 'User'),
       String(avatarUrl || ''),
+      String(avatarUrl || ''),
       nextRole,
       nextCanAdmin,
       nextIsLhNews,
       nextTokenHash,
       nextExpiresAt,
+      nowIso,
+      nowIso,
       nowIso,
       nextRole,
       nextCanAdmin,
@@ -1685,24 +1784,36 @@ export async function getRegisteredUsersFromDb(db) {
   await ensureTables(db);
   const { results } = await db
     .prepare(
-      `SELECT discord_id, username, global_name, avatar_url, custom_avatar_url, ucp_name, ic_name, faction_name,
-              platform, bio, is_anonymous_spender, notify_popup, notify_sound, role, can_access_admin_panel, is_lhnews,
-              permission_managed, session_expires_at, total_donated, last_login_at
+      `SELECT discord_id, username, global_name, avatar, avatar_url, custom_avatar_url, ucp_name, ic_name, faction_name,
+              platform, device, bio, is_anonymous_spender, is_anonymous_sultan, notify_popup, notify_sound, role,
+              can_access_admin_panel, is_lhnews, permission_managed, session_expires_at,
+              total_donated, total_donation_month, total_donation_all, created_at, updated_at, last_login_at
        FROM registered_users
        ORDER BY last_login_at DESC`
     )
     .all();
-  return (Array.isArray(results) ? results : []).map((row) => ({
-    ...row,
-    role: normalizeRegisteredRole(row.role),
-    can_access_admin_panel: Number(row.can_access_admin_panel) === 1 ? 1 : 0,
-    is_lhnews: Number(row.is_lhnews) === 1 ? 1 : 0,
-    permission_managed: Number(row.permission_managed) === 1 ? 1 : 0,
-    is_anonymous_spender: Boolean(row.is_anonymous_spender),
-    notify_popup: row.notify_popup === undefined || row.notify_popup === null ? true : Boolean(row.notify_popup),
-    notify_sound: row.notify_sound === undefined || row.notify_sound === null ? true : Boolean(row.notify_sound),
-    total_donated: Number(row.total_donated || 0),
-  }));
+  return (Array.isArray(results) ? results : []).map((row) => {
+    const isAnon = Boolean(row.is_anonymous_spender || row.is_anonymous_sultan);
+    const totalAll = Math.max(Number(row.total_donation_all || 0), Number(row.total_donated || 0));
+    return {
+      ...row,
+      avatar: String(row.avatar || row.avatar_url || ''),
+      avatar_url: String(row.avatar_url || row.avatar || ''),
+      device: String(row.device || row.platform || 'PC'),
+      platform: String(row.platform || row.device || 'PC'),
+      role: normalizeRegisteredRole(row.role),
+      can_access_admin_panel: Number(row.can_access_admin_panel) === 1 ? 1 : 0,
+      is_lhnews: Number(row.is_lhnews) === 1 ? 1 : 0,
+      permission_managed: Number(row.permission_managed) === 1 ? 1 : 0,
+      is_anonymous_spender: isAnon,
+      is_anonymous_sultan: isAnon ? 1 : 0,
+      notify_popup: row.notify_popup === undefined || row.notify_popup === null ? true : Boolean(row.notify_popup),
+      notify_sound: row.notify_sound === undefined || row.notify_sound === null ? true : Boolean(row.notify_sound),
+      total_donated: totalAll,
+      total_donation_month: Number(row.total_donation_month || 0),
+      total_donation_all: totalAll,
+    };
+  });
 }
 
 export async function getRegisteredUserById(db, discordId) {
@@ -1711,32 +1822,42 @@ export async function getRegisteredUserById(db, discordId) {
   await ensureTables(db);
   const row = await db
     .prepare(
-      `SELECT discord_id, username, global_name, avatar_url, custom_avatar_url, banner_preset, avatar_frame,
-              ucp_name, ic_name, faction_name, platform, bio, is_anonymous_spender, show_online_status,
+      `SELECT discord_id, username, global_name, avatar, avatar_url, custom_avatar_url, banner_preset, avatar_frame,
+              ucp_name, ic_name, faction_name, platform, device, bio, is_anonymous_spender, is_anonymous_sultan, show_online_status,
               notify_popup, notify_sound, compact_mobile_ui, session_version, role, can_access_admin_panel, is_lhnews,
-              permission_managed, session_expires_at, total_donated, last_login_at
+              permission_managed, session_expires_at, total_donated, total_donation_month, total_donation_all,
+              created_at, updated_at, last_login_at
        FROM registered_users WHERE discord_id = ? LIMIT 1`
     )
     .bind(uid)
     .first();
   if (!row) return null;
+  const isAnon = Boolean(row.is_anonymous_spender || row.is_anonymous_sultan);
+  const totalAll = Math.max(Number(row.total_donation_all || 0), Number(row.total_donated || 0));
   return {
     ...row,
+    avatar: String(row.avatar || row.avatar_url || ''),
+    avatar_url: String(row.avatar_url || row.avatar || ''),
     custom_avatar_url: String(row.custom_avatar_url || ''),
     banner_preset: String(row.banner_preset || 'obsidian'),
     avatar_frame: String(row.avatar_frame || 'default'),
     faction_name: String(row.faction_name || ''),
+    device: String(row.device || row.platform || 'PC'),
+    platform: String(row.platform || row.device || 'PC'),
     role: normalizeRegisteredRole(row.role),
     can_access_admin_panel: Number(row.can_access_admin_panel) === 1 ? 1 : 0,
     is_lhnews: Number(row.is_lhnews) === 1 ? 1 : 0,
     permission_managed: Number(row.permission_managed) === 1 ? 1 : 0,
-    is_anonymous_spender: Boolean(row.is_anonymous_spender),
+    is_anonymous_spender: isAnon,
+    is_anonymous_sultan: isAnon ? 1 : 0,
     show_online_status: row.show_online_status === undefined || row.show_online_status === null ? true : Boolean(row.show_online_status),
     notify_popup: row.notify_popup === undefined || row.notify_popup === null ? true : Boolean(row.notify_popup),
     notify_sound: row.notify_sound === undefined || row.notify_sound === null ? true : Boolean(row.notify_sound),
     compact_mobile_ui: Boolean(row.compact_mobile_ui),
     session_version: Math.max(1, Number(row.session_version) || 1),
-    total_donated: Number(row.total_donated || 0),
+    total_donated: totalAll,
+    total_donation_month: Number(row.total_donation_month || 0),
+    total_donation_all: totalAll,
   };
 }
 
@@ -1774,12 +1895,14 @@ export async function updateRegisteredUserProfile(db, discordId, fields = {}) {
   const compactMobileUi =
     typeof fields.compact_mobile_ui === 'boolean' ? fields.compact_mobile_ui : Boolean(existing.compact_mobile_ui);
 
+  const nowIso = new Date().toISOString();
   await db
     .prepare(
       `UPDATE registered_users
-       SET ucp_name = ?, ic_name = ?, faction_name = ?, platform = ?, bio = ?,
+       SET ucp_name = ?, ic_name = ?, faction_name = ?, platform = ?, device = ?, bio = ?,
            custom_avatar_url = ?, banner_preset = ?, avatar_frame = ?,
-           is_anonymous_spender = ?, show_online_status = ?, notify_popup = ?, notify_sound = ?, compact_mobile_ui = ?
+           is_anonymous_spender = ?, is_anonymous_sultan = ?, show_online_status = ?, notify_popup = ?, notify_sound = ?, compact_mobile_ui = ?,
+           updated_at = ?
        WHERE discord_id = ?`
     )
     .bind(
@@ -1787,15 +1910,18 @@ export async function updateRegisteredUserProfile(db, discordId, fields = {}) {
       icName,
       factionName,
       platform,
+      platform,
       bio,
       customAvatarUrl,
       bannerPreset,
       avatarFrame,
       isAnon ? 1 : 0,
+      isAnon ? 1 : 0,
       showOnlineStatus ? 1 : 0,
       notifyPopup ? 1 : 0,
       notifySound ? 1 : 0,
       compactMobileUi ? 1 : 0,
+      nowIso,
       uid
     )
     .run();
@@ -1942,23 +2068,55 @@ export async function revokeOtherUserSessions(db, discordId, keepSessionId = '')
 export async function createDonationOrder(db, order = {}) {
   await ensureTables(db);
   const nowIso = new Date().toISOString();
+  const orderCode = String(
+    order.order_code || `ORD-${Date.now().toString(36).toUpperCase()}-${crypto.randomUUID().slice(0, 4).toUpperCase()}`
+  ).trim().slice(0, 40);
   const discordId = String(order.discord_id || '').trim();
   const discordUsername = String(order.discord_username || '').trim();
   const ucpName = String(order.ucp_name || '').trim().slice(0, 32);
   const icName = String(order.ic_name || '').trim().slice(0, 40);
-  const vehicleId = String(order.vehicle_id || '').trim();
-  const vehicleName = String(order.vehicle_name || '').trim();
+  const itemType = String(order.item_type || (order.vehicle_id === 'custom-property' ? 'property' : 'vehicle')).trim().slice(0, 32);
+  const vehicleId = String(order.item_id ?? order.vehicle_id ?? '').trim();
+  const vehicleName = String(order.item_name ?? order.vehicle_name ?? '').trim();
   const modelId = Number(order.model_id || 0) || 0;
-  const price = Math.max(0, Math.round(Number(order.price || 0) || 0));
-  const voucherCode = String(order.voucher_code || '').trim().toUpperCase().slice(0, 24);
+  const finalPrice = Math.max(0, Math.round(Number(order.final_price ?? order.price ?? 0) || 0));
   const discountAmount = Math.max(0, Math.round(Number(order.discount_amount || 0) || 0));
+  const basePrice = Math.max(finalPrice, Math.round(Number(order.base_price ?? (finalPrice + discountAmount)) || 0));
+  const voucherCode = String(order.promo_code ?? order.voucher_code ?? '').trim().toUpperCase().slice(0, 24);
+  const streamerName = String(order.streamer_name || '').trim().slice(0, 80);
 
   const res = await db
     .prepare(
-      `INSERT INTO donation_orders (discord_id, discord_username, ucp_name, ic_name, vehicle_id, vehicle_name, model_id, price, voucher_code, discount_amount, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`
+      `INSERT INTO donation_orders (
+         order_code, discord_id, discord_username, ucp_name, ic_name,
+         item_type, item_id, item_name, vehicle_id, vehicle_name, model_id,
+         base_price, final_price, price, promo_code, voucher_code, streamer_name, discount_amount,
+         status, created_at, updated_at
+       )
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)`
     )
-    .bind(discordId, discordUsername, ucpName, icName, vehicleId, vehicleName, modelId, price, voucherCode, discountAmount, nowIso, nowIso)
+    .bind(
+      orderCode,
+      discordId,
+      discordUsername,
+      ucpName,
+      icName,
+      itemType,
+      vehicleId,
+      vehicleName,
+      vehicleId,
+      vehicleName,
+      modelId,
+      basePrice,
+      finalPrice,
+      finalPrice,
+      voucherCode,
+      voucherCode,
+      streamerName,
+      discountAmount,
+      nowIso,
+      nowIso
+    )
     .run();
 
   // Auto-isi ucp_name / ic_name pada registered_users jika masih kosong
@@ -1968,10 +2126,11 @@ export async function createDonationOrder(db, order = {}) {
         .prepare(
           `UPDATE registered_users
            SET ucp_name = CASE WHEN COALESCE(ucp_name, '') = '' THEN ? ELSE ucp_name END,
-               ic_name = CASE WHEN COALESCE(ic_name, '') = '' THEN ? ELSE ic_name END
+               ic_name = CASE WHEN COALESCE(ic_name, '') = '' THEN ? ELSE ic_name END,
+               updated_at = ?
            WHERE discord_id = ?`
         )
-        .bind(ucpName, icName, discordId)
+        .bind(ucpName, icName, nowIso, discordId)
         .run();
     } catch {}
   }
@@ -1982,21 +2141,45 @@ export async function createDonationOrder(db, order = {}) {
 export async function getDonationOrdersFromDb(db, { discordId = null, limit = 100 } = {}) {
   await ensureTables(db);
   const safeLimit = Math.min(200, Math.max(1, Number(limit) || 100));
+  const cols = `id, order_code, discord_id, discord_username, ucp_name, ic_name,
+                item_type, item_id, item_name, vehicle_id, vehicle_name, model_id,
+                base_price, final_price, price, promo_code, voucher_code, streamer_name, discount_amount,
+                status, created_at, updated_at`;
   const query = discordId
     ? db
         .prepare(
-          `SELECT id, discord_id, discord_username, ucp_name, ic_name, vehicle_id, vehicle_name, model_id, price, status, created_at, updated_at
+          `SELECT ${cols}
            FROM donation_orders WHERE discord_id = ? ORDER BY id DESC LIMIT ?`
         )
         .bind(String(discordId), safeLimit)
     : db
         .prepare(
-          `SELECT id, discord_id, discord_username, ucp_name, ic_name, vehicle_id, vehicle_name, model_id, price, status, created_at, updated_at
+          `SELECT ${cols}
            FROM donation_orders ORDER BY CASE WHEN status = 'pending' THEN 0 ELSE 1 END, id DESC LIMIT ?`
         )
         .bind(safeLimit);
   const { results } = await query.all();
-  return Array.isArray(results) ? results : [];
+  return (Array.isArray(results) ? results : []).map((row) => {
+    const promo = String(row.promo_code || row.voucher_code || '').trim();
+    const finalP = Number(row.final_price || row.price || 0);
+    const baseP = Number(row.base_price || (finalP + Number(row.discount_amount || 0)));
+    return {
+      ...row,
+      order_code: String(row.order_code || `ORD-${row.id}`),
+      item_type: String(row.item_type || 'vehicle'),
+      item_id: String(row.item_id || row.vehicle_id || ''),
+      item_name: String(row.item_name || row.vehicle_name || ''),
+      vehicle_id: String(row.vehicle_id || row.item_id || ''),
+      vehicle_name: String(row.vehicle_name || row.item_name || ''),
+      base_price: baseP,
+      final_price: finalP,
+      price: finalP,
+      promo_code: promo,
+      voucher_code: promo,
+      streamer_name: String(row.streamer_name || ''),
+      discount_amount: Number(row.discount_amount || 0),
+    };
+  });
 }
 
 export async function incrementVehicleSoldInDb(db, vehicleMatch = {}) {
@@ -2020,8 +2203,8 @@ export async function incrementVehicleSoldInDb(db, vehicleMatch = {}) {
         return v;
       }
       const maxSlot = Number(v.maxSlot) || 1;
-      const nextSold = Math.min(maxSlot, (Number(v.sold) || 0) + 1);
-      updatedVehicle = { ...v, sold: nextSold };
+      const nextSold = Math.min(maxSlot, (Number(v.sold ?? v.soldSlots) || 0) + 1);
+      updatedVehicle = { ...v, sold: nextSold, soldSlots: nextSold };
       return updatedVehicle;
     });
   }
@@ -2080,7 +2263,21 @@ export async function approveDonationOrder(db, orderId, approver = {}) {
     vehicle_name: order.vehicle_name,
   });
 
-  const orderAmount = Math.round(Number(order.price) || 0);
+  const orderAmount = Math.round(Number(order.final_price || order.price) || 0);
+  const usedPromoCode = normalizeVoucherCode(order.promo_code || order.voucher_code || '');
+  if (usedPromoCode && orderAmount > 0) {
+    try {
+      await db
+        .prepare('UPDATE promo_codes SET total_revenue = COALESCE(total_revenue, 0) + ? WHERE UPPER(code) = ?')
+        .bind(orderAmount, usedPromoCode)
+        .run();
+      await db
+        .prepare('UPDATE promo_vouchers SET total_revenue = COALESCE(total_revenue, 0) + ?, updated_at = ? WHERE UPPER(code) = ?')
+        .bind(orderAmount, nowIso, usedPromoCode)
+        .run();
+    } catch {}
+  }
+
   if (orderAmount > 0) {
     try {
       await createFinanceTransaction(db, {
@@ -2552,6 +2749,7 @@ export async function getSiteDataFromDb(db) {
     parsed.events = parsed.cityEvents;
     parsed.updates = parsed.serverUpdates;
     parsed.news = parsed.cityNews;
+    parsed.team = Array.isArray(parsed.staff) ? parsed.staff : [];
     parsed.initialized = true;
     parsed._initialized = true;
     parsed._currentMonthKey = getJakartaMonthKey();
@@ -2584,14 +2782,20 @@ export async function saveSiteDataToDb(db, siteData) {
           imageUrl: sanitizeSafeMediaUrl(siteData.popupAnnouncement.banner_url ?? siteData.popupAnnouncement.imageUrl ?? siteData.popupAnnouncement.image_url, ''),
         }
       : siteData.popupAnnouncement;
+  const staffInput = Array.isArray(siteData.staff)
+    ? siteData.staff
+    : Array.isArray(siteData.team)
+      ? siteData.team
+      : [];
   const configPayload = syncGlobalSettings({
     ...siteData,
     ...(safeGallery ? { gallery: safeGallery } : {}),
     ...(safePopupAnnouncement ? { popupAnnouncement: safePopupAnnouncement } : {}),
     vehicles: normalizeVehicleCatalog(siteData.vehicles, { preserveExactList: true }),
-    staff: normalizeStaffCatalog(siteData.staff),
+    staff: normalizeStaffCatalog(staffInput),
     factions: sanitizeFactionsList(siteData.factions),
   }, { preferGlobal: Boolean(siteData._preferGlobalSettings) });
+  delete configPayload.team;
   delete configPayload.discordUsers;
   delete configPayload.registeredUsers;
   delete configPayload.donationOrders;
@@ -3221,6 +3425,7 @@ export function normalizeBugReportPriority(raw) {
 export function normalizeBugReportStatus(raw) {
   const s = String(raw || '').trim().toUpperCase();
   if (BUG_REPORT_STATUSES.includes(s)) return s;
+  if (/MENUNGGU|WAIT|OPEN/.test(s)) return 'OPEN';
   if (/PROGRESS|CEK|PROSES|TINJAU/.test(s)) return 'IN_PROGRESS';
   if (/ESCALAT|ESKALASI|DEV|DEVELOPER/.test(s)) return 'ESCALATED_TO_DEV';
   if (/RESOLV|FIX|SELESAI|DONE|CLOSED/.test(s)) return 'RESOLVED';
@@ -3229,13 +3434,23 @@ export function normalizeBugReportStatus(raw) {
 }
 
 function normalizeBugReportRow(row = {}) {
+  const discordId = String(row.user_discord_id || row.discord_id || '').trim();
+  const username = String(row.user_discord_name || row.username || '').trim();
+  const icName = String(row.character_name || row.ic_name || '').trim();
+  const handledBy = String(row.handled_by_name || row.handled_by || '').trim();
+  const repliesJson = typeof row.replies_json === 'string' && row.replies_json.trim()
+    ? row.replies_json
+    : JSON.stringify(Array.isArray(row.replies) ? row.replies : []);
   return {
     id: Number(row.id) || 0,
     ticket_code: String(row.ticket_code || '').trim(),
-    user_discord_id: String(row.user_discord_id || '').trim(),
-    user_discord_name: String(row.user_discord_name || '').trim(),
+    user_discord_id: discordId,
+    discord_id: discordId,
+    user_discord_name: username,
+    username,
     ucp_name: String(row.ucp_name || '').trim(),
-    character_name: String(row.character_name || '').trim(),
+    character_name: icName,
+    ic_name: icName,
     category: normalizeBugReportCategory(row.category),
     priority: normalizeBugReportPriority(row.priority),
     title: String(row.title || '').trim(),
@@ -3243,10 +3458,12 @@ function normalizeBugReportRow(row = {}) {
     evidence_url: String(row.evidence_url || '').trim(),
     status: normalizeBugReportStatus(row.status),
     handled_by_discord_id: String(row.handled_by_discord_id || '').trim(),
-    handled_by_name: String(row.handled_by_name || '').trim(),
+    handled_by_name: handledBy,
+    handled_by: handledBy,
     handled_by_role: String(row.handled_by_role || '').trim(),
     handled_by_avatar: String(row.handled_by_avatar || '').trim(),
     handled_by_is_founder: Boolean(row.handled_by_is_founder),
+    replies_json: repliesJson,
     reply_count: Number(row.reply_count) || 0,
     created_at: String(row.created_at || ''),
     updated_at: String(row.updated_at || row.created_at || ''),
@@ -3281,6 +3498,11 @@ export async function createBugReport(db, entry = {}) {
     throw new Error('Judul dan deskripsi laporan bug wajib diisi.');
   }
 
+  const discordId = String(entry.user_discord_id ?? entry.discord_id ?? '').trim();
+  const username = String(entry.user_discord_name ?? entry.username ?? '').trim().slice(0, 80);
+  const ucpName = String(entry.ucp_name || '').trim().slice(0, 40);
+  const icName = String(entry.character_name ?? entry.ic_name ?? '').trim().slice(0, 60);
+
   let insertedId = 0;
   let ticketCode = '';
   for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -3289,15 +3511,18 @@ export async function createBugReport(db, entry = {}) {
       const res = await db
         .prepare(
           `INSERT INTO bug_reports
-             (ticket_code, user_discord_id, user_discord_name, ucp_name, character_name, category, priority, title, description, evidence_url, status, handled_by_name, handled_by_role, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', '', '', ?, ?)`
+             (ticket_code, user_discord_id, discord_id, user_discord_name, username, ucp_name, character_name, ic_name, category, priority, title, description, evidence_url, status, handled_by_name, handled_by, handled_by_role, replies_json, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'OPEN', '', '', '', '[]', ?, ?)`
         )
         .bind(
           ticketCode,
-          String(entry.user_discord_id || '').trim(),
-          String(entry.user_discord_name || '').trim().slice(0, 80),
-          String(entry.ucp_name || '').trim().slice(0, 40),
-          String(entry.character_name || '').trim().slice(0, 60),
+          discordId,
+          discordId,
+          username,
+          username,
+          ucpName,
+          icName,
+          icName,
           normalizeBugReportCategory(entry.category),
           normalizeBugReportPriority(entry.priority),
           title,
@@ -3456,26 +3681,38 @@ export async function addBugReportReply(db, {
     )
     .run();
 
+  const { results: allRepRows } = await db
+    .prepare('SELECT * FROM report_replies WHERE report_id = ? ORDER BY created_at ASC, id ASC')
+    .bind(targetId)
+    .all();
+  const repliesJson = JSON.stringify((Array.isArray(allRepRows) ? allRepRows : []).map(normalizeReportReplyRow));
+
   const shouldAssignHandler = isStaff && !String(existing.handled_by_name || '').trim();
   if (shouldAssignHandler) {
+    const cleanHandler = String(senderName || '').trim().slice(0, 80);
     await db
       .prepare(
         `UPDATE bug_reports
-         SET updated_at = ?, handled_by_discord_id = ?, handled_by_name = ?, handled_by_role = ?, handled_by_avatar = ?, handled_by_is_founder = ?
+         SET updated_at = ?, handled_by_discord_id = ?, handled_by_name = ?, handled_by = ?, handled_by_role = ?, handled_by_avatar = ?, handled_by_is_founder = ?, replies_json = ?
          WHERE id = ?`
       )
       .bind(
         nowIso,
         String(senderDiscordId || '').trim(),
-        String(senderName || '').trim().slice(0, 80),
+        cleanHandler,
+        cleanHandler,
         String(senderRole || 'Staff').trim().slice(0, 60),
         String(senderAvatar || '').trim().slice(0, 400),
         isFounder ? 1 : 0,
+        repliesJson,
         targetId
       )
       .run();
   } else {
-    await db.prepare('UPDATE bug_reports SET updated_at = ? WHERE id = ?').bind(nowIso, targetId).run();
+    await db
+      .prepare('UPDATE bug_reports SET updated_at = ?, replies_json = ? WHERE id = ?')
+      .bind(nowIso, repliesJson, targetId)
+      .run();
   }
 
   return normalizeReportReplyRow({
@@ -3536,13 +3773,14 @@ export async function updateBugReportStatus(db, reportId, {
   await db
     .prepare(
       `UPDATE bug_reports
-       SET status = ?, priority = ?, handled_by_discord_id = ?, handled_by_name = ?, handled_by_role = ?, handled_by_avatar = ?, handled_by_is_founder = ?, updated_at = ?
+       SET status = ?, priority = ?, handled_by_discord_id = ?, handled_by_name = ?, handled_by = ?, handled_by_role = ?, handled_by_avatar = ?, handled_by_is_founder = ?, updated_at = ?
        WHERE id = ?`
     )
     .bind(
       nextStatus,
       nextPriority,
       nextHandlerDiscordId,
+      nextHandlerName,
       nextHandlerName,
       nextHandlerRole,
       nextHandlerAvatar,
@@ -3577,18 +3815,22 @@ export async function recordAdminAuditLog(db, entry = {}) {
   try {
     await ensureTables(db);
     const nowIso = new Date().toISOString();
+    const actionVal = String(entry.actionType || entry.action || 'CMS_UPDATE').trim().slice(0, 64);
+    const detailVal = String(entry.summary || entry.detail || '-').trim().slice(0, 500);
     const res = await db
       .prepare(
-        `INSERT INTO admin_audit_logs (actor_discord_id, actor_name, actor_role, action_type, target, summary, source, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO admin_audit_logs (actor_discord_id, actor_name, actor_role, action_type, action, target, summary, detail, source, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .bind(
         String(entry.actorDiscordId || '').trim().slice(0, 32),
         String(entry.actorName || 'Admin').trim().slice(0, 80),
         String(entry.actorRole || 'Admin').trim().slice(0, 60),
-        String(entry.actionType || 'CMS_UPDATE').trim().slice(0, 64),
+        actionVal,
+        actionVal,
         String(entry.target || '').trim().slice(0, 120),
-        String(entry.summary || '-').trim().slice(0, 500),
+        detailVal,
+        detailVal,
         entry.source === 'ai_copilot' ? 'ai_copilot' : 'manual',
         nowIso
       )
@@ -3616,7 +3858,8 @@ export async function getAdminAuditLogsFromDb(db, { limit = 80, source = '', act
   const where = filters.length ? `WHERE ${filters.join(' AND ')}` : '';
   const { results } = await db
     .prepare(
-      `SELECT id, actor_discord_id, actor_name, actor_role, action_type, target, summary, source, created_at
+      `SELECT id, actor_discord_id, actor_name, actor_role, action_type, COALESCE(NULLIF(action, ''), action_type) AS action,
+              target, summary, COALESCE(NULLIF(detail, ''), summary) AS detail, source, created_at
        FROM admin_audit_logs ${where} ORDER BY id DESC LIMIT ?`
     )
     .bind(...binds, safeLimit)
@@ -3666,6 +3909,8 @@ export function normalizeVoucherRow(row) {
     used_count: Math.max(0, Math.round(Number(row.used_count) || 0)),
     isActive: Boolean(Number(row.is_active) === 1 || row.is_active === true),
     is_active: Boolean(Number(row.is_active) === 1 || row.is_active === true),
+    totalRevenue: Math.max(0, Math.round(Number(row.total_revenue) || 0)),
+    total_revenue: Math.max(0, Math.round(Number(row.total_revenue) || 0)),
     expires_at: String(row.expires_at || '').trim(),
     created_at: String(row.created_at || ''),
     updated_at: String(row.updated_at || ''),
@@ -3681,13 +3926,21 @@ export async function ensurePromoVouchersSeeded(db) {
     const nowIso = new Date().toISOString();
     await db.batch([
       db.prepare(
-        `INSERT OR IGNORE INTO promo_vouchers (code, promo_type, label, streamer_name, discount_type, discount_value, bonus_item, max_uses, used_count, is_active, expires_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1, '', ?, ?)`
+        `INSERT OR IGNORE INTO promo_vouchers (code, promo_type, label, streamer_name, discount_type, discount_value, bonus_item, max_uses, used_count, total_revenue, is_active, expires_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 1, '', ?, ?)`
       ).bind('BUDI10', 'streamer', 'Referral Streamer BudiLive', 'BudiLive', 'percent', 10, 'Bonus $5.000 In-Game + Sticker Eksklusif', 0, nowIso, nowIso),
       db.prepare(
-        `INSERT OR IGNORE INTO promo_vouchers (code, promo_type, label, streamer_name, discount_type, discount_value, bonus_item, max_uses, used_count, is_active, expires_at, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 1, '', ?, ?)`
+        `INSERT OR IGNORE INTO promo_codes (code, type, owner_name, discount_percent, discount_flat, bonus_item, max_uses, used_count, total_revenue, is_active, created_at)
+         VALUES (?, ?, ?, ?, 0, ?, ?, 0, 0, 1, ?)`
+      ).bind('BUDI10', 'streamer', 'BudiLive', 10, 'Bonus $5.000 In-Game + Sticker Eksklusif', 0, nowIso),
+      db.prepare(
+        `INSERT OR IGNORE INTO promo_vouchers (code, promo_type, label, streamer_name, discount_type, discount_value, bonus_item, max_uses, used_count, total_revenue, is_active, expires_at, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, 1, '', ?, ?)`
       ).bind('LHRP2026', 'promo', 'Promo Resmi LogHorizon City', 'Event Kota LHRP', 'percent', 10, 'Bonus $5.000 In-Game', 100, nowIso, nowIso),
+      db.prepare(
+        `INSERT OR IGNORE INTO promo_codes (code, type, owner_name, discount_percent, discount_flat, bonus_item, max_uses, used_count, total_revenue, is_active, created_at)
+         VALUES (?, ?, ?, ?, 0, ?, ?, 0, 0, 1, ?)`
+      ).bind('LHRP2026', 'promo', 'Event Kota LHRP', 10, 'Bonus $5.000 In-Game', 100, nowIso),
     ]);
   }
   await db.prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)').bind('promo_vouchers_seeded', '1', new Date().toISOString()).run();
@@ -3706,14 +3959,14 @@ export async function getVouchersWithStatsFromDb(db) {
   const vouchers = await getVouchersFromDb(db);
   const { results: orderRows } = await db
     .prepare(
-      `SELECT UPPER(voucher_code) AS code,
+      `SELECT UPPER(COALESCE(NULLIF(promo_code, ''), voucher_code)) AS code,
               COUNT(*) AS total_orders,
               SUM(CASE WHEN status = 'approved' THEN 1 ELSE 0 END) AS approved_orders,
-              SUM(price) AS total_order_value,
-              SUM(CASE WHEN status = 'approved' THEN price ELSE 0 END) AS approved_revenue
+              SUM(COALESCE(NULLIF(final_price, 0), price)) AS total_order_value,
+              SUM(CASE WHEN status = 'approved' THEN COALESCE(NULLIF(final_price, 0), price) ELSE 0 END) AS approved_revenue
        FROM donation_orders
-       WHERE TRIM(voucher_code) != ''
-       GROUP BY UPPER(voucher_code)`
+       WHERE TRIM(COALESCE(NULLIF(promo_code, ''), voucher_code)) != ''
+       GROUP BY UPPER(COALESCE(NULLIF(promo_code, ''), voucher_code))`
     )
     .all();
 
@@ -3729,15 +3982,24 @@ export async function getVouchersWithStatsFromDb(db) {
     });
   }
 
-  return vouchers.map((v) => ({
-    ...v,
-    stats: statsMap.get(v.code) || {
+  return vouchers.map((v) => {
+    const stat = statsMap.get(v.code) || {
       totalOrders: 0,
       approvedOrders: 0,
       totalOrderValue: 0,
       approvedRevenue: 0,
-    },
-  }));
+    };
+    const reconciledRevenue = Math.max(Number(v.total_revenue || 0), Number(stat.approvedRevenue || 0));
+    return {
+      ...v,
+      totalRevenue: reconciledRevenue,
+      total_revenue: reconciledRevenue,
+      stats: {
+        ...stat,
+        approvedRevenue: reconciledRevenue,
+      },
+    };
+  });
 }
 
 export async function validateVoucherCode(db, rawCode, basePrice = 0) {
@@ -3746,8 +4008,32 @@ export async function validateVoucherCode(db, rawCode, basePrice = 0) {
   if (!code || code.length < 3) {
     return { valid: false, message: 'Kode promo / referral minimal 3 karakter.' };
   }
-  const row = await db.prepare('SELECT * FROM promo_vouchers WHERE UPPER(code) = ? LIMIT 1').bind(code).first();
-  const voucher = normalizeVoucherRow(row);
+  const pcRow = await db.prepare('SELECT * FROM promo_codes WHERE UPPER(code) = ? LIMIT 1').bind(code).first();
+  const pvRow = await db.prepare('SELECT * FROM promo_vouchers WHERE UPPER(code) = ? LIMIT 1').bind(code).first();
+  let voucher = null;
+  if (pcRow) {
+    const discountType = Number(pcRow.discount_flat || 0) > 0 && Number(pcRow.discount_percent || 0) === 0 ? 'fixed' : 'percent';
+    const discountValue = discountType === 'fixed' ? Number(pcRow.discount_flat || 0) : Number(pcRow.discount_percent || 0);
+    voucher = normalizeVoucherRow({
+      id: pvRow?.id || 0,
+      code: pcRow.code,
+      promo_type: pcRow.type,
+      streamer_name: pcRow.owner_name,
+      label: pvRow?.label || '',
+      discount_type: discountType,
+      discount_value: discountValue,
+      bonus_item: pcRow.bonus_item || pvRow?.bonus_item || '',
+      max_uses: pcRow.max_uses,
+      used_count: Math.max(Number(pcRow.used_count || 0), Number(pvRow?.used_count || 0)),
+      total_revenue: Math.max(Number(pcRow.total_revenue || 0), Number(pvRow?.total_revenue || 0)),
+      is_active: pcRow.is_active,
+      expires_at: pvRow?.expires_at || '',
+      created_at: pcRow.created_at || pvRow?.created_at || '',
+      updated_at: pvRow?.updated_at || pcRow.created_at || '',
+    });
+  } else if (pvRow) {
+    voucher = normalizeVoucherRow(pvRow);
+  }
   if (!voucher) {
     return { valid: false, message: `Kode "${code}" tidak ditemukan.` };
   }
@@ -3827,7 +4113,41 @@ export async function upsertVoucher(db, input = {}) {
     : null;
   const existingByCode = existingById || await db.prepare('SELECT id FROM promo_vouchers WHERE UPPER(code) = ? LIMIT 1').bind(code).first();
 
+  const syncPromoCodeTable = async (targetRow) => {
+    if (!targetRow) return;
+    const discPct = targetRow.discount_type === 'percent' ? Number(targetRow.discount_value || 0) : 0;
+    const discFlat = targetRow.discount_type === 'fixed' ? Number(targetRow.discount_value || 0) : 0;
+    await db
+      .prepare(
+        `INSERT INTO promo_codes (code, type, owner_name, discount_percent, discount_flat, bonus_item, max_uses, used_count, total_revenue, is_active, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(code) DO UPDATE SET
+           type = excluded.type,
+           owner_name = excluded.owner_name,
+           discount_percent = excluded.discount_percent,
+           discount_flat = excluded.discount_flat,
+           bonus_item = excluded.bonus_item,
+           max_uses = excluded.max_uses,
+           is_active = excluded.is_active`
+      )
+      .bind(
+        code,
+        promoType,
+        streamerName,
+        discPct,
+        discFlat,
+        bonusItem,
+        maxUses,
+        Number(targetRow.used_count || 0),
+        Number(targetRow.total_revenue || 0),
+        isActive,
+        targetRow.created_at || nowIso
+      )
+      .run();
+  };
+
   if (existingByCode?.id) {
+    const prevRow = await db.prepare('SELECT code FROM promo_vouchers WHERE id = ? LIMIT 1').bind(existingByCode.id).first();
     await db
       .prepare(
         `UPDATE promo_vouchers
@@ -3836,19 +4156,24 @@ export async function upsertVoucher(db, input = {}) {
       )
       .bind(code, promoType, label, streamerName, rawDiscType, discountValue, bonusItem, maxUses, isActive, expiresAt, nowIso, existingByCode.id)
       .run();
+    if (prevRow?.code && normalizeVoucherCode(prevRow.code) !== code) {
+      await db.prepare('DELETE FROM promo_codes WHERE UPPER(code) = ?').bind(normalizeVoucherCode(prevRow.code)).run();
+    }
     const row = await db.prepare('SELECT * FROM promo_vouchers WHERE id = ? LIMIT 1').bind(existingByCode.id).first();
+    await syncPromoCodeTable(row);
     await touchSiteConfigUpdatedAt(db);
     return normalizeVoucherRow(row);
   }
 
   const res = await db
     .prepare(
-      `INSERT INTO promo_vouchers (code, promo_type, label, streamer_name, discount_type, discount_value, bonus_item, max_uses, used_count, is_active, expires_at, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`
+      `INSERT INTO promo_vouchers (code, promo_type, label, streamer_name, discount_type, discount_value, bonus_item, max_uses, used_count, total_revenue, is_active, expires_at, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, 0, ?, ?, ?, ?)`
     )
     .bind(code, promoType, label, streamerName, rawDiscType, discountValue, bonusItem, maxUses, isActive, expiresAt, nowIso, nowIso)
     .run();
   const row = await db.prepare('SELECT * FROM promo_vouchers WHERE id = ? LIMIT 1').bind(res?.meta?.last_row_id).first();
+  await syncPromoCodeTable(row);
   await touchSiteConfigUpdatedAt(db);
   return normalizeVoucherRow(row);
 }
@@ -3857,10 +4182,11 @@ export async function incrementVoucherUsage(db, rawCode) {
   await ensureTables(db);
   const code = normalizeVoucherCode(rawCode);
   if (!code) return false;
-  await db
-    .prepare('UPDATE promo_vouchers SET used_count = used_count + 1, updated_at = ? WHERE UPPER(code) = ?')
-    .bind(new Date().toISOString(), code)
-    .run();
+  const nowIso = new Date().toISOString();
+  await db.batch([
+    db.prepare('UPDATE promo_vouchers SET used_count = used_count + 1, updated_at = ? WHERE UPPER(code) = ?').bind(nowIso, code),
+    db.prepare('UPDATE promo_codes SET used_count = used_count + 1 WHERE UPPER(code) = ?').bind(code),
+  ]);
   await touchSiteConfigUpdatedAt(db);
   return true;
 }
@@ -3871,9 +4197,13 @@ export async function deleteVoucher(db, id) {
   if (!Number.isFinite(targetId) || targetId <= 0) {
     throw new Error('ID voucher tidak valid.');
   }
+  const existing = await db.prepare('SELECT code FROM promo_vouchers WHERE id = ? LIMIT 1').bind(targetId).first();
   const res = await db.prepare('DELETE FROM promo_vouchers WHERE id = ?').bind(targetId).run();
   if (!res?.meta?.changes) {
     throw new Error('Kode voucher tidak ditemukan.');
+  }
+  if (existing?.code) {
+    await db.prepare('DELETE FROM promo_codes WHERE UPPER(code) = ?').bind(normalizeVoucherCode(existing.code)).run();
   }
   await touchSiteConfigUpdatedAt(db);
   return true;
@@ -3943,7 +4273,7 @@ export async function ensureCityEventsSeeded(db) {
   ]);
   if (flagV2?.value === '1') return;
   const countRow = await db.prepare('SELECT COUNT(*) AS total FROM city_events').first();
-  if (Number(countRow?.total || 0) === 0 && !(initialized && flagV1?.value === '1')) {
+  if (Number(countRow?.total || 0) === 0 && !initialized) {
     const nowIso = new Date().toISOString();
     await db.batch([
       db.prepare(
@@ -4195,7 +4525,10 @@ export function normalizeNewsRow(row) {
     is_breaking: Boolean(Number(row.is_breaking) === 1 || row.is_breaking === true),
     status: row.status === 'draft' ? 'draft' : 'published',
     views: Math.max(0, Math.round(Number(row.views) || 0)),
-    reactions: parseNewsReactions(row.reactions),
+    reactions: parseNewsReactions(row.reactions || row.reactions_json),
+    reactions_json: typeof row.reactions_json === 'string' && row.reactions_json.trim()
+      ? row.reactions_json
+      : JSON.stringify(parseNewsReactions(row.reactions)),
     created_at: String(row.created_at || ''),
     updated_at: String(row.updated_at || ''),
   };
@@ -4378,6 +4711,7 @@ export async function toggleCityNewsReaction(db, id, userKey, reactionType) {
   let userReaction = key;
   const stmts = [];
 
+  const reactionsJson = JSON.stringify(reactions);
   if (prevType === key) {
     reactions[key] = Math.max(0, (reactions[key] || 0) - 1);
     userReaction = null;
@@ -4389,20 +4723,21 @@ export async function toggleCityNewsReaction(db, id, userKey, reactionType) {
     reactions[key] = (reactions[key] || 0) + 1;
     stmts.push(
       db
-        .prepare('UPDATE news_reactions_log SET reaction = ?, updated_at = ? WHERE news_id = ? AND user_key = ?')
-        .bind(key, nowIso, targetId, cleanKey)
+        .prepare('UPDATE news_reactions_log SET reaction = ?, reaction_type = ?, updated_at = ? WHERE news_id = ? AND user_key = ?')
+        .bind(key, key, nowIso, targetId, cleanKey)
     );
   } else {
     reactions[key] = (reactions[key] || 0) + 1;
     stmts.push(
       db
-        .prepare('INSERT INTO news_reactions_log (news_id, user_key, reaction, updated_at) VALUES (?, ?, ?, ?)')
-        .bind(targetId, cleanKey, key, nowIso)
+        .prepare('INSERT INTO news_reactions_log (news_id, user_key, reaction, reaction_type, updated_at) VALUES (?, ?, ?, ?, ?)')
+        .bind(targetId, cleanKey, key, key, nowIso)
     );
   }
 
+  const nextReactionsJson = JSON.stringify(reactions);
   stmts.push(
-    db.prepare('UPDATE city_news SET reactions = ? WHERE id = ?').bind(JSON.stringify(reactions), targetId)
+    db.prepare('UPDATE city_news SET reactions = ?, reactions_json = ? WHERE id = ?').bind(nextReactionsJson, nextReactionsJson, targetId)
   );
   await db.batch(stmts);
   return { reactions, userReaction };
@@ -4460,8 +4795,8 @@ export async function upsertCityNews(db, input = {}, actor = {}) {
 
   const res = await db
     .prepare(
-      `INSERT INTO city_news (slug, title, summary, content, category, cover_image, author_discord_id, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '{"like":0,"shock":0,"laugh":0}', ?, ?)`
+      `INSERT INTO city_news (slug, title, summary, content, category, cover_image, author_discord_id, author_ic_name, author_role_title, is_breaking, status, views, reactions, reactions_json, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, '{"like":0,"shock":0,"laugh":0}', '{"like":0,"shock":0,"laugh":0}', ?, ?)`
     )
     .bind(
       slug,

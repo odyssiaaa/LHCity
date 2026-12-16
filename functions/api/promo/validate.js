@@ -16,11 +16,16 @@ async function runPromoValidation(env, rawCode, rawPrice) {
     return jsonResponse({ success: false, valid: false, message: 'Masukkan kode promo atau referral terlebih dahulu.' }, 400);
   }
 
-  const result = await validateVoucherCode(env.DB, code, price);
-  return jsonResponse({
-    success: Boolean(result.valid),
-    ...result,
-  }, result.valid ? 200 : 400);
+  try {
+    const result = await validateVoucherCode(env.DB, code, price);
+    return jsonResponse({
+      success: Boolean(result.valid),
+      ...result,
+      promo: result.voucher || null,
+    }, result.valid ? 200 : 400);
+  } catch (err) {
+    return jsonResponse({ success: false, valid: false, message: err?.message || 'Gagal memvalidasi kode promo.' }, 500);
+  }
 }
 
 export async function onRequestGet({ request, env }) {

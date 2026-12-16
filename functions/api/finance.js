@@ -90,13 +90,17 @@ async function buildFinancePayload(db, monthParam, perm) {
 }
 
 export async function onRequestGet({ request, env }) {
-  const gate = await authorizeFinance(request, env);
-  if (!gate.ok) return gate.response;
+  try {
+    const gate = await authorizeFinance(request, env);
+    if (!gate.ok) return gate.response;
 
-  const url = new URL(request.url);
-  const monthParam = String(url.searchParams.get('month') || '').trim();
-  const payload = await buildFinancePayload(env.DB, monthParam, gate.perm);
-  return jsonResponse(payload);
+    const url = new URL(request.url);
+    const monthParam = String(url.searchParams.get('month') || '').trim();
+    const payload = await buildFinancePayload(env.DB, monthParam, gate.perm);
+    return jsonResponse(payload);
+  } catch (err) {
+    return jsonResponse({ success: false, message: err?.message || 'Gagal memuat data keuangan.' }, 500);
+  }
 }
 
 export async function onRequestPost({ request, env }) {
