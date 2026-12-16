@@ -46,14 +46,7 @@
     }
   }
 
-  async function safeApiFetch(url, options = {}) {
-    if (window.LHShared?.safeApiFetch) {
-      return window.LHShared.safeApiFetch(url, options);
-    }
-    const res = await fetch(url, { credentials: 'include', ...options });
-    const parsed = await safeParseResponse(res);
-    return { res, ok: res.ok && !parsed.isHtml, status: res.status, isHtml: parsed.isHtml, data: parsed.data };
-  }
+  const safeApiFetch = (...args) => window.LHShared.safeApiFetch(...args);
 
   function normalizeStaffList(list) {
     return (Array.isArray(list) ? list : []).filter(Boolean).map((item) => {
@@ -129,32 +122,7 @@
   let unsavedChangeCount = 0;
   const cmsSyncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lhcity_cms_sync') : null;
 
-  let toastTimer = null;
-  function showToast(msg, type = 'success') {
-    const toast = document.getElementById('toast');
-    const toastMsg = document.getElementById('toast-message');
-    if (!toast || !toastMsg) return;
-    toastMsg.textContent = msg;
-    const dot = toast.querySelector('span.rounded-full');
-    if (type === 'error') {
-      toast.classList.remove('border-purple-500/40');
-      toast.classList.add('border-rose-500/70', 'bg-rose-950/90');
-      if (dot) {
-        dot.classList.remove('bg-emerald-400');
-        dot.classList.add('bg-rose-400');
-      }
-    } else {
-      toast.classList.remove('border-rose-500/70', 'bg-rose-950/90');
-      toast.classList.add('border-purple-500/40');
-      if (dot) {
-        dot.classList.remove('bg-rose-400');
-        dot.classList.add('bg-emerald-400');
-      }
-    }
-    toast.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove('show'), type === 'error' ? 4800 : 3200);
-  }
+  const showToast = (msg, type = 'success') => window.LHShared.showToast(msg, type);
 
   function showBanner(type, msg) {
     const banner = document.getElementById('cms-status-banner');

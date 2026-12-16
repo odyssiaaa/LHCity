@@ -21,28 +21,8 @@
   let citizensLoaded = false;
   let replyUploader = null;
 
-  function showToast(message, tone = 'success') {
-    const el = document.getElementById('staff-toast');
-    const msgEl = document.getElementById('staff-toast-msg');
-    const dotEl = document.getElementById('staff-toast-dot');
-    if (!el || !msgEl) return;
-    msgEl.textContent = String(message || '');
-    if (dotEl) {
-      dotEl.className = 'w-2 h-2 rounded-full ' + (tone === 'error' ? 'bg-rose-400' : 'bg-emerald-400');
-    }
-    el.classList.remove('hidden');
-    clearTimeout(showToast._t);
-    showToast._t = setTimeout(() => el.classList.add('hidden'), 3400);
-  }
-
-  async function apiFetch(url, options = {}) {
-    if (Shared.safeApiFetch) {
-      return Shared.safeApiFetch(url, options);
-    }
-    const res = await fetch(url, { credentials: 'include', ...options });
-    const data = await res.json().catch(() => null);
-    return { res, ok: res.ok, status: res.status, isHtml: false, data };
-  }
+  const showToast = (message, tone = 'success') => Shared.showToast?.(message, tone, 3400);
+  const apiFetch = (url, options = {}) => Shared.safeApiFetch(url, options);
 
   function openLightbox(url, caption = 'Lampiran Foto') {
     const lb = document.getElementById('staff-lightbox');

@@ -630,10 +630,15 @@
   }
 
   async function safeApiFetch(url, options = {}) {
-    const res = await fetch(url, {
+    const method = String(options.method || 'GET').toUpperCase();
+    const fetchOptions = {
       credentials: options.credentials || 'include',
       ...options,
-    });
+    };
+    if (method === 'GET' && fetchOptions.cache === undefined) {
+      fetchOptions.cache = 'no-store';
+    }
+    const res = await fetch(url, fetchOptions);
     const parsed = await safeParseResponse(res);
     return {
       res,
@@ -653,20 +658,70 @@
   }
 
   let sharedToastTimer = null;
-  function showToast(message, isError = false, durationMs = 2800) {
-    const toast = document.getElementById('toast');
-    const toastMsg = document.getElementById('toast-message');
-    const toastIcon = document.getElementById('toast-icon');
-    if (!toast || !toastMsg) return false;
+  function showToast(message, isErrorOrTone = false, durationMs) {
+    const isError = isErrorOrTone === true || isErrorOrTone === 'error';
+    const timeout = Number.isFinite(durationMs) ? durationMs : (isError ? 4400 : 3000);
+
+    const toast = document.getElementById('toast') || document.getElementById('staff-toast');
+    if (!toast) return false;
+
+    const toastMsg =
+      document.getElementById('toast-message') ||
+      document.getElementById('staff-toast-msg') ||
+      toast.querySelector('[data-toast-message]');
+    if (!toastMsg) return false;
+
     toastMsg.textContent = String(message || '');
+    const toastIcon = document.getElementById('toast-icon');
     if (toastIcon) {
       toastIcon.textContent = isError ? '⚠️' : '✓';
       toastIcon.className = isError ? 'text-rose-400 font-bold' : 'text-emerald-400 font-bold';
     }
+    const dot = document.getElementById('staff-toast-dot') || toast.querySelector('span.rounded-full');
+    if (dot) {
+      dot.classList.toggle('bg-rose-400', isError);
+      dot.classList.toggle('bg-emerald-400', !isError);
+    }
+
+    if (toast.id === 'staff-toast') {
+      toast.classList.remove('hidden');
+      if (sharedToastTimer) clearTimeout(sharedToastTimer);
+      sharedToastTimer = setTimeout(() => toast.classList.add('hidden'), timeout);
+      return true;
+    }
+
+    toast.classList.toggle('border-rose-500/70', isError);
+    toast.classList.toggle('bg-rose-950/90', isError);
+    toast.classList.toggle('border-indigo-500/40', !isError);
     toast.classList.add('show');
     if (sharedToastTimer) clearTimeout(sharedToastTimer);
-    sharedToastTimer = setTimeout(() => toast.classList.remove('show'), durationMs);
+    sharedToastTimer = setTimeout(() => toast.classList.remove('show'), timeout);
     return true;
+  }
+
+  async function copyText(text, successMsg = 'Disalin ke clipboard!') {
+    const value = String(text ?? '');
+    if (!value) return false;
+    try {
+      await navigator.clipboard.writeText(value);
+      if (successMsg) showToast(successMsg);
+      return true;
+    } catch {
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = value;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        ta.remove();
+        if (successMsg) showToast(successMsg);
+        return true;
+      } catch {
+        return false;
+      }
+    }
   }
 
   const THEME_STORAGE_KEY = 'lhrp_theme';
@@ -766,6 +821,7 @@
     SERVER_UPDATE_CATEGORIES,
     FOUNDER_BADGE_HTML,
     escapeHtml,
+    escapeHTML: escapeHtml,
     safeMediaUrl,
     safeLinkUrl,
     safeIosInstallUrl,
@@ -787,6 +843,7 @@
     safeApiFetch,
     fetchJSON,
     showToast,
+    copyText,
     getTheme,
     applyTheme,
     initThemeSwitcher,

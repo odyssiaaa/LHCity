@@ -329,17 +329,7 @@
     if (window.LHShared?.showToast) window.LHShared.showToast(msg, isError);
   };
 
-  async function copyText(text, msg) {
-    try { await navigator.clipboard.writeText(text); } catch {
-      const ta = document.createElement('textarea');
-      ta.value = text;
-      document.body.appendChild(ta);
-      ta.select();
-      document.execCommand('copy');
-      ta.remove();
-    }
-    showToast(msg || 'Disalin!');
-  }
+  const copyText = (text, msg) => window.LHShared.copyText(text, msg || 'Disalin!');
 
   // =========================================================================
   // 1. AUTH & CITIZEN HUB
@@ -1686,10 +1676,13 @@
       };
 
       const DIV_RANK = { Founder: 0, Developer: 1, Admin: 2, 'Staff & Helper': 3, 'Official Streamer': 4 };
+      const HEAD_DIV_RANK = { Developer: 0, Admin: 1, 'Staff & Helper': 2, Founder: 3, 'Official Streamer': 4 };
       const getDivRank = (div) => (Object.prototype.hasOwnProperty.call(DIV_RANK, div) ? DIV_RANK[div] : 99);
+      const getHeadRank = (div) => (Object.prototype.hasOwnProperty.call(HEAD_DIV_RANK, div) ? HEAD_DIV_RANK[div] : 99);
+      const isHeadRole = (role) => /\b(head|lead|kepala)\b/i.test(String(role || ''));
       const personMap = new Map();
 
-      rawStaff.forEach((m) => {
+      const ingestPerson = (m, idx) => {
         if (!m || !m.name) return;
         const personKey = m.discordId ? `id:${String(m.discordId).trim()}` : `name:${String(m.name).toLowerCase().trim()}`;
         const canonical = resolveCanonicalStaffRole(m.role, m.division);
@@ -1705,93 +1698,106 @@
         }
         const existing = personMap.get(personKey);
         if (!existing) {
-          personMap.set(personKey, { base: { ...m }, entries: roleEntries });
+          personMap.set(personKey, { key: personKey, order: idx, base: { ...m }, entries: roleEntries });
         } else {
           if (!existing.base.avatar && m.avatar) existing.base.avatar = m.avatar;
           if (!existing.base.streamUrl && m.streamUrl) existing.base.streamUrl = m.streamUrl;
           existing.entries.push(...roleEntries);
         }
-      });
+      };
 
-      const expandedStaff = [];
-      personMap.forEach(({ base, entries }) => {
-        entries.sort((a, b) => getDivRank(a.division) - getDivRank(b.division));
-        const primary = entries[0];
-        const uniqueRoles = [];
+      rawStaff.forEach((m, idx) => ingestPerson(m, idx));
+      if (Array.isArray(siteData.divisionHeads)) {
+        siteData.divisionHeads.forEach((h, idx) => ingestPerson(h, rawStaff.length + idx));
+      }
+
+      const people = [];
+      personMap.forEach(({ key, order, base, entries }) => {
+        const dedupedEntries = [];
         entries.forEach((e) => {
+          const dup = dedupedEntries.some(
+            (x) => x.division === e.division && x.role.toLowerCase() === e.role.toLowerCase()
+          );
+          if (!dup) dedupedEntries.push(e);
+        });
+        dedupedEntries.sort((a, b) => getDivRank(a.division) - getDivRank(b.division));
+        const primary = dedupedEntries[0] || { division: 'Staff & Helper', role: 'Staff & Helper' };
+        const uniqueRoles = [];
+        dedupedEntries.forEach((e) => {
           if (e.role && !uniqueRoles.some((r) => r.toLowerCase() === e.role.toLowerCase())) {
             uniqueRoles.push(e.role);
           }
         });
-        expandedStaff.push({
+        people.push({
           ...base,
+          _key: key,
+          _order: order,
+          entries: dedupedEntries,
           division: primary.division,
           role: uniqueRoles.join(' • '),
           primaryRole: primary.role,
         });
       });
 
-      const getPersonKey = (m) =>
-        m?.discordId
-          ? `id:${String(m.discordId).trim()}`
-          : `name:${String(m?.name || '').toLowerCase().trim()}`;
-
-      const assignedGlobal = new Set();
-      const claimUnique = (list) =>
-        list.filter((m) => {
-          if (!m || !m.name) return false;
-          const k = getPersonKey(m);
-          if (!k || k === 'name:' || assignedGlobal.has(k)) return false;
-          assignedGlobal.add(k);
-          return true;
+      const pickForTier = (predicate, rolePicker) => {
+        const seen = new Set();
+        const out = [];
+        people.forEach((p) => {
+          if (seen.has(p._key)) return;
+          const matched = p.entries.filter(predicate);
+          if (!matched.length) return;
+          seen.add(p._key);
+          const picked = rolePicker ? rolePicker(matched, p) : matched[0];
+          out.push({
+            ...p,
+            tierDivision: picked.division,
+            tierRole: picked.role,
+          });
         });
-
-      const legacyHeads = (Array.isArray(siteData.divisionHeads) ? siteData.divisionHeads : [])
-        .filter((h) => h && h.name)
-        .map((h) => {
-          const canonical = resolveCanonicalStaffRole(h.role, h.division);
-          const normDiv = normalizeTeamDivision(h.division, h.role);
-          return {
-            ...h,
-            division: normDiv,
-            role: h.role || canonical.role || normDiv,
-          };
-        });
+        return out;
+      };
 
       const sortLeadsFirst = (list) =>
         [...list].sort((a, b) => {
-          const aLead = /\b(head|lead|kepala)\b/i.test(a.role || '') ? 0 : 1;
-          const bLead = /\b(head|lead|kepala)\b/i.test(b.role || '') ? 0 : 1;
+          const aLead = isHeadRole(a.tierRole || a.role) ? 0 : 1;
+          const bLead = isHeadRole(b.tierRole || b.role) ? 0 : 1;
           if (aLead !== bLead) return aLead - bLead;
-          return String(a.name || '').localeCompare(String(b.name || ''));
+          return a._order - b._order;
         });
 
-      const founders = claimUnique(expandedStaff.filter((m) => m.division === 'Founder'));
+      const founders = pickForTier((e) => e.division === 'Founder');
+
+      const heads = pickForTier(
+        (e) => isHeadRole(e.role),
+        (matched) => [...matched].sort((a, b) => getHeadRank(a.division) - getHeadRank(b.division))[0]
+      ).sort((a, b) => {
+        const rankDiff = getHeadRank(a.tierDivision) - getHeadRank(b.tierDivision);
+        if (rankDiff !== 0) return rankDiff;
+        return a._order - b._order;
+      });
 
       const developers = sortLeadsFirst(
-        claimUnique([
-          ...expandedStaff.filter((m) => m.division === 'Developer'),
-          ...legacyHeads.filter((h) => h.division === 'Developer'),
-        ])
+        pickForTier(
+          (e) => e.division === 'Developer',
+          (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0]
+        )
       );
 
       const admins = sortLeadsFirst(
-        claimUnique([
-          ...expandedStaff.filter((m) => m.division === 'Admin'),
-          ...legacyHeads.filter((h) => h.division === 'Admin'),
-        ])
-      );
-
-      const streamers = claimUnique(
-        expandedStaff.filter((m) => m.division === 'Official Streamer')
+        pickForTier(
+          (e) => e.division === 'Admin',
+          (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0]
+        )
       );
 
       const staffHelper = sortLeadsFirst(
-        claimUnique([
-          ...expandedStaff.filter((m) => m.division === 'Staff & Helper' || !assignedGlobal.has(getPersonKey(m))),
-          ...legacyHeads.filter((h) => !assignedGlobal.has(getPersonKey(h))),
-        ])
+        pickForTier(
+          (e) => e.division === 'Staff & Helper',
+          (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0]
+        )
       );
+
+      const streamers = pickForTier((e) => e.division === 'Official Streamer');
 
       const getStreamPlatformLabel = (url) => {
         const low = String(url || '').toLowerCase();
@@ -1808,9 +1814,34 @@
         return directAv || fetchedAv || './assets/logo-fallback.svg';
       };
 
+      const getHeadBadgeMeta = (division) => {
+        if (division === 'Developer') {
+          return {
+            avatarMod: 'team-head-avatar--dev',
+            pillCls: 'team-head-badge team-head-badge--dev',
+            cardMod: 'team-head-card--dev',
+            divLabel: 'Divisi Developer',
+          };
+        }
+        if (division === 'Admin') {
+          return {
+            avatarMod: 'team-head-avatar--admin',
+            pillCls: 'team-head-badge team-head-badge--admin',
+            cardMod: 'team-head-card--admin',
+            divLabel: 'Divisi Admin',
+          };
+        }
+        return {
+          avatarMod: 'team-head-avatar--staff',
+          pillCls: 'team-head-badge team-head-badge--staff',
+          cardMod: 'team-head-card--staff',
+          divLabel: division || 'Staff & Helper',
+        };
+      };
+
       const sectionsHtml = [];
 
-      // Baris Utama (Paling Atas): FOUNDER & OWNER (100% Dinamis dari D1)
+      // Tier 1: FOUNDER & OWNER (100% Dinamis dari D1)
       if (founders.length) {
         const founderCols = founders.length === 1 ? 'sm:grid-cols-1 max-w-md mx-auto' : founders.length === 2 ? 'sm:grid-cols-2 max-w-3xl mx-auto' : 'sm:grid-cols-3';
         sectionsHtml.push(`
@@ -1850,7 +1881,50 @@
           </div>`);
       }
 
-      // Divisi 1 & 2 (Sejajar 2 Kolom di Desktop): DIVISI DEVELOPER & DIVISI ADMIN
+      // Tier 2: HEAD / MANAGEMENT (Seluruh Jajaran Head dari D1 / CMS Admin Panel)
+      if (heads.length) {
+        const headCols = heads.length === 1 ? 'sm:grid-cols-1 max-w-md mx-auto' : heads.length === 2 ? 'sm:grid-cols-2 max-w-3xl mx-auto' : 'sm:grid-cols-2 lg:grid-cols-3';
+        sectionsHtml.push(`
+          <div class="team-roster-panel team-head-panel">
+            <div class="team-roster-header">
+              <div class="team-tier-label team-tier-label--head">
+                <svg class="w-4 h-4 shrink-0 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15l-3 5-1.5-3.5L4 15l3.5-5L6 4l6 2.5L18 4l-1.5 6 3.5 5-3.5 1.5L15 20l-3-5z"/></svg>
+                <span>HEAD / MANAGEMENT</span>
+              </div>
+              <span class="team-division-count tabular-nums whitespace-nowrap">${heads.length} Kepala Divisi</span>
+            </div>
+            <div class="grid grid-cols-1 ${headCols} gap-4 items-stretch">
+              ${heads
+                .map((m) => {
+                  const avSrc = resolveAvatarSrc(m);
+                  const roleLabel = String(m.tierRole || m.role || 'Head').trim();
+                  const meta = getHeadBadgeMeta(m.tierDivision);
+                  return `
+                <article class="team-head-spotlight-card ${meta.cardMod} team-stagger-card">
+                  <div class="team-head-avatar ${meta.avatarMod}">
+                    <img
+                      src="${escapeHtml(avSrc)}"
+                      alt="${escapeHtml(m.name)}"
+                      loading="lazy"
+                      decoding="async"
+                      onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+                      class="w-full h-full object-cover"
+                    />
+                  </div>
+                  <div class="min-w-0 flex-1">
+                    <h4 class="team-head-name truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</h4>
+                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <span class="${meta.pillCls}" title="${escapeHtml(roleLabel)}">${escapeHtml(roleLabel)}</span>
+                    </div>
+                  </div>
+                </article>`;
+                })
+                .join('')}
+            </div>
+          </div>`);
+      }
+
+      // Tier 3: DIVISI DEVELOPER & DIVISI ADMIN (2 Kolom Ber-Border di Desktop)
       const renderDivisionBox = ({ title, members, iconSvg, variant }) => {
         if (!members.length) return '';
         const labelMod = variant === 'developer' ? 'team-tier-label--dev' : 'team-tier-label--admin';
@@ -1867,8 +1941,8 @@
             <div class="flex flex-col gap-3">
               ${members
                 .map((m) => {
-                  const roleLabel = String(m.role || m.division || '').trim();
-                  const isLead = /\b(head|lead|kepala)\b/i.test(roleLabel);
+                  const roleLabel = String(m.tierRole || m.role || m.division || '').trim();
+                  const isLead = isHeadRole(roleLabel);
                   return `
                 <article class="team-pengurus-row-card${isLead ? ' team-pengurus-row-card--lead' : ''} team-stagger-card">
                   <div class="team-pengurus-avatar ${avatarMod}">
@@ -1907,7 +1981,7 @@
           </div>`);
       }
 
-      // Divisi 3 & 4: Panel Lebar Penuh Ber-Border dengan Grid Avatar Bulat (DIVISI STAFF & HELPER + OFFICIAL STREAMER)
+      // Tier 4 & 5: Panel Lebar Penuh Ber-Border dengan Grid Avatar Bulat (DIVISI STAFF & HELPER + OFFICIAL STREAMER)
       const renderRosterPanel = (title, members, variant) => {
         if (!members.length) return '';
         const iconSvg =
@@ -1933,6 +2007,7 @@
                 .map((m) => {
                   const avSrc = resolveAvatarSrc(m);
                   const safeStream = variant === 'streamer' && m?.streamUrl ? safeLinkUrl(m.streamUrl, '') : '';
+                  const isStaffLead = variant === 'staff' && isHeadRole(m.tierRole);
                   const innerHtml = `
                     <div class="team-roster-avatar ${avatarMod}">
                       <img
@@ -1948,7 +2023,9 @@
                     ${
                       safeStream
                         ? `<span class="team-roster-sub">${escapeHtml(getStreamPlatformLabel(safeStream))} ↗</span>`
-                        : ''
+                        : isStaffLead
+                          ? `<span class="team-roster-sub text-emerald-400">Head Staff</span>`
+                          : ''
                     }`;
                   return safeStream
                     ? `<a href="${escapeHtml(safeStream)}" target="_blank" rel="noopener noreferrer" class="team-avatar-item team-stagger-card group">${innerHtml}</a>`
@@ -4115,45 +4192,6 @@
     setTimeout(() => showPwaBanner(false), 2500);
   }
 
-  if (!window.LHMotion) window.LHMotion = {};
-  if (typeof window.LHMotion.observeStagger !== 'function') {
-    window.LHMotion.observeStagger = (container, selector = '.lh-stagger-item', opts = {}) => {
-      if (!container) return;
-      const items = Array.from(container.querySelectorAll(selector));
-      if (!items.length) return;
-      const stepMs = Number(opts.stepMs) || 38;
-      const maxDelayMs = Number(opts.maxDelayMs) || 260;
-      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
-      if (reduced || typeof IntersectionObserver === 'undefined') {
-        items.forEach((el) => {
-          el.classList.remove('lh-reveal');
-          el.classList.add('is-visible');
-          el.style.transitionDelay = '';
-        });
-        return;
-      }
-      const observer = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (!entry.isIntersecting) return;
-            const target = entry.target;
-            target.classList.add('is-visible');
-            observer.unobserve(target);
-            window.setTimeout(() => {
-              target.style.transitionDelay = '';
-            }, maxDelayMs + 420);
-          });
-        },
-        { rootMargin: '0px 0px -24px 0px', threshold: 0.04 }
-      );
-      items.forEach((el, idx) => {
-        el.style.transitionDelay = `${Math.min(idx * stepMs, maxDelayMs)}ms`;
-        el.classList.add('lh-reveal');
-        observer.observe(el);
-      });
-    };
-  }
-
   function initScrollReveal() {
     const sections = Array.from(document.querySelectorAll('main > section[id]'));
     if (!sections.length) return;
@@ -4190,6 +4228,7 @@
       }
     } catch {}
     safeRun(initScrollReveal);
+    safeRun(() => window.LHMotion?.attachSpringPress?.(document));
     safeRun(renderAllSections);
     safeRun(initAuthUI);
     safeRun(initBugReportModal);

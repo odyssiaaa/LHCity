@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lhrp-cache-v2026-12-16-d1-sync';
+const CACHE_NAME = 'lhrp-cache-v2026-12-16-full-refactor';
 const STATIC_CACHE = `${CACHE_NAME}-static`;
 const RUNTIME_CACHE = `${CACHE_NAME}-runtime`;
 const CORE_SHELL_ASSETS = [
@@ -6,7 +6,9 @@ const CORE_SHELL_ASSETS = [
   '/news',
   '/manifest.webmanifest',
   '/css/style.css',
+  '/css/motion.css',
   '/js/shared.js',
+  '/js/motion.js',
   '/assets/logo.png',
   '/assets/icon-192.png',
   '/assets/icon-512.png',

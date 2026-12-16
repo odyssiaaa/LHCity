@@ -84,10 +84,11 @@ function getDivisionRank(div) {
     : 99;
 }
 
-function normalizeStaffForPublicSsr(rawStaff) {
+function normalizeStaffForPublicSsr(rawStaff, legacyHeads = []) {
   const byPerson = new Map();
-  for (const m of Array.isArray(rawStaff) ? rawStaff : []) {
-    if (!m || !m.name) continue;
+  let order = 0;
+  const ingest = (m) => {
+    if (!m || !m.name) return;
     const cleanName = String(m.name).trim();
     const personKey = String(m.discordId || cleanName.toLowerCase()).trim();
     const canonical = resolveCanonicalStaffRole(m.role, m.division);
@@ -103,6 +104,8 @@ function normalizeStaffForPublicSsr(rawStaff) {
     const existing = byPerson.get(personKey);
     if (!existing) {
       byPerson.set(personKey, {
+        key: personKey,
+        order: order++,
         name: cleanName,
         avatar: sanitizeSafeMediaUrl(m.avatar, ''),
         entries: rolesFound,
@@ -113,23 +116,35 @@ function normalizeStaffForPublicSsr(rawStaff) {
       }
       existing.entries.push(...rolesFound);
     }
-  }
+  };
+
+  for (const m of Array.isArray(rawStaff) ? rawStaff : []) ingest(m);
+  for (const h of Array.isArray(legacyHeads) ? legacyHeads : []) ingest(h);
 
   const deduped = [];
   for (const person of byPerson.values()) {
-    person.entries.sort((a, b) => getDivisionRank(a.division) - getDivisionRank(b.division));
-    const primary = person.entries[0];
-    const uniqueRoles = [];
+    const dedupedEntries = [];
     for (const e of person.entries) {
+      if (!dedupedEntries.some((x) => x.division === e.division && x.role.toLowerCase() === e.role.toLowerCase())) {
+        dedupedEntries.push(e);
+      }
+    }
+    dedupedEntries.sort((a, b) => getDivisionRank(a.division) - getDivisionRank(b.division));
+    const primary = dedupedEntries[0] || { division: 'Staff & Helper', role: 'Staff & Helper' };
+    const uniqueRoles = [];
+    for (const e of dedupedEntries) {
       if (e.role && !uniqueRoles.some((r) => r.toLowerCase() === e.role.toLowerCase())) {
         uniqueRoles.push(e.role);
       }
     }
     deduped.push({
+      _key: person.key,
+      _order: person.order,
       name: person.name,
       division: primary.division,
       role: uniqueRoles.join(' • '),
       avatar: person.avatar,
+      entries: dedupedEntries,
     });
   }
   return deduped;
@@ -138,42 +153,63 @@ function normalizeStaffForPublicSsr(rawStaff) {
 function buildStaffSsrHtml(staffList) {
   if (!Array.isArray(staffList) || !staffList.length) return '';
 
-  const normalizeDiv = (s) => {
-    const d = String(s?.division || '').trim().toLowerCase();
-    const r = String(s?.role || '').trim().toLowerCase();
-    if (d === 'founder' || d === 'founder & owner' || /\b(founder|owner)\b/.test(r)) return 'Founder';
-    if (d === 'developer' || /\b(dev|developer|scripter)\b/.test(r)) return 'Developer';
-    if (d === 'admin' || d === 'pengurus' || d === 'management' || d === 'developer & admin' || /\b(admin|pengurus|management)\b/.test(r)) return 'Admin';
-    if (d === 'official streamer' || d === 'streamer' || /\b(streamer|creator|konten)\b/.test(r)) return 'Official Streamer';
-    return 'Staff & Helper';
+  const HEAD_DIV_RANK = { Developer: 0, Admin: 1, 'Staff & Helper': 2, Founder: 3, 'Official Streamer': 4 };
+  const getHeadRank = (div) => (Object.prototype.hasOwnProperty.call(HEAD_DIV_RANK, div) ? HEAD_DIV_RANK[div] : 99);
+  const isHeadRole = (role) => /\b(head|lead|kepala)\b/i.test(String(role || ''));
+
+  const pickForTier = (predicate, rolePicker) => {
+    const seen = new Set();
+    const out = [];
+    for (const p of staffList) {
+      const k = p._key || String(p.name || '').toLowerCase().trim();
+      if (!k || seen.has(k)) continue;
+      const entries = Array.isArray(p.entries) && p.entries.length ? p.entries : [{ division: p.division, role: p.role }];
+      const matched = entries.filter(predicate);
+      if (!matched.length) continue;
+      seen.add(k);
+      const picked = rolePicker ? rolePicker(matched, p) : matched[0];
+      out.push({ ...p, tierDivision: picked.division, tierRole: picked.role });
+    }
+    return out;
   };
 
-  const assigned = new Set();
-  const claim = (list) =>
-    list.filter((m) => {
-      if (!m || !m.name) return false;
-      const key = String(m.name).toLowerCase().trim();
-      if (!key || assigned.has(key)) return false;
-      assigned.add(key);
-      return true;
-    });
-
-  const normalized = staffList.map((s) => ({ ...s, division: normalizeDiv(s) }));
   const sortLeadsFirst = (list) =>
     [...list].sort((a, b) => {
-      const aLead = /\b(head|lead|kepala)\b/i.test(a.role || '') ? 0 : 1;
-      const bLead = /\b(head|lead|kepala)\b/i.test(b.role || '') ? 0 : 1;
+      const aLead = isHeadRole(a.tierRole || a.role) ? 0 : 1;
+      const bLead = isHeadRole(b.tierRole || b.role) ? 0 : 1;
       if (aLead !== bLead) return aLead - bLead;
-      return String(a.name || '').localeCompare(String(b.name || ''));
+      return (a._order ?? 0) - (b._order ?? 0);
     });
 
-  const founders = claim(normalized.filter((s) => s.division === 'Founder'));
-  const developers = sortLeadsFirst(claim(normalized.filter((s) => s.division === 'Developer')));
-  const admins = sortLeadsFirst(claim(normalized.filter((s) => s.division === 'Admin')));
-  const streamers = claim(normalized.filter((s) => s.division === 'Official Streamer'));
-  const helpers = sortLeadsFirst(
-    claim(normalized.filter((s) => s.division === 'Staff & Helper' || !assigned.has(String(s.name || '').toLowerCase().trim())))
+  const founders = pickForTier((e) => e.division === 'Founder');
+  const heads = pickForTier(
+    (e) => isHeadRole(e.role),
+    (matched) => [...matched].sort((a, b) => getHeadRank(a.division) - getHeadRank(b.division))[0]
+  ).sort((a, b) => {
+    const rankDiff = getHeadRank(a.tierDivision) - getHeadRank(b.tierDivision);
+    if (rankDiff !== 0) return rankDiff;
+    return (a._order ?? 0) - (b._order ?? 0);
+  });
+  const developers = sortLeadsFirst(
+    pickForTier((e) => e.division === 'Developer', (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0])
   );
+  const admins = sortLeadsFirst(
+    pickForTier((e) => e.division === 'Admin', (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0])
+  );
+  const helpers = sortLeadsFirst(
+    pickForTier((e) => e.division === 'Staff & Helper', (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0])
+  );
+  const streamers = pickForTier((e) => e.division === 'Official Streamer');
+
+  const getHeadBadgeMeta = (division) => {
+    if (division === 'Developer') {
+      return { avatarMod: 'team-head-avatar--dev', pillCls: 'team-head-badge team-head-badge--dev', cardMod: 'team-head-card--dev' };
+    }
+    if (division === 'Admin') {
+      return { avatarMod: 'team-head-avatar--admin', pillCls: 'team-head-badge team-head-badge--admin', cardMod: 'team-head-card--admin' };
+    }
+    return { avatarMod: 'team-head-avatar--staff', pillCls: 'team-head-badge team-head-badge--staff', cardMod: 'team-head-card--staff' };
+  };
 
   const sections = [];
 
@@ -207,6 +243,40 @@ function buildStaffSsrHtml(staffList) {
       </div>`);
   }
 
+  if (heads.length) {
+    const headCols = heads.length === 1 ? 'sm:grid-cols-1 max-w-md mx-auto' : heads.length === 2 ? 'sm:grid-cols-2 max-w-3xl mx-auto' : 'sm:grid-cols-2 lg:grid-cols-3';
+    sections.push(`
+      <div class="team-roster-panel team-head-panel">
+        <div class="team-roster-header">
+          <div class="team-tier-label team-tier-label--head">
+            <svg class="w-4 h-4 shrink-0 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15l-3 5-1.5-3.5L4 15l3.5-5L6 4l6 2.5L18 4l-1.5 6 3.5 5-3.5 1.5L15 20l-3-5z"/></svg>
+            <span>HEAD / MANAGEMENT</span>
+          </div>
+          <span class="team-division-count tabular-nums whitespace-nowrap">${heads.length} Kepala Divisi</span>
+        </div>
+        <div class="grid grid-cols-1 ${headCols} gap-4 items-stretch">
+          ${heads
+            .map((m) => {
+              const roleLabel = String(m.tierRole || m.role || 'Head').trim();
+              const meta = getHeadBadgeMeta(m.tierDivision);
+              return `
+            <article class="team-head-spotlight-card ${meta.cardMod}">
+              <div class="team-head-avatar ${meta.avatarMod}">
+                <img src="${escapeHtml(m.avatar || './assets/logo-fallback.svg')}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+              </div>
+              <div class="min-w-0 flex-1">
+                <h4 class="team-head-name truncate">${escapeHtml(m.name)}</h4>
+                <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <span class="${meta.pillCls}">${escapeHtml(roleLabel)}</span>
+                </div>
+              </div>
+            </article>`;
+            })
+            .join('')}
+        </div>
+      </div>`);
+  }
+
   const renderDivisionBox = (title, items, iconSvg, variant) => {
     if (!items.length) return '';
     const labelMod = variant === 'developer' ? 'team-tier-label--dev' : 'team-tier-label--admin';
@@ -223,8 +293,8 @@ function buildStaffSsrHtml(staffList) {
         <div class="flex flex-col gap-3">
           ${items
             .map((m) => {
-              const roleLabel = String(m.role || m.division || '').trim();
-              const isLead = /\b(head|lead|kepala)\b/i.test(roleLabel);
+              const roleLabel = String(m.tierRole || m.role || m.division || '').trim();
+              const isLead = isHeadRole(roleLabel);
               return `
             <article class="team-pengurus-row-card${isLead ? ' team-pengurus-row-card--lead' : ''}">
               <div class="team-pengurus-avatar ${avatarMod}">
@@ -268,15 +338,17 @@ function buildStaffSsrHtml(staffList) {
         </div>
         <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-y-6 gap-x-4 text-center">
           ${items
-            .map(
-              (m) => `
+            .map((m) => {
+              const isStaffLead = variant === 'staff' && isHeadRole(m.tierRole);
+              return `
             <div class="team-avatar-item">
               <div class="team-roster-avatar ${variant === 'staff' ? 'team-roster-avatar--staff' : 'team-roster-avatar--streamer'}">
                 <img src="${escapeHtml(m.avatar || './assets/logo-fallback.svg')}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
               </div>
               <div class="team-roster-name truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</div>
-            </div>`
-            )
+              ${isStaffLead ? '<span class="team-roster-sub text-emerald-400">Head Staff</span>' : ''}
+            </div>`;
+            })
             .join('')}
         </div>
       </div>`;
@@ -739,7 +811,7 @@ export async function hydrateHomePageHtml(response, env) {
       siteData.globalSettings?.discordInviteUrl || siteData.server?.discordUrl,
       'https://discord.gg/XkyGGmVaH3'
     );
-    const staffPublicList = normalizeStaffForPublicSsr(siteData.staff);
+    const staffPublicList = normalizeStaffForPublicSsr(siteData.staff, siteData.divisionHeads);
     const staffHtml = buildStaffSsrHtml(staffPublicList);
     const factionsHtml = buildFactionsSsrHtml(siteData.factions, discordUrl);
     const vehiclesHtml = buildVehiclesSsrHtml(siteData.vehicles);

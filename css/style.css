@@ -1197,6 +1197,10 @@ a.lh-btn-primary:active,
   color: #c4b5fd;
 }
 
+.team-tier-label--head {
+  color: #e4e4e7;
+}
+
 .team-tier-label--dev {
   color: #7dd3fc;
 }
@@ -1211,6 +1215,69 @@ a.lh-btn-primary:active,
 
 .team-tier-label--streamer {
   color: #c4b5fd;
+}
+
+/* Row 2: HEAD / MANAGEMENT Bordered Panel & Cards */
+.team-head-panel {
+  border-color: rgba(139, 92, 246, 0.22);
+}
+
+.team-head-card--dev {
+  border-left-color: rgba(56, 189, 248, 0.72);
+}
+
+.team-head-card--admin {
+  border-left-color: rgba(139, 92, 246, 0.75);
+}
+
+.team-head-card--staff {
+  border-left-color: rgba(16, 185, 129, 0.72);
+}
+
+.team-head-avatar--dev {
+  border-color: rgba(56, 189, 248, 0.6) !important;
+  box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14);
+}
+
+.team-head-avatar--admin {
+  border-color: rgba(139, 92, 246, 0.62) !important;
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.14);
+}
+
+.team-head-avatar--staff {
+  border-color: rgba(16, 185, 129, 0.6) !important;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.14);
+}
+
+.team-head-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 9999px;
+  font-size: 0.675rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.25;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.team-head-badge--dev {
+  background-color: rgba(14, 165, 233, 0.14);
+  border-color: rgba(56, 189, 248, 0.35);
+  color: #7dd3fc;
+}
+
+.team-head-badge--admin {
+  background-color: rgba(139, 92, 246, 0.16);
+  border-color: rgba(139, 92, 246, 0.4);
+  color: #c4b5fd;
+}
+
+.team-head-badge--staff {
+  background-color: rgba(16, 185, 129, 0.14);
+  border-color: rgba(16, 185, 129, 0.35);
+  color: #6ee7b7;
 }
 
 /* Row 2: 2-Column Bordered Division Panels (DIVISI DEVELOPER & DIVISI ADMIN) */
@@ -1317,45 +1384,45 @@ a.lh-btn-primary:active,
 .team-head-spotlight-card {
   display: flex;
   align-items: center;
-  gap: 18px;
+  gap: 14px;
   height: 100%;
   min-width: 0;
   background: linear-gradient(135deg, rgba(24, 22, 32, 0.96) 0%, rgba(16, 16, 20, 0.92) 100%);
   border: 1px solid rgba(255, 255, 255, 0.1);
-  border-left: 2.5px solid rgba(139, 92, 246, 0.65);
-  border-radius: 20px;
-  padding: 20px;
+  border-left: 3px solid rgba(139, 92, 246, 0.65);
+  border-radius: 18px;
+  padding: 16px 18px;
   transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1), border-color 180ms ease;
 }
 
 @media (min-width: 640px) {
   .team-head-spotlight-card {
-    gap: 20px;
-    padding: 24px;
+    gap: 16px;
+    padding: 18px 20px;
   }
 }
 
 .team-head-avatar {
-  width: 84px;
-  height: 84px;
+  width: 60px;
+  height: 60px;
   border-radius: 9999px;
   flex-shrink: 0;
   overflow: hidden;
   background-color: #18181f;
   border: 2px solid rgba(139, 92, 246, 0.55);
-  box-shadow: 0 0 0 4px rgba(139, 92, 246, 0.12);
+  box-shadow: 0 0 0 3px rgba(139, 92, 246, 0.12);
 }
 
 .team-head-name {
   color: #ffffff;
-  font-size: 1.25rem;
+  font-size: 1rem;
   font-weight: 800;
   line-height: 1.25;
 }
 
 @media (min-width: 640px) {
   .team-head-name {
-    font-size: 1.4rem;
+    font-size: 1.075rem;
   }
 }
 
@@ -1556,10 +1623,40 @@ html.light .team-pengurus-row-card--lead {
 }
 
 html.light .team-head-spotlight-card {
-  background: #ffffff !important;
+  background: #fafafa !important;
   border-color: #e4e4e7 !important;
   border-left-color: #7c3aed !important;
-  box-shadow: 0 2px 8px rgba(9, 9, 11, 0.05);
+  box-shadow: 0 1px 4px rgba(9, 9, 11, 0.04);
+}
+
+html.light .team-head-card--dev {
+  border-left-color: #0284c7 !important;
+}
+
+html.light .team-head-card--admin {
+  border-left-color: #7c3aed !important;
+}
+
+html.light .team-head-card--staff {
+  border-left-color: #059669 !important;
+}
+
+html.light .team-head-badge--dev {
+  background-color: #e0f2fe !important;
+  border-color: #7dd3fc !important;
+  color: #0369a1 !important;
+}
+
+html.light .team-head-badge--admin {
+  background-color: #f3e8ff !important;
+  border-color: #c4b5fd !important;
+  color: #6d28d9 !important;
+}
+
+html.light .team-head-badge--staff {
+  background-color: #d1fae5 !important;
+  border-color: #6ee7b7 !important;
+  color: #047857 !important;
 }
 
 html.light .team-founder-avatar,

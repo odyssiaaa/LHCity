@@ -30,24 +30,8 @@
   let unlockedFrames = ['default', 'indigo'];
   let savedSnapshot = null;
   let draftState = null;
-  let toastTimer = null;
 
-  function showToast(msg, isError = false) {
-    const t = $('toast');
-    const m = $('toast-message');
-    if (!t || !m) return;
-    m.textContent = msg;
-    const dot = t.querySelector('span.rounded-full');
-    if (dot) {
-      dot.classList.toggle('bg-emerald-400', !isError);
-      dot.classList.toggle('bg-rose-400', isError);
-    }
-    t.classList.toggle('border-rose-500/60', isError);
-    t.classList.toggle('border-indigo-500/40', !isError);
-    t.classList.add('show');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => t.classList.remove('show'), isError ? 4200 : 3000);
-  }
+  const showToast = (msg, isError = false) => window.LHShared.showToast(msg, isError);
 
   function showErrorBanner(msg) {
     const el = $('settings-error-banner');
