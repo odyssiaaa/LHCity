@@ -29,8 +29,15 @@
     const img = document.getElementById('staff-lightbox-img');
     const cap = document.getElementById('staff-lightbox-caption');
     if (!lb || !img) return;
-    img.src = safeMediaUrl(url, './assets/logo-fallback.svg');
-    if (cap) cap.textContent = caption;
+    const resolved = Shared.safeEvidenceImageUrl
+      ? Shared.safeEvidenceImageUrl(url, './assets/vehicle-placeholder.svg')
+      : safeMediaUrl(url, './assets/vehicle-placeholder.svg');
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = './assets/vehicle-placeholder.svg';
+    };
+    img.src = resolved;
+    if (cap) cap.textContent = caption || 'Lampiran Foto';
     lb.classList.remove('hidden');
   }
   window.openLightboxMedia = openLightbox;
@@ -41,6 +48,12 @@
   document.getElementById('staff-lightbox')?.addEventListener('click', (e) => {
     if (e.target && e.target.id === 'staff-lightbox') {
       document.getElementById('staff-lightbox')?.classList.add('hidden');
+    }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const lb = document.getElementById('staff-lightbox');
+      if (lb && !lb.classList.contains('hidden')) lb.classList.add('hidden');
     }
   });
 

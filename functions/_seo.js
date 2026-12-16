@@ -157,16 +157,18 @@ function buildStaffSsrHtml(staffList) {
   const getHeadRank = (div) => (Object.prototype.hasOwnProperty.call(HEAD_DIV_RANK, div) ? HEAD_DIV_RANK[div] : 99);
   const isHeadRole = (role) => /\b(head|lead|kepala)\b/i.test(String(role || ''));
 
-  const claimedGlobal = new Set();
-  const pickForTier = (predicate, rolePicker) => {
+  const matchedDivisions = new Set();
+  const pickForDivision = (predicate, rolePicker) => {
+    const seen = new Set();
     const out = [];
     for (const p of staffList) {
       const k = p._key || String(p.name || '').toLowerCase().trim();
-      if (!k || claimedGlobal.has(k)) continue;
+      if (!k || seen.has(k)) continue;
       const entries = Array.isArray(p.entries) && p.entries.length ? p.entries : [{ division: p.division, role: p.role }];
       const matched = entries.filter(predicate);
       if (!matched.length) continue;
-      claimedGlobal.add(k);
+      seen.add(k);
+      matchedDivisions.add(k);
       const picked = rolePicker ? rolePicker(matched, p) : matched[0];
       out.push({ ...p, tierDivision: picked.division, tierRole: picked.role });
     }
@@ -181,16 +183,19 @@ function buildStaffSsrHtml(staffList) {
       return (a._order ?? 0) - (b._order ?? 0);
     });
 
-  const founders = pickForTier((e) => e.division === 'Founder');
+  const founders = pickForDivision((e) => e.division === 'Founder');
   const developers = sortLeadsFirst(
-    pickForTier((e) => e.division === 'Developer', (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0])
+    pickForDivision((e) => e.division === 'Developer', (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0])
   );
   const admins = sortLeadsFirst(
-    pickForTier((e) => e.division === 'Admin', (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0])
+    pickForDivision((e) => e.division === 'Admin', (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0])
   );
-  const streamers = pickForTier((e) => e.division === 'Official Streamer');
+  const streamers = pickForDivision((e) => e.division === 'Official Streamer');
   const helpers = sortLeadsFirst(
-    pickForTier((e) => e.division === 'Staff & Helper' || true, (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0])
+    pickForDivision(
+      (e, p) => e.division === 'Staff & Helper',
+      (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0]
+    )
   );
 
   const getHeadBadgeMeta = (division) => {
@@ -206,7 +211,7 @@ function buildStaffSsrHtml(staffList) {
   const sections = [];
 
   if (founders.length) {
-    const founderCols = founders.length === 1 ? 'md:grid-cols-1 max-w-md mx-auto' : founders.length === 2 ? 'md:grid-cols-2 max-w-3xl mx-auto' : 'md:grid-cols-3';
+    const founderCols = founders.length === 1 ? 'sm:grid-cols-1 max-w-xs mx-auto' : founders.length === 2 ? 'sm:grid-cols-2 max-w-2xl mx-auto' : 'sm:grid-cols-3 max-w-4xl mx-auto';
     sections.push(`
       <div class="team-tier-block">
         <div class="team-tier-label-row">
@@ -216,7 +221,7 @@ function buildStaffSsrHtml(staffList) {
           </div>
           <span class="team-division-count tabular-nums whitespace-nowrap">${founders.length} Anggota</span>
         </div>
-        <div class="grid grid-cols-1 ${founderCols} gap-4 items-stretch">
+        <div class="grid grid-cols-1 ${founderCols} gap-5 w-full items-stretch">
           ${founders
             .map(
               (m) => `
@@ -224,9 +229,9 @@ function buildStaffSsrHtml(staffList) {
               <div class="team-founder-avatar">
                 <img src="${escapeHtml(m.avatar || './assets/logo-fallback.svg')}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
               </div>
-              <div class="min-w-0 flex-1">
+              <div class="min-w-0 w-full text-center">
                 <h4 class="team-founder-name truncate">${escapeHtml(m.name)}</h4>
-                <div class="team-founder-role truncate">${escapeHtml(m.role || 'FOUNDER / OWNER')}</div>
+                <div class="team-founder-role truncate">FOUNDER &amp; OWNER</div>
               </div>
             </article>`
             )
@@ -253,6 +258,9 @@ function buildStaffSsrHtml(staffList) {
             .map((m) => {
               const roleLabel = String(m.tierRole || m.role || m.division || '').trim();
               const isLead = isHeadRole(roleLabel);
+              const pillCls = isLead
+                ? (variant === 'developer' ? 'team-role-pill team-role-pill--dev-lead' : 'team-role-pill team-role-pill--admin-lead')
+                : (variant === 'developer' ? 'team-role-pill team-role-pill--dev' : 'team-role-pill team-role-pill--admin');
               return `
             <article class="team-pengurus-row-card${isLead ? ' team-pengurus-row-card--lead' : ''}">
               <div class="team-pengurus-avatar ${avatarMod}">
@@ -260,7 +268,9 @@ function buildStaffSsrHtml(staffList) {
               </div>
               <div class="min-w-0 flex-1">
                 <h4 class="team-pengurus-name truncate">${escapeHtml(m.name)}</h4>
-                <div class="team-pengurus-role truncate">${escapeHtml(roleLabel)}</div>
+                <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                  <span class="${pillCls}">${escapeHtml(roleLabel)}</span>
+                </div>
               </div>
             </article>`;
             })
@@ -275,7 +285,7 @@ function buildStaffSsrHtml(staffList) {
   const devBox = renderDivisionBox('DIVISI DEVELOPER', developers, devIcon, 'developer');
   const adminBox = renderDivisionBox('DIVISI ADMIN', admins, adminIcon, 'admin');
   if (devBox || adminBox) {
-    sections.push(`<div class="grid grid-cols-1 ${devBox && adminBox ? 'lg:grid-cols-2' : ''} gap-5 items-stretch">${devBox}${adminBox}</div>`);
+    sections.push(`<div class="grid grid-cols-1 ${devBox && adminBox ? 'lg:grid-cols-2' : ''} gap-6 items-start">${devBox}${adminBox}</div>`);
   }
 
   const renderRosterPanel = (title, items, variant) => {
@@ -294,7 +304,7 @@ function buildStaffSsrHtml(staffList) {
           </div>
           <span class="team-division-count tabular-nums whitespace-nowrap">${countLabel}</span>
         </div>
-        <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-5 text-center">
+        <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-y-7 gap-x-4 text-center">
           ${items
             .map((m) => {
               const isStaffLead = variant === 'staff' && isHeadRole(m.tierRole);

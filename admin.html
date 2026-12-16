@@ -16,9 +16,9 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/tailwind.css?v=20261216-v49" />
-  <link rel="stylesheet" href="./css/style.css?v=20261216-v49" />
-  <link rel="stylesheet" href="./css/motion.css?v=20261216-v49" />
+  <link rel="stylesheet" href="./css/tailwind.css?v=20261216-v50" />
+  <link rel="stylesheet" href="./css/style.css?v=20261216-v50" />
+  <link rel="stylesheet" href="./css/motion.css?v=20261216-v50" />
   <style>
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -2408,12 +2408,16 @@
       </div>
     </div>
 
-    <!-- Lightbox Foto Bukti Keuangan -->
-    <div id="finance-proof-lightbox" class="hidden fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/85 backdrop-blur-sm overscroll-contain">
-      <div class="relative max-w-3xl w-full max-h-[90dvh] overflow-y-auto overscroll-contain flex flex-col items-center gap-3">
-        <button id="close-finance-lightbox-btn" type="button" class="self-end px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-bold text-white cursor-pointer">✕ Tutup</button>
-        <img id="finance-lightbox-img" src="" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Bukti Transaksi" class="max-h-[80vh] w-auto rounded-2xl border border-white/15 shadow-2xl object-contain" />
-        <div id="finance-lightbox-caption" class="text-xs text-gray-300 text-center"></div>
+    <!-- Lightbox Foto Bukti Keuangan & Tiket -->
+    <div id="finance-proof-lightbox" role="dialog" aria-modal="true" aria-labelledby="finance-lightbox-caption" class="hidden fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-5 bg-black/90 backdrop-blur-md overscroll-contain">
+      <div class="w-full max-w-3xl rounded-2xl bg-[#0f0f14] border border-white/15 shadow-2xl overflow-hidden flex flex-col max-h-[88dvh]">
+        <div class="px-4 py-3 border-b border-white/10 flex items-center justify-between gap-3 shrink-0 bg-[#121218]">
+          <div id="finance-lightbox-caption" class="text-xs sm:text-sm font-semibold text-zinc-200 truncate">Lampiran Bukti Foto</div>
+          <button id="close-finance-lightbox-btn" type="button" class="min-h-[36px] px-3.5 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white cursor-pointer shrink-0">✕ Tutup</button>
+        </div>
+        <div class="p-3 sm:p-4 bg-black/80 flex items-center justify-center overflow-auto min-h-[220px] max-h-[76vh]">
+          <img id="finance-lightbox-img" src="./assets/vehicle-placeholder.svg" alt="Bukti Lampiran" class="block max-w-full max-h-[72vh] w-auto h-auto rounded-xl object-contain mx-auto shrink-0" />
+        </div>
       </div>
     </div>
 
@@ -2447,8 +2451,8 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261216-v49"></script>
-  <script src="./js/motion.js?v=20261216-v49"></script>
-  <script src="./js/admin.js?v=20261216-v49"></script>
+  <script src="./js/shared.js?v=20261216-v50"></script>
+  <script src="./js/motion.js?v=20261216-v50"></script>
+  <script src="./js/admin.js?v=20261216-v50"></script>
 </body>
 </html>

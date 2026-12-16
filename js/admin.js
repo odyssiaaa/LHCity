@@ -5636,13 +5636,24 @@
     document.body.classList.toggle('modal-open', Boolean(txOpen || lbOpen));
   }
 
+  function resolveAdminLightboxUrl(rawUrl) {
+    if (window.LHShared?.safeEvidenceImageUrl) {
+      return window.LHShared.safeEvidenceImageUrl(rawUrl, './assets/vehicle-placeholder.svg');
+    }
+    return safeMediaUrl(rawUrl, './assets/vehicle-placeholder.svg');
+  }
+
   function openFinanceProofLightbox(src, caption = '') {
     const modal = document.getElementById('finance-proof-lightbox');
     const img = document.getElementById('finance-lightbox-img');
     const cap = document.getElementById('finance-lightbox-caption');
     if (!modal || !img || !src) return;
-    img.src = src;
-    if (cap) cap.textContent = caption;
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = './assets/vehicle-placeholder.svg';
+    };
+    img.src = resolveAdminLightboxUrl(src);
+    if (cap) cap.textContent = caption || 'Bukti Transaksi';
     modal.classList.remove('hidden');
     syncAdminModalLock();
   }
@@ -6044,8 +6055,12 @@
     const img = document.getElementById('finance-lightbox-img');
     const cap = document.getElementById('finance-lightbox-caption');
     if (!lb || !img) return;
-    img.src = safeMediaUrl(url);
-    if (cap) cap.textContent = caption;
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = './assets/vehicle-placeholder.svg';
+    };
+    img.src = resolveAdminLightboxUrl(url);
+    if (cap) cap.textContent = caption || 'Lampiran Foto';
     lb.classList.remove('hidden');
     syncAdminModalLock();
   };

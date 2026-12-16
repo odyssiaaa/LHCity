@@ -27,10 +27,10 @@
 
   function safeMediaUrl(value, fallback = './assets/logo-fallback.svg') {
     const url = String(value ?? '').trim();
-    if (/^\/api\/media\?id=img_[A-Za-z0-9_-]{6,40}$/.test(url)) {
+    if (/^\/api\/media\?id=img_[A-Za-z0-9_-]{6,60}(?:&[A-Za-z0-9_=&.-]*)?$/.test(url)) {
       return url;
     }
-    if (/^data:image\/(?:webp|jpeg|jpg|png|gif);base64,[A-Za-z0-9+/=]{16,300000}$/i.test(url)) {
+    if (/^data:image\/(?:webp|jpeg|jpg|png|gif);base64,[A-Za-z0-9+/=]{16,1200000}$/i.test(url)) {
       return url;
     }
     const localPath = url.split(/[?#]/, 1)[0];
@@ -44,6 +44,19 @@
     try {
       const parsed = new URL(url);
       if (parsed.protocol === 'https:' && !parsed.username && !parsed.password) {
+        return parsed.href;
+      }
+    } catch {}
+    return fallback;
+  }
+
+  function safeEvidenceImageUrl(value, fallback = './assets/vehicle-placeholder.svg') {
+    const direct = safeMediaUrl(value, '');
+    if (direct) return direct;
+    const url = String(value ?? '').trim();
+    try {
+      const parsed = new URL(url);
+      if ((parsed.protocol === 'https:' || parsed.protocol === 'http:') && !parsed.username && !parsed.password) {
         return parsed.href;
       }
     } catch {}
@@ -135,7 +148,7 @@
   function isImageUrl(value) {
     const url = String(value ?? '').trim();
     if (!url) return false;
-    if (/^\/api\/media\?id=img_[A-Za-z0-9_-]{6,40}$/.test(url)) return true;
+    if (/^\/api\/media\?id=img_[A-Za-z0-9_-]{6,60}(?:&[A-Za-z0-9_=&.-]*)?$/.test(url)) return true;
     if (/^data:image\/(?:webp|jpeg|jpg|png|gif);base64,/i.test(url)) return true;
     if (/^(?:\/|\.\/)assets\/.+\.(?:png|jpe?g|webp|gif|avif|svg)(?:[?#].*)?$/i.test(url)) return true;
     try {
@@ -823,6 +836,7 @@
     escapeHtml,
     escapeHTML: escapeHtml,
     safeMediaUrl,
+    safeEvidenceImageUrl,
     safeLinkUrl,
     safeIosInstallUrl,
     formatRupiah,

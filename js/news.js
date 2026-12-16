@@ -379,6 +379,15 @@
     });
 
     document.addEventListener('keydown', (e) => {
+      if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'k') {
+        const inp = $('news-search-input');
+        if (inp) {
+          e.preventDefault();
+          inp.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          setTimeout(() => inp.focus(), 160);
+        }
+        return;
+      }
       if (e.key !== 'Escape') return;
       if ($('news-reader-modal')?.classList.contains('open')) {
         closeArticleReader();

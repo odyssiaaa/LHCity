@@ -93,9 +93,9 @@
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
 
   <!-- Pre-compiled Static Tailwind CSS -->
-  <link rel="stylesheet" href="./css/tailwind.css?v=20261216-v49" />
-  <link rel="stylesheet" href="./css/style.css?v=20261216-v49" />
-  <link rel="stylesheet" href="./css/motion.css?v=20261216-v49" />
+  <link rel="stylesheet" href="./css/tailwind.css?v=20261216-v50" />
+  <link rel="stylesheet" href="./css/style.css?v=20261216-v50" />
+  <link rel="stylesheet" href="./css/motion.css?v=20261216-v50" />
 </head>
 <body class="bg-lh-bg text-zinc-100 antialiased overflow-x-hidden selection:bg-indigo-600/40 selection:text-white">
 
@@ -140,14 +140,13 @@
           <button
             id="navbar-cmdk-btn"
             type="button"
-            aria-label="Buka pencarian cepat dan navigasi (Ctrl+K)"
+            aria-label="Pencarian Cepat (Ctrl+K)"
             title="Pencarian Cepat (Ctrl+K)"
-            class="inline-flex items-center justify-center gap-1.5 size-10 md:size-auto md:px-3 md:py-1.5 rounded-full bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-zinc-200 hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+            class="inline-flex items-center justify-center w-[38px] h-[38px] rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-zinc-200 hover:text-white transition-colors cursor-pointer shrink-0"
           >
-            <svg class="w-4 h-4 md:w-3.5 md:h-3.5 text-indigo-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <svg class="w-4 h-4 text-indigo-300 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
             </svg>
-            <kbd id="navbar-cmdk-kbd" class="cmdk-kbd hidden md:inline-flex">Ctrl K</kbd>
           </button>
 
           <!-- Dark / Light Mode Toggle -->
@@ -155,7 +154,7 @@
             type="button"
             aria-label="Beralih ke Mode Terang"
             title="Beralih ke Mode Terang"
-            class="lh-theme-toggle-btn inline-flex items-center justify-center size-10 md:size-9 rounded-full bg-white/[0.05] hover:bg-white/[0.12] border border-white/10 text-zinc-200 hover:text-white transition-colors cursor-pointer shrink-0"
+            class="lh-theme-toggle-btn inline-flex items-center justify-center w-[38px] h-[38px] rounded-full bg-white/[0.06] hover:bg-white/[0.12] border border-white/10 text-zinc-200 hover:text-white transition-colors cursor-pointer shrink-0"
           >
             <span data-theme-icon></span>
           </button>
@@ -168,7 +167,7 @@
             rel="noopener noreferrer"
             aria-label="Join Server Discord"
             title="Join Server Discord"
-            class="discord-link hidden md:inline-flex items-center justify-center size-9 rounded-full bg-[#5865F2]/20 hover:bg-[#5865F2]/35 border border-[#5865F2]/40 text-indigo-200 hover:text-white transition-colors shrink-0"
+            class="discord-link hidden md:inline-flex items-center justify-center w-[38px] h-[38px] rounded-full bg-[#5865F2]/20 hover:bg-[#5865F2]/35 border border-[#5865F2]/40 text-indigo-200 hover:text-white transition-colors shrink-0"
           >
             <svg viewBox="0 0 127.14 96.36" class="w-4 h-4 fill-current shrink-0" aria-hidden="true">
               <path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/>
@@ -182,12 +181,11 @@
               type="button"
               title="Info Server &amp; Pengumuman"
               aria-label="Info Server dan Pengumuman"
-              class="hidden relative min-w-[36px] min-h-[36px] px-2.5 py-1.5 rounded-full bg-violet-500/10 hover:bg-violet-500/20 border border-violet-400/30 text-violet-300 hover:text-zinc-200 items-center justify-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer"
+              class="hidden relative w-[38px] h-[38px] rounded-full bg-violet-500/10 hover:bg-violet-500/20 border border-violet-400/30 text-violet-300 hover:text-zinc-200 items-center justify-center text-xs font-semibold transition-colors cursor-pointer shrink-0"
             >
               <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/>
               </svg>
-              <span class="hidden 2xl:inline">Info</span>
             </button>
           </div>
 
@@ -1480,34 +1478,37 @@
     </div>
   </div>
 
-  <!-- Modal Lightbox Galeri Showcase -->
-  <div id="gallery-lightbox-modal" class="hidden modal-backdrop fixed inset-0 z-[75] flex items-center justify-center p-4 bg-black/90 backdrop-blur-md" aria-hidden="true">
-    <div class="modal-panel w-[95vw] sm:w-full max-w-3xl rounded-2xl pro-card bg-[#111116] border-white/15 overflow-y-auto max-h-[88dvh] sm:max-h-[90dvh] overscroll-contain shadow-2xl relative">
-      <button id="close-gallery-lightbox-btn" type="button" aria-label="Tutup lightbox galeri" class="sticky sm:absolute top-3 right-3 ml-auto mr-3 mt-3 sm:m-0 z-10 min-w-[44px] min-h-[44px] rounded-xl bg-black/80 hover:bg-black/95 border border-white/15 text-zinc-200 hover:text-white flex items-center justify-center cursor-pointer">
-        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
-      </button>
-      <div class="aspect-video w-full bg-[#09090b]">
-        <img id="gallery-lightbox-img" src="./assets/vehicle-placeholder.svg" onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';" alt="Preview Galeri" class="w-full h-full object-contain bg-black" />
+  <!-- Modal Lightbox Galeri & Bukti Foto -->
+  <div id="gallery-lightbox-modal" class="hidden modal-backdrop fixed inset-0 z-[75] flex items-center justify-center p-3 sm:p-5 bg-black/90 backdrop-blur-md" aria-hidden="true">
+    <div class="modal-panel w-[95vw] sm:w-full max-w-3xl rounded-2xl pro-card bg-[#0f0f14] border-white/15 overflow-hidden max-h-[88dvh] sm:max-h-[90dvh] flex flex-col shadow-2xl relative">
+      <div class="px-4 py-3 border-b border-white/10 bg-[#121218] flex items-center justify-between gap-3 shrink-0">
+        <div class="min-w-0">
+          <h3 id="gallery-lightbox-title" class="font-display text-base sm:text-lg font-bold text-white truncate">Galeri Kota</h3>
+          <p id="gallery-lightbox-caption" class="text-[11px] sm:text-xs text-zinc-400 truncate"></p>
+        </div>
+        <button id="close-gallery-lightbox-btn" type="button" aria-label="Tutup lightbox galeri" class="min-w-[40px] min-h-[38px] px-3 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-bold text-white flex items-center justify-center cursor-pointer shrink-0">
+          ✕ Tutup
+        </button>
       </div>
-      <div class="p-4 sm:p-5">
-        <h3 id="gallery-lightbox-title" class="font-display text-xl font-bold text-white break-words">Galeri Kota</h3>
-        <p id="gallery-lightbox-caption" class="text-xs sm:text-sm text-zinc-400 mt-1 break-words"></p>
+      <div class="p-3 sm:p-4 bg-black/85 flex items-center justify-center min-h-[220px] max-h-[76vh] overflow-auto">
+        <img id="gallery-lightbox-img" src="./assets/vehicle-placeholder.svg" alt="Preview Galeri" class="block max-w-full max-h-[72vh] w-auto h-auto rounded-xl object-contain mx-auto shrink-0" />
       </div>
     </div>
   </div>
 
-  <!-- Back to Top -->
+  <!-- Back to Top (Bottom-Right above Tanya AI Kota, clear of bottom-left audio FAB) -->
   <button
     id="back-to-top-btn"
     type="button"
     aria-label="Kembali ke atas"
-    class="hidden fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-6 left-3 sm:left-6 z-[35] w-11 h-11 rounded-xl pro-card hover:border-indigo-500/50 text-white shadow-lg items-center justify-center opacity-0 pointer-events-none translate-y-3 transition-all duration-200 cursor-pointer"
+    title="Kembali ke atas"
+    class="hidden fixed right-4 md:right-5 bottom-[calc(132px+env(safe-area-inset-bottom))] md:bottom-20 z-[41] w-11 h-11 rounded-full pro-card bg-[#111116]/96 hover:border-indigo-500/50 text-white shadow-lg items-center justify-center opacity-0 pointer-events-none translate-y-3 transition-all duration-200 cursor-pointer"
   >
     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 15l7-7 7 7"/></svg>
   </button>
 
   <!-- Floating AI Widget: Tanya AI Kota -->
-  <div id="ai-widget-root" class="fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] md:bottom-6 right-3 sm:right-6 z-[43] flex flex-col items-end gap-2.5 max-w-[calc(100vw-24px)]">
+  <div id="ai-widget-root" class="fixed bottom-[calc(74px+env(safe-area-inset-bottom))] md:bottom-5 right-4 md:right-5 z-[43] flex flex-col items-end gap-2.5 max-w-[calc(100vw-24px)]">
     <div id="ai-chat-window" class="hidden w-[calc(100vw-24px)] max-w-md rounded-2xl pro-card bg-[#111116]/98 backdrop-blur-xl border-indigo-500/40 shadow-2xl overflow-hidden flex flex-col max-h-[75dvh]">
       <div class="px-4 py-3 bg-indigo-950/60 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
         <div class="flex items-center gap-2.5 min-w-0">
@@ -1565,7 +1566,7 @@
   </div>
 
   <!-- Floating Bottom-Left Hero Audio Control Button (Single Circular Shape) -->
-  <div id="hero-audio-fab-wrap" class="lh-audio-fab-wrap fixed left-4 sm:left-5 bottom-[calc(72px+env(safe-area-inset-bottom))] md:bottom-5 z-40">
+  <div id="hero-audio-fab-wrap" class="lh-audio-fab-wrap fixed left-4 md:left-5 bottom-[calc(74px+env(safe-area-inset-bottom))] md:bottom-5 z-40">
     <button
       id="hero-mute-btn"
       type="button"
@@ -1703,8 +1704,8 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261216-v49"></script>
-  <script src="./js/motion.js?v=20261216-v49"></script>
-  <script src="./js/app.js?v=20261216-v49"></script>
+  <script src="./js/shared.js?v=20261216-v50"></script>
+  <script src="./js/motion.js?v=20261216-v50"></script>
+  <script src="./js/app.js?v=20261216-v50"></script>
 </body>
 </html>

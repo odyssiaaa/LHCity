@@ -1850,14 +1850,16 @@
         });
       });
 
-      const claimedGlobal = new Set();
-      const pickForTier = (predicate, rolePicker) => {
+      const matchedDivisions = new Set();
+      const pickForDivision = (predicate, rolePicker) => {
+        const seen = new Set();
         const out = [];
         people.forEach((p) => {
-          if (claimedGlobal.has(p._key)) return;
+          if (seen.has(p._key)) return;
           const matched = p.entries.filter(predicate);
           if (!matched.length) return;
-          claimedGlobal.add(p._key);
+          seen.add(p._key);
+          matchedDivisions.add(p._key);
           const picked = rolePicker ? rolePicker(matched, p) : matched[0];
           out.push({
             ...p,
@@ -1876,27 +1878,27 @@
           return a._order - b._order;
         });
 
-      const founders = pickForTier((e) => e.division === 'Founder');
+      const founders = pickForDivision((e) => e.division === 'Founder');
 
       const developers = sortLeadsFirst(
-        pickForTier(
+        pickForDivision(
           (e) => e.division === 'Developer',
           (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0]
         )
       );
 
       const admins = sortLeadsFirst(
-        pickForTier(
+        pickForDivision(
           (e) => e.division === 'Admin',
           (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0]
         )
       );
 
-      const streamers = pickForTier((e) => e.division === 'Official Streamer');
+      const streamers = pickForDivision((e) => e.division === 'Official Streamer');
 
       const staffHelper = sortLeadsFirst(
-        pickForTier(
-          (e) => e.division === 'Staff & Helper' || true,
+        pickForDivision(
+          (e) => e.division === 'Staff & Helper' || !matchedDivisions.has(p._key),
           (matched) => matched.find((e) => isHeadRole(e.role)) || matched[0]
         )
       );
@@ -1943,9 +1945,9 @@
 
       const sectionsHtml = [];
 
-      // Baris 1: FOUNDER & OWNER (Grid 3 Kolom Penuh • 100% Dinamis dari D1)
+      // Baris 1: FOUNDER & OWNER (Centered Portrait Cards • Gaya imeroleplay.com/#staff)
       if (founders.length) {
-        const founderCols = founders.length === 1 ? 'md:grid-cols-1 max-w-md mx-auto' : founders.length === 2 ? 'md:grid-cols-2 max-w-3xl mx-auto' : 'md:grid-cols-3';
+        const founderCols = founders.length === 1 ? 'sm:grid-cols-1 max-w-xs mx-auto' : founders.length === 2 ? 'sm:grid-cols-2 max-w-2xl mx-auto' : 'sm:grid-cols-3 max-w-4xl mx-auto';
         sectionsHtml.push(`
           <div class="team-tier-block">
             <div class="team-tier-label-row">
@@ -1955,11 +1957,10 @@
               </div>
               <span class="team-division-count tabular-nums whitespace-nowrap">${founders.length} Anggota</span>
             </div>
-            <div class="grid grid-cols-1 ${founderCols} gap-4 items-stretch">
+            <div class="grid grid-cols-1 ${founderCols} gap-5 w-full items-stretch">
               ${founders
                 .map((m) => {
                   const avSrc = resolveAvatarSrc(m);
-                  const roleLabel = String(m.role || 'FOUNDER / OWNER').trim();
                   return `
                 <article class="team-founder-card team-stagger-card">
                   <div class="team-founder-avatar">
@@ -1972,9 +1973,9 @@
                       class="w-full h-full object-cover"
                     />
                   </div>
-                  <div class="min-w-0 flex-1">
+                  <div class="min-w-0 w-full text-center">
                     <h4 class="team-founder-name truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</h4>
-                    <div class="team-founder-role truncate" title="${escapeHtml(roleLabel)}">${escapeHtml(roleLabel)}</div>
+                    <div class="team-founder-role truncate">FOUNDER &amp; OWNER</div>
                   </div>
                 </article>`;
                 })
@@ -1983,7 +1984,7 @@
           </div>`);
       }
 
-      // Baris 2: DIVISI DEVELOPER & DIVISI ADMIN (2 Kolom Ber-Border Sejajar)
+      // Baris 2: DIVISI DEVELOPER & DIVISI ADMIN (2-Column Horizontal Cards)
       const renderDivisionBox = ({ title, members, iconSvg, variant }) => {
         if (!members.length) return '';
         const labelMod = variant === 'developer' ? 'team-tier-label--dev' : 'team-tier-label--admin';
@@ -2002,6 +2003,9 @@
                 .map((m) => {
                   const roleLabel = String(m.tierRole || m.role || m.division || '').trim();
                   const isLead = isHeadRole(roleLabel);
+                  const pillCls = isLead
+                    ? (variant === 'developer' ? 'team-role-pill team-role-pill--dev-lead' : 'team-role-pill team-role-pill--admin-lead')
+                    : (variant === 'developer' ? 'team-role-pill team-role-pill--dev' : 'team-role-pill team-role-pill--admin');
                   return `
                 <article class="team-pengurus-row-card${isLead ? ' team-pengurus-row-card--lead' : ''} team-stagger-card">
                   <div class="team-pengurus-avatar ${avatarMod}">
@@ -2016,7 +2020,9 @@
                   </div>
                   <div class="min-w-0 flex-1">
                     <h4 class="team-pengurus-name truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</h4>
-                    <div class="team-pengurus-role truncate" title="${escapeHtml(roleLabel)}">${escapeHtml(roleLabel)}</div>
+                    <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                      <span class="${pillCls}" title="${escapeHtml(roleLabel)}">${escapeHtml(roleLabel)}</span>
+                    </div>
                   </div>
                 </article>`;
                 })
@@ -2034,7 +2040,7 @@
       if (devBoxHtml || adminBoxHtml) {
         const twoCols = Boolean(devBoxHtml && adminBoxHtml);
         sectionsHtml.push(`
-          <div class="grid grid-cols-1 ${twoCols ? 'lg:grid-cols-2' : ''} gap-5 items-stretch">
+          <div class="grid grid-cols-1 ${twoCols ? 'lg:grid-cols-2' : ''} gap-6 items-start">
             ${devBoxHtml}
             ${adminBoxHtml}
           </div>`);
@@ -2061,7 +2067,7 @@
               </div>
               <span class="team-division-count tabular-nums whitespace-nowrap">${countLabel}</span>
             </div>
-            <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-5 text-center">
+            <div class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-y-7 gap-x-4 text-center">
               ${members
                 .map((m) => {
                   const avSrc = resolveAvatarSrc(m);
@@ -4004,8 +4010,18 @@
     if (!modal) return;
     window.openLightboxMedia = function openPublicLightboxMedia(url, title = 'Lampiran Bukti Foto', caption = 'Klik di luar atau tombol X untuk menutup preview') {
       const lb = $('gallery-lightbox-modal');
+      const img = $('gallery-lightbox-img');
       if (!lb) return;
-      if ($('gallery-lightbox-img')) $('gallery-lightbox-img').src = safeMediaUrl(url, FALLBACK_IMG);
+      if (img) {
+        const resolved = window.LHShared?.safeEvidenceImageUrl
+          ? window.LHShared.safeEvidenceImageUrl(url, FALLBACK_IMG)
+          : safeMediaUrl(url, FALLBACK_IMG);
+        img.onerror = () => {
+          img.onerror = null;
+          img.src = FALLBACK_IMG;
+        };
+        img.src = resolved;
+      }
       if ($('gallery-lightbox-title')) $('gallery-lightbox-title').textContent = title || 'Preview Media';
       if ($('gallery-lightbox-caption')) $('gallery-lightbox-caption').textContent = caption || 'Klik di luar atau tombol X untuk menutup preview';
       showModalEl(lb);
