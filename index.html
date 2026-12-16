@@ -112,7 +112,7 @@
     };
   </script>
 
-  <link rel="stylesheet" href="./css/style.css?v=20261214-v40" />
+  <link rel="stylesheet" href="./css/style.css?v=20261216-v41" />
 </head>
 <body class="bg-lh-bg text-zinc-100 antialiased overflow-x-hidden selection:bg-indigo-600/40 selection:text-white">
 
@@ -1139,18 +1139,24 @@
     <!-- ===================================================================
          TIM PENGELOLA
          =================================================================== -->
-    <section id="tim" class="scroll-mt-24 py-14 md:py-20 px-4 sm:px-6 lg:px-8 border-t border-white/5">
+    <section id="tim" class="scroll-mt-24 py-14 md:py-20 px-4 sm:px-6 lg:px-8 border-t border-white/5 overflow-x-clip">
       <div class="max-w-7xl mx-auto">
-        <div class="text-center mb-10">
+        <div class="text-center mb-8 sm:mb-10">
           <span class="text-xs font-bold tracking-[0.2em] text-indigo-400 uppercase">Struktur Manajemen</span>
           <h2 class="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold text-white mt-1.5">Tim Pengelola LogHorizon City</h2>
-          <p class="text-sm text-zinc-400 mt-2">Jajaran Founder, Divisi Pengurus, Staff &amp; Helper, serta Official Streamer LogHorizon City.</p>
+          <p class="text-sm text-zinc-400 mt-2 max-w-2xl mx-auto">Jajaran Founder, Divisi Pengurus, Staff &amp; Helper, serta Official Streamer LogHorizon City.</p>
         </div>
-        <div id="staff-grid" class="max-w-5xl mx-auto space-y-8">
-          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            <div class="rounded-2xl pro-card p-5 skeleton-shimmer min-h-[120px]"></div>
-            <div class="rounded-2xl pro-card p-5 skeleton-shimmer min-h-[120px]"></div>
-            <div class="rounded-2xl pro-card p-5 skeleton-shimmer min-h-[120px]"></div>
+        <div id="staff-grid" class="max-w-6xl mx-auto space-y-4 md:space-y-5">
+          <div class="team-division-panel">
+            <div class="team-division-header">
+              <div class="h-4 w-40 rounded-md skeleton-shimmer"></div>
+              <div class="h-6 w-20 rounded-full skeleton-shimmer"></div>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-3.5 items-stretch">
+              <div class="team-member-card skeleton-shimmer min-h-[72px]"></div>
+              <div class="team-member-card skeleton-shimmer min-h-[72px]"></div>
+              <div class="team-member-card skeleton-shimmer min-h-[72px]"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -1696,6 +1702,6 @@
   </div>
 
   <script src="./js/shared.js?v=20261214-v39"></script>
-  <script src="./js/app.js?v=20261214-v39"></script>
+  <script src="./js/app.js?v=20261216-v41"></script>
 </body>
 </html>

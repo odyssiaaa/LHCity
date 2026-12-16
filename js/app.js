@@ -1691,99 +1691,71 @@
         });
       });
 
-      const dedupeByPerson = (list) => {
-        const seen = new Set();
-        return list.filter((m) => {
-          const k = m.discordId ? `id:${String(m.discordId).trim()}` : `name:${String(m.name || '').toLowerCase().trim()}`;
-          if (seen.has(k)) return false;
-          seen.add(k);
+      const getPersonKey = (m) =>
+        m?.discordId
+          ? `id:${String(m.discordId).trim()}`
+          : `name:${String(m?.name || '').toLowerCase().trim()}`;
+
+      const assignedGlobal = new Set();
+      const claimUnique = (list) =>
+        list.filter((m) => {
+          if (!m || !m.name) return false;
+          const k = getPersonKey(m);
+          if (!k || k === 'name:' || assignedGlobal.has(k)) return false;
+          assignedGlobal.add(k);
           return true;
         });
-      };
 
-      const avCircle = (m, sz, ringClass = 'border-indigo-500/50') => {
-        const directAv = m?.avatar ? safeMediaUrl(m.avatar, '') : '';
-        const fetchedAv = m?.discordId ? safeMediaUrl(discordAvatars[String(m.discordId).trim()], '') : '';
-        const av = directAv || fetchedAv;
-        const initText = escapeHtml(m?.initials || (m?.name ? String(m.name).slice(0, 2).toUpperCase() : 'LH'));
-        return av
-          ? `<div class="${sz} mx-auto rounded-full border-2 ${ringClass} overflow-hidden bg-[#18181b] relative flex items-center justify-center shrink-0"><img src="${escapeHtml(av)}" alt="${escapeHtml(m?.name || 'Staff')}" loading="lazy" decoding="async" onerror="this.onerror=null;this.remove();" class="w-full h-full object-cover" /><span class="sr-only">${initText}</span></div>`
-          : `<div class="${sz} mx-auto rounded-full border-2 ${ringClass} bg-white/5 flex items-center justify-center font-display text-base font-bold text-zinc-200 shrink-0">${initText}</div>`;
-      };
+      const legacyHeads = (Array.isArray(siteData.divisionHeads) ? siteData.divisionHeads : [])
+        .filter((h) => h && h.name)
+        .map((h) => {
+          const canonical = resolveCanonicalStaffRole(h.role, h.division);
+          return {
+            ...h,
+            division: canonical.division || h.division || 'Pengurus',
+            role: h.role || canonical.role || h.division || 'Pengurus',
+          };
+        });
 
-      const founders = dedupeByPerson(
-        expandedStaff.filter((m) => m.division === 'Founder' || /\bfounder\b|\bowner\b/i.test(m.role || ''))
+      const founders = claimUnique(
+        expandedStaff.filter(
+          (m) => m.division === 'Founder' || /\bfounder\b|\bowner\b/i.test(m.role || '')
+        )
       );
-      const headsConfig = [
-        {
-          division: 'Developer',
-          title: 'DIVISI DEVELOPER',
-          headRole: 'LEAD DEVELOPER',
-          containerAccent: 'border-sky-500/30 bg-gradient-to-br from-sky-950/25 via-[#0d1118] to-[#0a0b10]',
-          headerColor: 'text-sky-400',
-          ringClass: 'border-sky-400/70',
-          badgeClass: 'bg-sky-500/15 text-sky-300 border-sky-400/40',
-        },
-        {
-          division: 'Admin',
-          title: 'DIVISI ADMIN',
-          headRole: 'HEAD ADMIN',
-          containerAccent: 'border-purple-500/30 bg-gradient-to-br from-purple-950/25 via-[#100d18] to-[#0a0b10]',
-          headerColor: 'text-purple-400',
-          ringClass: 'border-purple-400/70',
-          badgeClass: 'bg-purple-500/15 text-purple-300 border-purple-400/40',
-        },
-        {
-          division: 'Staff & Helper',
-          title: 'DIVISI STAFF & HELPER',
-          headRole: 'HEAD STAFF & HELPER',
-          containerAccent: 'border-emerald-500/30 bg-gradient-to-br from-emerald-950/25 via-[#0c1513] to-[#0a0b10]',
-          headerColor: 'text-emerald-400',
-          ringClass: 'border-emerald-400/70',
-          badgeClass: 'bg-emerald-500/15 text-emerald-300 border-emerald-400/40',
-        },
-      ];
 
-      const assignedHeads = new Set();
-      const divisionHeadsResolved = headsConfig.map((cfg) => {
-        const staffHead = expandedStaff.find(
+      const pengurusCandidates = [
+        ...expandedStaff.filter(
           (m) =>
-            m.division !== 'Founder' &&
-            m.division === cfg.division &&
-            /\b(head|lead|kepala)\b/i.test(m.role || '')
-        );
-        const legacyHead = (siteData.divisionHeads || []).find(
-          (h) => h?.name && (h.division === cfg.division || h.role?.toLowerCase() === cfg.headRole.toLowerCase())
-        );
-        const assigned = staffHead || legacyHead || null;
-        if (staffHead) assignedHeads.add(staffHead);
-        return { ...cfg, assigned };
-      });
+            m.division === 'Developer' ||
+            m.division === 'Admin' ||
+            m.division === 'Pengurus' ||
+            /\b(developer|admin|pengurus)\b/i.test(m.role || '')
+        ),
+        ...legacyHeads.filter(
+          (h) =>
+            h.division === 'Developer' ||
+            h.division === 'Admin' ||
+            h.division === 'Pengurus' ||
+            /\b(developer|admin|pengurus)\b/i.test(h.role || '')
+        ),
+      ];
+      const pengurus = claimUnique(pengurusCandidates);
 
-      const nonFounderNonHead = expandedStaff.filter(
-        (m) =>
-          m.division !== 'Founder' &&
-          m.role !== 'Founder' &&
-          m.division !== 'Official Streamer' &&
-          m.role !== 'Official Streamer' &&
-          !assignedHeads.has(m)
+      const streamers = claimUnique(
+        expandedStaff.filter(
+          (m) =>
+            m.division === 'Official Streamer' ||
+            /\bstreamer\b/i.test(m.role || '')
+        )
       );
 
-      const membersByDivision = {
-        Developer: dedupeByPerson(
-          nonFounderNonHead.filter((m) => m.division === 'Developer' || m.role === 'Developer')
+      const staffHelperCandidates = [
+        ...expandedStaff.filter(
+          (m) => m.division === 'Staff & Helper' || !assignedGlobal.has(getPersonKey(m))
         ),
-        Admin: dedupeByPerson(
-          nonFounderNonHead.filter((m) => m.division === 'Admin' || m.role === 'Admin')
-        ),
-        'Staff & Helper': dedupeByPerson(
-          nonFounderNonHead.filter((m) => m.division === 'Staff & Helper')
-        ),
-      };
-
-      const streamers = dedupeByPerson(
-        expandedStaff.filter((m) => m.division === 'Official Streamer' || m.role === 'Official Streamer')
-      );
+        ...legacyHeads.filter((h) => !assignedGlobal.has(getPersonKey(h))),
+      ];
+      const staffHelper = claimUnique(staffHelperCandidates);
 
       const getStreamPlatformLabel = (url) => {
         const low = String(url || '').toLowerCase();
@@ -1794,123 +1766,100 @@
         return 'Channel Live';
       };
 
-      const streamerCardsHtml = streamers.length
-        ? `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            ${streamers
-              .map((m) => {
-                const safeStream = m.streamUrl ? safeLinkUrl(m.streamUrl, '') : '';
-                const platformLabel = safeStream ? getStreamPlatformLabel(safeStream) : '';
-                return `
-              <div class="flex flex-col items-center text-center p-4 rounded-2xl bg-black/35 border border-rose-500/20 hover:border-rose-400/45 transition-colors">
-                ${avCircle(m, 'w-16 h-16', 'border-rose-400/70')}
-                <div class="font-bold text-sm text-white mt-3 truncate max-w-full">${escapeHtml(m.name)}</div>
-                <span class="mt-1.5 inline-block px-2.5 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider border bg-rose-500/15 text-rose-300 border-rose-400/40">OFFICIAL STREAMER</span>
-                ${
-                  safeStream
-                    ? `<a href="${escapeHtml(safeStream)}" target="_blank" rel="noopener noreferrer" class="mt-3 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 border border-rose-400/35 text-[11px] font-bold text-rose-200 transition-colors"><span>${escapeHtml(platformLabel)}</span><span aria-hidden="true">↗</span></a>`
-                    : ''
-                }
-              </div>`;
-              })
-              .join('')}
-          </div>`
-        : `<div class="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-2xl bg-black/25 border border-dashed border-rose-500/25 p-5 text-center sm:text-left">
-            <div>
-              <div class="text-xs font-bold text-rose-300 uppercase tracking-wider">Rekrutmen Content Creator Terbuka</div>
-              <p class="text-xs text-zinc-400 mt-1">Belum ada Official Streamer terdaftar. Aktif live YouTube / TikTok / Kick di LogHorizon City? Daftar via Discord!</p>
-            </div>
-            <a href="${escapeHtml(dUrl)}" target="_blank" rel="noopener noreferrer" class="shrink-0 min-h-[40px] inline-flex items-center justify-center px-4 py-2 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 text-xs font-bold text-rose-200">Daftar Streamer</a>
+      const renderMemberAvatar = (m, variant) => {
+        const directAv = m?.avatar ? safeMediaUrl(m.avatar, '') : '';
+        const fetchedAv = m?.discordId ? safeMediaUrl(discordAvatars[String(m.discordId).trim()], '') : '';
+        const avSrc = directAv || fetchedAv || './assets/logo-fallback.svg';
+        const avatarMod =
+          variant === 'founder'
+            ? ' team-member-avatar--founder'
+            : variant === 'staff'
+            ? ' team-member-avatar--staff'
+            : '';
+        return `
+          <div class="team-member-avatar${avatarMod}">
+            <img
+              src="${escapeHtml(avSrc)}"
+              alt="${escapeHtml(m?.name || 'Anggota Tim')}"
+              loading="lazy"
+              decoding="async"
+              onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+              class="w-full h-full object-cover"
+            />
           </div>`;
+      };
 
-      const streamerSectionHtml = `
-        <div class="rounded-3xl border p-6 sm:p-7 border-rose-500/30 bg-gradient-to-br from-rose-950/25 via-[#140d14] to-[#0a0b10]">
-          <div class="flex flex-wrap items-center justify-between gap-3 mb-5 pb-3 border-b border-white/10">
-            <div>
-              <h3 class="font-display text-sm sm:text-base font-extrabold tracking-[0.18em] text-rose-400 uppercase">OFFICIAL STREAMER / CONTENT CREATOR</h3>
-              <p class="text-xs text-zinc-400 mt-0.5">Kreator &amp; streamer resmi yang menyiarkan kehidupan warga LogHorizon City.</p>
+      const renderMemberCard = (m, variant, fallbackRole) => {
+        const roleLabel = String(m?.role || fallbackRole || '').trim() || fallbackRole;
+        const badgeClass =
+          variant === 'founder'
+            ? 'team-role-badge--founder'
+            : variant === 'staff'
+            ? 'team-role-badge--staff'
+            : variant === 'streamer'
+            ? 'team-role-badge--streamer'
+            : 'team-role-badge--pengurus';
+        const cardMod = variant === 'founder' ? ' team-member-card--founder' : '';
+        const safeStream = variant === 'streamer' && m?.streamUrl ? safeLinkUrl(m.streamUrl, '') : '';
+        const streamLinkHtml = safeStream
+          ? `<a href="${escapeHtml(safeStream)}" target="_blank" rel="noopener noreferrer" class="team-stream-link"><span>${escapeHtml(getStreamPlatformLabel(safeStream))}</span><span aria-hidden="true">↗</span></a>`
+          : '';
+        return `
+          <article class="team-member-card${cardMod} h-full flex items-center gap-3.5 min-w-0">
+            ${renderMemberAvatar(m, variant)}
+            <div class="min-w-0 flex-1">
+              <h4 class="team-member-name truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</h4>
+              <span class="team-role-badge ${badgeClass} max-w-full leading-tight">${escapeHtml(roleLabel)}</span>
+              ${streamLinkHtml}
             </div>
-            <span class="text-[11px] font-semibold text-zinc-400">${streamers.length} Kreator</span>
-          </div>
-          ${streamerCardsHtml}
-        </div>`;
+          </article>`;
+      };
 
-      const divisionContainersHtml = divisionHeadsResolved
-        .map((cfg) => {
-          const members = membersByDivision[cfg.division] || [];
-          const headSummaryHtml = cfg.assigned
-            ? `
-              <div class="flex items-center gap-3 p-3 rounded-2xl bg-black/35 border border-white/10">
-                ${avCircle(cfg.assigned, 'w-12 h-12', cfg.ringClass)}
-                <div class="min-w-0 text-left">
-                  <span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase tracking-wider border ${cfg.badgeClass}">${escapeHtml(cfg.headRole)}</span>
-                  <div class="font-display font-extrabold text-sm text-white truncate mt-1">${escapeHtml(cfg.assigned.name)}</div>
-                </div>
-              </div>`
-            : `
-              <div class="flex items-center justify-between gap-2 p-3 rounded-2xl border border-dashed border-white/15 bg-black/25">
-                <div class="text-left">
-                  <span class="inline-block px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">OPEN RECRUITMENT</span>
-                  <div class="text-xs font-bold text-white mt-1">${escapeHtml(cfg.headRole)}</div>
-                </div>
-                <a href="${escapeHtml(dUrl)}" target="_blank" rel="noopener noreferrer" class="shrink-0 px-3 py-1.5 rounded-lg bg-indigo-600/20 hover:bg-indigo-600/35 border border-indigo-500/40 text-[11px] font-bold text-indigo-200">Daftar</a>
-              </div>`;
+      const renderDivisionPanel = ({ title, members, variant, fallbackRole }) => {
+        if (!members.length) return '';
+        const titleMod = variant === 'founder' ? ' team-division-title--founder' : '';
+        return `
+          <div class="team-division-panel">
+            <div class="team-division-header">
+              <h3 class="font-display team-division-title${titleMod}">${escapeHtml(title)}</h3>
+              <span class="team-division-count tabular-nums whitespace-nowrap">${members.length} Anggota</span>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-3.5 items-stretch">
+              ${members.map((m) => renderMemberCard(m, variant, fallbackRole)).join('')}
+            </div>
+          </div>`;
+      };
 
-          const membersListHtml = members.length
-            ? `<div class="grid grid-cols-2 gap-2.5 pt-2">
-                ${members
-                  .map(
-                    (m) => `
-                  <div class="flex items-center gap-2 p-2 rounded-xl bg-white/[0.02] border border-white/5 min-w-0">
-                    ${avCircle(m, 'w-9 h-9', cfg.ringClass)}
-                    <div class="min-w-0 text-left">
-                      <div class="font-bold text-xs text-white truncate">${escapeHtml(m.name)}</div>
-                      <div class="text-[10px] text-zinc-400 truncate">${escapeHtml(m.role || cfg.division)}</div>
-                    </div>
-                  </div>`
-                  )
-                  .join('')}
-              </div>`
-            : `<p class="text-[11px] text-zinc-500 text-center py-2">Belum ada anggota tambahan di ${escapeHtml(cfg.title)}.</p>`;
+      const divisionGroups = [
+        {
+          title: 'FOUNDER & OWNER',
+          members: founders,
+          variant: 'founder',
+          fallbackRole: 'Founder / Owner',
+        },
+        {
+          title: 'DIVISI PENGURUS (DEVELOPER & ADMIN)',
+          members: pengurus,
+          variant: 'pengurus',
+          fallbackRole: 'Pengurus',
+        },
+        {
+          title: 'STAFF & HELPER',
+          members: staffHelper,
+          variant: 'staff',
+          fallbackRole: 'Staff & Helper',
+        },
+        {
+          title: 'OFFICIAL STREAMER',
+          members: streamers,
+          variant: 'streamer',
+          fallbackRole: 'Official Streamer',
+        },
+      ];
 
-          return `
-            <div class="rounded-2xl border p-5 flex flex-col gap-3 ${cfg.containerAccent}">
-              <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-white/10">
-                <h3 class="font-display text-xs sm:text-sm font-extrabold tracking-[0.16em] ${cfg.headerColor} uppercase">${escapeHtml(cfg.title)}</h3>
-                <span class="text-[11px] font-semibold text-zinc-400">${members.length + (cfg.assigned ? 1 : 0)} Personel</span>
-              </div>
-              ${headSummaryHtml}
-              ${membersListHtml}
-            </div>`;
-        })
-        .join('');
-
-      $('staff-grid').innerHTML = `
-        <div class="space-y-4">
-          <div class="flex items-center justify-center gap-2">
-            ${crownSvg('w-5 h-5')}
-            <h3 class="text-center font-display text-sm sm:text-base font-extrabold tracking-[0.22em] founder-name-gold uppercase">FOUNDER &amp; OWNER</h3>
-            ${crownSvg('w-5 h-5')}
-          </div>
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            ${founders
-              .map(
-                (m) => `
-              <div class="pro-card rounded-2xl p-6 text-center flex flex-col items-center justify-center founder-card-surface border border-violet-400/50 transition-transform duration-200 hover:-translate-y-1">
-                <div class="relative inline-flex">
-                  ${avCircle(m, 'w-16 h-16 founder-avatar-ring', 'border-violet-400')}
-                  <span class="absolute -top-2 -right-1.5 w-6 h-6 rounded-full bg-[#09090b] border border-violet-400/80 flex items-center justify-center shadow-lg pointer-events-none" aria-hidden="true">${crownSvg('w-3.5 h-3.5')}</span>
-                </div>
-                <span class="mt-3.5 founder-badge-pill inline-flex items-center gap-1 px-3 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider">👑 FOUNDER / OWNER</span>
-                <h3 class="font-display font-extrabold text-lg sm:text-xl founder-name-gold mt-2">${escapeHtml(m.name)}</h3>
-              </div>`
-              )
-              .join('')}
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-4">${divisionContainersHtml}</div>
-
-        ${streamerSectionHtml}`;
+      const staffGridEl = $('staff-grid');
+      staffGridEl.innerHTML = divisionGroups.map(renderDivisionPanel).filter(Boolean).join('');
+      window.LHMotion?.observeStagger?.(staffGridEl, '.team-member-card');
     }
 
     safeRun(renderTopSpenders);
@@ -4050,6 +3999,45 @@
 
     syncOptionalButtons();
     setTimeout(() => showPwaBanner(false), 2500);
+  }
+
+  if (!window.LHMotion) window.LHMotion = {};
+  if (typeof window.LHMotion.observeStagger !== 'function') {
+    window.LHMotion.observeStagger = (container, selector = '.lh-stagger-item', opts = {}) => {
+      if (!container) return;
+      const items = Array.from(container.querySelectorAll(selector));
+      if (!items.length) return;
+      const stepMs = Number(opts.stepMs) || 38;
+      const maxDelayMs = Number(opts.maxDelayMs) || 260;
+      const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
+      if (reduced || typeof IntersectionObserver === 'undefined') {
+        items.forEach((el) => {
+          el.classList.remove('lh-reveal');
+          el.classList.add('is-visible');
+          el.style.transitionDelay = '';
+        });
+        return;
+      }
+      const observer = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            const target = entry.target;
+            target.classList.add('is-visible');
+            observer.unobserve(target);
+            window.setTimeout(() => {
+              target.style.transitionDelay = '';
+            }, maxDelayMs + 420);
+          });
+        },
+        { rootMargin: '0px 0px -24px 0px', threshold: 0.04 }
+      );
+      items.forEach((el, idx) => {
+        el.style.transitionDelay = `${Math.min(idx * stepMs, maxDelayMs)}ms`;
+        el.classList.add('lh-reveal');
+        observer.observe(el);
+      });
+    };
   }
 
   function initScrollReveal() {
