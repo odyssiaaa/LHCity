@@ -1874,7 +1874,8 @@ export async function updateRegisteredUserProfile(db, discordId, fields = {}) {
   const ucpName = fields.ucp_name !== undefined ? String(fields.ucp_name).trim().slice(0, 32) : existing.ucp_name || '';
   const icName = fields.ic_name !== undefined ? String(fields.ic_name).trim().slice(0, 40) : existing.ic_name || '';
   const factionName = fields.faction_name !== undefined ? String(fields.faction_name).trim().slice(0, 60) : existing.faction_name || '';
-  const platform = fields.platform === 'Android' ? 'Android' : fields.platform === 'PC' ? 'PC' : existing.platform || 'PC';
+  const rawDevice = fields.platform ?? fields.device;
+  const platform = rawDevice === 'Android' ? 'Android' : rawDevice === 'PC' ? 'PC' : existing.platform || 'PC';
   const bio = fields.bio !== undefined ? String(fields.bio).trim().slice(0, 160) : existing.bio || '';
   const customAvatarUrl =
     fields.custom_avatar_url !== undefined ? String(fields.custom_avatar_url || '').trim() : existing.custom_avatar_url || '';
@@ -2242,28 +2243,28 @@ export async function approveDonationOrder(db, orderId, approver = {}) {
     .bind(nowIso, id)
     .run();
 
+  const orderAmount = Math.round(Number(order.final_price || order.price) || 0);
   const regUser = order.discord_id ? await getRegisteredUserById(db, order.discord_id) : null;
   await accumulateTopSpenderDonation(db, {
     discord_id: order.discord_id || '',
     discord_username: order.discord_username || regUser?.username || '',
     nama_ic: order.ic_name || regUser?.ic_name || order.discord_username || 'Warga_Kota',
     avatar: regUser?.avatar_url || '',
-    item_name: order.vehicle_name || 'Donasi Paket / Custom',
-    amount: Number(order.price) || 0,
+    item_name: order.item_name || order.vehicle_name || 'Donasi Paket / Custom',
+    amount: orderAmount,
     periode: 'monthly',
     auto_tier: true,
     sync_all_time: true,
-    is_anonymous: Boolean(regUser?.is_anonymous_spender),
+    is_anonymous: Boolean(regUser?.is_anonymous_spender || regUser?.is_anonymous_sultan),
     mode: 'add',
   });
 
   await incrementVehicleSoldInDb(db, {
-    vehicle_id: order.vehicle_id,
+    vehicle_id: order.item_id || order.vehicle_id,
     model_id: order.model_id,
-    vehicle_name: order.vehicle_name,
+    vehicle_name: order.item_name || order.vehicle_name,
   });
 
-  const orderAmount = Math.round(Number(order.final_price || order.price) || 0);
   const usedPromoCode = normalizeVoucherCode(order.promo_code || order.voucher_code || '');
   if (usedPromoCode && orderAmount > 0) {
     try {
