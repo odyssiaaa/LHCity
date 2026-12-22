@@ -2964,11 +2964,18 @@ async function executeDirectAdminOperations({ db, siteData, operations, env, adm
       } else if (operation.action === 'remove_example_top_spenders') {
         const seedNames = (getDefaultSiteData().topSpenders || []).map((s) => String(s.nama_ic || '').toLowerCase()).filter(Boolean);
         const { results } = await db.prepare('SELECT id, nama_ic, periode, discord_username FROM top_spenders').all();
-        let removed = 0;
+        const deleteStmts = [];
         for (const r of results || []) {
           if (isSeedTopSpender(r) || seedNames.includes(String(r.nama_ic || '').toLowerCase())) {
-            await db.prepare('DELETE FROM top_spenders WHERE id = ?').bind(r.id).run();
-            removed += 1;
+            deleteStmts.push(db.prepare('DELETE FROM top_spenders WHERE id = ?').bind(r.id));
+          }
+        }
+        const removed = deleteStmts.length;
+        if (deleteStmts.length > 0) {
+          if (typeof db.batch === 'function') {
+            await db.batch(deleteStmts);
+          } else {
+            for (const st of deleteStmts) await st.run();
           }
         }
         executedActions.push({ action: 'MANAGE_TOP_SPENDER', message: `${removed} data contoh Top Spender dihapus` });
@@ -4091,10 +4098,10 @@ function buildSmartLocalFallback(message, siteData) {
   return `Info cepat **${srvName}**:\n* **IP Server:** ${ipPort} (PC & Android)\n* **Discord:** ${discordUrl}\n* **Starterpack Gratis** tersedia di Bandara untuk warga baru.`;
 }
 
-async function loadLatestSiteData(request, env, fallbackData = null) {
+async function loadLatestSiteData(request, env, fallbackData = null, { includeAdminData = false } = {}) {
   if (env.DB) {
     try {
-      const dbData = await getSiteDataFromDb(env.DB, request, env);
+      const dbData = await getSiteDataFromDb(env.DB, { includeAdminData });
       if (dbData) return dbData;
     } catch {
       // ignore
@@ -4690,7 +4697,7 @@ async function runAiRequest(request, env, { forcedMode = null } = {}) {
       return jsonResponse({ success: false, message: 'Origin request tidak diizinkan.' }, 403);
     }
 
-    const trustedSiteData = await loadLatestSiteData(request, env);
+    const trustedSiteData = await loadLatestSiteData(request, env, null, { includeAdminData: true });
     const authCheck = await verifyAdminSession(request, body, env);
     if (!authCheck.ok) {
       return jsonResponse({ success: false, message: authCheck.message }, authCheck.status);

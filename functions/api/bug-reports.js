@@ -235,7 +235,7 @@ export async function onRequestPost({ request, env }) {
     });
 
     try {
-      const siteData = (await getSiteDataFromDb(env.DB).catch(() => null)) || getDefaultSiteData();
+      const siteData = (await getSiteDataFromDb(env.DB, { includeAdminData: false }).catch(() => null)) || getDefaultSiteData();
       if (siteData?.globalSettings?.webhookBugReport) {
         await sendBugReportWebhook(env, report, siteData.globalSettings);
       }

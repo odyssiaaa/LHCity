@@ -16,7 +16,7 @@ export async function onRequestGet({ request, env }) {
   }
 
   try {
-    const siteData = (await getSiteDataFromDb(env.DB)) || getDefaultSiteData();
+    const siteData = (await getSiteDataFromDb(env.DB, { includeAdminData: false })) || getDefaultSiteData();
     const faq = Array.isArray(siteData?.faq) ? siteData.faq : [];
     return jsonResponse({ success: true, faq });
   } catch (err) {
@@ -52,7 +52,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   try {
-    const siteData = (await getSiteDataFromDb(env.DB)) || getDefaultSiteData();
+    const siteData = (await getSiteDataFromDb(env.DB, { includeAdminData: false })) || getDefaultSiteData();
     const faq = Array.isArray(siteData?.faq) ? [...siteData.faq] : [];
     faq.push({ question, answer });
 
@@ -105,7 +105,7 @@ export async function onRequestPut({ request, env }) {
   }
 
   try {
-    const siteData = (await getSiteDataFromDb(env.DB)) || getDefaultSiteData();
+    const siteData = (await getSiteDataFromDb(env.DB, { includeAdminData: false })) || getDefaultSiteData();
     const faq = Array.isArray(siteData?.faq) ? [...siteData.faq] : [];
     if (idx >= faq.length) {
       return jsonResponse({ success: false, message: 'Item FAQ tidak ditemukan.' }, 404);
@@ -157,7 +157,7 @@ export async function onRequestDelete({ request, env }) {
   }
 
   try {
-    const siteData = (await getSiteDataFromDb(env.DB)) || getDefaultSiteData();
+    const siteData = (await getSiteDataFromDb(env.DB, { includeAdminData: false })) || getDefaultSiteData();
     const faq = Array.isArray(siteData?.faq) ? [...siteData.faq] : [];
     if (idx >= faq.length) {
       return jsonResponse({ success: false, message: 'Item FAQ tidak ditemukan.' }, 404);

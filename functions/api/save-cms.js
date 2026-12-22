@@ -101,7 +101,7 @@ export async function onRequestPost({ request, env, waitUntil }) {
       // Pastikan tabel discord_users tetap utuh milik D1
       siteData.discordUsers = currentDbUsers;
 
-      const currentSiteData = await getSiteDataFromDb(env.DB);
+      const currentSiteData = await getSiteDataFromDb(env.DB, { includeAdminData: false });
       const currentStaff = Array.isArray(currentSiteData?.staff) ? currentSiteData.staff : [];
       const staffAccessSignatures = (list) => (Array.isArray(list) ? list : [])
         .map((staff) => {

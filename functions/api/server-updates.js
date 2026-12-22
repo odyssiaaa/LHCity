@@ -94,7 +94,7 @@ export async function onRequestPost({ request, env }) {
   }
 
   try {
-    const siteData = (await getSiteDataFromDb(env.DB).catch(() => null)) || getDefaultSiteData();
+    const siteData = (await getSiteDataFromDb(env.DB, { includeAdminData: false }).catch(() => null)) || getDefaultSiteData();
 
     if (body?.action === 'resend_discord') {
       const targetId = Number(body?.id);

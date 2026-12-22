@@ -162,7 +162,7 @@
     if (isDirty) {
       badge.className =
         'hidden xl:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-violet-500/15 border border-violet-500/40 text-[11px] font-semibold text-violet-300 whitespace-nowrap shrink-0';
-      dot.className = 'size-1.5 rounded-full bg-violet-400 animate-pulse shrink-0';
+      dot.className = 'size-1.5 rounded-full bg-violet-400 shrink-0';
       text.textContent = 'Unsaved';
     } else {
       badge.className = 'hidden';
@@ -826,7 +826,7 @@
     } else {
       badge.className =
         'hidden sm:inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-zinc-900 border border-rose-500/40 text-[11px] font-medium text-rose-300 tabular-nums whitespace-nowrap shrink-0';
-      dot.className = 'size-2 rounded-full bg-rose-400 animate-pulse shrink-0';
+      dot.className = 'size-2 rounded-full bg-rose-400 shrink-0';
       text.textContent = 'D1 Offline';
     }
   }
@@ -3065,12 +3065,12 @@
       if (scope === 'admin') {
         listEl.querySelectorAll(`[data-status-admin="${discordId}"]`).forEach((el) => {
           el.textContent = 'Menyimpan...';
-          el.className = 'perm-admin-status text-[10px] leading-tight text-indigo-300 animate-pulse';
+          el.className = 'perm-admin-status text-[10px] leading-tight text-indigo-300';
         });
       } else if (scope === 'lhnews') {
         listEl.querySelectorAll(`[data-status-lhnews="${discordId}"]`).forEach((el) => {
           el.textContent = 'Menyimpan...';
-          el.className = 'perm-lhnews-status text-[10px] leading-tight text-violet-300 animate-pulse';
+          el.className = 'perm-lhnews-status text-[10px] leading-tight text-violet-300';
         });
       }
     };

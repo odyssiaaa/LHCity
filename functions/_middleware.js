@@ -240,13 +240,6 @@ export async function onRequest({ request, env, next, waitUntil }) {
       }
       return enforceApiNoCache(response, path);
     }
-    if ((path === '/js/app.js' || path === '/js/admin.js') && response.ok) {
-      let source = await response.text();
-      for (const id of ['706661230835925042', '567958892399689758', '855444922958479400']) source = source.replaceAll(id, '');
-      const headers = new Headers(response.headers);
-      headers.delete('Content-Length');
-      return new Response(source, { status: response.status, statusText: response.statusText, headers });
-    }
     if (method === 'GET' && response.ok) {
       if (path === '/' || path === '/index.html') {
         return hydrateHomePageHtml(response, env);

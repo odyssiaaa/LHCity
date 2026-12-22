@@ -118,7 +118,7 @@ export async function onRequestGet({ request, env }) {
 
   try {
     await ensureTables(env.DB);
-    const siteData = await getSiteDataFromDb(env.DB);
+    const siteData = await getSiteDataFromDb(env.DB, { includeAdminData: false });
     const staffList = Array.isArray(siteData?.staff) ? siteData.staff : [];
     await backfillRegisteredUsers(env.DB, staffList);
 

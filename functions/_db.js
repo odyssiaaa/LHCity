@@ -1059,17 +1059,49 @@ async function _runEnsureTables(db) {
 
   await ensureVehicleTableSchema(db);
 
-  const safeAddColumns = async (tableName, columns) => {
+  const migrationTables = [
+    'top_spenders',
+    'registered_users',
+    'bug_reports',
+    'report_replies',
+    'donation_orders',
+    'promo_vouchers',
+    'promo_codes',
+    'city_news',
+    'news_reactions_log',
+    'admin_audit_logs',
+    'server_updates',
+    'city_events',
+  ];
+  const tableColsMap = new Map();
+  try {
+    const pragmaStmts = migrationTables.map((t) => db.prepare(`PRAGMA table_info(${t})`));
+    const pragmaResults = typeof db.batch === 'function'
+      ? await db.batch(pragmaStmts)
+      : await Promise.all(pragmaStmts.map((s) => s.all()));
+    migrationTables.forEach((t, idx) => {
+      const rows = Array.isArray(pragmaResults?.[idx]?.results) ? pragmaResults[idx].results : [];
+      tableColsMap.set(t, new Set(rows.map((c) => c.name)));
+    });
+  } catch (pragmaErr) {
+    console.warn('[D1 PRAGMA batch warning, falling back]:', pragmaErr?.message || pragmaErr);
+  }
+
+  const getExistingCols = async (tableName) => {
+    if (tableColsMap.has(tableName)) return tableColsMap.get(tableName);
+    const { results } = await db.prepare(`PRAGMA table_info(${tableName})`).all();
+    const set = new Set((Array.isArray(results) ? results : []).map((c) => c.name));
+    tableColsMap.set(tableName, set);
+    return set;
+  };
+
+  const alterStmts = [];
+  const queueAddColumns = async (tableName, columns) => {
     try {
-      const { results } = await db.prepare(`PRAGMA table_info(${tableName})`).all();
-      const existingCols = new Set((Array.isArray(results) ? results : []).map((c) => c.name));
+      const existingCols = await getExistingCols(tableName);
       for (const [col, def] of columns) {
         if (!existingCols.has(col)) {
-          try {
-            await db.prepare(`ALTER TABLE ${tableName} ADD COLUMN ${col} ${def}`).run();
-          } catch (colErr) {
-            console.warn(`[D1 ${tableName}.${col} migration warning]:`, colErr?.message || colErr);
-          }
+          alterStmts.push({ tableName, col, stmt: db.prepare(`ALTER TABLE ${tableName} ADD COLUMN ${col} ${def}`) });
         }
       }
     } catch (err) {
@@ -1077,24 +1109,21 @@ async function _runEnsureTables(db) {
     }
   };
 
+  let backfillTopSpenderMonth = false;
   try {
-    const { results: tsCols } = await db.prepare('PRAGMA table_info(top_spenders)').all();
-    const colNames = new Set((Array.isArray(tsCols) ? tsCols : []).map((c) => c.name));
+    const colNames = await getExistingCols('top_spenders');
     if (!colNames.has('discord_id')) {
-      await db.prepare("ALTER TABLE top_spenders ADD COLUMN discord_id TEXT DEFAULT ''").run();
+      alterStmts.push({ tableName: 'top_spenders', col: 'discord_id', stmt: db.prepare("ALTER TABLE top_spenders ADD COLUMN discord_id TEXT DEFAULT ''") });
     }
     if (!colNames.has('month_key')) {
-      await db.prepare("ALTER TABLE top_spenders ADD COLUMN month_key TEXT DEFAULT ''").run();
-      await db
-        .prepare("UPDATE top_spenders SET month_key = ? WHERE periode = 'monthly' AND (month_key IS NULL OR month_key = '')")
-        .bind(getJakartaMonthKey())
-        .run();
+      alterStmts.push({ tableName: 'top_spenders', col: 'month_key', stmt: db.prepare("ALTER TABLE top_spenders ADD COLUMN month_key TEXT DEFAULT ''") });
+      backfillTopSpenderMonth = true;
     }
   } catch (err) {
     console.warn('[D1 top_spenders migration warning]:', err?.message || err);
   }
 
-  await safeAddColumns('registered_users', [
+  await queueAddColumns('registered_users', [
     ['avatar', "TEXT DEFAULT ''"],
     ['ucp_name', "TEXT DEFAULT ''"],
     ['ic_name', "TEXT DEFAULT ''"],
@@ -1125,7 +1154,7 @@ async function _runEnsureTables(db) {
     ['updated_at', "TEXT DEFAULT ''"],
   ]);
 
-  await safeAddColumns('bug_reports', [
+  await queueAddColumns('bug_reports', [
     ['discord_id', "TEXT DEFAULT ''"],
     ['username', "TEXT DEFAULT ''"],
     ['ic_name', "TEXT DEFAULT ''"],
@@ -1136,12 +1165,12 @@ async function _runEnsureTables(db) {
     ['replies_json', "TEXT NOT NULL DEFAULT '[]'"],
   ]);
 
-  await safeAddColumns('report_replies', [
+  await queueAddColumns('report_replies', [
     ['is_founder', 'INTEGER NOT NULL DEFAULT 0'],
     ['attachment_url', "TEXT DEFAULT ''"],
   ]);
 
-  await safeAddColumns('donation_orders', [
+  await queueAddColumns('donation_orders', [
     ['order_code', "TEXT DEFAULT ''"],
     ['item_type', "TEXT DEFAULT 'vehicle'"],
     ['item_id', "TEXT DEFAULT ''"],
@@ -1153,6 +1182,56 @@ async function _runEnsureTables(db) {
     ['streamer_name', "TEXT DEFAULT ''"],
     ['discount_amount', 'INTEGER NOT NULL DEFAULT 0'],
   ]);
+
+  await queueAddColumns('promo_vouchers', [
+    ['promo_type', "TEXT NOT NULL DEFAULT 'promo'"],
+    ['bonus_item', "TEXT NOT NULL DEFAULT ''"],
+    ['total_revenue', 'INTEGER NOT NULL DEFAULT 0'],
+  ]);
+
+  await queueAddColumns('promo_codes', [
+    ['total_revenue', 'INTEGER NOT NULL DEFAULT 0'],
+    ['bonus_item', "TEXT NOT NULL DEFAULT ''"],
+  ]);
+
+  await queueAddColumns('city_news', [
+    ['reactions_json', 'TEXT NOT NULL DEFAULT \'{"like":0,"shock":0,"laugh":0}\''],
+  ]);
+
+  await queueAddColumns('news_reactions_log', [
+    ['reaction_type', "TEXT DEFAULT ''"],
+  ]);
+
+  await queueAddColumns('admin_audit_logs', [
+    ['action', "TEXT DEFAULT ''"],
+    ['detail', "TEXT DEFAULT ''"],
+  ]);
+
+  await queueAddColumns('server_updates', [
+    ['image_url', "TEXT NOT NULL DEFAULT ''"],
+  ]);
+
+  await queueAddColumns('city_events', [
+    ['image_url', "TEXT NOT NULL DEFAULT ''"],
+  ]);
+
+  for (const item of alterStmts) {
+    try {
+      await item.stmt.run();
+    } catch (colErr) {
+      console.warn(`[D1 ${item.tableName}.${item.col} migration warning]:`, colErr?.message || colErr);
+    }
+  }
+
+  if (backfillTopSpenderMonth) {
+    try {
+      await db
+        .prepare("UPDATE top_spenders SET month_key = ? WHERE periode = 'monthly' AND (month_key IS NULL OR month_key = '')")
+        .bind(getJakartaMonthKey())
+        .run();
+    } catch {}
+  }
+
   try {
     await db
       .prepare("CREATE UNIQUE INDEX IF NOT EXISTS idx_donation_orders_order_code ON donation_orders(order_code) WHERE order_code IS NOT NULL AND order_code != ''")
@@ -1160,34 +1239,6 @@ async function _runEnsureTables(db) {
   } catch (err) {
     console.warn('[D1 donation_orders index warning]:', err?.message || err);
   }
-
-  await safeAddColumns('promo_vouchers', [
-    ['promo_type', "TEXT NOT NULL DEFAULT 'promo'"],
-    ['bonus_item', "TEXT NOT NULL DEFAULT ''"],
-    ['total_revenue', 'INTEGER NOT NULL DEFAULT 0'],
-  ]);
-
-  await safeAddColumns('promo_codes', [
-    ['total_revenue', 'INTEGER NOT NULL DEFAULT 0'],
-    ['bonus_item', "TEXT NOT NULL DEFAULT ''"],
-  ]);
-
-  await safeAddColumns('city_news', [
-    ['reactions_json', 'TEXT NOT NULL DEFAULT \'{"like":0,"shock":0,"laugh":0}\''],
-  ]);
-
-  await safeAddColumns('news_reactions_log', [
-    ['reaction_type', "TEXT DEFAULT ''"],
-  ]);
-
-  await safeAddColumns('admin_audit_logs', [
-    ['action', "TEXT DEFAULT ''"],
-    ['detail', "TEXT DEFAULT ''"],
-  ]);
-
-  await safeAddColumns('server_updates', [
-    ['image_url', "TEXT NOT NULL DEFAULT ''"],
-  ]);
 
   // Backfill alias columns & sinkronisasi dua arah promo_vouchers <-> promo_codes (aman dijalankan berulang)
   const syncStmts = [
@@ -1229,20 +1280,22 @@ async function _runEnsureTables(db) {
        FROM promo_codes`
     ),
   ];
-  for (const stmt of syncStmts) {
+  if (typeof db.batch === 'function') {
     try {
-      await stmt.run();
-    } catch {}
-  }
-
-  try {
-    const { results: ceCols } = await db.prepare('PRAGMA table_info(city_events)').all();
-    const ceNames = new Set((Array.isArray(ceCols) ? ceCols : []).map((c) => c.name));
-    if (!ceNames.has('image_url')) {
-      await db.prepare("ALTER TABLE city_events ADD COLUMN image_url TEXT NOT NULL DEFAULT ''").run();
+      await db.batch(syncStmts);
+    } catch {
+      for (const stmt of syncStmts) {
+        try {
+          await stmt.run();
+        } catch {}
+      }
     }
-  } catch (err) {
-    console.warn('[D1 city_events migration warning]:', err?.message || err);
+  } else {
+    for (const stmt of syncStmts) {
+      try {
+        await stmt.run();
+      } catch {}
+    }
   }
 }
 
@@ -1731,68 +1784,87 @@ export async function updateUserPermissionInDb(
   };
 }
 
+let _lastBackfillAt = 0;
+
 export async function backfillRegisteredUsers(db, staffList = []) {
   if (!db) return;
+  const nowMs = Date.now();
+  if (_lastBackfillAt > 0 && nowMs - _lastBackfillAt < 60000) return;
+  _lastBackfillAt = nowMs;
+
   await ensureTables(db);
   const nowIso = new Date().toISOString();
+  const backfillStmts = [];
 
-  // 1. Backfill dari discord_users
   try {
-    const { results: duRows } = await db
-      .prepare('SELECT id, username, avatar, last_login FROM discord_users')
-      .all();
-    for (const u of Array.isArray(duRows) ? duRows : []) {
+    const [duRes, tsRes] = typeof db.batch === 'function'
+      ? await db.batch([
+          db.prepare('SELECT id, username, avatar, last_login FROM discord_users'),
+          db.prepare("SELECT discord_id, discord_username, nama_ic, avatar, MAX(total_donasi) AS max_don FROM top_spenders WHERE COALESCE(discord_id, '') != '' GROUP BY discord_id"),
+        ])
+      : await Promise.all([
+          db.prepare('SELECT id, username, avatar, last_login FROM discord_users').all(),
+          db.prepare("SELECT discord_id, discord_username, nama_ic, avatar, MAX(total_donasi) AS max_don FROM top_spenders WHERE COALESCE(discord_id, '') != '' GROUP BY discord_id").all(),
+        ]);
+
+    for (const u of Array.isArray(duRes?.results) ? duRes.results : []) {
       const uid = String(u?.id || '').trim();
       if (!/^\d{17,20}$/.test(uid)) continue;
-      await db
-        .prepare(
-          `INSERT INTO registered_users (discord_id, username, global_name, avatar_url, last_login_at)
-           VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT(discord_id) DO UPDATE SET
-             avatar_url = CASE WHEN COALESCE(registered_users.avatar_url, '') = '' THEN excluded.avatar_url ELSE registered_users.avatar_url END`
-        )
-        .bind(uid, String(u.username || 'User'), String(u.username || 'User'), String(u.avatar || ''), String(u.last_login || nowIso))
-        .run();
+      backfillStmts.push(
+        db
+          .prepare(
+            `INSERT INTO registered_users (discord_id, username, global_name, avatar_url, last_login_at)
+             VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT(discord_id) DO UPDATE SET
+               avatar_url = CASE WHEN COALESCE(registered_users.avatar_url, '') = '' THEN excluded.avatar_url ELSE registered_users.avatar_url END`
+          )
+          .bind(uid, String(u.username || 'User'), String(u.username || 'User'), String(u.avatar || ''), String(u.last_login || nowIso))
+      );
     }
-  } catch {}
 
-  // 2. Backfill dari staff di site_data
-  for (const s of Array.isArray(staffList) ? staffList : []) {
-    const uid = String(s?.discordId || s?.discord_id || '').trim();
-    if (!/^\d{17,20}$/.test(uid)) continue;
-    const uname = String(s?.name || `Staff_${uid.slice(-4)}`).trim();
-    try {
-      await db
-        .prepare(
-          `INSERT INTO registered_users (discord_id, username, global_name, avatar_url, last_login_at)
-           VALUES (?, ?, ?, ?, ?)
-           ON CONFLICT(discord_id) DO UPDATE SET
-             avatar_url = CASE WHEN COALESCE(registered_users.avatar_url, '') = '' THEN excluded.avatar_url ELSE registered_users.avatar_url END`
-        )
-        .bind(uid, uname, uname, String(s?.avatar || ''), nowIso)
-        .run();
-    } catch {}
-  }
+    for (const s of Array.isArray(staffList) ? staffList : []) {
+      const uid = String(s?.discordId || s?.discord_id || '').trim();
+      if (!/^\d{17,20}$/.test(uid)) continue;
+      const uname = String(s?.name || `Staff_${uid.slice(-4)}`).trim();
+      backfillStmts.push(
+        db
+          .prepare(
+            `INSERT INTO registered_users (discord_id, username, global_name, avatar_url, last_login_at)
+             VALUES (?, ?, ?, ?, ?)
+             ON CONFLICT(discord_id) DO UPDATE SET
+               avatar_url = CASE WHEN COALESCE(registered_users.avatar_url, '') = '' THEN excluded.avatar_url ELSE registered_users.avatar_url END`
+          )
+          .bind(uid, uname, uname, String(s?.avatar || ''), nowIso)
+      );
+    }
 
-  // 3. Backfill dari top_spenders yang memiliki discord_id
-  try {
-    const { results: tsRows } = await db
-      .prepare("SELECT discord_id, discord_username, nama_ic, avatar, MAX(total_donasi) AS max_don FROM top_spenders WHERE COALESCE(discord_id, '') != '' GROUP BY discord_id")
-      .all();
-    for (const t of Array.isArray(tsRows) ? tsRows : []) {
+    for (const t of Array.isArray(tsRes?.results) ? tsRes.results : []) {
       const uid = String(t?.discord_id || '').trim();
       if (!/^\d{17,20}$/.test(uid)) continue;
       const uname = String(t?.discord_username || t?.nama_ic || `User_${uid.slice(-4)}`).trim();
-      await db
-        .prepare(
-          `INSERT INTO registered_users (discord_id, username, global_name, avatar_url, ic_name, total_donated, last_login_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?)
-           ON CONFLICT(discord_id) DO NOTHING`
-        )
-        .bind(uid, uname, uname, String(t?.avatar || ''), String(t?.nama_ic || ''), Number(t?.max_don || 0), nowIso)
-        .run();
+      backfillStmts.push(
+        db
+          .prepare(
+            `INSERT INTO registered_users (discord_id, username, global_name, avatar_url, ic_name, total_donated, last_login_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?)
+             ON CONFLICT(discord_id) DO NOTHING`
+          )
+          .bind(uid, uname, uname, String(t?.avatar || ''), String(t?.nama_ic || ''), Number(t?.max_don || 0), nowIso)
+      );
     }
-  } catch {}
+
+    const CHUNK_SIZE = 50;
+    for (let i = 0; i < backfillStmts.length; i += CHUNK_SIZE) {
+      const chunk = backfillStmts.slice(i, i + CHUNK_SIZE);
+      if (typeof db.batch === 'function') {
+        await db.batch(chunk);
+      } else {
+        for (const stmt of chunk) await stmt.run();
+      }
+    }
+  } catch (err) {
+    console.warn('[D1 backfillRegisteredUsers warning]:', err?.message || err);
+  }
 }
 
 export async function getRegisteredUsersFromDb(db) {
@@ -3015,18 +3087,23 @@ export async function saveSiteDataToDb(db, siteData) {
   delete configPayload._currentMonthKey;
   delete configPayload._updatedAt;
 
-  await db
-    .prepare(
-      `INSERT OR REPLACE INTO site_config (key, value, updated_at)
-       VALUES (?, ?, ?)`
-    )
-    .bind('site_data', JSON.stringify(configPayload), nowIso)
-    .run();
-  await db
-    .prepare("INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, '1', ?)")
-    .bind('initialized', nowIso)
-    .run();
-  await db.prepare('DELETE FROM site_config WHERE key = ?').bind('server_status_cache').run();
+  const configWrites = [
+    db
+      .prepare(
+        `INSERT OR REPLACE INTO site_config (key, value, updated_at)
+         VALUES (?, ?, ?)`
+      )
+      .bind('site_data', JSON.stringify(configPayload), nowIso),
+    db
+      .prepare("INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, '1', ?)")
+      .bind('initialized', nowIso),
+    db.prepare('DELETE FROM site_config WHERE key = ?').bind('server_status_cache'),
+  ];
+  if (typeof db.batch === 'function') {
+    await db.batch(configWrites);
+  } else {
+    for (const st of configWrites) await st.run();
+  }
   await syncOfficialVehicleCatalog(db, configPayload, nowIso, { preserveExactList: true });
   await syncFactionCatalogKnowledge(db, configPayload.factions);
 

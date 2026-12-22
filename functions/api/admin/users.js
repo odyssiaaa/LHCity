@@ -16,7 +16,7 @@ export async function onRequestGet({ request, env }) {
   }
 
   try {
-    const siteData = await getSiteDataFromDb(env.DB);
+    const siteData = await getSiteDataFromDb(env.DB, { includeAdminData: false });
     await backfillRegisteredUsers(env.DB, siteData?.staff || []);
     const users = await getRegisteredUsersFromDb(env.DB);
     return jsonResponse({ success: true, users });

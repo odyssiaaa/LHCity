@@ -71,7 +71,7 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse({ success: false, message: 'Nama UCP dan Nama Karakter (Firstname_Lastname) wajib valid.' }, 400);
     }
 
-    const siteData = (await getSiteDataFromDb(env.DB)) || getDefaultSiteData();
+    const siteData = (await getSiteDataFromDb(env.DB, { includeAdminData: false })) || getDefaultSiteData();
     const vehicles = Array.isArray(siteData?.vehicles) ? siteData.vehicles : [];
     const vehicle =
       (vehicleId === 'custom-property'
@@ -196,7 +196,7 @@ export async function onRequestPut({ request, env }) {
     const [orders, allSpenders, siteData, donationHistory, promos] = await Promise.all([
       getDonationOrdersFromDb(env.DB, { limit: 100 }),
       getTopSpendersFromDb(env.DB, null, { currentMonthOnly: true }),
-      getSiteDataFromDb(env.DB),
+      getSiteDataFromDb(env.DB, { includeAdminData: false }),
       getDonationHistoryFromDb(env.DB, { limit: 300 }),
       getVouchersWithStatsFromDb(env.DB),
     ]);

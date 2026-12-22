@@ -19,7 +19,7 @@ export async function onRequestGet({ request, env }) {
     const url = new URL(request.url);
     const q = String(url.searchParams.get('q') || '').trim().toLowerCase();
 
-    const siteData = await getSiteDataFromDb(env.DB);
+    const siteData = await getSiteDataFromDb(env.DB, { includeAdminData: false });
     await backfillRegisteredUsers(env.DB, siteData?.staff || []);
     const allUsers = await getRegisteredUsersFromDb(env.DB);
 

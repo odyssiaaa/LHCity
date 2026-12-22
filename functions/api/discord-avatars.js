@@ -29,7 +29,7 @@ export async function onRequestGet({ request, env }) {
 
   if (env.DB) {
     try {
-      siteData = await getSiteDataFromDb(env.DB);
+      siteData = await getSiteDataFromDb(env.DB, { includeAdminData: false });
     } catch {
       siteData = null;
     }

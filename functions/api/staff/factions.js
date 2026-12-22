@@ -17,7 +17,7 @@ export async function onRequestGet({ request, env }) {
   }
 
   try {
-    const siteData = (await getSiteDataFromDb(env.DB)) || getDefaultSiteData();
+    const siteData = (await getSiteDataFromDb(env.DB, { includeAdminData: false })) || getDefaultSiteData();
     const factions = Array.isArray(siteData?.factions) ? siteData.factions : [];
     return jsonResponse({ success: true, factions });
   } catch (err) {
@@ -62,7 +62,7 @@ export async function onRequestPut({ request, env, waitUntil }) {
       nextImageUrl = validateOptionalMediaUrl(rawImgInput);
     }
 
-    const siteData = (await getSiteDataFromDb(env.DB)) || getDefaultSiteData();
+    const siteData = (await getSiteDataFromDb(env.DB, { includeAdminData: false })) || getDefaultSiteData();
     const factions = Array.isArray(siteData?.factions) ? [...siteData.factions] : [];
     let idx = -1;
     if (targetId) {

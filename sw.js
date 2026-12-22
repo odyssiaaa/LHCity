@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lhrp-cache-v2026-12-22-mediafire-dl-v57';
+const CACHE_NAME = 'lhrp-cache-v2026-12-22-audit-e2e-v58';
 const STATIC_CACHE = `${CACHE_NAME}-static`;
 const RUNTIME_CACHE = `${CACHE_NAME}-runtime`;
 const CORE_SHELL_ASSETS = [

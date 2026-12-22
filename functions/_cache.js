@@ -71,10 +71,26 @@ export function putCachedServerStatusResponse(request, response, waitUntil) {
   }
 }
 
+export async function purgeServerStatusCache(request, waitUntil) {
+  try {
+    if (typeof caches === 'undefined' || !caches?.default) return false;
+    const delPromise = caches.default.delete(getServerStatusCacheKey(request)).catch(() => false);
+    if (typeof waitUntil === 'function') {
+      waitUntil(delPromise);
+    }
+    return await delPromise;
+  } catch {
+    return false;
+  }
+}
+
 export async function purgeSiteDataCache(request, waitUntil) {
   try {
     if (typeof caches === 'undefined' || !caches?.default) return false;
-    const delPromise = caches.default.delete(getSiteDataCacheKey(request)).catch(() => false);
+    const delPromise = Promise.all([
+      caches.default.delete(getSiteDataCacheKey(request)).catch(() => false),
+      caches.default.delete(getServerStatusCacheKey(request)).catch(() => false),
+    ]).then(([siteDeleted]) => Boolean(siteDeleted));
     if (typeof waitUntil === 'function') {
       waitUntil(delPromise);
     }
