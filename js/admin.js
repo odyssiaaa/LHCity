@@ -891,7 +891,7 @@
     try {
       let res = null;
       try {
-        const apiRes = await fetch(`/api/site-data?t=${Date.now()}`, {
+        const apiRes = await fetch(`/api/site-data?admin=1&t=${Date.now()}`, {
           cache: 'no-store',
           credentials: 'include',
         });

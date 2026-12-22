@@ -697,7 +697,7 @@
 
   async function syncGlobalDiscordLinks() {
     try {
-      const res = await fetch(`/api/site-data?t=${Date.now()}`, { cache: 'no-store' });
+      const res = await fetch('/api/site-data');
       if (!res.ok) return;
       const data = await res.json();
       const cfg = window.LHShared?.DEFAULT_GLOBAL_CONFIG || {};

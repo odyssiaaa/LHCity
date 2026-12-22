@@ -4,6 +4,7 @@
  */
 
 import { isAllowedOriginRequest, jsonResponse, verifyStaffRequestSession } from '../../_auth.js';
+import { purgeSiteDataCache } from '../../_cache.js';
 import { getDefaultSiteData, getSiteDataFromDb, recordAdminAuditLog, saveCmsSectionToDb, validateOptionalMediaUrl } from '../../_db.js';
 
 export async function onRequestGet({ request, env }) {
@@ -24,7 +25,7 @@ export async function onRequestGet({ request, env }) {
   }
 }
 
-export async function onRequestPut({ request, env }) {
+export async function onRequestPut({ request, env, waitUntil }) {
   const hasBearer = (request.headers.get('Authorization') || '').startsWith('Bearer ');
   if (!hasBearer && !isAllowedOriginRequest(request)) {
     return jsonResponse({ success: false, message: 'Origin request tidak diizinkan.' }, 403);
@@ -91,6 +92,7 @@ export async function onRequestPut({ request, env }) {
     factions[idx] = updatedItem;
 
     await saveCmsSectionToDb(env.DB, 'factions', factions);
+    await purgeSiteDataCache(request, waitUntil);
     await recordAdminAuditLog(env.DB, {
       actorDiscordId: auth.payload.discordId,
       actorName: auth.payload.username,

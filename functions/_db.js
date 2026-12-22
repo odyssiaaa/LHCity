@@ -11,6 +11,25 @@ const LEGACY_DISCORD_INVITE_URLS = new Set([
   'http://discord.gg/GHypKuzwf',
 ]);
 
+const OFFICIAL_VEHICLES_LIST = Object.freeze(
+  Array.isArray(defaultSiteData?.vehicles) ? defaultSiteData.vehicles : []
+);
+const OFFICIAL_VEHICLES_BY_MODEL_ID = new Map(
+  OFFICIAL_VEHICLES_LIST.map((vehicle) => [Number(vehicle.modelId), vehicle])
+);
+const OFFICIAL_VEHICLES_BY_NAME = new Map(
+  OFFICIAL_VEHICLES_LIST.map((vehicle) => [
+    String(vehicle.name || '').trim().toLocaleLowerCase('id-ID').replace(/\s+/g, ' '),
+    vehicle,
+  ])
+);
+const OFFICIAL_VEHICLES_BY_ID = new Map(
+  OFFICIAL_VEHICLES_LIST.map((vehicle) => [
+    String(vehicle.id || '').trim().toLocaleLowerCase('id-ID').replace(/\s+/g, ' '),
+    vehicle,
+  ])
+);
+
 export function getDefaultSiteData() {
   return JSON.parse(JSON.stringify(defaultSiteData || {}));
 }
@@ -147,10 +166,10 @@ export function syncGlobalSettings(siteData, { preferGlobal = false, previousSer
   siteData.announcement = { ...welcomeBanner };
   if (siteData.popupAnnouncement && typeof siteData.popupAnnouncement === 'object') {
     const cleanBanner = sanitizeSafeMediaUrl(siteData.popupAnnouncement.banner_url ?? siteData.popupAnnouncement.imageUrl ?? siteData.popupAnnouncement.image_url, '');
+    const { imageUrl: _dupImg, image_url: _dupImgSnake, ...restPopup } = siteData.popupAnnouncement;
     siteData.popupAnnouncement = {
-      ...siteData.popupAnnouncement,
+      ...restPopup,
       banner_url: cleanBanner,
-      imageUrl: cleanBanner,
     };
   }
 
@@ -487,21 +506,18 @@ function normalizeSingleVehicleEntry(vehicle, official = null, fallbackIndex = 0
       ? sanitizeSafeMediaUrl(vehicle.image || vehicle.imageUrl, './assets/vehicle-placeholder.svg')
       : official.image;
     const finalSold = unlimited ? sold : Math.min(sold, maxSlot);
+    const { specs: _sp, imageUrl: _iu, soldSlots: _ss, maxSlots: _ms, ...cleanOfficial } = official;
     return {
-      ...official,
+      ...cleanOfficial,
       category,
       description,
-      specs: description,
       image,
-      imageUrl: image,
       price,
       sold: finalSold,
-      soldSlots: finalSold,
       maxSlot,
-      maxSlots: maxSlot,
       ...(unlimited ? { isUnlimited: true } : {}),
       ...promoFields,
-      flashSalePrice: pricing.isFlashSaleActive && pricing.isDiscountActive ? pricing.effectivePrice : null,
+      ...(pricing.isFlashSaleActive && pricing.isDiscountActive ? { flashSalePrice: pricing.effectivePrice } : {}),
       ...(hasPriceOverride ? { _priceOverridden: true } : {}),
       ...(hasMaxSlotOverride ? { _maxSlotOverridden: true } : {}),
       ...(hasCategoryOverride ? { _categoryOverridden: true } : {}),
@@ -528,26 +544,22 @@ function normalizeSingleVehicleEntry(vehicle, official = null, fallbackIndex = 0
     modelId: Number.isFinite(customModelId) && customModelId > 0 ? Math.round(customModelId) : 9000 + fallbackIndex + 1,
     category,
     description,
-    specs: description,
     price: Math.max(0, Math.round(Number(vehicle.price) || 50000)),
     sold: finalSold,
-    soldSlots: finalSold,
     maxSlot: normMax,
-    maxSlots: normMax,
     ...(unlimited ? { isUnlimited: true } : {}),
     ...promoFields,
-    flashSalePrice: pricing.isFlashSaleActive && pricing.isDiscountActive ? pricing.effectivePrice : null,
+    ...(pricing.isFlashSaleActive && pricing.isDiscountActive ? { flashSalePrice: pricing.effectivePrice } : {}),
     image,
-    imageUrl: image,
     _isCustom: true,
     _catalogIndex: fallbackIndex,
   };
 }
 
 export function normalizeVehicleCatalog(vehicles, { preserveExactList = false } = {}) {
-  const officialVehicles = getDefaultSiteData().vehicles || [];
-  const byModelId = new Map(officialVehicles.map((vehicle) => [Number(vehicle.modelId), vehicle]));
-  const byName = new Map(officialVehicles.map((vehicle) => [normalizeVehicleKey(vehicle.name), vehicle]));
+  const officialVehicles = OFFICIAL_VEHICLES_LIST;
+  const byModelId = OFFICIAL_VEHICLES_BY_MODEL_ID;
+  const byName = OFFICIAL_VEHICLES_BY_NAME;
 
   if (preserveExactList) {
     if (!Array.isArray(vehicles)) return [];
@@ -557,7 +569,7 @@ export function normalizeVehicleCatalog(vehicles, { preserveExactList = false } 
       const candidate = vehicles[i];
       if (!candidate || typeof candidate !== 'object') continue;
       const official = byModelId.get(Number(candidate.modelId)) || byName.get(normalizeVehicleKey(candidate.name)) ||
-        officialVehicles.find((entry) => normalizeVehicleKey(entry.id) === normalizeVehicleKey(candidate.id));
+        OFFICIAL_VEHICLES_BY_ID.get(normalizeVehicleKey(candidate.id));
       const cname = String(candidate.name || official?.name || '').trim();
       if (!cname) continue;
       const dedupeKey = official && !candidate._isCustom ? `m:${official.modelId}` : `c:${normalizeVehicleKey(cname)}`;
@@ -585,7 +597,7 @@ export function normalizeVehicleCatalog(vehicles, { preserveExactList = false } 
   for (const vehicle of Array.isArray(vehicles) ? vehicles : []) {
     if (!vehicle || typeof vehicle !== 'object') continue;
     const official = byModelId.get(Number(vehicle.modelId)) || byName.get(normalizeVehicleKey(vehicle.name)) ||
-      officialVehicles.find((entry) => normalizeVehicleKey(entry.id) === normalizeVehicleKey(vehicle.id));
+      OFFICIAL_VEHICLES_BY_ID.get(normalizeVehicleKey(vehicle.id));
     if (!official) {
       const customName = String(vehicle.name || '').trim();
       const customModelId = Number(vehicle.modelId);
@@ -1272,15 +1284,11 @@ export function normalizeTopSpender(item = {}) {
   return {
     ...(item.id !== undefined && item.id !== null && Number.isFinite(Number(item.id)) ? { id: Number(item.id) } : {}),
     nama_ic: namaIc,
-    name: namaIc,
     discord_id: discordId,
-    discordId,
     discord_username: String(item.discord_username ?? item.discordUsername ?? '').trim(),
     total_donasi: total,
-    amount: total,
     badge_title,
     periode,
-    period: periode,
     month_key,
     is_anonymous: Boolean(item.is_anonymous ?? item.isAnonymous),
     avatar: String(item.avatar || '').trim(),
@@ -2348,8 +2356,8 @@ export function sanitizeFactionsList(factions) {
   return (Array.isArray(factions) ? factions : [])
     .filter((f) => f && typeof f === 'object')
     .map((f) => {
-      const { quota, ...rest } = f;
-      const safeImage = sanitizeSafeMediaUrl(rest.image_url ?? rest.imageUrl, '');
+      const { quota, imageUrl: _dupImageUrl, ...rest } = f;
+      const safeImage = sanitizeSafeMediaUrl(rest.image_url ?? f.imageUrl, '');
       const safeSkin = sanitizeSafeMediaUrl(rest.skinImage, '');
       const isOpen =
         rest.isOpen !== undefined
@@ -2363,7 +2371,6 @@ export function sanitizeFactionsList(factions) {
         status: statusText,
         isOpen,
         image_url: safeImage,
-        imageUrl: safeImage,
         ...(safeSkin ? { skinImage: safeSkin } : {}),
       };
     });
@@ -2705,56 +2712,169 @@ export async function ensureSchemaAndSeed(db) {
   return { value: JSON.stringify(parsedConfig), updatedAt };
 }
 
-export async function getSiteDataFromDb(db) {
+function filterCurrentMonthSpenders(rows = []) {
+  const currentMonth = getJakartaMonthKey();
+  const mapped = (Array.isArray(rows) ? rows : []).map((row) => ({
+    ...normalizeTopSpender(row),
+    ...(row.created_at ? { created_at: row.created_at } : {}),
+    ...(row.updated_at ? { updated_at: row.updated_at } : {}),
+  }));
+  const currentMonthlyMatches = mapped.filter((item) => item.periode !== 'monthly' || item.month_key === currentMonth);
+  const hasCurrentMonthly = currentMonthlyMatches.some((item) => item.periode === 'monthly');
+  return hasCurrentMonthly ? currentMonthlyMatches : mapped;
+}
+
+function stripPublicDuplicatesFromSiteData(parsed) {
+  if (!parsed || typeof parsed !== 'object') return parsed;
+  if (Array.isArray(parsed.vehicles)) {
+    parsed.vehicles = parsed.vehicles.map((v) => {
+      if (!v || typeof v !== 'object') return v;
+      const { specs, imageUrl, soldSlots, maxSlots, ...rest } = v;
+      if (rest.flashSalePrice === null || rest.flashSalePrice === undefined) delete rest.flashSalePrice;
+      return rest;
+    });
+  }
+  if (Array.isArray(parsed.factions)) {
+    parsed.factions = parsed.factions.map((f) => {
+      if (!f || typeof f !== 'object') return f;
+      const { imageUrl, quota, ...rest } = f;
+      if (rest.image_url === undefined && imageUrl !== undefined) rest.image_url = imageUrl;
+      return rest;
+    });
+  }
+  if (parsed.popupAnnouncement && typeof parsed.popupAnnouncement === 'object') {
+    const { imageUrl, image_url, ...restPopup } = parsed.popupAnnouncement;
+    if (restPopup.banner_url === undefined && (imageUrl || image_url)) {
+      restPopup.banner_url = imageUrl || image_url;
+    }
+    parsed.popupAnnouncement = restPopup;
+  }
+  delete parsed.team;
+  delete parsed.updates;
+  delete parsed.cityEvents;
+  delete parsed.news;
+  delete parsed._initialized;
+  return parsed;
+}
+
+async function runBatchedSiteDataRead(db, { includeAdminData = false } = {}) {
+  if (includeAdminData) {
+    const stmts = [
+      db.prepare('SELECT value, updated_at FROM site_config WHERE key = ? LIMIT 1').bind('site_data'),
+      db.prepare('SELECT id, username, avatar, role, last_login AS lastLogin FROM discord_users ORDER BY last_login DESC'),
+      db.prepare('SELECT id, nama_ic, discord_id, discord_username, total_donasi, badge_title, periode, month_key, is_anonymous, avatar, sort_order, created_at, updated_at FROM top_spenders ORDER BY total_donasi DESC, sort_order ASC, id ASC'),
+      db.prepare('SELECT id, version, title, category, highlights, image_url, is_pinned, created_at FROM server_updates ORDER BY is_pinned DESC, created_at DESC, id DESC LIMIT 50'),
+      db.prepare('SELECT id, title, category, start_at, end_at, location_ic, reward, description, image_url, is_featured, created_by, created_at, updated_at FROM city_events ORDER BY is_featured DESC, start_at ASC, id DESC LIMIT 50'),
+      db.prepare("SELECT id, slug, title, summary, category, cover_image, author_discord_id, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at, updated_at FROM city_news WHERE status = 'published' ORDER BY is_breaking DESC, created_at DESC, id DESC LIMIT 6"),
+      db.prepare('SELECT * FROM promo_vouchers ORDER BY is_active DESC, id DESC LIMIT 100'),
+    ];
+    return await db.batch(stmts);
+  }
+
+  const stmts = [
+    db.prepare('SELECT value, updated_at FROM site_config WHERE key = ? LIMIT 1').bind('site_data'),
+    db.prepare('SELECT id, avatar FROM discord_users'),
+    db.prepare('SELECT id, nama_ic, discord_id, discord_username, total_donasi, badge_title, periode, month_key, is_anonymous, avatar, sort_order FROM top_spenders ORDER BY total_donasi DESC, sort_order ASC, id ASC'),
+    db.prepare('SELECT id, version, title, category, highlights, image_url, is_pinned, created_at FROM server_updates ORDER BY is_pinned DESC, created_at DESC, id DESC LIMIT 50'),
+    db.prepare('SELECT id, title, category, start_at, end_at, location_ic, reward, description, image_url, is_featured FROM city_events ORDER BY is_featured DESC, start_at ASC, id DESC LIMIT 50'),
+    db.prepare("SELECT id, slug, title, summary, category, cover_image, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at FROM city_news WHERE status = 'published' ORDER BY is_breaking DESC, created_at DESC, id DESC LIMIT 6"),
+    db.prepare('SELECT code, promo_type, streamer_name, discount_type, discount_value, bonus_item, max_uses, used_count, is_active FROM promo_vouchers WHERE is_active = 1 ORDER BY id DESC LIMIT 50'),
+  ];
+  return await db.batch(stmts);
+}
+
+export async function getSiteDataFromDb(db, { includeAdminData = true } = {}) {
   try {
-    const row = await ensureSchemaAndSeed(db);
-    if (!row || !row.value) {
+    let batchResults = null;
+    try {
+      batchResults = await runBatchedSiteDataRead(db, { includeAdminData });
+    } catch (fastErr) {
+      // Table/column missing on cold or outdated DB -> migrate once, then retry batch
+      console.warn('[D1 getSiteDataFromDb] Fast batch failed, running ensureSchemaAndSeed:', fastErr?.message || fastErr);
+      await ensureSchemaAndSeed(db);
+      batchResults = await runBatchedSiteDataRead(db, { includeAdminData });
+    }
+
+    let configRow = batchResults?.[0]?.results?.[0] || null;
+    if (!configRow || !configRow.value) {
+      await ensureSchemaAndSeed(db);
+      batchResults = await runBatchedSiteDataRead(db, { includeAdminData });
+      configRow = batchResults?.[0]?.results?.[0] || null;
+    }
+    if (!configRow || !configRow.value) {
       return null;
     }
 
-    let rawJson = String(row.value);
-    const hadLegacyIp = /38\.46\.204\.69|95\.135\.92\.147/.test(rawJson);
-    if (hadLegacyIp) {
-      rawJson = rawJson
-        .replace(/38\.46\.204\.69:7035/g, '82.25.36.26:7035')
-        .replace(/38\.46\.204\.69/g, '82.25.36.26')
-        .replace(/95\.135\.92\.147:5032/g, '82.25.36.26:7035')
-        .replace(/95\.135\.92\.147/g, '82.25.36.26');
-      const cleanedNow = new Date().toISOString();
-      await db
-        .prepare("UPDATE site_config SET value = ?, updated_at = ? WHERE key = 'site_data'")
-        .bind(rawJson, cleanedNow)
-        .run()
-        .catch(() => null);
+    const rawJson = String(configRow.value);
+    const parsed = JSON.parse(rawJson);
+
+    const discordUsersRows = Array.isArray(batchResults?.[1]?.results) ? batchResults[1].results : [];
+    const topSpendersRows = Array.isArray(batchResults?.[2]?.results) ? batchResults[2].results : [];
+    const serverUpdatesRows = Array.isArray(batchResults?.[3]?.results) ? batchResults[3].results : [];
+    const cityEventsRows = Array.isArray(batchResults?.[4]?.results) ? batchResults[4].results : [];
+    const cityNewsRows = Array.isArray(batchResults?.[5]?.results) ? batchResults[5].results : [];
+    const promoRows = Array.isArray(batchResults?.[6]?.results) ? batchResults[6].results : [];
+
+    parsed.discordUsers = discordUsersRows;
+    if (includeAdminData) {
+      await backfillRegisteredUsers(db, parsed.staff);
+      const [regUsers, orders, history] = await Promise.all([
+        getRegisteredUsersFromDb(db),
+        getDonationOrdersFromDb(db, { limit: 100 }),
+        getDonationHistoryFromDb(db, { limit: 300 }),
+      ]);
+      parsed.registeredUsers = regUsers;
+      parsed.donationOrders = orders;
+      parsed.donationHistory = history;
     }
 
-    const parsed = JSON.parse(rawJson);
-    const { results } = await db
-      .prepare(
-        `SELECT id, username, avatar, role, last_login AS lastLogin
-         FROM discord_users
-         ORDER BY last_login DESC`
-      )
-      .all();
+    parsed.topSpenders = filterCurrentMonthSpenders(topSpendersRows);
+    parsed.serverUpdates = serverUpdatesRows.map((row) => {
+      const u = normalizeServerUpdate(row);
+      const { summary, imageUrl, isPinned, date, ...lean } = u;
+      return lean;
+    });
+    parsed.events = cityEventsRows
+      .map((row) => {
+        const ev = normalizeCityEventRow(row);
+        if (!ev) return null;
+        const { startAt, endAt, location, imageUrl, isPinned, ...lean } = ev;
+        return lean;
+      })
+      .filter(Boolean);
+    parsed.cityNews = cityNewsRows
+      .map((row) => {
+        const n = normalizeNewsRow(row);
+        if (!n) return null;
+        const { reactions_json, ...lean } = n;
+        return lean;
+      })
+      .filter(Boolean);
+    parsed.promos = promoRows
+      .map((row) => {
+        const v = normalizeVoucherRow(row);
+        if (!v) return null;
+        if (!includeAdminData) {
+          return {
+            code: v.code,
+            type: v.type,
+            ownerName: v.ownerName,
+            discountPercent: v.discountPercent,
+            discountFlat: v.discountFlat,
+            bonusItem: v.bonusItem,
+            maxUses: v.maxUses,
+            usedCount: v.usedCount,
+            isActive: v.isActive,
+          };
+        }
+        return v;
+      })
+      .filter(Boolean);
 
-    parsed.discordUsers = Array.isArray(results) ? results : [];
-    await backfillRegisteredUsers(db, parsed.staff);
-    parsed.registeredUsers = await getRegisteredUsersFromDb(db);
-    parsed.donationOrders = await getDonationOrdersFromDb(db, { limit: 100 });
-    parsed.donationHistory = await getDonationHistoryFromDb(db, { limit: 300 });
-    parsed.topSpenders = await getTopSpendersFromDb(db, null, { currentMonthOnly: true });
-    parsed.serverUpdates = await getServerUpdatesFromDb(db, { limit: 50 });
-    parsed.cityEvents = await getCityEventsFromDb(db, { limit: 50 });
-    parsed.cityNews = await getCityNewsFromDb(db, { onlyPublished: true, limit: 6 });
-    parsed.promos = await getVouchersFromDb(db, { onlyActive: false });
-    parsed.events = parsed.cityEvents;
-    parsed.updates = parsed.serverUpdates;
-    parsed.news = parsed.cityNews;
-    parsed.team = Array.isArray(parsed.staff) ? parsed.staff : [];
+    stripPublicDuplicatesFromSiteData(parsed);
     parsed.initialized = true;
-    parsed._initialized = true;
     parsed._currentMonthKey = getJakartaMonthKey();
-    parsed._updatedAt = row.updatedAt;
+    parsed._updatedAt = configRow.updated_at || new Date().toISOString();
     return parsed;
   } catch (err) {
     console.error('[D1 getSiteDataFromDb Error]:', err);

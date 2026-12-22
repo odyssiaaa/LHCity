@@ -3200,7 +3200,9 @@
     const prevMode = prevGs.serverMode;
     let valid = false;
     try {
-      const res = await fetch(`/api/site-data?t=${Date.now()}`, { cache: 'no-store' });
+      const fetchUrl = isLive && force ? `/api/site-data?t=${Date.now()}` : '/api/site-data';
+      const fetchOpts = isLive && force ? { cache: 'no-store' } : undefined;
+      const res = await fetch(fetchUrl, fetchOpts);
       if (res.ok) {
         const j = await res.json();
         if (j && typeof j === 'object' && (j._source === 'd1' || j.initialized === true || Array.isArray(j.vehicles))) {
@@ -4326,7 +4328,7 @@
     safeRun(initAiChat);
     safeRun(initPwaSupport);
     safeRun(() => checkServerStatus());
-    setInterval(() => { if (!document.hidden) safeRun(() => checkServerStatus()); }, 20000);
+    setInterval(() => { if (!document.hidden) safeRun(() => checkServerStatus()); }, 25000);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) safeRun(() => checkServerStatus());
     });
@@ -4341,7 +4343,6 @@
     window.addEventListener('storage', (e) => {
       if (e.key === 'lh_cms_last_published') safeRun(() => loadAndRenderAllData(true, true));
     });
-    setInterval(() => { if (!document.hidden) safeRun(() => loadAndRenderAllData(true, false)); }, 10000);
     document.addEventListener('keydown', (e) => {
       if (e.key !== 'Escape') return;
       $('discord-nav-dropdown')?.classList.add('hidden');

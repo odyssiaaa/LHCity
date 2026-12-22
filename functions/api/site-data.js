@@ -1,20 +1,211 @@
 /**
  * LogHorizon City — Cloudflare Pages Function: /api/site-data
- * Membaca konfigurasi CMS dari Cloudflare D1 (env.DB) dengan jaring pengaman 200 OK
- * sehingga halaman utama tidak pernah kosong meski D1 belum di-bind atau bermasalah.
+ * Membaca konfigurasi CMS dari Cloudflare D1 (env.DB) dengan Cloudflare Edge Cache
+ * (`caches.default`, cache key statis mengabaikan `?t=`) agar selalu di bawah batas 10ms CPU.
  */
 
-import { isFounderDiscordId, jsonResponse, removeSensitiveFields, verifyAdminRequestSession } from '../_auth.js';
-import { getDefaultSiteData, getSiteDataFromDb, normalizeVehicleCatalog, sanitizeSafeMediaUrl, stripPublicNewsFields } from '../_db.js';
+import {
+  extractTokenFromRequest,
+  isFounderDiscordId,
+  jsonResponse,
+  removeSensitiveFields,
+  verifyAdminRequestSession,
+} from '../_auth.js';
+import {
+  getCachedSiteDataResponse,
+  putCachedSiteDataResponse,
+  SITE_DATA_CACHE_CONTROL,
+} from '../_cache.js';
+import {
+  getDefaultSiteData,
+  getSiteDataFromDb,
+  normalizeVehicleCatalog,
+  sanitizeSafeMediaUrl,
+  stripPublicNewsFields,
+} from '../_db.js';
 
-export async function onRequestGet({ request, env }) {
+function stripInternalVehicleFlags(vehicles) {
+  if (!Array.isArray(vehicles)) return [];
+  return vehicles.map((v) => {
+    if (!v || typeof v !== 'object') return v;
+    const {
+      specs,
+      imageUrl,
+      soldSlots,
+      maxSlots,
+      _priceOverridden,
+      _maxSlotOverridden,
+      _categoryOverridden,
+      _descriptionOverridden,
+      _imageOverridden,
+      _promoOverridden,
+      _isCustom,
+      ...rest
+    } = v;
+    if (rest.flashSalePrice === null || rest.flashSalePrice === undefined) {
+      delete rest.flashSalePrice;
+    }
+    return rest;
+  });
+}
+
+function buildPublicPayload(data, source, warning) {
+  const responsePayload = {
+    ...removeSensitiveFields(data),
+    initialized: source === 'd1',
+    _source: source,
+    ...(warning ? { _warning: warning } : {}),
+  };
+
+  const discordAvatarLookup = new Map();
+  for (const u of Array.isArray(responsePayload.discordUsers) ? responsePayload.discordUsers : []) {
+    const did = String(u?.id || '').trim();
+    const av = sanitizeSafeMediaUrl(u?.avatar, '');
+    if (did && av) discordAvatarLookup.set(did, av);
+  }
+
+  const scrubPublicStaffEntry = (entry) => {
+    if (!entry || typeof entry !== 'object') return entry;
+    const did = String(entry.discordId || entry.discord_id || entry.id || '').trim();
+    const fallbackAv = did ? discordAvatarLookup.get(did) || '' : '';
+    const resolvedAv = sanitizeSafeMediaUrl(entry.avatar || fallbackAv, '');
+    const { discordId, discord_id, id, ...safeEntry } = entry;
+    if (resolvedAv) safeEntry.avatar = resolvedAv;
+    return safeEntry;
+  };
+
+  if (Array.isArray(responsePayload.staff)) {
+    responsePayload.staff = responsePayload.staff.map(scrubPublicStaffEntry);
+  }
+  if (Array.isArray(responsePayload.divisionHeads)) {
+    responsePayload.divisionHeads = responsePayload.divisionHeads.map(scrubPublicStaffEntry);
+  }
+
+  if (Array.isArray(responsePayload.vehicles)) {
+    responsePayload.vehicles = stripInternalVehicleFlags(responsePayload.vehicles);
+  }
+
+  if (Array.isArray(responsePayload.factions)) {
+    responsePayload.factions = responsePayload.factions.map((f) => {
+      if (!f || typeof f !== 'object') return f;
+      const { imageUrl, quota, ...rest } = f;
+      if (rest.image_url === undefined && imageUrl !== undefined) rest.image_url = imageUrl;
+      return rest;
+    });
+  }
+
+  if (responsePayload.popupAnnouncement && typeof responsePayload.popupAnnouncement === 'object') {
+    const { imageUrl, image_url, ...restPopup } = responsePayload.popupAnnouncement;
+    if (restPopup.banner_url === undefined && (imageUrl || image_url)) {
+      restPopup.banner_url = imageUrl || image_url;
+    }
+    responsePayload.popupAnnouncement = restPopup;
+  }
+
+  delete responsePayload.discordUsers;
+  delete responsePayload.registeredUsers;
+  delete responsePayload.donationOrders;
+  delete responsePayload.donationHistory;
+  delete responsePayload.team;
+  delete responsePayload.updates;
+  delete responsePayload.cityEvents;
+  delete responsePayload.news;
+  delete responsePayload._initialized;
+
+  if (responsePayload.globalSettings && typeof responsePayload.globalSettings === 'object') {
+    delete responsePayload.globalSettings.discordUpdateWebhookUrl;
+    delete responsePayload.globalSettings.webhookBugReport;
+    delete responsePayload.globalSettings.webhookPromo;
+  }
+
+  if (Array.isArray(responsePayload.topSpenders)) {
+    responsePayload.topSpenders = responsePayload.topSpenders.map((s) => {
+      if (!s || typeof s !== 'object') return s;
+      const { discord_id, discordId, name, amount, period, ...rest } = s;
+      if (rest.nama_ic === undefined && name !== undefined) rest.nama_ic = name;
+      if (rest.total_donasi === undefined && amount !== undefined) rest.total_donasi = amount;
+      if (rest.periode === undefined && period !== undefined) rest.periode = period;
+      return rest.is_anonymous
+        ? {
+            ...rest,
+            nama_ic: 'Anonymous Sultan',
+            discord_username: '',
+            avatar: '',
+          }
+        : rest;
+    });
+  }
+
+  if (Array.isArray(responsePayload.cityNews)) {
+    responsePayload.cityNews = responsePayload.cityNews.map(stripPublicNewsFields);
+  }
+
+  if (Array.isArray(responsePayload.promos)) {
+    responsePayload.promos = responsePayload.promos
+      .filter((p) => p && (p.isActive !== undefined ? p.isActive : p.is_active))
+      .map((p) => ({
+        code: p.code,
+        type: p.type,
+        ownerName: p.ownerName || '',
+        discountPercent: p.discountPercent || 0,
+        discountFlat: p.discountFlat || 0,
+        bonusItem: p.bonusItem || '',
+        maxUses: p.maxUses || 0,
+        usedCount: p.usedCount || 0,
+        isActive: true,
+      }));
+  }
+
+  return responsePayload;
+}
+
+export async function onRequestGet({ request, env, waitUntil }) {
+  const url = new URL(request.url);
+  const wantsAdmin = url.searchParams.get('admin') === '1';
+  const token = extractTokenFromRequest(request);
+
+  // Fast path: public visitors without auth cookie/header hit Edge Cache immediately (~0.2ms CPU)
+  if (!token && !wantsAdmin) {
+    const cached = await getCachedSiteDataResponse(request);
+    if (cached) {
+      const headers = new Headers(cached.headers);
+      headers.set('X-Cache', 'HIT');
+      headers.set('Cache-Control', SITE_DATA_CACHE_CONTROL);
+      return new Response(cached.body, {
+        status: cached.status,
+        statusText: cached.statusText,
+        headers,
+      });
+    }
+  }
+
+  let isAdmin = false;
+  if (token) {
+    isAdmin = (await verifyAdminRequestSession(request, env)).ok;
+  }
+
+  // Logged-in non-admin citizens also get instant Edge Cache HIT
+  if (!isAdmin && !wantsAdmin && token) {
+    const cached = await getCachedSiteDataResponse(request);
+    if (cached) {
+      const headers = new Headers(cached.headers);
+      headers.set('X-Cache', 'HIT');
+      headers.set('Cache-Control', SITE_DATA_CACHE_CONTROL);
+      return new Response(cached.body, {
+        status: cached.status,
+        statusText: cached.statusText,
+        headers,
+      });
+    }
+  }
+
   let data = null;
   let source = 'bundled-fallback';
   let warning = null;
 
   if (env.DB) {
     try {
-      const dbData = await getSiteDataFromDb(env.DB);
+      const dbData = await getSiteDataFromDb(env.DB, { includeAdminData: isAdmin });
       if (dbData && typeof dbData === 'object') {
         data = dbData;
         source = 'd1';
@@ -30,7 +221,6 @@ export async function onRequestGet({ request, env }) {
 
   if (!data) {
     try {
-      const url = new URL(request.url);
       const staticUrl = `${url.origin}/data/site-data.json`;
       const res = env.ASSETS
         ? await env.ASSETS.fetch(new Request(staticUrl))
@@ -48,95 +238,46 @@ export async function onRequestGet({ request, env }) {
     data = getDefaultSiteData();
     source = 'bundled-fallback';
   }
-  data.vehicles = normalizeVehicleCatalog(data.vehicles, { preserveExactList: source === 'd1' });
 
-  const isAdmin = (await verifyAdminRequestSession(request, env)).ok;
-  const responsePayload = {
-    ...removeSensitiveFields(data),
-    initialized: source === 'd1',
-    _initialized: source === 'd1',
-    _source: source,
-    ...(warning ? { _warning: warning } : {}),
-  };
-
-  if (isAdmin && Array.isArray(responsePayload.discordUsers)) {
-    responsePayload.discordUsers = responsePayload.discordUsers.map((u) => ({
-      ...u,
-      isFounder: isFounderDiscordId(u.id, env),
-    }));
-  } else if (!isAdmin) {
-    const discordAvatarLookup = new Map();
-    for (const u of Array.isArray(responsePayload.discordUsers) ? responsePayload.discordUsers : []) {
-      const did = String(u?.id || '').trim();
-      const av = sanitizeSafeMediaUrl(u?.avatar, '');
-      if (did && av) discordAvatarLookup.set(did, av);
-    }
-
-    const scrubPublicStaffEntry = (entry) => {
-      if (!entry || typeof entry !== 'object') return entry;
-      const did = String(entry.discordId || entry.discord_id || entry.id || '').trim();
-      const fallbackAv = did ? discordAvatarLookup.get(did) || '' : '';
-      const resolvedAv = sanitizeSafeMediaUrl(entry.avatar || fallbackAv, '');
-      const { discordId, discord_id, id, ...safeEntry } = entry;
-      if (resolvedAv) safeEntry.avatar = resolvedAv;
-      return safeEntry;
-    };
-
-    if (Array.isArray(responsePayload.staff)) {
-      responsePayload.staff = responsePayload.staff.map(scrubPublicStaffEntry);
-    }
-    if (Array.isArray(responsePayload.divisionHeads)) {
-      responsePayload.divisionHeads = responsePayload.divisionHeads.map(scrubPublicStaffEntry);
-    }
-
-    delete responsePayload.discordUsers;
-    delete responsePayload.registeredUsers;
-    delete responsePayload.donationOrders;
-    delete responsePayload.donationHistory;
-    if (responsePayload.globalSettings && typeof responsePayload.globalSettings === 'object') {
-      delete responsePayload.globalSettings.discordUpdateWebhookUrl;
-      delete responsePayload.globalSettings.webhookBugReport;
-      delete responsePayload.globalSettings.webhookPromo;
-    }
-    if (Array.isArray(responsePayload.topSpenders)) {
-      responsePayload.topSpenders = responsePayload.topSpenders.map((s) => {
-        if (!s || typeof s !== 'object') return s;
-        const { discord_id, discordId, ...rest } = s;
-        return rest.is_anonymous
-          ? {
-              ...rest,
-              nama_ic: 'Anonymous Sultan',
-              name: 'Anonymous Sultan',
-              discord_username: '',
-              avatar: '',
-            }
-          : rest;
-      });
-    }
-    if (Array.isArray(responsePayload.cityNews)) {
-      responsePayload.cityNews = responsePayload.cityNews.map(stripPublicNewsFields);
-      responsePayload.news = responsePayload.cityNews;
-    }
-    if (Array.isArray(responsePayload.promos)) {
-      responsePayload.promos = responsePayload.promos
-        .filter((p) => p && p.is_active)
-        .map((p) => ({
-          code: p.code,
-          type: p.type,
-          ownerName: p.ownerName || '',
-          discountPercent: p.discountPercent || 0,
-          discountFlat: p.discountFlat || 0,
-          bonusItem: p.bonusItem || '',
-          maxUses: p.maxUses || 0,
-          usedCount: p.usedCount || 0,
-          isActive: Boolean(p.isActive),
-        }));
-    }
+  // Only normalize on non-D1 fallbacks; D1 records are already normalized on save
+  if (source !== 'd1') {
+    data.vehicles = normalizeVehicleCatalog(data.vehicles, { preserveExactList: false });
   }
 
-  return jsonResponse(responsePayload, 200, {
-    'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-    Pragma: 'no-cache',
-    Expires: '0',
+  if (isAdmin) {
+    const responsePayload = {
+      ...removeSensitiveFields(data),
+      initialized: source === 'd1',
+      _source: source,
+      ...(warning ? { _warning: warning } : {}),
+    };
+    if (Array.isArray(responsePayload.discordUsers)) {
+      responsePayload.discordUsers = responsePayload.discordUsers.map((u) => ({
+        ...u,
+        isFounder: isFounderDiscordId(u.id, env),
+      }));
+    }
+    return jsonResponse(responsePayload, 200, {
+      'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+      Pragma: 'no-cache',
+      Expires: '0',
+      'X-Cache': 'BYPASS',
+    });
+  }
+
+  const publicPayload = buildPublicPayload(data, source, warning);
+  const response = new Response(JSON.stringify(publicPayload), {
+    status: 200,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': SITE_DATA_CACHE_CONTROL,
+      'X-Cache': 'MISS',
+      'X-Content-Type-Options': 'nosniff',
+    },
   });
+
+  if (source === 'd1') {
+    await putCachedSiteDataResponse(request, response, waitUntil);
+  }
+  return response;
 }

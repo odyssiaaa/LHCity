@@ -10,12 +10,13 @@ import {
   jsonResponse,
   verifyAdminRequestSession,
 } from '../_auth.js';
+import { purgeSiteDataCache } from '../_cache.js';
 import { ensureTables, getSiteDataFromDb, normalizeVehicleCatalog, recordAdminAuditLog, resolveCanonicalStaffRole, saveSiteDataToDb, syncGlobalSettings } from '../_db.js';
 import { sendFlashSaleWebhook } from '../_discord.js';
 import { saveKnowledgeEntry } from '../_ai-memory.js';
 import { resolveDiscordProfiles } from './discord-user.js';
 
-export async function onRequestPost({ request, env }) {
+export async function onRequestPost({ request, env, waitUntil }) {
   if (!isAllowedOriginRequest(request)) {
     return jsonResponse({ success: false, message: 'Origin request tidak diizinkan.' }, 403);
   }
@@ -173,6 +174,7 @@ export async function onRequestPost({ request, env }) {
     } catch {}
 
     const updatedAt = await saveSiteDataToDb(env.DB, siteData);
+    await purgeSiteDataCache(request, waitUntil);
 
     // Kirim webhook promo jika ada item Flash Sale yang baru diaktifkan (non-blocking)
     let promoWarning = '';

@@ -592,16 +592,15 @@ function buildCityEventsSsrHtml(eventsList) {
 }
 
 function buildTopSpendersSsr(topSpenders) {
+  const getAmt = (s) => Number(s?.total_donasi ?? s?.totalMonthly ?? s?.total ?? s?.amount ?? 0);
   const list = Array.isArray(topSpenders)
-    ? topSpenders.filter((s) => Number(s?.totalMonthly ?? s?.total ?? s?.amount ?? 0) > 0)
+    ? topSpenders.filter((s) => getAmt(s) > 0)
     : [];
   if (!list.length) {
     return { hasData: false, podiumHtml: '', listHtml: '' };
   }
-  const sorted = [...list].sort(
-    (a, b) => Number(b.totalMonthly ?? b.total ?? b.amount ?? 0) - Number(a.totalMonthly ?? a.total ?? a.amount ?? 0)
-  );
-  const displayName = (s) => (s.is_anonymous || s.isAnonymous ? 'Anonymous Sultan' : String(s.name || s.icName || 'Donatur'));
+  const sorted = [...list].sort((a, b) => getAmt(b) - getAmt(a));
+  const displayName = (s) => (s.is_anonymous || s.isAnonymous ? 'Anonymous Sultan' : String(s.nama_ic || s.name || s.icName || 'Donatur'));
   const top3 = sorted.slice(0, 3);
   const rest = sorted.slice(3, 10);
   const podiumHtml = top3
@@ -609,7 +608,7 @@ function buildTopSpendersSsr(topSpenders) {
       <article class="pro-card rounded-2xl p-5 text-center space-y-2 border ${idx === 0 ? 'border-violet-400/50 bg-violet-950/20' : 'border-white/10'}">
         <div class="text-xs font-extrabold uppercase tracking-wider text-violet-300">#${idx + 1} TOP SULTAN</div>
         <div class="font-display text-lg font-bold text-white truncate">${escapeHtml(displayName(s))}</div>
-        <div class="font-mono text-sm font-extrabold text-emerald-300">${escapeHtml(formatRupiah(s.totalMonthly ?? s.total ?? s.amount ?? 0))}</div>
+        <div class="font-mono text-sm font-extrabold text-emerald-300">${escapeHtml(formatRupiah(getAmt(s)))}</div>
       </article>`)
     .join('');
   const listHtml = rest
@@ -619,7 +618,7 @@ function buildTopSpendersSsr(topSpenders) {
           <span class="font-mono font-bold text-zinc-400 w-6">#${idx + 4}</span>
           <span class="font-semibold text-white truncate">${escapeHtml(displayName(s))}</span>
         </div>
-        <span class="font-mono font-bold text-emerald-300 shrink-0">${escapeHtml(formatRupiah(s.totalMonthly ?? s.total ?? s.amount ?? 0))}</span>
+        <span class="font-mono font-bold text-emerald-300 shrink-0">${escapeHtml(formatRupiah(getAmt(s)))}</span>
       </div>`)
     .join('');
   return { hasData: true, podiumHtml, listHtml };
@@ -785,7 +784,7 @@ export async function hydrateHomePageHtml(response, env) {
   }
 
   try {
-    const siteData = await getSiteDataFromDb(env.DB);
+    const siteData = await getSiteDataFromDb(env.DB, { includeAdminData: false });
     if (!siteData) return response;
 
     const serverIp = String(

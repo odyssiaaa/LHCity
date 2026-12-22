@@ -1348,7 +1348,7 @@
     Shared.registerServiceWorker?.();
     setInterval(() => {
       if (!document.hidden) loadServerStatus().catch(() => {});
-    }, 20000);
+    }, 25000);
   }
 
   init();

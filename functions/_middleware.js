@@ -7,11 +7,15 @@ import {
   verifyNewsroomRequestSession,
   verifyStaffRequestSession,
 } from './_auth.js';
+import { purgeSiteDataCache } from './_cache.js';
 import { ensureTables } from './_db.js';
 import { hydrateHomePageHtml, hydrateNewsPageHtml } from './_seo.js';
 
 function enforceApiNoCache(res, path) {
   if (!res || !path.startsWith('/api/') || path.startsWith('/api/media')) return res;
+  if (path === '/api/site-data' && String(res.headers.get('Cache-Control') || '').includes('public')) {
+    return res;
+  }
   const headers = new Headers(res.headers);
   headers.set('Cache-Control', 'no-store, no-cache, must-revalidate');
   headers.set('Pragma', 'no-cache');
@@ -21,6 +25,20 @@ function enforceApiNoCache(res, path) {
     headers,
   });
 }
+
+const SKIP_CACHE_PURGE_PATHS = new Set([
+  '/api/ai-chat',
+  '/api/promo/validate',
+  '/api/auth/logout',
+  '/api/auth/sessions',
+  '/api/media',
+  '/api/news',
+  '/api/bug-reports',
+  '/api/tickets',
+  '/api/finance',
+  '/api/discord-user',
+  '/api/admin/verification',
+]);
 
 const buckets = new Map();
 function limited(key, max, windowMs) {
@@ -62,17 +80,17 @@ function withCookieAuth(request, token) {
   return new Request(request, { headers });
 }
 
-export async function onRequest({ request, env, next }) {
+export async function onRequest({ request, env, next, waitUntil }) {
   const url = new URL(request.url);
   const path = url.pathname;
   const method = request.method.toUpperCase();
   const ip = ipOf(request);
 
   try {
-    if (
-      env?.DB &&
-      (path.startsWith('/api/') || path === '/' || path === '/index.html' || path === '/news' || path === '/news.html')
-    ) {
+    const skipEagerEnsureTables =
+      (method === 'GET' && (path === '/api/site-data' || path === '/api/server-status' || path === '/api/status' || path === '/api/media')) ||
+      ((method === 'GET') && (path === '/' || path === '/index.html' || path === '/news' || path === '/news.html'));
+    if (env?.DB && path.startsWith('/api/') && !skipEagerEnsureTables) {
       await ensureTables(env.DB).catch((err) => console.warn('[middleware] ensureTables warning:', err?.message || err));
     }
 
@@ -192,6 +210,9 @@ export async function onRequest({ request, env, next }) {
             );
           }
         }
+        if (apiRes?.ok && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && path.startsWith('/api/') && !SKIP_CACHE_PURGE_PATHS.has(path)) {
+          await purgeSiteDataCache(request, waitUntil);
+        }
         return enforceApiNoCache(apiRes, path);
       }
     }
@@ -211,6 +232,9 @@ export async function onRequest({ request, env, next }) {
       }
     }
     if (path.startsWith('/api/')) {
+      if (response?.ok && ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) && !SKIP_CACHE_PURGE_PATHS.has(path)) {
+        await purgeSiteDataCache(request, waitUntil);
+      }
       return enforceApiNoCache(response, path);
     }
     if ((path === '/js/app.js' || path === '/js/admin.js') && response.ok) {
