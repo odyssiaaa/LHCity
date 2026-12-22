@@ -55,10 +55,11 @@ async function resolveTargetServer(env) {
   let gamemode = SERVER_META.gamemode;
   if (env?.DB) {
     try {
-      const row = await env.DB
-        .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
-        .bind('site_data')
-        .first();
+      const [configRes, pinnedRes] = await env.DB.batch([
+        env.DB.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('site_data'),
+        env.DB.prepare('SELECT version FROM server_updates WHERE is_pinned = 1 ORDER BY created_at DESC, id DESC LIMIT 1'),
+      ]);
+      const row = configRes?.results?.[0] || null;
       if (row?.value) {
         const parsed = JSON.parse(row.value);
         const rawGlobalIp = String(parsed?.globalSettings?.serverIp || '').trim();
@@ -77,6 +78,13 @@ async function resolveTargetServer(env) {
         }
         const customMode = String(parsed?.globalSettings?.serverMode || parsed?.server?.mode || '').trim();
         if (customMode) gamemode = customMode;
+      }
+      if (!gamemode || /^N:RP\s+V?0\.1\.5$/i.test(gamemode)) {
+        const pinnedVersion = String(pinnedRes?.results?.[0]?.version || '').trim();
+        const verMatch = pinnedVersion.match(/^v?(\d+\.\d+\.\d+)$/i);
+        if (verMatch) {
+          gamemode = `N:RP V${verMatch[1]}`;
+        }
       }
     } catch {
       // fallback to default host/port
