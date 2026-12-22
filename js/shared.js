@@ -25,7 +25,7 @@
       .replace(/'/g, '&#39;');
   }
 
-  function safeMediaUrl(value, fallback = './assets/logo-fallback.svg') {
+  function safeMediaUrl(value, fallback = '/assets/logo-fallback.svg') {
     const url = String(value ?? '').trim();
     if (/^\/api\/media\?id=img_[A-Za-z0-9_-]{6,60}(?:&[A-Za-z0-9_=&.-]*)?$/.test(url)) {
       return url;
@@ -33,13 +33,15 @@
     if (/^data:image\/(?:webp|jpeg|jpg|png|gif);base64,[A-Za-z0-9+/=]{16,1200000}$/i.test(url)) {
       return url;
     }
-    const localPath = url.split(/[?#]/, 1)[0];
+    const normalized = url.replace(/^\.\/assets\//, '/assets/').replace(/ /g, '%20');
+    const localPath = normalized.split(/[?#]/, 1)[0];
     if (
-      /^(?:\/|\.\/)assets\/[A-Za-z0-9._/-]+$/.test(localPath) &&
+      /^\/assets\/[A-Za-z0-9._/%-]+$/.test(localPath) &&
       !localPath.split('/').includes('..') &&
-      /^[A-Za-z0-9._~!$&'()*+,;=:@%/?-]+$/.test(url)
+      !/\.html?$/i.test(localPath) &&
+      /^[A-Za-z0-9._~!$&'()*+,;=:@%/?-]+$/.test(normalized)
     ) {
-      return url;
+      return normalized;
     }
     try {
       const parsed = new URL(url);
@@ -50,7 +52,7 @@
     return fallback;
   }
 
-  function safeEvidenceImageUrl(value, fallback = './assets/vehicle-placeholder.svg') {
+  function safeEvidenceImageUrl(value, fallback = '/assets/vehicle-placeholder.svg') {
     const direct = safeMediaUrl(value, '');
     if (direct) return direct;
     const url = String(value ?? '').trim();
@@ -150,7 +152,7 @@
     if (!url) return false;
     if (/^\/api\/media\?id=img_[A-Za-z0-9_-]{6,60}(?:&[A-Za-z0-9_=&.-]*)?$/.test(url)) return true;
     if (/^data:image\/(?:webp|jpeg|jpg|png|gif);base64,/i.test(url)) return true;
-    if (/^(?:\/|\.\/)assets\/.+\.(?:png|jpe?g|webp|gif|avif|svg)(?:[?#].*)?$/i.test(url)) return true;
+    if (/^(?:\/|\.\/)assets\/[A-Za-z0-9._/% -]+\.(?:png|jpe?g|webp|gif|avif|svg)(?:[?#].*)?$/i.test(url)) return true;
     try {
       const parsed = new URL(url);
       if (/\.(?:png|jpe?g|webp|gif|avif|bmp)(?:$|\?)/i.test(parsed.pathname + parsed.search)) return true;
@@ -821,7 +823,7 @@
     serverHost: '82.25.36.26',
     serverPort: 7035,
     serverIp: '82.25.36.26:7035',
-    serverMode: 'N:RP V0.1.5',
+    serverMode: 'N:RP V0.1.6',
     discordInviteUrl: 'https://discord.gg/XkyGGmVaH3',
     discordUpdateChannelId: '1575522888981946473',
   });

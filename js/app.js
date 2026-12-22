@@ -13,7 +13,26 @@
       .replace(/38\.46\.204\.69/g, '82.25.36.26')
       .replace(/95\.135\.92\.147:5032/g, '82.25.36.26:7035')
       .replace(/95\.135\.92\.147/g, '82.25.36.26');
-  const FALLBACK_IMG = './assets/vehicle-placeholder.svg';
+  const FALLBACK_IMG = '/assets/vehicle-placeholder.svg';
+
+  function isPlaceholderDownloadUrl(url) {
+    const val = String(url || '').trim();
+    if (!val || val === '#') return true;
+    return /^https?:\/\/(?:www\.)?(?:google\.com|mediafire\.com)\/?$/i.test(val);
+  }
+
+  function applyDownloadLink(el, url, fallbackDiscordUrl, readyLabel, placeholderLabel, placeholderTitle) {
+    if (!el) return;
+    if (isPlaceholderDownloadUrl(url)) {
+      el.setAttribute('href', fallbackDiscordUrl);
+      el.setAttribute('title', placeholderTitle);
+      el.textContent = placeholderLabel;
+    } else {
+      el.setAttribute('href', safeLinkUrl(url, fallbackDiscordUrl));
+      el.removeAttribute('title');
+      if (readyLabel) el.textContent = readyLabel;
+    }
+  }
   const SESSION_KEY = 'lh_user_session';
   const SESSION_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000;
   let lastAuthCheckAt = 0;
@@ -95,17 +114,17 @@
       serverName: DEFAULT_GLOBAL_CFG.serverName || 'LogHorizon City',
       discordInviteUrl: DEFAULT_DISCORD_INVITE_URL,
       serverIp: DEFAULT_GLOBAL_CFG.serverIp || '82.25.36.26:7035',
-      serverMode: DEFAULT_GLOBAL_CFG.serverMode || 'N:RP V0.1.5',
+      serverMode: DEFAULT_GLOBAL_CFG.serverMode || 'N:RP V0.1.6',
       heroVideoActive: true,
-      heroVideoUrl: './assets/bg-hero.mp4',
+      heroVideoUrl: '/assets/bg-hero.mp4',
       downloadLinks: {
         androidApkUrl: 'https://resa-mp.com',
-        androidPlayStoreUrl: 'https://google.com',
+        androidPlayStoreUrl: '',
         androidOfficialUrl: 'https://resa-mp.com',
         iosOtaManifestUrl: 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest',
         iosIpaUrl: 'https://resa-mp.com',
         iosOfficialUrl: 'https://resa-mp.com',
-        pcClientUrl: 'https://mediafire.com',
+        pcClientUrl: '',
         androidLauncherUrl: 'https://resa-mp.com',
       },
       welcomeBanner: {
@@ -114,7 +133,7 @@
         link: '#update',
       },
     },
-    server: { name: 'LogHorizon City', ip: '82.25.36.26', port: 7035, mode: 'N:RP V0.1.5', discordUrl: DEFAULT_DISCORD_INVITE_URL, heroVideoActive: true, heroVideoUrl: './assets/bg-hero.mp4' },
+    server: { name: 'LogHorizon City', ip: '82.25.36.26', port: 7035, mode: 'N:RP V0.1.6', discordUrl: DEFAULT_DISCORD_INVITE_URL, heroVideoActive: true, heroVideoUrl: '/assets/bg-hero.mp4' },
     announcement: { active: true, text: '🔥 SELAMAT DATANG DI LOGHORIZON CITY! Pemain baru dapat langsung mengklaim Starterpack Gratis di Bandara!', link: '#update' },
     popupAnnouncement: {
       active: true,
@@ -181,12 +200,12 @@
     ],
     downloads: {
       androidApkUrl: 'https://resa-mp.com',
-      androidPlayStoreUrl: 'https://google.com',
+      androidPlayStoreUrl: '',
       androidOfficialUrl: 'https://resa-mp.com',
       iosOtaManifestUrl: 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest',
       iosIpaUrl: 'https://resa-mp.com',
       iosOfficialUrl: 'https://resa-mp.com',
-      pcClientUrl: 'https://mediafire.com',
+      pcClientUrl: '',
       androidLauncherUrl: 'https://resa-mp.com',
     },
     joinSteps: [
@@ -231,9 +250,9 @@
     ],
     badsideImport: { status: 'Open Import', title: 'Open Import Family & Badside', description: 'LogHorizon City membuka pendaftaran dan import resmi untuk 4 jalur organisasi Badside.', tracks: ['Gangster', 'Motorcycle Club (MC)', 'Cartel', 'Mafia'] },
     gallery: [
-      { title: 'Downtown Los Santos', caption: 'Pusat kota modern dan area aktivitas warga.', image: './assets/gallery-los-santos.jpg' },
-      { title: 'Santa Maria Beach', caption: 'Kawasan pantai dan tempat bersantai warga.', image: './assets/gallery-santa-maria.jpg' },
-      { title: 'Las Venturas Strip', caption: 'Distrik hiburan malam penuh lampu neon.', image: './assets/gallery-las-venturas.jpg' },
+      { title: 'Downtown Los Santos', caption: 'Pusat kota modern dan area aktivitas warga.', image: '/assets/gallery-los-santos.jpg' },
+      { title: 'Santa Maria Beach', caption: 'Kawasan pantai dan tempat bersantai warga.', image: '/assets/gallery-santa-maria.jpg' },
+      { title: 'Las Venturas Strip', caption: 'Distrik hiburan malam penuh lampu neon.', image: '/assets/gallery-las-venturas.jpg' },
     ],
     faq: [
       { question: 'Apakah bisa bermain di HP Android dan PC?', answer: 'Ya! LogHorizon City mendukung Cross-Platform PC (SA-MP 0.3.DL) & Android (SA-MP Launcher).' },
@@ -259,9 +278,9 @@
       { id: 3, title: 'Sidang Raya Pemerintah & Operasi Gabungan', category: 'RP Besar', start_at: new Date(Date.now() + 6 * 86400000).toISOString(), end_at: new Date(Date.now() + 6 * 86400000 + 7200000).toISOString(), location_ic: 'Balai Kota Pershing Square', reward: 'Roleplay Politik & Penghargaan Warga', description: 'Rapat terbuka Pemerintah Kota bersama instansi SAPD, EMS, serta pimpinan 11 fraksi resmi.', is_featured: false },
     ],
     cityNews: [
-      { slug: 'grand-opening-pring-sewu-beach-club-santa-maria', title: 'Grand Opening Pring Sewu Beach Club Diserbu Ratusan Warga Pesisir Santa Maria', summary: 'Suasana malam pesisir Santa Maria Beach berubah meriah saat Pring Sewu resmi membuka panggung musik terbuka dan kuliner malam.', category: 'Hiburan & Gaya Hidup', cover_image: './assets/gallery-santa-maria.jpg', author_ic_name: 'Aira_Nadine', is_breaking: true, views: 142, created_at: new Date(Date.now() - 7200000).toISOString() },
-      { slug: 'patroli-terpadu-kepolisian-daerah-pengawasan-jalur-logistik', title: 'Kepolisian Daerah Perketat Patroli Jalur Logistik & Kawasan Pusat Kota Malam Hari', summary: 'Unit patroli Kepolisian Daerah mengerahkan personel gabungan di jalur utama kota demi memastikan keamanan pekerja malam.', category: 'Kriminal & Kepolisian', cover_image: './assets/gallery-los-santos.jpg', author_ic_name: 'Raka_Pratama', is_breaking: true, views: 198, created_at: new Date(Date.now() - 21600000).toISOString() },
-      { slug: 'geliat-modifikasi-otomotif-bengkel-jaya-abadi-driftking', title: 'Geliat Otomotif Kota: Bengkel Jaya Abadi & DriftKing Ramai Antrean Tuning Jelang Akhir Pekan', summary: 'Menjelang jadwal balap resmi kota, dua bengkel legendaris mencatat lonjakan kunjungan mekanik untuk penyetelan mesin.', category: 'Bisnis & Otomotif', cover_image: './assets/gallery-las-venturas.jpg', author_ic_name: 'Dimas_Kencana', is_breaking: false, views: 115, created_at: new Date(Date.now() - 50400000).toISOString() },
+      { slug: 'grand-opening-pring-sewu-beach-club-santa-maria', title: 'Grand Opening Pring Sewu Beach Club Diserbu Ratusan Warga Pesisir Santa Maria', summary: 'Suasana malam pesisir Santa Maria Beach berubah meriah saat Pring Sewu resmi membuka panggung musik terbuka dan kuliner malam.', category: 'Hiburan & Gaya Hidup', cover_image: '/assets/gallery-santa-maria.jpg', author_ic_name: 'Aira_Nadine', is_breaking: true, views: 142, created_at: new Date(Date.now() - 7200000).toISOString() },
+      { slug: 'patroli-terpadu-kepolisian-daerah-pengawasan-jalur-logistik', title: 'Kepolisian Daerah Perketat Patroli Jalur Logistik & Kawasan Pusat Kota Malam Hari', summary: 'Unit patroli Kepolisian Daerah mengerahkan personel gabungan di jalur utama kota demi memastikan keamanan pekerja malam.', category: 'Kriminal & Kepolisian', cover_image: '/assets/gallery-los-santos.jpg', author_ic_name: 'Raka_Pratama', is_breaking: true, views: 198, created_at: new Date(Date.now() - 21600000).toISOString() },
+      { slug: 'geliat-modifikasi-otomotif-bengkel-jaya-abadi-driftking', title: 'Geliat Otomotif Kota: Bengkel Jaya Abadi & DriftKing Ramai Antrean Tuning Jelang Akhir Pekan', summary: 'Menjelang jadwal balap resmi kota, dua bengkel legendaris mencatat lonjakan kunjungan mekanik untuk penyetelan mesin.', category: 'Bisnis & Otomotif', cover_image: '/assets/gallery-las-venturas.jpg', author_ic_name: 'Dimas_Kencana', is_breaking: false, views: 115, created_at: new Date(Date.now() - 50400000).toISOString() },
     ],
   };
 
@@ -445,7 +464,7 @@
       $('discord-profile-wrapper')?.classList.remove('hidden');
       $('mobile-drawer-profile')?.classList.remove('hidden');
       if ($('discord-nav-avatar')) {
-        $('discord-nav-avatar').src = safeMediaUrl(u.avatarUrl, './assets/logo-fallback.svg');
+        $('discord-nav-avatar').src = safeMediaUrl(u.avatarUrl, '/assets/logo-fallback.svg');
         $('discord-nav-avatar').classList.toggle('founder-avatar-ring', isFounder);
       }
       $('discord-nav-crown')?.classList.toggle('hidden', !isFounder);
@@ -478,7 +497,7 @@
         );
       }
       if ($('mobile-drawer-avatar')) {
-        $('mobile-drawer-avatar').src = safeMediaUrl(u.avatarUrl, './assets/logo-fallback.svg');
+        $('mobile-drawer-avatar').src = safeMediaUrl(u.avatarUrl, '/assets/logo-fallback.svg');
         $('mobile-drawer-avatar').classList.toggle('founder-avatar-ring', isFounder);
       }
       $('mobile-drawer-crown')?.classList.toggle('hidden', !isFounder);
@@ -700,7 +719,7 @@
     const summary = data?.summary || {};
     const orders = Array.isArray(data?.orders) ? data.orders : [];
 
-    if ($('prof-modal-avatar')) $('prof-modal-avatar').src = safeMediaUrl(p.avatar_url, './assets/logo-fallback.svg');
+    if ($('prof-modal-avatar')) $('prof-modal-avatar').src = safeMediaUrl(p.avatar_url, '/assets/logo-fallback.svg');
     if ($('prof-modal-display-name')) $('prof-modal-display-name').textContent = p.global_name || p.username || 'Warga LogHorizon';
     if ($('prof-modal-discord-meta')) $('prof-modal-discord-meta').textContent = `@${p.username || '-'} • ID: ${p.discord_id || '-'}`;
 
@@ -825,7 +844,7 @@
     }
     const u = userSession?.discordUser;
     if (u?.id) {
-      if ($('prof-modal-avatar')) $('prof-modal-avatar').src = safeMediaUrl(u.avatarUrl, './assets/logo-fallback.svg');
+      if ($('prof-modal-avatar')) $('prof-modal-avatar').src = safeMediaUrl(u.avatarUrl, '/assets/logo-fallback.svg');
       if ($('prof-modal-display-name')) $('prof-modal-display-name').textContent = u.displayName || u.username || 'Warga LogHorizon';
       if ($('prof-modal-discord-meta')) $('prof-modal-discord-meta').textContent = `@${u.username || '-'} • ID: ${u.id}`;
       if ($('bug-identity-bar')) $('bug-identity-bar').textContent = `Pelapor: ${u.displayName || u.username} (Discord ID: ${u.id})`;
@@ -1133,9 +1152,9 @@
     const port = Number(ipParts[1]) || Number(srv.port) || 7035;
     const serverIp = `${ip}:${port}`;
     const discordInviteUrl = safeLinkUrl(g.discordInviteUrl || srv.discordUrl, DEFAULT_DISCORD_INVITE_URL);
-    const serverMode = String(g.serverMode || srv.mode || 'N:RP V0.1.5').trim();
+    const serverMode = String(g.serverMode || srv.mode || 'N:RP V0.1.6').trim();
     const heroVideoActive = g.heroVideoActive !== undefined ? Boolean(g.heroVideoActive) : srv.heroVideoActive !== false;
-    const heroVideoUrl = String(g.heroVideoUrl ?? srv.heroVideoUrl ?? './assets/bg-hero.mp4').trim();
+    const heroVideoUrl = String(g.heroVideoUrl ?? srv.heroVideoUrl ?? '/assets/bg-hero.mp4').trim();
     const downloadLinks = {
       ...(siteData.downloads || {}),
       ...(g.downloadLinks && typeof g.downloadLinks === 'object' ? g.downloadLinks : {}),
@@ -1168,7 +1187,7 @@
     const tooltip = $('hero-audio-tooltip');
     if (!v) return;
     const gs = getGlobalSettings();
-    const nextSrc = safeMediaUrl(gs.heroVideoUrl, './assets/bg-hero.mp4');
+    const nextSrc = safeMediaUrl(gs.heroVideoUrl, '/assets/bg-hero.mp4');
     if (!gs.heroVideoActive) {
       v.pause();
       v.classList.add('hidden');
@@ -1230,7 +1249,7 @@
     const lbl = $('status-label'), ply = $('status-players'), png = $('status-ping'), gm = $('status-gamemode'), dot = $('status-dot'), ring = $('status-ping-ring');
     const gs = getGlobalSettings();
     const ipPort = gs.serverIp;
-    const defaultMode = gs.serverMode || 'N:RP V0.1.5';
+    const defaultMode = gs.serverMode || 'N:RP V0.1.6';
     const ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), 9000);
     try {
@@ -1606,7 +1625,7 @@
     const direct = f?.skinImage ? safeMediaUrl(f.skinImage, '') : '';
     if (direct) return direct;
     const key = String(f?.id || '').toLowerCase().trim();
-    return DEFAULT_FACTION_SKINS[key] || './assets/logo-fallback.svg';
+    return DEFAULT_FACTION_SKINS[key] || '/assets/logo-fallback.svg';
   }
 
   function renderFactions() {
@@ -1631,14 +1650,14 @@
         <div>
           ${customPhoto ? `
             <div data-lightbox-src="${escapeHtml(customPhoto)}" data-lightbox-title="${escapeHtml(f.name)}" data-lightbox-caption="${escapeHtml(f.category || 'Instansi & Bisnis Kota')}" class="relative aspect-video w-full bg-[#09090d] overflow-hidden border-b border-white/10 group cursor-zoom-in">
-              <img src="${escapeHtml(customPhoto)}" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+              <img src="${escapeHtml(customPhoto)}" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
               <div class="absolute inset-0 bg-gradient-to-t from-[#111116]/90 via-black/20 to-transparent pointer-events-none"></div>
               <div class="absolute top-2.5 left-2.5">${statusBadge}</div>
               <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/70 border border-white/15 text-[10px] font-semibold text-zinc-200 pointer-events-none">🔍</span>
             </div>` : `
             <div class="relative h-40 w-full bg-gradient-to-b from-zinc-900/90 via-[#111116] to-[#0d0d12] overflow-hidden border-b border-white/10 flex items-end justify-center pt-4">
               <div class="absolute top-2.5 left-2.5 z-10">${statusBadge}</div>
-              <img src="${escapeHtml(skinUrl)}" alt="Karakter ${escapeHtml(f.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" class="h-32 w-auto object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.65)] transition-transform duration-300 hover:scale-105" />
+              <img src="${escapeHtml(skinUrl)}" alt="Karakter ${escapeHtml(f.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" class="h-32 w-auto object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.65)] transition-transform duration-300 hover:scale-105" />
             </div>`}
           <div class="p-5 pb-3">
             <div class="mb-2 flex items-center justify-between gap-2">${catBadge}</div>
@@ -1680,12 +1699,26 @@
     const dl = gs.downloadLinks || {};
     const safeIosInstallUrl = Shared.safeIosInstallUrl || ((u, fb = 'https://resa-mp.com') => (/^itms-services:\/\/\?action=download-manifest&url=/i.test(String(u || '').trim()) ? String(u).trim() : safeLinkUrl(u, fb)));
     if ($('dl-android-apk')) $('dl-android-apk').setAttribute('href', safeLinkUrl(dl.androidApkUrl || dl.androidLauncherUrl, 'https://resa-mp.com'));
-    if ($('dl-android-playstore')) $('dl-android-playstore').setAttribute('href', safeLinkUrl(dl.androidPlayStoreUrl, 'https://google.com'));
+    applyDownloadLink(
+      $('dl-android-playstore'),
+      dl.androidPlayStoreUrl,
+      dUrl,
+      'Google Play Store',
+      'Google Play (Segera Hadir • Via Discord)',
+      'Segera hadir — cek panduan resmi di Discord'
+    );
     if ($('dl-android-official')) $('dl-android-official').setAttribute('href', safeLinkUrl(dl.androidOfficialUrl, 'https://resa-mp.com'));
     if ($('dl-ios-ota')) $('dl-ios-ota').setAttribute('href', safeIosInstallUrl(dl.iosOtaManifestUrl, 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest'));
     if ($('dl-ios-ipa')) $('dl-ios-ipa').setAttribute('href', safeLinkUrl(dl.iosIpaUrl, 'https://resa-mp.com'));
     if ($('dl-ios-official')) $('dl-ios-official').setAttribute('href', safeLinkUrl(dl.iosOfficialUrl, 'https://resa-mp.com'));
-    if ($('dl-samp-pc')) $('dl-samp-pc').setAttribute('href', safeLinkUrl(dl.pcClientUrl, 'https://mediafire.com'));
+    applyDownloadLink(
+      $('dl-samp-pc'),
+      dl.pcClientUrl,
+      dUrl,
+      'Download Paket Bahan GTA SA-MP PC / Laptop',
+      'Panduan & Link PC via Discord (Segera Hadir)',
+      'Segera hadir — unduh paket PC melalui channel panduan Discord'
+    );
 
     if ($('quick-start-grid') && ((siteData.joinSteps || []).length > 0 || isInitialDataLoaded)) {
       const stepsToRender = (siteData.joinSteps || []).length > 0 ? siteData.joinSteps : EMBEDDED_DATA.joinSteps;
@@ -1927,7 +1960,7 @@
       const resolveAvatarSrc = (m) => {
         const directAv = m?.avatar ? safeMediaUrl(m.avatar, '') : '';
         const fetchedAv = m?.discordId ? safeMediaUrl(discordAvatars[String(m.discordId).trim()], '') : '';
-        return directAv || fetchedAv || './assets/logo-fallback.svg';
+        return directAv || fetchedAv || '/assets/logo-fallback.svg';
       };
 
       const getHeadBadgeMeta = (division) => {
@@ -1981,7 +2014,7 @@
                       alt="${escapeHtml(m.name)}"
                       loading="lazy"
                       decoding="async"
-                      onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+                      onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';"
                       class="w-full h-full object-cover"
                     />
                   </div>
@@ -2026,7 +2059,7 @@
                       alt="${escapeHtml(m.name)}"
                       loading="lazy"
                       decoding="async"
-                      onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+                      onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';"
                       class="w-full h-full object-cover"
                     />
                   </div>
@@ -2092,7 +2125,7 @@
                         alt="${escapeHtml(m.name)}"
                         loading="lazy"
                         decoding="async"
-                        onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+                        onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';"
                         class="w-full h-full object-cover"
                       />
                     </div>
@@ -2199,7 +2232,7 @@
     const lblEl = $('hero-update-badge-label');
     const latest = sortedUpdates[0];
     if (!latest) return;
-    if (verEl) verEl.textContent = latest.version || 'N:RP V0.1.5';
+    if (verEl) verEl.textContent = latest.version || getGlobalSettings().serverMode || 'N:RP V0.1.6';
     if (lblEl) lblEl.textContent = latest.title || 'Update Terbaru';
   }
 
@@ -2824,7 +2857,7 @@
         category: 'Properti Eksklusif',
         price: 0,
         unlimitedSlot: true,
-        image: './assets/gallery-las-venturas.jpg',
+        image: '/assets/gallery-las-venturas.jpg',
         description: 'Hunian pribadi atau basecamp eksklusif dengan lokasi, interior, dan garasi custom (harga sesuai paket & konsultasi tim).',
       });
     });
@@ -3078,7 +3111,7 @@
             ...v,
             sold: Math.max(0, Math.round(Number(v.sold ?? v.soldSlots) || 0)),
             maxSlot: Number(v.maxSlot ?? v.maxSlots ?? -1),
-            image: v.image || v.imageUrl || './assets/vehicle-placeholder.svg',
+            image: v.image || v.imageUrl || '/assets/vehicle-placeholder.svg',
           }));
       }
       const overridesByModelId = new Map();
@@ -4328,7 +4361,7 @@
     safeRun(initAiChat);
     safeRun(initPwaSupport);
     safeRun(() => checkServerStatus());
-    setInterval(() => { if (!document.hidden) safeRun(() => checkServerStatus()); }, 25000);
+    setInterval(() => { if (!document.hidden) safeRun(() => checkServerStatus()); }, 20000);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) safeRun(() => checkServerStatus());
     });

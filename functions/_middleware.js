@@ -13,7 +13,10 @@ import { hydrateHomePageHtml, hydrateNewsPageHtml } from './_seo.js';
 
 function enforceApiNoCache(res, path) {
   if (!res || !path.startsWith('/api/') || path.startsWith('/api/media')) return res;
-  if (path === '/api/site-data' && String(res.headers.get('Cache-Control') || '').includes('public')) {
+  if (
+    (path === '/api/site-data' || path === '/api/server-status' || path === '/api/status') &&
+    String(res.headers.get('Cache-Control') || '').includes('public')
+  ) {
     return res;
   }
   const headers = new Headers(res.headers);

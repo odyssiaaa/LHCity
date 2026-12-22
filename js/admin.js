@@ -81,18 +81,18 @@
       name: DEFAULT_GLOBAL_CFG.serverName || 'LogHorizon City',
       ip: DEFAULT_GLOBAL_CFG.serverHost || '82.25.36.26',
       port: DEFAULT_GLOBAL_CFG.serverPort || 7035,
-      mode: DEFAULT_GLOBAL_CFG.serverMode || 'N:RP V0.1.5',
+      mode: DEFAULT_GLOBAL_CFG.serverMode || 'N:RP V0.1.6',
       discordUrl: DEFAULT_GLOBAL_CFG.discordInviteUrl || 'https://discord.gg/XkyGGmVaH3',
     },
     announcement: { active: true, text: '', link: '#cara-main' },
     downloads: {
       androidApkUrl: 'https://resa-mp.com',
-      androidPlayStoreUrl: 'https://google.com',
+      androidPlayStoreUrl: '',
       androidOfficialUrl: 'https://resa-mp.com',
       iosOtaManifestUrl: 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest',
       iosIpaUrl: 'https://resa-mp.com',
       iosOfficialUrl: 'https://resa-mp.com',
-      pcClientUrl: 'https://mediafire.com',
+      pcClientUrl: '',
       androidLauncherUrl: 'https://resa-mp.com',
     },
     gallery: [],
@@ -294,7 +294,7 @@
           isFinanceSubmitter: Boolean(session.isFinanceSubmitter),
           financeRoleLabel: session.financeRoleLabel || '',
           authType: 'discord',
-          avatar: session.user.avatarUrl || './assets/logo-fallback.svg',
+          avatar: session.user.avatarUrl || '/assets/logo-fallback.svg',
         };
         try {
           localStorage.setItem(USER_SESSION_KEY, JSON.stringify({
@@ -449,16 +449,16 @@
       if (data?.online === false) {
         if (hdrText) hdrText.textContent = 'Server Offline';
         if (onlineEl) onlineEl.textContent = `Offline`;
-        if (metaEl) metaEl.textContent = `${data.ip || ipPort} • ${data.gamemode || 'N:RP V0.1.5'}`;
+        if (metaEl) metaEl.textContent = `${data.ip || ipPort} • ${data.gamemode || 'N:RP V0.1.6'}`;
       } else if (data?.online && !data.standby) {
         const playersTxt = `${data.players ?? 0} / ${data.maxPlayers ?? 100}`;
         if (hdrText) hdrText.textContent = `Server ${data.players ?? 0}/${data.maxPlayers ?? 100}`;
         if (onlineEl) onlineEl.textContent = playersTxt;
-        if (metaEl) metaEl.textContent = `${data.ip || ipPort} • ${data.gamemode || 'N:RP V0.1.5'}`;
+        if (metaEl) metaEl.textContent = `${data.ip || ipPort} • ${data.gamemode || 'N:RP V0.1.6'}`;
       } else {
         if (hdrText) hdrText.textContent = `Server 0/${data?.maxPlayers ?? 100}`;
         if (onlineEl) onlineEl.textContent = `0 / ${data?.maxPlayers ?? 100}`;
-        if (metaEl) metaEl.textContent = `${ipPort} • ${data?.gamemode || 'N:RP V0.1.5'}`;
+        if (metaEl) metaEl.textContent = `${ipPort} • ${data?.gamemode || 'N:RP V0.1.6'}`;
       }
     } catch {
       if (hdrText) hdrText.textContent = `Server Ready`;
@@ -925,7 +925,7 @@
     document.getElementById('srv-ip').value = cmsData.server?.ip || '82.25.36.26';
     document.getElementById('srv-port').value = cmsData.server?.port || 7035;
     const srvModeEl = document.getElementById('srv-mode');
-    if (srvModeEl) srvModeEl.value = cmsData.server?.mode || cmsData.globalSettings?.serverMode || 'N:RP V0.1.5';
+    if (srvModeEl) srvModeEl.value = cmsData.server?.mode || cmsData.globalSettings?.serverMode || 'N:RP V0.1.6';
     document.getElementById('srv-discord').value = cmsData.server?.discordUrl || cmsData.globalSettings?.discordInviteUrl || 'https://discord.gg/XkyGGmVaH3';
     document.getElementById('srv-video-active').checked = Boolean(cmsData.server?.heroVideoActive);
     document.getElementById('srv-video-url').value = cmsData.server?.heroVideoUrl || '';
@@ -948,12 +948,13 @@
     }
     const dlSrc = cmsData.globalSettings?.downloadLinks || cmsData.downloads || {};
     if (document.getElementById('dl-android-apk-url')) document.getElementById('dl-android-apk-url').value = dlSrc.androidApkUrl || dlSrc.androidLauncherUrl || 'https://resa-mp.com';
-    if (document.getElementById('dl-android-playstore-url')) document.getElementById('dl-android-playstore-url').value = dlSrc.androidPlayStoreUrl || 'https://google.com';
+    const isPlaceholderDl = (u) => /^https?:\/\/(?:www\.)?(?:google\.com|mediafire\.com)\/?$/i.test(String(u || '').trim());
+    if (document.getElementById('dl-android-playstore-url')) document.getElementById('dl-android-playstore-url').value = isPlaceholderDl(dlSrc.androidPlayStoreUrl) ? '' : (dlSrc.androidPlayStoreUrl || '');
     if (document.getElementById('dl-android-official-url')) document.getElementById('dl-android-official-url').value = dlSrc.androidOfficialUrl || 'https://resa-mp.com';
     if (document.getElementById('dl-ios-ota-url')) document.getElementById('dl-ios-ota-url').value = dlSrc.iosOtaManifestUrl || 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest';
     if (document.getElementById('dl-ios-ipa-url')) document.getElementById('dl-ios-ipa-url').value = dlSrc.iosIpaUrl || 'https://resa-mp.com';
     if (document.getElementById('dl-ios-official-url')) document.getElementById('dl-ios-official-url').value = dlSrc.iosOfficialUrl || 'https://resa-mp.com';
-    if (document.getElementById('dl-pc-url')) document.getElementById('dl-pc-url').value = dlSrc.pcClientUrl || 'https://mediafire.com';
+    if (document.getElementById('dl-pc-url')) document.getElementById('dl-pc-url').value = isPlaceholderDl(dlSrc.pcClientUrl) ? '' : (dlSrc.pcClientUrl || '');
     if (document.getElementById('gs-update-channel-id')) {
       document.getElementById('gs-update-channel-id').value = cmsData.globalSettings?.discordUpdateChannelId || '1575522888981946473';
     }
@@ -1334,7 +1335,7 @@
         description: nextDesc || `Kendaraan ${nextCat} eksklusif LogHorizon City.`,
         image: nextImg || (nextModelId >= 400 && nextModelId <= 611
           ? `https://assets.open.mp/assets/images/vehiclePictures/Vehicle_${nextModelId}.jpg`
-          : './assets/vehicle-placeholder.svg'),
+          : '/assets/vehicle-placeholder.svg'),
         _isCustom: true,
         _priceOverridden: true,
         _maxSlotOverridden: true,
@@ -1585,7 +1586,7 @@
         <div class="flex items-start gap-3">
           <img
             src="${escapeHtml(safeMediaUrl(v.image))}"
-            onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+            onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';"
             alt="${escapeHtml(v.name)}"
             class="w-20 h-14 rounded-lg object-cover border border-white/10 bg-black/40 shrink-0"
           />
@@ -2040,7 +2041,7 @@
             <svg class="w-4 h-4 text-zinc-400 shrink-0 transition-transform ${isOpen ? 'rotate-90 text-indigo-300' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
             <img
               src="${escapeHtml(safeMediaUrl(g.image))}"
-              onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+              onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';"
               alt="${escapeHtml(g.title)}"
               class="w-12 h-9 rounded-lg object-cover border border-white/10 shrink-0"
             />
@@ -2130,7 +2131,7 @@
     cmsData.gallery.push({
       title: 'Lokasi Baru',
       caption: 'Deskripsi singkat suasana kota...',
-      image: './assets/gallery-los-santos.jpg',
+      image: '/assets/gallery-los-santos.jpg',
     });
     openGalleryIndices.add(cmsData.gallery.length - 1);
     setDirty(true);
@@ -2161,7 +2162,7 @@
           <button type="button" data-fac-acc="${idx}" aria-expanded="${isExpanded}" class="fac-acc-toggle flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer min-h-[38px]">
             <svg class="w-4 h-4 text-zinc-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90 text-indigo-300' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
             ${mediaPreview
-              ? `<img src="${escapeHtml(mediaPreview)}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-cover border border-white/10 bg-[#09090d] shrink-0" />`
+              ? `<img src="${escapeHtml(mediaPreview)}" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-cover border border-white/10 bg-[#09090d] shrink-0" />`
               : (f.icon ? `<span class="text-base shrink-0">${escapeHtml(f.icon)}</span>` : '')}
             <div class="min-w-0">
               <div class="text-sm font-bold text-white truncate">${escapeHtml(f.name)}</div>
@@ -2198,10 +2199,10 @@
           <div class="grid grid-cols-1 sm:grid-cols-[1fr_140px] gap-3 items-center">
             <div>
               <label class="block text-[10px] uppercase tracking-wider text-zinc-400 mb-1">URL Logo / Foto Markas Faction (Opsional)</label>
-              <input type="text" data-fac-idx="${idx}" data-fac-field="image_url" value="${escapeHtml(f.image_url || '')}" placeholder="https://... atau ./assets/gallery-los-santos.jpg" class="fac-input w-full px-3 py-2 rounded-lg cms-input text-xs font-mono text-white" />
+              <input type="text" data-fac-idx="${idx}" data-fac-field="image_url" value="${escapeHtml(f.image_url || '')}" placeholder="https://... atau /assets/gallery-los-santos.jpg" class="fac-input w-full px-3 py-2 rounded-lg cms-input text-xs font-mono text-white" />
             </div>
             <div class="rounded-xl border border-white/10 bg-[#09090d] aspect-video overflow-hidden flex items-center justify-center">
-              <img data-fac-preview="${idx}" src="${escapeHtml(mediaPreview || './assets/logo-fallback.svg')}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Preview ${escapeHtml(f.name)}" loading="lazy" decoding="async" class="${mediaPreview ? 'w-full h-full object-cover' : 'w-8 h-8 object-contain opacity-50'}" />
+              <img data-fac-preview="${idx}" src="${escapeHtml(mediaPreview || '/assets/logo-fallback.svg')}" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="Preview ${escapeHtml(f.name)}" loading="lazy" decoding="async" class="${mediaPreview ? 'w-full h-full object-cover' : 'w-8 h-8 object-contain opacity-50'}" />
             </div>
           </div>
         </div>
@@ -2229,7 +2230,7 @@
             const prevImg = container.querySelector(`[data-fac-preview="${idx}"]`);
             if (prevImg) {
               const safeSrc = safeMediaUrl(el.value || cmsData.factions[idx].skinImage, '');
-              prevImg.src = safeSrc || './assets/logo-fallback.svg';
+              prevImg.src = safeSrc || '/assets/logo-fallback.svg';
               prevImg.className = safeSrc ? 'w-full h-full object-cover' : 'w-8 h-8 object-contain opacity-50';
             }
           }
@@ -2718,7 +2719,7 @@
           : '';
         return `
           <div class="p-3.5 rounded-xl bg-black/35 border border-white/10 flex items-start gap-3">
-            <img src="${escapeHtml(safeMediaUrl(u.avatar_url))}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="${escapeHtml(u.username)}" class="w-10 h-10 rounded-full object-cover border border-indigo-400/40 shrink-0" />
+            <img src="${escapeHtml(safeMediaUrl(u.avatar_url))}" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="${escapeHtml(u.username)}" class="w-10 h-10 rounded-full object-cover border border-indigo-400/40 shrink-0" />
             <div class="min-w-0 flex-1 space-y-1">
               <div class="flex items-center justify-between gap-2">
                 <div class="font-bold text-xs sm:text-sm text-white truncate">${escapeHtml(u.global_name || u.username)}</div>
@@ -2921,7 +2922,7 @@
 
       const identityHtml = `
         <div class="flex items-center gap-3 min-w-0">
-          <img src="${avatarSrc}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="${safeName}" class="w-10 h-10 rounded-full object-cover border ${targetIsOwner ? 'border-violet-400/70' : 'border-white/15'} shrink-0" />
+          <img src="${avatarSrc}" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="${safeName}" class="w-10 h-10 rounded-full object-cover border ${targetIsOwner ? 'border-violet-400/70' : 'border-white/15'} shrink-0" />
           <div class="min-w-0 space-y-0.5">
             <div class="flex flex-wrap items-center gap-1.5 min-w-0">
               <span class="text-sm font-bold text-white truncate max-w-[190px]">${safeName}</span>
@@ -3280,7 +3281,7 @@
         <div class="flex items-center gap-3 min-w-0">
           <img
             src="${escapeHtml(safeMediaUrl(u.avatar))}"
-            onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+            onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';"
             alt="${escapeHtml(u.username)}"
             class="w-11 h-11 rounded-full object-cover border border-purple-500/40 shrink-0"
           />
@@ -3598,7 +3599,7 @@
         return `
           <button type="button" class="spender-user-suggestion w-full text-left px-3.5 py-2.5 hover:bg-indigo-600/20 transition-colors cursor-pointer flex items-center justify-between gap-3" data-uid="${escapeHtml(u.discord_id)}">
             <div class="flex items-center gap-2.5 min-w-0">
-              <img src="${escapeHtml(safeMediaUrl(u.avatar_url))}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="${escapeHtml(u.username)}" class="w-9 h-9 rounded-full object-cover border border-indigo-400/50 shrink-0" />
+              <img src="${escapeHtml(safeMediaUrl(u.avatar_url))}" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="${escapeHtml(u.username)}" class="w-9 h-9 rounded-full object-cover border border-indigo-400/50 shrink-0" />
               <div class="min-w-0">
                 <div class="text-xs font-bold text-white truncate">${escapeHtml(u.global_name || u.username)} <span class="font-mono font-normal text-indigo-300">@${escapeHtml(u.username)}</span></div>
                 <div class="text-[10px] font-mono text-gray-400 truncate">ID: ${escapeHtml(u.discord_id)}${u.ic_name ? ` • IC: ${escapeHtml(u.ic_name)}` : ''}${u.ucp_name ? ` • UCP: ${escapeHtml(u.ucp_name)}` : ''}</div>
@@ -3656,7 +3657,7 @@
       icInput.value = user.ic_name || user.global_name || user.username || '';
     }
     if (anonEl) anonEl.value = user.is_anonymous_spender ? '1' : '0';
-    if (avEl) avEl.src = safeMediaUrl(user.avatar_url, './assets/logo-fallback.svg');
+    if (avEl) avEl.src = safeMediaUrl(user.avatar_url, '/assets/logo-fallback.svg');
     if (nameEl) nameEl.textContent = `${user.global_name || user.username || 'Warga'}${user.ic_name ? ` (${user.ic_name})` : ''}`;
     if (metaEl) metaEl.textContent = `@${user.username} • UCP: ${user.ucp_name || '-'} • ID: ${user.discord_id}`;
     if (tierEl) tierEl.textContent = life > 0 ? calculateSpenderTier(life) : 'Warga Reguler';
@@ -4289,7 +4290,7 @@
     if (syncFromInputs) {
       const serverIpVal = document.getElementById('srv-ip').value.trim() || '82.25.36.26';
       const serverPortVal = Number(document.getElementById('srv-port').value) || 7035;
-      const serverModeVal = document.getElementById('srv-mode')?.value.trim() || cmsData.server?.mode || 'N:RP V0.1.5';
+      const serverModeVal = document.getElementById('srv-mode')?.value.trim() || cmsData.server?.mode || 'N:RP V0.1.6';
       const discordInviteVal = document.getElementById('srv-discord').value.trim() || 'https://discord.gg/XkyGGmVaH3';
       const heroVideoActiveVal = Boolean(document.getElementById('srv-video-active').checked);
       const heroVideoUrlVal = document.getElementById('srv-video-url').value.trim();
@@ -4338,12 +4339,12 @@
       const nextAndroidApk = document.getElementById('dl-android-apk-url')?.value.trim() || 'https://resa-mp.com';
       cmsData.downloads = {
         androidApkUrl: nextAndroidApk,
-        androidPlayStoreUrl: document.getElementById('dl-android-playstore-url')?.value.trim() || 'https://google.com',
+        androidPlayStoreUrl: document.getElementById('dl-android-playstore-url')?.value.trim() || '',
         androidOfficialUrl: document.getElementById('dl-android-official-url')?.value.trim() || 'https://resa-mp.com',
         iosOtaManifestUrl: document.getElementById('dl-ios-ota-url')?.value.trim() || 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest',
         iosIpaUrl: document.getElementById('dl-ios-ipa-url')?.value.trim() || 'https://resa-mp.com',
         iosOfficialUrl: document.getElementById('dl-ios-official-url')?.value.trim() || 'https://resa-mp.com',
-        pcClientUrl: document.getElementById('dl-pc-url')?.value.trim() || 'https://mediafire.com',
+        pcClientUrl: document.getElementById('dl-pc-url')?.value.trim() || '',
         androidLauncherUrl: nextAndroidApk,
       };
       if (cmsData.globalSettings && typeof cmsData.globalSettings === 'object') {
@@ -5638,9 +5639,9 @@
 
   function resolveAdminLightboxUrl(rawUrl) {
     if (window.LHShared?.safeEvidenceImageUrl) {
-      return window.LHShared.safeEvidenceImageUrl(rawUrl, './assets/vehicle-placeholder.svg');
+      return window.LHShared.safeEvidenceImageUrl(rawUrl, '/assets/vehicle-placeholder.svg');
     }
-    return safeMediaUrl(rawUrl, './assets/vehicle-placeholder.svg');
+    return safeMediaUrl(rawUrl, '/assets/vehicle-placeholder.svg');
   }
 
   function openFinanceProofLightbox(src, caption = '') {
@@ -5664,7 +5665,7 @@
     }
     img.onerror = () => {
       img.onerror = null;
-      img.src = './assets/vehicle-placeholder.svg';
+      img.src = '/assets/vehicle-placeholder.svg';
       if (fallbackNote) fallbackNote.classList.remove('hidden');
     };
     img.src = resolved;
@@ -5799,7 +5800,7 @@
             const amtClass = isIncome ? 'text-emerald-300' : 'text-rose-300';
             const prefix = isIncome ? '+' : '-';
             const proofThumb = tx.proof_image
-              ? `<button type="button" data-fin-proof="${escapeHtml(tx.proof_image)}" data-fin-caption="${escapeHtml(tx.title)}" class="fin-proof-trigger shrink-0 w-12 h-12 rounded-lg overflow-hidden border border-white/15 bg-black/40 cursor-pointer"><img src="${escapeHtml(tx.proof_image)}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Bukti" class="w-full h-full object-cover" /></button>`
+              ? `<button type="button" data-fin-proof="${escapeHtml(tx.proof_image)}" data-fin-caption="${escapeHtml(tx.title)}" class="fin-proof-trigger shrink-0 w-12 h-12 rounded-lg overflow-hidden border border-white/15 bg-black/40 cursor-pointer"><img src="${escapeHtml(tx.proof_image)}" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="Bukti" class="w-full h-full object-cover" /></button>`
               : `<div class="shrink-0 w-12 h-12 rounded-lg border border-white/10 bg-white/[0.02] flex items-center justify-center text-[10px] text-gray-500">No Foto</div>`;
             return `
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0e0e15] border border-violet-500/25">
@@ -6064,6 +6065,9 @@
   document.getElementById('open-finance-modal-btn')?.addEventListener('click', openFinanceModal);
   document.getElementById('close-finance-modal-btn')?.addEventListener('click', closeFinanceModal);
   document.getElementById('cancel-finance-modal-btn')?.addEventListener('click', closeFinanceModal);
+  document.getElementById('finance-tx-modal')?.addEventListener('click', (e) => {
+    if (e.target && e.target.id === 'finance-tx-modal') closeFinanceModal();
+  });
   document.getElementById('export-finance-csv-btn')?.addEventListener('click', exportFinanceCsv);
   window.openLightboxMedia = function openAdminMediaLightbox(url, caption = 'Lampiran Foto') {
     openFinanceProofLightbox(url, caption || 'Lampiran Foto');
@@ -6178,10 +6182,20 @@
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     toggleAdminMobileSidebar(false);
+    const permModal = document.getElementById('perm-confirm-modal');
+    if (permModal && !permModal.classList.contains('hidden')) {
+      resolveRevokeConfirmModal(false);
+      return;
+    }
     const lightbox = document.getElementById('finance-proof-lightbox');
     if (lightbox && !lightbox.classList.contains('hidden')) {
       lightbox.classList.add('hidden');
       syncAdminModalLock();
+      return;
+    }
+    const vehicleModal = document.getElementById('vehicle-edit-modal');
+    if (vehicleModal && !vehicleModal.classList.contains('hidden')) {
+      closeVehicleEditModal();
       return;
     }
     const txModal = document.getElementById('finance-tx-modal');
@@ -6207,7 +6221,7 @@
           imgEl.src = safeUrl;
           wrapEl.classList.remove('hidden');
         } else {
-          imgEl.src = './assets/vehicle-placeholder.svg';
+          imgEl.src = '/assets/vehicle-placeholder.svg';
           wrapEl.classList.add('hidden');
         }
       }

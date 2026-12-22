@@ -9,16 +9,16 @@
   </script>
   <title>Admin CMS — LogHorizon City</title>
   <link rel="manifest" href="./manifest.webmanifest" />
-  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=20261214" />
-  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=20261214" />
-  <link rel="icon" type="image/png" sizes="512x512" href="./assets/logo.png?v=20261214" />
-  <link rel="alternate icon" type="image/svg+xml" href="./assets/logo-fallback.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/assets/Logo%20LHC.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="/assets/Logo%20LHC.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="/assets/Logo%20LHC.png" />
+  <link rel="alternate icon" type="image/svg+xml" href="/assets/logo-fallback.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/tailwind.css?v=20261222-v53" />
-  <link rel="stylesheet" href="./css/style.css?v=20261222-v53" />
-  <link rel="stylesheet" href="./css/motion.css?v=20261222-v53" />
+  <link rel="stylesheet" href="./css/tailwind.css?v=20261222-v55" />
+  <link rel="stylesheet" href="./css/style.css?v=20261222-v55" />
+  <link rel="stylesheet" href="./css/motion.css?v=20261222-v55" />
 </head>
 <body class="bg-[#0b0c10] text-zinc-100 antialiased min-h-dvh overflow-x-clip">
 
@@ -26,7 +26,7 @@
   <div id="admin-auth-gate" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#09090b]">
     <div id="auth-gate-loading" class="w-full max-w-sm rounded-2xl bg-[#111116] border border-white/10 p-6 sm:p-7 text-center space-y-4 shadow-2xl">
       <div class="mx-auto size-14 rounded-2xl bg-indigo-500/10 border border-indigo-400/25 flex items-center justify-center relative">
-        <img src="./assets/logo.png" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="LogHorizon" class="size-9 object-contain" />
+        <img src="/assets/Logo%20LHC.png" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="LogHorizon" class="size-9 object-contain" />
         <span class="absolute -inset-1 rounded-2xl border-2 border-indigo-400/70 border-t-transparent animate-spin"></span>
       </div>
       <div class="space-y-1">
@@ -73,8 +73,8 @@
       <div class="h-14 px-4 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
         <div class="flex items-center gap-2.5 min-w-0">
           <img
-            src="./assets/logo.png"
-            onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+            src="/assets/Logo%20LHC.png"
+            onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';"
             alt="Logo"
             class="size-8 object-contain shrink-0"
           />
@@ -99,8 +99,8 @@
           <div class="relative shrink-0">
             <img
               id="logged-admin-avatar"
-              src="./assets/logo-fallback.svg"
-              onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';"
+              src="/assets/logo-fallback.svg"
+              onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';"
               alt="Admin Avatar"
               class="size-9 rounded-full object-cover border border-white/20 shrink-0"
             />
@@ -324,7 +324,7 @@
 
       <!-- Hidden hooks kept for mobile-compat JS calls -->
       <span id="logged-admin-name-mobile" class="hidden"></span>
-      <img id="logged-admin-avatar-mobile" src="./assets/logo-fallback.svg" alt="" class="hidden" />
+      <img id="logged-admin-avatar-mobile" src="/assets/logo-fallback.svg" alt="" class="hidden" />
       <span id="logged-admin-crown-mobile" class="hidden"></span>
       <button id="logout-btn-mobile" type="button" class="hidden" aria-hidden="true"></button>
 
@@ -511,7 +511,7 @@
                 </div>
                 <div class="sm:col-span-2">
                   <label for="srv-mode" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Mode Server / Gamemode</label>
-                  <input id="srv-mode" type="text" placeholder="N:RP V0.1.5" class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white font-mono" />
+                  <input id="srv-mode" type="text" placeholder="N:RP V0.1.6" class="cms-input w-full px-4 py-2.5 rounded-xl text-sm text-white font-mono" />
                 </div>
               </div>
             </div>
@@ -581,10 +581,10 @@
               </div>
               <div class="md:col-span-2 space-y-2">
                 <label for="popup-ann-banner-url" class="block text-xs font-semibold uppercase tracking-wider text-gray-300">URL Banner Pengumuman (Opsional)</label>
-                <input id="popup-ann-banner-url" type="text" placeholder="https://... atau ./assets/gallery-los-santos.jpg" class="cms-input w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm text-white font-mono" />
+                <input id="popup-ann-banner-url" type="text" placeholder="https://... atau /assets/gallery-los-santos.jpg" class="cms-input w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm text-white font-mono" />
                 <div id="popup-ann-banner-uploader"></div>
                 <div id="popup-ann-banner-preview-wrap" class="hidden rounded-xl overflow-hidden border border-white/10 bg-[#09090d] aspect-video max-h-48 w-full max-w-lg">
-                  <img id="popup-ann-banner-preview" src="./assets/vehicle-placeholder.svg" onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';" alt="Live Preview Banner Pengumuman" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+                  <img id="popup-ann-banner-preview" src="/assets/vehicle-placeholder.svg" onerror="this.onerror=null;this.src='/assets/vehicle-placeholder.svg';" alt="Live Preview Banner Pengumuman" loading="lazy" decoding="async" class="w-full h-full object-cover" />
                 </div>
               </div>
             </div>
@@ -642,7 +642,7 @@
                 </div>
                 <div>
                   <label for="dl-android-playstore-url" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Google Play Store</label>
-                  <input id="dl-android-playstore-url" type="url" placeholder="https://google.com" class="cms-input w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm text-white" />
+                  <input id="dl-android-playstore-url" type="url" placeholder="Kosongkan jika belum tersedia (otomatis ke Discord)" class="cms-input w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm text-white" />
                 </div>
                 <div>
                   <label for="dl-android-official-url" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Halaman Resmi Android</label>
@@ -674,7 +674,7 @@
               <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
                 <div>
                   <label for="dl-pc-url" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Paket Bahan GTA SA-MP PC / Laptop</label>
-                  <input id="dl-pc-url" type="url" placeholder="https://mediafire.com" class="cms-input w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm text-white" />
+                  <input id="dl-pc-url" type="url" placeholder="Kosongkan jika belum tersedia (otomatis ke Discord)" class="cms-input w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm text-white" />
                 </div>
               </div>
             </div>
@@ -720,7 +720,7 @@
 
                 <div>
                   <label for="srv-video-url" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">URL Video Alternatif / Aktif</label>
-                  <input id="srv-video-url" type="text" placeholder="./assets/bg-hero.mp4 atau https://..." class="cms-input w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm text-white font-mono" />
+                  <input id="srv-video-url" type="text" placeholder="/assets/bg-hero.mp4 atau https://..." class="cms-input w-full px-4 py-2.5 rounded-xl text-xs sm:text-sm text-white font-mono" />
                 </div>
               </div>
 
@@ -812,7 +812,7 @@
                 </div>
                 <div class="sm:col-span-2">
                   <label for="verification-thumbnail" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Thumbnail / Logo HTTPS</label>
-                  <input id="verification-thumbnail" type="url" class="verification-input cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white" maxlength="2048" placeholder="https://example.com/logo.png" />
+                  <input id="verification-thumbnail" type="url" class="verification-input cms-input w-full px-3.5 py-2.5 rounded-xl text-sm text-white" maxlength="2048" placeholder="https://logcity.web.id/assets/Logo%20LHC.png" />
                 </div>
                 <div>
                   <label for="verification-color" class="block text-xs font-semibold uppercase tracking-wider text-gray-300 mb-1.5">Warna Embed</label>
@@ -879,7 +879,7 @@
                           <div id="verification-preview-author" class="text-xs font-semibold text-gray-300"></div>
                           <div id="verification-preview-title" class="mt-1 text-sm font-bold text-white">Judul Verification</div>
                         </div>
-                        <img id="verification-preview-thumbnail" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" class="hidden w-16 h-16 rounded object-cover" alt="Thumbnail preview" />
+                        <img id="verification-preview-thumbnail" src="/assets/logo-fallback.svg" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" class="hidden w-16 h-16 rounded object-cover" alt="Thumbnail preview" />
                       </div>
                       <div id="verification-preview-description" class="mt-2 text-xs leading-relaxed text-gray-200 whitespace-pre-wrap break-words">Deskripsi pesan verifikasi akan tampil di sini.</div>
                       <div class="mt-4 border-t border-white/10 pt-2 text-[10px] text-gray-400 flex justify-between gap-2">
@@ -951,10 +951,10 @@
 
               <div class="space-y-2">
                 <label for="cl-image-url" class="block text-xs font-semibold text-gray-300">URL Foto / Screenshot Update (Opsional)</label>
-                <input id="cl-image-url" type="text" placeholder="https://... atau ./assets/gallery-las-venturas.jpg" class="cms-input w-full px-3.5 py-2 rounded-xl text-xs font-mono text-white" />
+                <input id="cl-image-url" type="text" placeholder="https://... atau /assets/gallery-las-venturas.jpg" class="cms-input w-full px-3.5 py-2 rounded-xl text-xs font-mono text-white" />
                 <div id="cl-image-uploader"></div>
                 <div id="cl-image-preview-wrap" class="hidden rounded-xl overflow-hidden border border-white/10 bg-[#09090d] aspect-video max-h-44 w-full">
-                  <img id="cl-image-preview" src="./assets/vehicle-placeholder.svg" onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';" alt="Live Preview Foto Update" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+                  <img id="cl-image-preview" src="/assets/vehicle-placeholder.svg" onerror="this.onerror=null;this.src='/assets/vehicle-placeholder.svg';" alt="Live Preview Foto Update" loading="lazy" decoding="async" class="w-full h-full object-cover" />
                 </div>
               </div>
 
@@ -1057,10 +1057,10 @@
               </div>
               <div class="space-y-2">
                 <label for="admin-event-image" class="block text-[11px] font-semibold uppercase tracking-wider text-gray-400">URL Foto / Poster Event (Opsional)</label>
-                <input id="admin-event-image" type="text" placeholder="https://... atau ./assets/gallery-santa-maria.jpg" class="cms-input w-full px-3.5 py-2 rounded-xl text-xs font-mono text-white" />
+                <input id="admin-event-image" type="text" placeholder="https://... atau /assets/gallery-santa-maria.jpg" class="cms-input w-full px-3.5 py-2 rounded-xl text-xs font-mono text-white" />
                 <div id="admin-event-image-uploader"></div>
                 <div id="admin-event-image-preview-wrap" class="hidden rounded-xl overflow-hidden border border-white/10 bg-[#09090d] aspect-video max-h-44 w-full">
-                  <img id="admin-event-image-preview" src="./assets/vehicle-placeholder.svg" onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';" alt="Live Preview Poster Event" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+                  <img id="admin-event-image-preview" src="/assets/vehicle-placeholder.svg" onerror="this.onerror=null;this.src='/assets/vehicle-placeholder.svg';" alt="Live Preview Poster Event" loading="lazy" decoding="async" class="w-full h-full object-cover" />
                 </div>
               </div>
               <label class="flex items-center gap-2.5 p-3 rounded-xl bg-violet-500/10 border border-violet-400/25 cursor-pointer">
@@ -1738,7 +1738,7 @@
               <div id="spender-selected-user-preview" class="hidden p-4 rounded-xl bg-indigo-500/15 border border-indigo-400/40 space-y-2.5">
                 <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div class="flex items-center gap-3 min-w-0">
-                    <img id="spender-selected-avatar" src="./assets/logo-fallback.svg" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Avatar" class="w-11 h-11 rounded-full object-cover border-2 border-indigo-400/70 shrink-0" />
+                    <img id="spender-selected-avatar" src="/assets/logo-fallback.svg" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="Avatar" class="w-11 h-11 rounded-full object-cover border-2 border-indigo-400/70 shrink-0" />
                     <div class="min-w-0">
                       <div id="spender-selected-name" class="text-sm font-extrabold text-white truncate">-</div>
                       <div id="spender-selected-meta" class="text-xs font-mono text-indigo-200 truncate">-</div>
@@ -2260,7 +2260,7 @@
                 Klik atau seret foto struk ke sini <span class="text-gray-500">(otomatis dikompres)</span>
               </div>
               <div id="fin-tx-proof-preview-wrap" class="hidden mt-2 flex flex-col items-center gap-2">
-                <img id="fin-tx-proof-preview" src="" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="Preview Bukti" class="max-h-36 rounded-lg border border-white/15 object-contain" />
+                <img id="fin-tx-proof-preview" src="" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="Preview Bukti" class="max-h-36 rounded-lg border border-white/15 object-contain" />
                 <button id="fin-tx-proof-clear" type="button" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-[11px] font-bold cursor-pointer">Hapus Foto</button>
               </div>
             </div>
@@ -2397,7 +2397,7 @@
           </div>
         </div>
         <div class="lh-lightbox-body">
-          <img id="finance-lightbox-img" src="./assets/vehicle-placeholder.svg" alt="Bukti Lampiran" class="lh-lightbox-img" />
+          <img id="finance-lightbox-img" src="/assets/vehicle-placeholder.svg" alt="Bukti Lampiran" class="lh-lightbox-img" />
           <p id="finance-lightbox-fallback" class="hidden text-xs text-zinc-400 text-center">Gambar bukti tidak dapat dimuat langsung. Gunakan tombol Buka Asli di atas untuk melihat tautan lampiran.</p>
         </div>
       </div>
@@ -2433,8 +2433,8 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261222-v53"></script>
-  <script src="./js/motion.js?v=20261222-v53"></script>
-  <script src="./js/admin.js?v=20261222-v53"></script>
+  <script src="./js/shared.js?v=20261222-v55"></script>
+  <script src="./js/motion.js?v=20261222-v55"></script>
+  <script src="./js/admin.js?v=20261222-v55"></script>
 </body>
 </html>

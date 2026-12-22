@@ -49,7 +49,7 @@ async function postEmbedViaWebhook(webhookUrl, payload) {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         username: 'LogHorizon City',
-        avatar_url: 'https://logcity.web.id/assets/logo.png',
+        avatar_url: 'https://logcity.web.id/assets/Logo%20LHC.png',
         ...payload,
       }),
       signal: AbortSignal.timeout(5_000),

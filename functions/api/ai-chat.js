@@ -422,7 +422,7 @@ function applyPatchOperations(baseData, operations) {
             sold: 0,
             maxSlot: maxSlotNum,
             ...(unlimited ? { isUnlimited: true } : {}),
-            image: String(op.image || './assets/vehicle-placeholder.svg').trim(),
+            image: String(op.image || '/assets/vehicle-placeholder.svg').trim(),
             _isCustom: true,
           });
         }
@@ -689,7 +689,7 @@ function applyPatchOperations(baseData, operations) {
         const targetId = String(op.id || '').trim();
         const title = String(op.title || 'Lokasi Kota').trim();
         const caption = String(op.caption || op.description || '').trim();
-        const image = String(op.image || './assets/gallery-los-santos.jpg').trim();
+        const image = String(op.image || '/assets/gallery-los-santos.jpg').trim();
         const tag = String(op.tag || '').trim();
         const idx = next.gallery.findIndex(
           (g) => (targetId && String(g.id || '') === targetId) || String(g.title || '').toLowerCase() === title.toLowerCase()
@@ -1909,7 +1909,7 @@ export async function buildDraftActionPreview({ db, siteData, operations, env, a
       const curSrv = siteData.server || {};
       const curDiscord = curGlobal.discordInviteUrl || curSrv.discordUrl || DEFAULT_DISCORD_INVITE_URL;
       const curIp = curGlobal.serverIp || (curSrv.ip ? `${curSrv.ip}:${curSrv.port || 7035}` : '82.25.36.26:7035');
-      const curMode = curGlobal.serverMode || curSrv.mode || 'N:RP V0.1.5';
+      const curMode = curGlobal.serverMode || curSrv.mode || 'N:RP V0.1.6';
       const curDl = curGlobal.downloadLinks || siteData.downloads || {};
       const curBanner = curGlobal.welcomeBanner || siteData.announcement || {};
 
@@ -4123,7 +4123,7 @@ function buildPublicSystemPrompt(publicSiteData, userPlatform = '') {
     name: gs.serverName || rawSrv.name || 'LogHorizon City',
     ip: (gs.serverIp ? gs.serverIp.split(':')[0] : rawSrv.ip) || '82.25.36.26',
     port: (gs.serverIp ? gs.serverIp.split(':')[1] : rawSrv.port) || 7035,
-    mode: gs.serverMode || rawSrv.mode || 'N:RP V0.1.5',
+    mode: gs.serverMode || rawSrv.mode || 'N:RP V0.1.6',
     discordUrl: gs.discordInviteUrl || rawSrv.discordUrl || DEFAULT_DISCORD_INVITE_URL,
   };
 
@@ -4375,7 +4375,7 @@ async function buildLiveDatabaseSnapshot({ db, siteData, financeContext = null, 
       serverName: gs.serverName || srv.name || 'LogHorizon City',
       discordInviteUrl: gs.discordInviteUrl || srv.discordUrl || DEFAULT_DISCORD_INVITE_URL,
       serverIp: gs.serverIp || (srv.ip ? `${srv.ip}:${srv.port || 7035}` : '82.25.36.26:7035'),
-      serverMode: gs.serverMode || srv.mode || 'N:RP V0.1.5',
+      serverMode: gs.serverMode || srv.mode || 'N:RP V0.1.6',
       discordUpdateChannelId: gs.discordUpdateChannelId || '1575522888981946473',
       heroVideoActive: gs.heroVideoActive !== false,
       heroVideoUrl: gs.heroVideoUrl || '',

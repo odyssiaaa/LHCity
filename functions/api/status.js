@@ -4,12 +4,16 @@
  */
 
 import { jsonResponse } from '../_auth.js';
-import { ensureTables } from '../_db.js';
+import {
+  getCachedServerStatusResponse,
+  putCachedServerStatusResponse,
+  SERVER_STATUS_CACHE_CONTROL,
+} from '../_cache.js';
 
 const DEFAULT_SERVER_IP = '82.25.36.26';
 const DEFAULT_SERVER_PORT = 7035;
-const BRIDGE_TIMEOUT_MS = 5500;
-const FALLBACK_TIMEOUT_MS = 3000;
+const BRIDGE_TIMEOUT_MS = 2500;
+const FALLBACK_TIMEOUT_MS = 2500;
 const DEFAULT_FALLBACK_PING_MS = 64;
 const MAX_REALISTIC_PING_MS = 350;
 
@@ -22,10 +26,28 @@ function smoothPingMs(rawPing, preferredPing = null) {
 }
 const SERVER_META = {
   hostname: 'LOGHORIZON CITY Roleplay',
-  gamemode: 'N:RP V0.1.5',
+  gamemode: 'N:RP V0.1.6',
   language: 'Indonesia',
   maxPlayers: 100,
 };
+
+function resolveGamemode(remoteMode, configuredMode) {
+  const cfg = String(configuredMode || '').trim();
+  const rem = String(remoteMode || '').trim();
+  if (cfg && /^N:RP\s+V?0\.1\.6$/i.test(cfg) && /^N:RP\s+V?0\.1\.5$/i.test(rem)) {
+    return cfg;
+  }
+  return rem || cfg || SERVER_META.gamemode;
+}
+
+async function cachedStatusJson(request, waitUntil, payload) {
+  const response = jsonResponse(payload, 200, {
+    'Cache-Control': SERVER_STATUS_CACHE_CONTROL,
+    'X-Cache': 'MISS',
+  });
+  await putCachedServerStatusResponse(request, response, waitUntil);
+  return response;
+}
 
 async function resolveTargetServer(env) {
   let ip = DEFAULT_SERVER_IP;
@@ -63,7 +85,7 @@ async function resolveTargetServer(env) {
   return { ip, port, serverAddress: `${ip}:${port}`, gamemode };
 }
 
-async function fetchWithTimeout(url, timeoutMs) {
+async function fetchWithTimeout(url, timeoutMs, extraHeaders = {}) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -73,14 +95,13 @@ async function fetchWithTimeout(url, timeoutMs) {
       headers: {
         Accept: 'application/json',
         'User-Agent': 'LogHorizon-City-Portal',
+        ...extraHeaders,
       },
     });
-    clearTimeout(timer);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     return await res.json();
-  } catch (err) {
+  } finally {
     clearTimeout(timer);
-    throw err;
   }
 }
 
@@ -117,11 +138,20 @@ async function readStatusCache(env, serverAddress) {
   return null;
 }
 
-export async function onRequestGet({ env }) {
+export async function onRequestGet({ request, env, waitUntil }) {
   try {
-    if (env?.DB) {
-      await ensureTables(env.DB).catch(() => {});
+    const cachedEdge = await getCachedServerStatusResponse(request);
+    if (cachedEdge) {
+      const headers = new Headers(cachedEdge.headers);
+      headers.set('X-Cache', 'HIT');
+      headers.set('Cache-Control', SERVER_STATUS_CACHE_CONTROL);
+      return new Response(cachedEdge.body, {
+        status: cachedEdge.status,
+        statusText: cachedEdge.statusText,
+        headers,
+      });
     }
+
     const { ip, port, serverAddress, gamemode } = await resolveTargetServer(env);
 
   // 1. Panggil jembatan UDP (custom bridge, Vercel, & opsional Bot Bridge) secara paralel
@@ -148,13 +178,11 @@ export async function onRequestGet({ env }) {
   const botSecret = String(env?.VERIFICATION_BOT_SECRET || '').trim();
   if (botBridgeBase && botSecret) {
     bridgeRequests.push(
-      fetch(
+      fetchWithTimeout(
         `${botBridgeBase}/samp-status?ip=${encodeURIComponent(ip)}&port=${encodeURIComponent(port)}`,
-        {
-          headers: { Accept: 'application/json', Authorization: `Bearer ${botSecret}` },
-          signal: AbortSignal.timeout(BRIDGE_TIMEOUT_MS),
-        }
-      ).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
+        BRIDGE_TIMEOUT_MS,
+        { Authorization: `Bearer ${botSecret}` }
+      )
     );
   }
 
@@ -182,13 +210,13 @@ export async function onRequestGet({ env }) {
           players: Math.max(0, Math.round(data.players)),
           maxPlayers: Number(data.maxPlayers) > 0 ? Number(data.maxPlayers) : SERVER_META.maxPlayers,
           hostname: data.hostname || SERVER_META.hostname,
-          gamemode: data.gamemode || SERVER_META.gamemode,
+          gamemode: resolveGamemode(data.gamemode, gamemode),
           language: data.language || SERVER_META.language,
           ping: Number.isFinite(numericPing) ? Math.round(numericPing) : DEFAULT_FALLBACK_PING_MS,
           updatedAt: data.updatedAt || new Date().toISOString(),
         };
         await saveStatusCache(env, payload);
-        return jsonResponse(payload, 200, { 'Cache-Control': 'no-store, no-cache, must-revalidate' });
+        return await cachedStatusJson(request, waitUntil, payload);
       }
     }
   } catch {
@@ -216,13 +244,13 @@ export async function onRequestGet({ env }) {
           players,
           maxPlayers,
           hostname: core.hn || core.hostname || SERVER_META.hostname,
-          gamemode: core.gm || core.gamemode || SERVER_META.gamemode,
+          gamemode: resolveGamemode(core.gm || core.gamemode, gamemode),
           language: core.la || core.language || SERVER_META.language,
           ping: smoothPingMs(Date.now() - startTime, bestPing),
           updatedAt: new Date().toISOString(),
         };
         await saveStatusCache(env, payload);
-        return jsonResponse(payload, 200, { 'Cache-Control': 'no-store, no-cache, must-revalidate' });
+        return await cachedStatusJson(request, waitUntil, payload);
       }
     }
 
@@ -237,13 +265,13 @@ export async function onRequestGet({ env }) {
           players,
           maxPlayers,
           hostname: sampData.hostname || SERVER_META.hostname,
-          gamemode: sampData.gamemode || SERVER_META.gamemode,
+          gamemode: resolveGamemode(sampData.gamemode, gamemode),
           language: sampData.language || SERVER_META.language,
           ping: smoothPingMs(Date.now() - startTime, bestPing),
           updatedAt: new Date().toISOString(),
         };
         await saveStatusCache(env, payload);
-        return jsonResponse(payload, 200, { 'Cache-Control': 'no-store, no-cache, must-revalidate' });
+        return await cachedStatusJson(request, waitUntil, payload);
       }
     }
 
@@ -255,13 +283,13 @@ export async function onRequestGet({ env }) {
         players: Number(s.players ?? 0),
         maxPlayers: Number(s.maxPlayers ?? s.maxplayers ?? SERVER_META.maxPlayers),
         hostname: s.hostname || SERVER_META.hostname,
-        gamemode: s.gamemode || gamemode || SERVER_META.gamemode,
+        gamemode: resolveGamemode(s.gamemode, gamemode),
         language: s.language || SERVER_META.language,
         ping: smoothPingMs(Date.now() - startTime, bestPing),
         updatedAt: new Date().toISOString(),
       };
       await saveStatusCache(env, payload);
-      return jsonResponse(payload, 200, { 'Cache-Control': 'no-store, no-cache, must-revalidate' });
+      return await cachedStatusJson(request, waitUntil, payload);
     }
   } catch {
     // Lanjut ke cache D1 / standby fallback
@@ -270,52 +298,44 @@ export async function onRequestGet({ env }) {
   // 3. Fallback ke cache D1 terakhir jika sesuai serverAddress
   const cached = await readStatusCache(env, serverAddress);
   if (cached) {
-    return jsonResponse(
-      { ...cached, ping: smoothPingMs(cached.ping, bestPing) },
-      200,
-      { 'Cache-Control': 'no-store, no-cache, must-revalidate' }
-    );
+    return await cachedStatusJson(request, waitUntil, {
+      ...cached,
+      gamemode: resolveGamemode(cached.gamemode, gamemode),
+      ping: smoothPingMs(cached.ping, bestPing),
+    });
   }
 
   // 4. Jika semua bridge eksplisit melaporkan offline & tidak ada data publik/cache, laporkan offline
   if (bridgeReportedOffline && bestPing === null) {
-    return jsonResponse(
-      {
-        online: false,
-        standby: false,
-        ip: serverAddress,
-        players: 0,
-        maxPlayers: SERVER_META.maxPlayers,
-        hostname: SERVER_META.hostname,
-        gamemode: gamemode || SERVER_META.gamemode,
-        language: SERVER_META.language,
-        ping: null,
-        message: 'Server Sedang Offline / Restart',
-        updatedAt: new Date().toISOString(),
-      },
-      200,
-      { 'Cache-Control': 'no-store, no-cache, must-revalidate' }
-    );
-  }
-
-  // 5. Standby fallback dengan metadata server resmi jika query UDP timeout sementara
-  return jsonResponse(
-    {
-      online: true,
-      standby: true,
+    return await cachedStatusJson(request, waitUntil, {
+      online: false,
+      standby: false,
       ip: serverAddress,
       players: 0,
       maxPlayers: SERVER_META.maxPlayers,
       hostname: SERVER_META.hostname,
       gamemode: gamemode || SERVER_META.gamemode,
       language: SERVER_META.language,
-      ping: smoothPingMs(DEFAULT_FALLBACK_PING_MS, bestPing),
-      message: 'Server Online • Siap Bermain',
+      ping: null,
+      message: 'Server Sedang Offline / Restart',
       updatedAt: new Date().toISOString(),
-    },
-    200,
-    { 'Cache-Control': 'no-store, no-cache, must-revalidate' }
-  );
+    });
+  }
+
+  // 5. Standby fallback dengan metadata server resmi jika query UDP timeout sementara
+  return await cachedStatusJson(request, waitUntil, {
+    online: true,
+    standby: true,
+    ip: serverAddress,
+    players: 0,
+    maxPlayers: SERVER_META.maxPlayers,
+    hostname: SERVER_META.hostname,
+    gamemode: gamemode || SERVER_META.gamemode,
+    language: SERVER_META.language,
+    ping: smoothPingMs(DEFAULT_FALLBACK_PING_MS, bestPing),
+    message: 'Server Online • Siap Bermain',
+    updatedAt: new Date().toISOString(),
+  });
   } catch (err) {
     return jsonResponse(
       {
@@ -333,7 +353,7 @@ export async function onRequestGet({ env }) {
         updatedAt: new Date().toISOString(),
       },
       200,
-      { 'Cache-Control': 'no-store, no-cache, must-revalidate' }
+      { 'Cache-Control': SERVER_STATUS_CACHE_CONTROL, 'X-Cache': 'BYPASS' }
     );
   }
 }

@@ -170,7 +170,7 @@ export async function onRequestPost({ request, env }) {
 
     return jsonResponse({
       success: true,
-      videoUrl: `./assets/bg-hero.mp4?v=${Date.now()}`,
+      videoUrl: `/assets/bg-hero.mp4?v=${Date.now()}`,
       message: 'Video background berhasil diunggah ke GitHub!',
     });
   } catch (err) {

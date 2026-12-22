@@ -79,6 +79,9 @@ function buildPublicPayload(data, source, warning) {
   }
   if (Array.isArray(responsePayload.divisionHeads)) {
     responsePayload.divisionHeads = responsePayload.divisionHeads.map(scrubPublicStaffEntry);
+    if (responsePayload.divisionHeads.length === 0) {
+      delete responsePayload.divisionHeads;
+    }
   }
 
   if (Array.isArray(responsePayload.vehicles)) {
@@ -112,7 +115,13 @@ function buildPublicPayload(data, source, warning) {
   delete responsePayload.news;
   delete responsePayload._initialized;
 
+  if (responsePayload.server && typeof responsePayload.server === 'object' && typeof responsePayload.server.heroVideoUrl === 'string') {
+    responsePayload.server.heroVideoUrl = responsePayload.server.heroVideoUrl.replace(/^\.\/assets\//, '/assets/');
+  }
   if (responsePayload.globalSettings && typeof responsePayload.globalSettings === 'object') {
+    if (typeof responsePayload.globalSettings.heroVideoUrl === 'string') {
+      responsePayload.globalSettings.heroVideoUrl = responsePayload.globalSettings.heroVideoUrl.replace(/^\.\/assets\//, '/assets/');
+    }
     delete responsePayload.globalSettings.discordUpdateWebhookUrl;
     delete responsePayload.globalSettings.webhookBugReport;
     delete responsePayload.globalSettings.webhookPromo;

@@ -5,6 +5,7 @@
  */
 
 export const SITE_DATA_CACHE_CONTROL = 'public, max-age=60, s-maxage=60';
+export const SERVER_STATUS_CACHE_CONTROL = 'public, max-age=10, s-maxage=10';
 
 export function getSiteDataCacheKey(requestOrUrl) {
   const raw = typeof requestOrUrl === 'string' ? requestOrUrl : requestOrUrl?.url || 'https://logcity.web.id/api/site-data';
@@ -13,6 +14,15 @@ export function getSiteDataCacheKey(requestOrUrl) {
     origin = new URL(raw).origin;
   } catch {}
   return new Request(`${origin}/api/site-data`, { method: 'GET' });
+}
+
+export function getServerStatusCacheKey(requestOrUrl) {
+  const raw = typeof requestOrUrl === 'string' ? requestOrUrl : requestOrUrl?.url || 'https://logcity.web.id/api/server-status';
+  let origin = 'https://logcity.web.id';
+  try {
+    origin = new URL(raw).origin;
+  } catch {}
+  return new Request(`${origin}/api/server-status`, { method: 'GET' });
 }
 
 export async function getCachedSiteDataResponse(request) {
@@ -29,6 +39,29 @@ export function putCachedSiteDataResponse(request, response, waitUntil) {
   try {
     if (typeof caches === 'undefined' || !caches?.default || !response?.ok) return Promise.resolve();
     const putPromise = caches.default.put(getSiteDataCacheKey(request), response.clone()).catch(() => {});
+    if (typeof waitUntil === 'function') {
+      waitUntil(putPromise);
+    }
+    return putPromise;
+  } catch {
+    return Promise.resolve();
+  }
+}
+
+export async function getCachedServerStatusResponse(request) {
+  try {
+    if (typeof caches === 'undefined' || !caches?.default) return null;
+    const hit = await caches.default.match(getServerStatusCacheKey(request));
+    return hit || null;
+  } catch {
+    return null;
+  }
+}
+
+export function putCachedServerStatusResponse(request, response, waitUntil) {
+  try {
+    if (typeof caches === 'undefined' || !caches?.default || !response?.ok) return Promise.resolve();
+    const putPromise = caches.default.put(getServerStatusCacheKey(request), response.clone()).catch(() => {});
     if (typeof waitUntil === 'function') {
       waitUntil(putPromise);
     }

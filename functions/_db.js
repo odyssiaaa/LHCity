@@ -88,31 +88,33 @@ export function syncGlobalSettings(siteData, { preferGlobal = false, previousSer
   const serverName =
     String((preferGlobal ? existingGlobal.serverName || srv.name : srv.name || existingGlobal.serverName) || 'LogHorizon City').trim();
   const serverMode =
-    String((preferGlobal ? existingGlobal.serverMode || srv.mode : srv.mode || existingGlobal.serverMode) || 'N:RP V0.1.5').trim();
+    String((preferGlobal ? existingGlobal.serverMode || srv.mode : srv.mode || existingGlobal.serverMode) || 'N:RP V0.1.6').trim();
   const heroVideoActive = preferGlobal
     ? (existingGlobal.heroVideoActive !== undefined ? Boolean(existingGlobal.heroVideoActive) : srv.heroVideoActive !== false)
     : (srv.heroVideoActive !== undefined ? Boolean(srv.heroVideoActive) : existingGlobal.heroVideoActive !== false);
   const heroVideoUrl = String(
     (preferGlobal ? existingGlobal.heroVideoUrl ?? srv.heroVideoUrl : srv.heroVideoUrl ?? existingGlobal.heroVideoUrl) ||
       defGlobal.heroVideoUrl ||
-      './assets/bg-hero.mp4'
-  ).trim();
+      '/assets/bg-hero.mp4'
+  ).trim().replace(/^\.\/assets\//, '/assets/');
 
   const existingDl = existingGlobal.downloadLinks && typeof existingGlobal.downloadLinks === 'object' ? existingGlobal.downloadLinks : {};
+  const PLACEHOLDER_DL_RE = /^https?:\/\/(?:www\.)?(?:google\.com|mediafire\.com)\/?$/i;
   const pickDl = (key, fallbackUrl, legacyPattern = null) => {
     const candidate = String((preferGlobal ? existingDl[key] || dl[key] : dl[key] || existingDl[key]) || '').trim();
     if (!candidate || candidate === '#') return fallbackUrl;
+    if (PLACEHOLDER_DL_RE.test(candidate)) return fallbackUrl;
     if (legacyPattern && legacyPattern.test(candidate)) return fallbackUrl;
     return candidate;
   };
   const DEFAULT_DL = {
     androidApkUrl: 'https://resa-mp.com',
-    androidPlayStoreUrl: 'https://google.com',
+    androidPlayStoreUrl: '',
     androidOfficialUrl: 'https://resa-mp.com',
     iosOtaManifestUrl: 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest',
     iosIpaUrl: 'https://resa-mp.com',
     iosOfficialUrl: 'https://resa-mp.com',
-    pcClientUrl: 'https://mediafire.com',
+    pcClientUrl: '',
   };
   const androidApkUrl = pickDl('androidApkUrl', pickDl('androidLauncherUrl', DEFAULT_DL.androidApkUrl, /ru\.unisamp_mobile\.launcher/i));
   const downloadLinks = {
@@ -302,20 +304,21 @@ export function resolveCanonicalStaffRole(rawRole, rawDivision) {
   return { role: 'Staff & Helper', division: 'Staff & Helper' };
 }
 
-export function sanitizeSafeMediaUrl(raw, fallback = './assets/vehicle-placeholder.svg') {
+export function sanitizeSafeMediaUrl(raw, fallback = '/assets/vehicle-placeholder.svg') {
   const val = String(raw ?? '').trim();
   if (!val) return fallback;
   if (/^\/api\/media\?id=img_[A-Za-z0-9_-]{6,40}$/.test(val)) {
     return val;
   }
-  const localPath = val.split(/[?#]/, 1)[0];
+  const normalized = val.replace(/^\.\/assets\//, '/assets/').replace(/ /g, '%20');
+  const localPath = normalized.split(/[?#]/, 1)[0];
   if (
-    /^(?:\/|\.\/)assets\/[A-Za-z0-9._/-]+$/.test(localPath) &&
+    /^\/assets\/[A-Za-z0-9._/%-]+$/.test(localPath) &&
     !localPath.split('/').includes('..') &&
     !/\.html?$/i.test(localPath) &&
-    /^[A-Za-z0-9._~!$&'()*+,;=:@%/?-]+$/.test(val)
+    /^[A-Za-z0-9._~!$&'()*+,;=:@%/?-]+$/.test(normalized)
   ) {
-    return val.slice(0, 500);
+    return normalized.slice(0, 500);
   }
   if (val.length <= 500) {
     try {
@@ -333,7 +336,7 @@ export function validateOptionalMediaUrl(raw) {
   if (!trimmed) return '';
   const safe = sanitizeSafeMediaUrl(trimmed, '');
   if (!safe) {
-    throw new Error('URL gambar tidak valid. Gunakan protokol https://, upload media, atau path lokal ./assets/.');
+    throw new Error('URL gambar tidak valid. Gunakan protokol https://, upload media, atau path lokal /assets/.');
   }
   return safe;
 }
@@ -503,7 +506,7 @@ function normalizeSingleVehicleEntry(vehicle, official = null, fallbackIndex = 0
       : getOfficialVehiclePrice(category, maxSlot, unlimited) ?? 0;
     const price = hasPriceOverride && Number.isFinite(Number(vehicle.price)) ? Math.max(0, Math.round(Number(vehicle.price))) : canonicalPrice;
     const image = hasImageOverride && String(vehicle.image || vehicle.imageUrl || '').trim()
-      ? sanitizeSafeMediaUrl(vehicle.image || vehicle.imageUrl, './assets/vehicle-placeholder.svg')
+      ? sanitizeSafeMediaUrl(vehicle.image || vehicle.imageUrl, '/assets/vehicle-placeholder.svg')
       : official.image;
     const finalSold = unlimited ? sold : Math.min(sold, maxSlot);
     const { specs: _sp, imageUrl: _iu, soldSlots: _ss, maxSlots: _ms, ...cleanOfficial } = official;
@@ -536,7 +539,7 @@ function normalizeSingleVehicleEntry(vehicle, official = null, fallbackIndex = 0
   const cleanCustomCat = String(vehicle.category || '').trim().slice(0, 40);
   const category = cleanCustomCat || 'Kendaraan Darat';
   const description = String(vehicle.description || vehicle.specs || `Kendaraan ${category} eksklusif LogHorizon City.`).trim();
-  const image = sanitizeSafeMediaUrl(vehicle.image ?? vehicle.imageUrl, './assets/vehicle-placeholder.svg');
+  const image = sanitizeSafeMediaUrl(vehicle.image ?? vehicle.imageUrl, '/assets/vehicle-placeholder.svg');
   const finalSold = unlimited ? sold : Math.min(sold, normMax);
   return {
     id: String(vehicle.id || customName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || `veh-${customModelId || fallbackIndex + 1}`),
@@ -633,7 +636,7 @@ export function normalizeVehicleCatalog(vehicles, { preserveExactList = false } 
       nextOverride._descriptionOverridden = true;
     }
     if (vehicle._imageOverridden === true && String(vehicle.image || vehicle.imageUrl || '').trim()) {
-      nextOverride.image = sanitizeSafeMediaUrl(vehicle.image || vehicle.imageUrl, './assets/vehicle-placeholder.svg');
+      nextOverride.image = sanitizeSafeMediaUrl(vehicle.image || vehicle.imageUrl, '/assets/vehicle-placeholder.svg');
       nextOverride._imageOverridden = true;
     }
     const promoFields = extractVehiclePromoFields(vehicle);
@@ -2458,7 +2461,7 @@ function healMissingSiteSections(parsed, defaults, { isInitialized = false } = {
   }
   if (target.server && typeof target.server === 'object') {
     if (!target.server.mode) {
-      target.server.mode = defaults.server?.mode || 'N:RP V0.1.5';
+      target.server.mode = defaults.server?.mode || 'N:RP V0.1.6';
       healed = true;
     }
     if (!/^\d{1,3}(?:\.\d{1,3}){3}$/.test(String(target.server.ip || ''))) {
@@ -2519,7 +2522,7 @@ export async function ensureSchemaAndSeed(db) {
       if (ipMigration?.value !== '82.25.36.26:7035') {
         parsed.server.ip = '82.25.36.26';
         parsed.server.port = 7035;
-        parsed.server.mode = parsed.server.mode || 'N:RP V0.1.5';
+        parsed.server.mode = parsed.server.mode || 'N:RP V0.1.6';
         needsWrite = true;
         updatedAt = new Date().toISOString();
         await db
@@ -2724,12 +2727,48 @@ function filterCurrentMonthSpenders(rows = []) {
   return hasCurrentMonthly ? currentMonthlyMatches : mapped;
 }
 
+function normalizeLocalAssetUrl(value) {
+  return typeof value === 'string' ? value.replace(/^\.\/assets\//, '/assets/') : value;
+}
+
 function stripPublicDuplicatesFromSiteData(parsed) {
   if (!parsed || typeof parsed !== 'object') return parsed;
+  if (parsed.server && typeof parsed.server === 'object' && typeof parsed.server.heroVideoUrl === 'string') {
+    parsed.server.heroVideoUrl = normalizeLocalAssetUrl(parsed.server.heroVideoUrl);
+  }
+  if (parsed.globalSettings && typeof parsed.globalSettings === 'object') {
+    if (typeof parsed.globalSettings.heroVideoUrl === 'string') {
+      parsed.globalSettings.heroVideoUrl = normalizeLocalAssetUrl(parsed.globalSettings.heroVideoUrl);
+    }
+    if (parsed.globalSettings.downloadLinks && typeof parsed.globalSettings.downloadLinks === 'object') {
+      const PLACEHOLDER_DL_RE = /^https?:\/\/(?:www\.)?(?:google\.com|mediafire\.com)\/?$/i;
+      for (const k of ['androidPlayStoreUrl', 'pcClientUrl']) {
+        if (PLACEHOLDER_DL_RE.test(String(parsed.globalSettings.downloadLinks[k] || '').trim())) {
+          parsed.globalSettings.downloadLinks[k] = '';
+        }
+      }
+    }
+  }
+  if (parsed.downloads && typeof parsed.downloads === 'object') {
+    const PLACEHOLDER_DL_RE = /^https?:\/\/(?:www\.)?(?:google\.com|mediafire\.com)\/?$/i;
+    for (const k of ['androidPlayStoreUrl', 'pcClientUrl']) {
+      if (PLACEHOLDER_DL_RE.test(String(parsed.downloads[k] || '').trim())) {
+        parsed.downloads[k] = '';
+      }
+    }
+  }
+  if (Array.isArray(parsed.gallery)) {
+    parsed.gallery = parsed.gallery.map((g) =>
+      g && typeof g === 'object' && typeof g.image === 'string'
+        ? { ...g, image: normalizeLocalAssetUrl(g.image) }
+        : g
+    );
+  }
   if (Array.isArray(parsed.vehicles)) {
     parsed.vehicles = parsed.vehicles.map((v) => {
       if (!v || typeof v !== 'object') return v;
       const { specs, imageUrl, soldSlots, maxSlots, ...rest } = v;
+      if (typeof rest.image === 'string') rest.image = normalizeLocalAssetUrl(rest.image);
       if (rest.flashSalePrice === null || rest.flashSalePrice === undefined) delete rest.flashSalePrice;
       return rest;
     });
@@ -2739,13 +2778,38 @@ function stripPublicDuplicatesFromSiteData(parsed) {
       if (!f || typeof f !== 'object') return f;
       const { imageUrl, quota, ...rest } = f;
       if (rest.image_url === undefined && imageUrl !== undefined) rest.image_url = imageUrl;
+      if (typeof rest.image_url === 'string') rest.image_url = normalizeLocalAssetUrl(rest.image_url);
       return rest;
     });
+  }
+  if (Array.isArray(parsed.serverUpdates)) {
+    parsed.serverUpdates = parsed.serverUpdates.map((u) =>
+      u && typeof u === 'object' && typeof u.image_url === 'string'
+        ? { ...u, image_url: normalizeLocalAssetUrl(u.image_url) }
+        : u
+    );
+  }
+  if (Array.isArray(parsed.events)) {
+    parsed.events = parsed.events.map((ev) =>
+      ev && typeof ev === 'object' && typeof ev.image_url === 'string'
+        ? { ...ev, image_url: normalizeLocalAssetUrl(ev.image_url) }
+        : ev
+    );
+  }
+  if (Array.isArray(parsed.cityNews)) {
+    parsed.cityNews = parsed.cityNews.map((n) =>
+      n && typeof n === 'object' && typeof n.cover_image === 'string'
+        ? { ...n, cover_image: normalizeLocalAssetUrl(n.cover_image) }
+        : n
+    );
   }
   if (parsed.popupAnnouncement && typeof parsed.popupAnnouncement === 'object') {
     const { imageUrl, image_url, ...restPopup } = parsed.popupAnnouncement;
     if (restPopup.banner_url === undefined && (imageUrl || image_url)) {
       restPopup.banner_url = imageUrl || image_url;
+    }
+    if (typeof restPopup.banner_url === 'string') {
+      restPopup.banner_url = normalizeLocalAssetUrl(restPopup.banner_url);
     }
     parsed.popupAnnouncement = restPopup;
   }
@@ -2846,7 +2910,7 @@ export async function getSiteDataFromDb(db, { includeAdminData = true } = {}) {
       .map((row) => {
         const n = normalizeNewsRow(row);
         if (!n) return null;
-        const { reactions_json, ...lean } = n;
+        const { reactions_json, content, ...lean } = n;
         return lean;
       })
       .filter(Boolean);
@@ -2871,6 +2935,15 @@ export async function getSiteDataFromDb(db, { includeAdminData = true } = {}) {
       })
       .filter(Boolean);
 
+    const curMode = String(parsed.globalSettings?.serverMode || parsed.server?.mode || '').trim();
+    if (!curMode || /^N:RP\s+V?0\.1\.5$/i.test(curMode)) {
+      const pinnedVer = parsed.serverUpdates.find((u) => u?.is_pinned && /^v?(\d+\.\d+\.\d+)$/i.test(String(u.version || '').trim()));
+      const verMatch = pinnedVer ? String(pinnedVer.version || '').trim().match(/^v?(\d+\.\d+\.\d+)$/i) : null;
+      const syncedMode = verMatch ? `N:RP V${verMatch[1]}` : (curMode || 'N:RP V0.1.6');
+      if (parsed.server && typeof parsed.server === 'object') parsed.server.mode = syncedMode;
+      if (parsed.globalSettings && typeof parsed.globalSettings === 'object') parsed.globalSettings.serverMode = syncedMode;
+    }
+
     stripPublicDuplicatesFromSiteData(parsed);
     parsed.initialized = true;
     parsed._currentMonthKey = getJakartaMonthKey();
@@ -2891,7 +2964,7 @@ export async function saveSiteDataToDb(db, siteData) {
   const safeGallery = Array.isArray(siteData.gallery)
     ? siteData.gallery.map((g) =>
         g && typeof g === 'object'
-          ? { ...g, image: sanitizeSafeMediaUrl(g.image, './assets/vehicle-placeholder.svg') }
+          ? { ...g, image: sanitizeSafeMediaUrl(g.image, '/assets/vehicle-placeholder.svg') }
           : g
       )
     : siteData.gallery;
@@ -4639,7 +4712,7 @@ export function normalizeNewsRow(row) {
     summary: String(row.summary || '').trim(),
     content: String(row.content || '').trim(),
     category: normalizeNewsCategory(row.category),
-    cover_image: sanitizeSafeMediaUrl(row.cover_image, './assets/vehicle-placeholder.svg'),
+    cover_image: sanitizeSafeMediaUrl(row.cover_image, '/assets/vehicle-placeholder.svg'),
     author_discord_id: String(row.author_discord_id || '').trim(),
     author_ic_name: String(row.author_ic_name || 'Redaksi LHNews').trim(),
     author_role_title: String(row.author_role_title || 'Jurnalis LHNews').trim(),
@@ -4657,7 +4730,7 @@ export function normalizeNewsRow(row) {
 
 export function stripPublicNewsFields(article) {
   if (!article || typeof article !== 'object') return article;
-  const { author_discord_id, ...safeArticle } = article;
+  const { author_discord_id, content, ...safeArticle } = article;
   return safeArticle;
 }
 
@@ -4681,7 +4754,7 @@ export async function ensureCityNewsSeeded(db) {
         'Suasana malam pesisir Santa Maria Beach berubah meriah saat Pring Sewu resmi membuka panggung musik terbuka dan kuliner malam untuk seluruh warga kota.',
         'SANTA MARIA BEACH — Ratusan warga LogHorizon City memadati kawasan pesisir Santa Maria sejak pukul 19.30 WIB untuk menghadiri peresmian Pring Sewu Beach Club.\n\nAcara dibuka dengan iring-iringan kendaraan klasik dan modern di sepanjang promenade pantai, diikuti sajian musik DJ serta menu hidangan khas yang disiapkan pengelola bisnis resmi kota.\n\nPengelola mengajak warga menjaga ketertiban lalu lintas di area parkir agar suasana hiburan malam kota tetap aman, nyaman, dan ramah bagi warga baru maupun veteran.',
         'Hiburan & Gaya Hidup',
-        './assets/gallery-santa-maria.jpg',
+        '/assets/gallery-santa-maria.jpg',
         '',
         'Aira_Nadine',
         'Pewarta Berita Kota LOGHORIZON CITY',
@@ -4697,7 +4770,7 @@ export async function ensureCityNewsSeeded(db) {
         'Unit patroli Kepolisian Daerah mengerahkan personel gabungan di jalur utama kota demi menekan aksi kejahatan jalanan dan memastikan keamanan pekerja malam.',
         'DOWNTOWN LOS SANTOS — Aparat Kepolisian Daerah LogHorizon City resmi meningkatkan intensitas patroli terpadu di persimpangan utama, kawasan bank, dan jalur angkutan trucker pada jam rawan malam.\n\nKepala Regu Patroli menyampaikan bahwa pemeriksaan surat kendaraan serta kesiapan medis bersama tim Paramedis berjalan tertib dengan respons cepat melalui layanan darurat kota.\n\nWarga diimbau segera melapor apabila menemukan aktivitas mencurigakan serta selalu mematuhi batas kecepatan di area padat.',
         'Kriminal & Kepolisian',
-        './assets/gallery-los-santos.jpg',
+        '/assets/gallery-los-santos.jpg',
         '',
         'Raka_Pratama',
         'Koresponden Kriminal LHNews',
@@ -4713,7 +4786,7 @@ export async function ensureCityNewsSeeded(db) {
         'Menjelang jadwal balap resmi kota, dua bengkel legendaris mencatat lonjakan kunjungan mekanik untuk servis mesin dan penyetelan kaki-kaki.',
         'LAS VENTURAS STRIP — Deru mesin sport terdengar bersahutan sejak sore di bengkel resmi kota seiring persiapan para pembalap menghadapi agenda balap akhir pekan.\n\nPara mekanik Bengkel Jaya Abadi dan DriftKing Workshop mengaku sibuk menangani pengecekan mesin, perbaikan bodi, hingga konsultasi setelan suspensi agar kendaraan siap tampil prima.\n\nPengunjung juga memanfaatkan layanan katering setempat sambil berdiskusi mengenai teknik berkendara aman di jalan raya.',
         'Bisnis & Otomotif',
-        './assets/gallery-las-venturas.jpg',
+        '/assets/gallery-las-venturas.jpg',
         '',
         'Dimas_Kencana',
         'Jurnalis Otomotif LHNews',
@@ -4883,7 +4956,7 @@ export async function upsertCityNews(db, input = {}, actor = {}) {
 
   const summary = String(input.summary || '').trim().slice(0, 320) || content.replace(/\s+/g, ' ').slice(0, 180);
   const category = normalizeNewsCategory(input.category);
-  const coverImage = sanitizeSafeMediaUrl(input.cover_image, './assets/vehicle-placeholder.svg');
+  const coverImage = sanitizeSafeMediaUrl(input.cover_image, '/assets/vehicle-placeholder.svg');
   const authorIcName = String(input.author_ic_name || actor.icName || actor.username || 'Redaksi LHNews').trim().slice(0, 60);
   const authorRoleTitle = String(input.author_role_title || 'Jurnalis LHNews').trim().slice(0, 80);
   const isBreaking = input.is_breaking === true || Number(input.is_breaking) === 1 ? 1 : 0;

@@ -4,17 +4,17 @@
     "discordInviteUrl": "https://discord.gg/XkyGGmVaH3",
     "discordUpdateChannelId": "1575522888981946473",
     "serverIp": "82.25.36.26:7035",
-    "serverMode": "N:RP V0.1.5",
+    "serverMode": "N:RP V0.1.6",
     "heroVideoActive": true,
-    "heroVideoUrl": "./assets/bg-hero.mp4?v=1796185011917",
+    "heroVideoUrl": "/assets/bg-hero.mp4?v=1796185011917",
     "downloadLinks": {
       "androidApkUrl": "https://resa-mp.com",
-      "androidPlayStoreUrl": "https://google.com",
+      "androidPlayStoreUrl": "",
       "androidOfficialUrl": "https://resa-mp.com",
       "iosOtaManifestUrl": "itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest",
       "iosIpaUrl": "https://resa-mp.com",
       "iosOfficialUrl": "https://resa-mp.com",
-      "pcClientUrl": "https://mediafire.com",
+      "pcClientUrl": "",
       "androidLauncherUrl": "https://resa-mp.com"
     },
     "welcomeBanner": {
@@ -27,10 +27,10 @@
     "name": "LogHorizon City",
     "ip": "82.25.36.26",
     "port": 7035,
-    "mode": "N:RP V0.1.5",
+    "mode": "N:RP V0.1.6",
     "discordUrl": "https://discord.gg/XkyGGmVaH3",
     "heroVideoActive": true,
-    "heroVideoUrl": "./assets/bg-hero.mp4?v=1796185011917"
+    "heroVideoUrl": "/assets/bg-hero.mp4?v=1796185011917"
   },
   "announcement": {
     "active": true,
@@ -48,12 +48,12 @@
   },
   "downloads": {
     "androidApkUrl": "https://resa-mp.com",
-    "androidPlayStoreUrl": "https://google.com",
+    "androidPlayStoreUrl": "",
     "androidOfficialUrl": "https://resa-mp.com",
     "iosOtaManifestUrl": "itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest",
     "iosIpaUrl": "https://resa-mp.com",
     "iosOfficialUrl": "https://resa-mp.com",
-    "pcClientUrl": "https://mediafire.com",
+    "pcClientUrl": "",
     "androidLauncherUrl": "https://resa-mp.com"
   },
   "joinSteps": [
@@ -88,17 +88,17 @@
     {
       "title": "Pusat Kota Los Santos",
       "caption": "Distrik bisnis & balai kota dengan mapping modern dan pencahayaan malam.",
-      "image": "./assets/gallery-los-santos.jpg"
+      "image": "/assets/gallery-los-santos.jpg"
     },
     {
       "title": "Dermaga Santa Maria Beach",
       "caption": "Area dermaga, bianglala pantai, dan jalur aktivitas maritim warga.",
-      "image": "./assets/gallery-santa-maria.jpg"
+      "image": "/assets/gallery-santa-maria.jpg"
     },
     {
       "title": "Las Venturas Boulevard",
       "caption": "Distrik hiburan malam, lampu neon kasino, dan lintasan cruise warga.",
-      "image": "./assets/gallery-las-venturas.jpg"
+      "image": "/assets/gallery-las-venturas.jpg"
     }
   ],
   "vehicles": [

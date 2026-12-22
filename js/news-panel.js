@@ -3,7 +3,7 @@
 
   const Shared = window.LHShared || {};
   const escapeHtml = Shared.escapeHtml || ((s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
-  const safeMediaUrl = Shared.safeMediaUrl || ((u, fb = './assets/vehicle-placeholder.svg') => u || fb);
+  const safeMediaUrl = Shared.safeMediaUrl || ((u, fb = '/assets/vehicle-placeholder.svg') => u || fb);
   const safeApiFetch = Shared.safeApiFetch;
   const showToast = (msg, err = false) => Shared.showToast?.(msg, err);
 
@@ -80,11 +80,11 @@
       defaultRoleTitle = isOwner ? 'Pemimpin Redaksi / Founder' : 'Pewarta Berita Kota LOGHORIZON CITY';
 
       if ($('np-user-name')) $('np-user-name').textContent = data.user?.displayName || data.user?.username || 'Jurnalis';
-      if ($('np-user-avatar')) $('np-user-avatar').src = safeMediaUrl(data.user?.avatarUrl, './assets/logo-fallback.svg');
+      if ($('np-user-avatar')) $('np-user-avatar').src = safeMediaUrl(data.user?.avatarUrl, '/assets/logo-fallback.svg');
       if ($('np-role-pill')) $('np-role-pill').textContent = isOwner ? '👑 Founder' : '🎙️ LHNews';
       if ($('np-admin-link')) $('np-admin-link').classList.toggle('hidden', !Boolean(data.canAccessAdminPanel));
       if ($('np-drawer-user-name')) $('np-drawer-user-name').textContent = data.user?.displayName || data.user?.username || 'Jurnalis';
-      if ($('np-drawer-user-avatar')) $('np-drawer-user-avatar').src = safeMediaUrl(data.user?.avatarUrl, './assets/logo-fallback.svg');
+      if ($('np-drawer-user-avatar')) $('np-drawer-user-avatar').src = safeMediaUrl(data.user?.avatarUrl, '/assets/logo-fallback.svg');
       if ($('np-drawer-role-pill')) $('np-drawer-role-pill').textContent = isOwner ? '👑 Founder' : '🎙️ LHNews';
       if ($('np-drawer-admin-link')) $('np-drawer-admin-link').classList.toggle('hidden', !Boolean(data.canAccessAdminPanel));
       if ($('np-permission-hint')) {
@@ -112,7 +112,7 @@
   function syncCoverPreview() {
     const val = $('np-cover-url')?.value?.trim() || '';
     if ($('np-cover-preview')) {
-      $('np-cover-preview').src = safeMediaUrl(val, './assets/vehicle-placeholder.svg');
+      $('np-cover-preview').src = safeMediaUrl(val, '/assets/vehicle-placeholder.svg');
     }
   }
 
@@ -156,12 +156,12 @@
     el.innerHTML = filtered.map((a) => {
       const canModify = isOwner || (Boolean(a.author_discord_id) && a.author_discord_id === currentDiscordId);
       const isPub = a.status === 'published';
-      const safeCover = escapeHtml(safeMediaUrl(a.cover_image, './assets/vehicle-placeholder.svg'));
+      const safeCover = escapeHtml(safeMediaUrl(a.cover_image, '/assets/vehicle-placeholder.svg'));
       const reacts = a.reactions || {};
 
       return `
         <div class="p-3.5 rounded-2xl bg-black/35 border ${a.is_breaking ? 'border-rose-500/35' : 'border-white/10'} flex flex-col sm:flex-row gap-3.5">
-          <img src="${safeCover}" onerror="this.onerror=null;this.src='./assets/vehicle-placeholder.svg';" alt="${escapeHtml(a.title)}" loading="lazy" decoding="async" class="w-full sm:w-32 h-24 rounded-xl object-cover bg-[#09090d] border border-white/10 shrink-0" />
+          <img src="${safeCover}" onerror="this.onerror=null;this.src='/assets/vehicle-placeholder.svg';" alt="${escapeHtml(a.title)}" loading="lazy" decoding="async" class="w-full sm:w-32 h-24 rounded-xl object-cover bg-[#09090d] border border-white/10 shrink-0" />
           <div class="flex-1 min-w-0 flex flex-col justify-between gap-2">
             <div>
               <div class="flex flex-wrap items-center gap-1.5 mb-1">
@@ -308,7 +308,7 @@
         status: $('np-status')?.value === 'draft' ? 'draft' : 'published',
         author_ic_name: $('np-author-ic')?.value?.trim() || defaultAuthorIc,
         author_role_title: $('np-author-role')?.value?.trim() || defaultRoleTitle,
-        cover_image: $('np-cover-url')?.value?.trim() || './assets/vehicle-placeholder.svg',
+        cover_image: $('np-cover-url')?.value?.trim() || '/assets/vehicle-placeholder.svg',
         summary: $('np-summary')?.value?.trim() || '',
         content: $('np-content')?.value?.trim() || '',
         is_breaking: Boolean($('np-is-breaking')?.checked),

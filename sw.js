@@ -1,14 +1,11 @@
-const CACHE_NAME = 'lhrp-cache-v2026-12-22-perf-cache-v54';
+const CACHE_NAME = 'lhrp-cache-v2026-12-22-logo-perf-v55';
 const STATIC_CACHE = `${CACHE_NAME}-static`;
 const RUNTIME_CACHE = `${CACHE_NAME}-runtime`;
 const CORE_SHELL_ASSETS = [
   '/',
   '/news',
   '/manifest.webmanifest',
-  '/assets/logo.png',
-  '/assets/icon-192.png',
-  '/assets/icon-512.png',
-  '/assets/apple-touch-icon.png',
+  '/assets/Logo%20LHC.png',
   '/assets/logo-fallback.svg',
   '/assets/vehicle-placeholder.svg',
   '/data/site-data.json',

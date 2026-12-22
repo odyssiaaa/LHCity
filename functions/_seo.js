@@ -227,7 +227,7 @@ function buildStaffSsrHtml(staffList) {
               (m) => `
             <article class="team-founder-card">
               <div class="team-founder-avatar">
-                <img src="${escapeHtml(m.avatar || './assets/logo-fallback.svg')}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+                <img src="${escapeHtml(m.avatar || '/assets/logo-fallback.svg')}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
               </div>
               <div class="min-w-0 w-full text-center">
                 <h4 class="team-founder-name truncate">${escapeHtml(m.name)}</h4>
@@ -264,7 +264,7 @@ function buildStaffSsrHtml(staffList) {
               return `
             <article class="team-pengurus-row-card${isLead ? ' team-pengurus-row-card--lead' : ''}">
               <div class="team-pengurus-avatar ${avatarMod}">
-                <img src="${escapeHtml(m.avatar || './assets/logo-fallback.svg')}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+                <img src="${escapeHtml(m.avatar || '/assets/logo-fallback.svg')}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
               </div>
               <div class="min-w-0 flex-1">
                 <h4 class="team-pengurus-name truncate">${escapeHtml(m.name)}</h4>
@@ -311,7 +311,7 @@ function buildStaffSsrHtml(staffList) {
               return `
             <div class="team-avatar-item">
               <div class="team-roster-avatar ${variant === 'staff' ? 'team-roster-avatar--staff' : 'team-roster-avatar--streamer'}">
-                <img src="${escapeHtml(m.avatar || './assets/logo-fallback.svg')}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+                <img src="${escapeHtml(m.avatar || '/assets/logo-fallback.svg')}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
               </div>
               <div class="team-roster-name truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</div>
               ${isStaffLead ? '<span class="team-roster-sub text-emerald-400">Head Staff</span>' : ''}
@@ -354,7 +354,7 @@ function buildFactionsSsrHtml(factions, discordUrl) {
       const skinUrl =
         sanitizeSafeMediaUrl(f.skinImage, '') ||
         DEFAULT_FACTION_SKINS_SSR[String(f.id || '').toLowerCase().trim()] ||
-        './assets/logo-fallback.svg';
+        '/assets/logo-fallback.svg';
       const statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${open ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' : 'bg-rose-500/20 text-rose-200 border-rose-400/40'}">${escapeHtml(f.status || 'Open Recruitment')}</span>`;
       const mediaHeader = customPhoto
         ? `<div class="relative aspect-video w-full bg-[#09090d] overflow-hidden border-b border-white/10"><img src="${escapeHtml(customPhoto)}" alt="${escapeHtml(f.name || '')}" loading="lazy" decoding="async" class="w-full h-full object-cover" /><div class="absolute top-2.5 left-2.5">${statusBadge}</div></div>`
@@ -385,7 +385,7 @@ function buildVehiclesSsrHtml(vehicles) {
       const maxSlot = Number(v.maxSlot ?? -1);
       const sold = Number(v.sold ?? 0);
       const slotText = maxSlot < 0 ? 'UNLIMITED SLOT' : `${sold}/${maxSlot} SLOT`;
-      const imgUrl = sanitizeSafeMediaUrl(v.image, './assets/vehicle-placeholder.svg');
+      const imgUrl = sanitizeSafeMediaUrl(v.image, '/assets/vehicle-placeholder.svg');
       return `
       <article class="pro-card rounded-2xl overflow-hidden flex flex-col justify-between">
         <div>
@@ -481,17 +481,17 @@ const DEFAULT_GALLERY_SSR = [
   {
     title: 'Pusat Kota Los Santos',
     caption: 'Suasana pusat kota LogHorizon City dengan sistem ekonomi aktif dan lalu lintas warga.',
-    image: './assets/gallery-los-santos.jpg',
+    image: '/assets/gallery-los-santos.jpg',
   },
   {
     title: 'Patroli Kepolisian Daerah',
     caption: 'Aksi roleplay penegakan hukum Kepolisian Daerah menjaga keamanan seluruh distrik.',
-    image: './assets/gallery-police.jpg',
+    image: '/assets/gallery-police.jpg',
   },
   {
     title: 'Komunitas Otomotif & Street Race',
     caption: 'Kumpul komunitas kendaraan custom dan balap resmi di jalanan LogHorizon City.',
-    image: './assets/gallery-meet.jpg',
+    image: '/assets/gallery-meet.jpg',
   },
 ];
 
@@ -499,7 +499,7 @@ function buildGallerySsrHtml(galleryList) {
   const list = Array.isArray(galleryList) && galleryList.length ? galleryList : DEFAULT_GALLERY_SSR;
   return list
     .map((item) => {
-      const imgUrl = sanitizeSafeMediaUrl(item.image || item.imageUrl, './assets/vehicle-placeholder.svg');
+      const imgUrl = sanitizeSafeMediaUrl(item.image || item.imageUrl, '/assets/vehicle-placeholder.svg');
       return `
       <figure class="pro-card pro-card-interactive rounded-2xl overflow-hidden group cursor-zoom-in">
         <div class="relative aspect-video w-full bg-[#09090d] overflow-hidden">
@@ -668,7 +668,7 @@ function buildHomeNewsSsrHtml(newsList) {
     .slice(0, 3)
     .map((n) => {
       const slug = encodeURIComponent(String(n.slug || n.id || ''));
-      const imgUrl = sanitizeSafeMediaUrl(n.cover_image, './assets/vehicle-placeholder.svg');
+      const imgUrl = sanitizeSafeMediaUrl(n.cover_image, '/assets/vehicle-placeholder.svg');
       return `
       <a href="/news?slug=${escapeHtml(slug)}" class="pro-card pro-card-interactive rounded-2xl overflow-hidden flex flex-col justify-between group">
         <div>
@@ -694,7 +694,7 @@ function buildHomeJsonLd(siteData, staffPublicList, newsList) {
   const gs = siteData?.globalSettings || {};
   const srv = siteData?.server || {};
   const serverIp = String(gs.serverIp || (srv.ip ? `${srv.ip}:${srv.port || 7035}` : '82.25.36.26:7035')).trim();
-  const serverMode = String(gs.serverMode || srv.mode || 'N:RP V0.1.5').trim();
+  const serverMode = String(gs.serverMode || srv.mode || 'N:RP V0.1.6').trim();
   const discordUrl = sanitizeSafeMediaUrl(gs.discordInviteUrl || srv.discordUrl, 'https://discord.gg/XkyGGmVaH3');
 
   const founders = staffPublicList
@@ -720,7 +720,7 @@ function buildHomeJsonLd(siteData, staffPublicList, newsList) {
       name: 'LogHorizon City',
       alternateName: 'Logcity SAMP',
       url: `${BASE_URL}/`,
-      logo: `${BASE_URL}/assets/logo.png`,
+      logo: `${BASE_URL}/assets/Logo%20LHC.png`,
       image: DEFAULT_OG_IMAGE,
       sameAs: [discordUrl, 'https://loghorizonstudio.web.id/'],
       parentOrganization: {
@@ -1066,7 +1066,7 @@ export async function hydrateNewsPageHtml(response, env, url) {
       ? `
       <a href="/news?slug=${escapeHtml(encodeURIComponent(String(lead.slug || lead.id)))}" class="block rounded-3xl pro-card overflow-hidden grid grid-cols-1 lg:grid-cols-12">
         <div class="lg:col-span-7 aspect-video lg:aspect-auto bg-[#09090d] min-h-[220px]">
-          <img src="${escapeHtml(sanitizeSafeMediaUrl(lead.cover_image, './assets/vehicle-placeholder.svg'))}" alt="${escapeHtml(lead.title || 'Headline LHNews')}" class="w-full h-full object-cover" />
+          <img src="${escapeHtml(sanitizeSafeMediaUrl(lead.cover_image, '/assets/vehicle-placeholder.svg'))}" alt="${escapeHtml(lead.title || 'Headline LHNews')}" class="w-full h-full object-cover" />
         </div>
         <div class="lg:col-span-5 p-5 sm:p-7 flex flex-col justify-between gap-4">
           <div class="space-y-2.5">
@@ -1085,7 +1085,7 @@ export async function hydrateNewsPageHtml(response, env, url) {
       <a href="/news?slug=${escapeHtml(encodeURIComponent(String(n.slug || n.id)))}" class="pro-card pro-card-interactive rounded-2xl overflow-hidden flex flex-col justify-between">
         <div>
           <div class="aspect-video w-full bg-[#09090d] border-b border-white/10">
-            <img src="${escapeHtml(sanitizeSafeMediaUrl(n.cover_image, './assets/vehicle-placeholder.svg'))}" alt="${escapeHtml(n.title || '')}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+            <img src="${escapeHtml(sanitizeSafeMediaUrl(n.cover_image, '/assets/vehicle-placeholder.svg'))}" alt="${escapeHtml(n.title || '')}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
           </div>
           <div class="p-4 space-y-2">
             <span class="inline-block px-2 py-0.5 rounded-full bg-violet-500/15 border border-violet-400/30 text-[10px] font-bold uppercase text-zinc-200">${escapeHtml(n.category || 'Berita Kota')}</span>
@@ -1126,7 +1126,7 @@ export async function hydrateNewsPageHtml(response, env, url) {
           publisher: {
             '@type': 'Organization',
             name: 'LHNews — LogHorizon City',
-            logo: { '@type': 'ImageObject', url: `${BASE_URL}/assets/logo.png` },
+            logo: { '@type': 'ImageObject', url: `${BASE_URL}/assets/Logo%20LHC.png` },
           },
         }
       : {
@@ -1137,7 +1137,7 @@ export async function hydrateNewsPageHtml(response, env, url) {
               '@id': `${BASE_URL}/news#publisher`,
               name: 'LHNews — Pewarta Berita Kota LOGHORIZON CITY',
               url: `${BASE_URL}/news`,
-              logo: `${BASE_URL}/assets/logo.png`,
+              logo: `${BASE_URL}/assets/Logo%20LHC.png`,
             },
             {
               '@type': 'CollectionPage',

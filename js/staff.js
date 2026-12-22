@@ -3,7 +3,7 @@
 
   const Shared = window.LHShared || {};
   const escapeHtml = Shared.escapeHtml || ((s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
-  const safeMediaUrl = Shared.safeMediaUrl || ((v, f = './assets/logo-fallback.svg') => v || f);
+  const safeMediaUrl = Shared.safeMediaUrl || ((v, f = '/assets/logo-fallback.svg') => v || f);
   const safeLinkUrl = Shared.safeLinkUrl || ((v, f = '#') => v || f);
   const cmsSyncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lhcity_cms_sync') : null;
   const broadcastStaffSync = () => {
@@ -32,8 +32,8 @@
     const fallbackNote = document.getElementById('staff-lightbox-fallback');
     if (!lb || !img || !url) return;
     const resolved = Shared.safeEvidenceImageUrl
-      ? Shared.safeEvidenceImageUrl(url, './assets/vehicle-placeholder.svg')
-      : safeMediaUrl(url, './assets/vehicle-placeholder.svg');
+      ? Shared.safeEvidenceImageUrl(url, '/assets/vehicle-placeholder.svg')
+      : safeMediaUrl(url, '/assets/vehicle-placeholder.svg');
     if (fallbackNote) fallbackNote.classList.add('hidden');
     if (openLink) {
       const extUrl = safeLinkUrl(url, '');
@@ -47,7 +47,7 @@
     }
     img.onerror = () => {
       img.onerror = null;
-      img.src = './assets/vehicle-placeholder.svg';
+      img.src = '/assets/vehicle-placeholder.svg';
       if (fallbackNote) fallbackNote.classList.remove('hidden');
     };
     img.src = resolved;
@@ -179,7 +179,7 @@
       sessionUser = {
         id: data.user?.id || '',
         username: data.user?.displayName || data.user?.username || 'Staff',
-        avatar: data.user?.avatarUrl || './assets/logo-fallback.svg',
+        avatar: data.user?.avatarUrl || '/assets/logo-fallback.svg',
         role,
         isOwner: Boolean(data.isOwner || data.isFounder),
         canAccessAdminPanel,
@@ -274,7 +274,7 @@
       const maxPlayers = Number(data?.maxPlayers ?? 100);
       const ping = Number.isFinite(Number(data?.ping)) ? Number(data.ping) : 64;
       const hostname = data?.hostname || 'LOGHORIZON CITY Roleplay';
-      const modeTxt = `${data?.gamemode || 'N:RP V0.1.5'} • ${data?.language || 'Indonesia'}`;
+      const modeTxt = `${data?.gamemode || 'N:RP V0.1.6'} • ${data?.language || 'Indonesia'}`;
 
       if (hdrDot) hdrDot.className = `size-2 rounded-full ${online ? 'bg-emerald-400' : 'bg-rose-400'}`;
       if (hdrPlayers) hdrPlayers.textContent = `${players} / ${maxPlayers}`;
@@ -719,7 +719,7 @@
       return `
         <div class="staff-card rounded-2xl p-4 flex flex-col justify-between gap-3">
           <div class="flex items-start gap-3">
-            <img data-sfac-thumb="${idx}" src="${escapeHtml(thumbUrl || './assets/logo-fallback.svg')}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" class="w-14 h-14 rounded-xl object-cover bg-zinc-900 border border-white/10 shrink-0 ${thumbUrl ? '' : 'p-2 opacity-60'}" />
+            <img data-sfac-thumb="${idx}" src="${escapeHtml(thumbUrl || '/assets/logo-fallback.svg')}" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" class="w-14 h-14 rounded-xl object-cover bg-zinc-900 border border-white/10 shrink-0 ${thumbUrl ? '' : 'p-2 opacity-60'}" />
             <div class="min-w-0 flex-1">
               <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-300">${escapeHtml(f.category || 'Instansi')}</div>
               <h3 class="text-sm font-bold text-white leading-snug mt-0.5">${escapeHtml(f.icon || '')} ${escapeHtml(f.name)}</h3>
@@ -750,7 +750,7 @@
         const imgEl = grid.querySelector(`[data-sfac-thumb="${idx}"]`);
         if (!imgEl || !f) return;
         const safeSrc = safeMediaUrl(inp.value || f.skinImage, '');
-        imgEl.src = safeSrc || './assets/logo-fallback.svg';
+        imgEl.src = safeSrc || '/assets/logo-fallback.svg';
         imgEl.className = `w-14 h-14 rounded-xl object-cover bg-zinc-900 border border-white/10 shrink-0 ${safeSrc ? '' : 'p-2 opacity-60'}`;
       });
     });
@@ -842,7 +842,7 @@
           imgEl.src = safeUrl;
           wrapEl.classList.remove('hidden');
         } else {
-          imgEl.src = './assets/vehicle-placeholder.svg';
+          imgEl.src = '/assets/vehicle-placeholder.svg';
           wrapEl.classList.add('hidden');
         }
       }
@@ -1104,7 +1104,7 @@
       return `
         <div class="staff-card rounded-2xl p-4 space-y-2.5">
           <div class="flex items-center gap-3">
-            <img src="${escapeHtml(safeMediaUrl(c.avatar_url))}" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" alt="${escapeHtml(c.username)}" class="w-11 h-11 rounded-full object-cover border border-white/15 shrink-0" />
+            <img src="${escapeHtml(safeMediaUrl(c.avatar_url))}" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="${escapeHtml(c.username)}" class="w-11 h-11 rounded-full object-cover border border-white/15 shrink-0" />
             <div class="min-w-0 flex-1">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(c.global_name || c.username)}</span>
@@ -1348,7 +1348,7 @@
     Shared.registerServiceWorker?.();
     setInterval(() => {
       if (!document.hidden) loadServerStatus().catch(() => {});
-    }, 25000);
+    }, 20000);
   }
 
   init();

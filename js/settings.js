@@ -113,7 +113,7 @@
   function renderFrameGrid() {
     const grid = $('set-frame-grid');
     if (!grid || !draftState) return;
-    const avatarSrc = safeMediaUrl(draftState.custom_avatar_url || profileData?.avatar_url, './assets/logo-fallback.svg');
+    const avatarSrc = safeMediaUrl(draftState.custom_avatar_url || profileData?.avatar_url, '/assets/logo-fallback.svg');
 
     grid.innerHTML = FRAME_CATALOG.map((fr) => {
       const unlocked = unlockedFrames.includes(fr.id);
@@ -132,7 +132,7 @@
           }"
         >
           <div class="size-9 rounded-full overflow-hidden bg-[#18181b] shrink-0 ${fr.cls}">
-            <img src="${escapeHtml(avatarSrc)}" alt="" onerror="this.onerror=null;this.src='./assets/logo-fallback.svg';" class="w-full h-full object-cover" />
+            <img src="${escapeHtml(avatarSrc)}" alt="" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" class="w-full h-full object-cover" />
           </div>
           <div class="min-w-0">
             <div class="text-xs font-semibold truncate">${escapeHtml(fr.label)}</div>
@@ -172,7 +172,7 @@
 
   function renderLivePreview() {
     if (!draftState || !profileData) return;
-    const avatarSrc = safeMediaUrl(draftState.custom_avatar_url || profileData.avatar_url, './assets/logo-fallback.svg');
+    const avatarSrc = safeMediaUrl(draftState.custom_avatar_url || profileData.avatar_url, '/assets/logo-fallback.svg');
     const frameMeta = FRAME_CATALOG.find((f) => f.id === draftState.avatar_frame) || FRAME_CATALOG[0];
 
     if ($('preview-avatar')) $('preview-avatar').src = avatarSrc;
@@ -661,7 +661,7 @@
       }
       if ($('sync-role-badge')) $('sync-role-badge').textContent = badgeLabel;
       if ($('preview-role-pill')) $('preview-role-pill').textContent = badgeLabel;
-      if ($('sync-discord-avatar')) $('sync-discord-avatar').src = safeMediaUrl(profileData.avatar_url, './assets/logo-fallback.svg');
+      if ($('sync-discord-avatar')) $('sync-discord-avatar').src = safeMediaUrl(profileData.avatar_url, '/assets/logo-fallback.svg');
       if ($('sync-discord-user')) $('sync-discord-user').textContent = `@${profileData.username || '-'}`;
       if ($('sync-discord-id')) $('sync-discord-id').textContent = `Discord ID: ${profileData.discord_id || '-'}`;
 
