@@ -98,10 +98,14 @@ export function syncGlobalSettings(siteData, { preferGlobal = false, previousSer
       '/assets/bg-hero.mp4'
   ).trim().replace(/^\.\/assets\//, '/assets/');
 
+  const DEFAULT_PC_MEDIAFIRE_URL = 'https://www.mediafire.com/file/qepgvmrnteb6cbs/Bahan_GTA_SAMP_PC_LAPTOP.rar/file';
   const existingDl = existingGlobal.downloadLinks && typeof existingGlobal.downloadLinks === 'object' ? existingGlobal.downloadLinks : {};
   const PLACEHOLDER_DL_RE = /^https?:\/\/(?:www\.)?(?:google\.com|mediafire\.com)\/?$/i;
-  const pickDl = (key, fallbackUrl, legacyPattern = null) => {
-    const candidate = String((preferGlobal ? existingDl[key] || dl[key] : dl[key] || existingDl[key]) || '').trim();
+  const pickDl = (key, fallbackUrl, legacyPattern = null, { preserveEmpty = false } = {}) => {
+    const rawPrimary = preferGlobal ? existingDl[key] : dl[key];
+    const rawSecondary = preferGlobal ? dl[key] : existingDl[key];
+    if (preserveEmpty && rawPrimary === '') return '';
+    const candidate = String((rawPrimary !== undefined && rawPrimary !== null && rawPrimary !== '' ? rawPrimary : rawSecondary) || '').trim();
     if (!candidate || candidate === '#') return fallbackUrl;
     if (PLACEHOLDER_DL_RE.test(candidate)) return fallbackUrl;
     if (legacyPattern && legacyPattern.test(candidate)) return fallbackUrl;
@@ -114,7 +118,7 @@ export function syncGlobalSettings(siteData, { preferGlobal = false, previousSer
     iosOtaManifestUrl: 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest',
     iosIpaUrl: 'https://resa-mp.com',
     iosOfficialUrl: 'https://resa-mp.com',
-    pcClientUrl: '',
+    pcClientUrl: DEFAULT_PC_MEDIAFIRE_URL,
   };
   const androidApkUrl = pickDl('androidApkUrl', pickDl('androidLauncherUrl', DEFAULT_DL.androidApkUrl, /ru\.unisamp_mobile\.launcher/i));
   const downloadLinks = {
@@ -124,7 +128,7 @@ export function syncGlobalSettings(siteData, { preferGlobal = false, previousSer
     iosOtaManifestUrl: pickDl('iosOtaManifestUrl', DEFAULT_DL.iosOtaManifestUrl),
     iosIpaUrl: pickDl('iosIpaUrl', DEFAULT_DL.iosIpaUrl),
     iosOfficialUrl: pickDl('iosOfficialUrl', DEFAULT_DL.iosOfficialUrl),
-    pcClientUrl: pickDl('pcClientUrl', DEFAULT_DL.pcClientUrl, /^https?:\/\/sa-mp\.mp\/?$/i),
+    pcClientUrl: pickDl('pcClientUrl', DEFAULT_DL.pcClientUrl, /^https?:\/\/sa-mp\.mp\/?$/i, { preserveEmpty: !preferGlobal }),
     androidLauncherUrl: androidApkUrl,
   };
 
@@ -2736,25 +2740,28 @@ function stripPublicDuplicatesFromSiteData(parsed) {
   if (parsed.server && typeof parsed.server === 'object' && typeof parsed.server.heroVideoUrl === 'string') {
     parsed.server.heroVideoUrl = normalizeLocalAssetUrl(parsed.server.heroVideoUrl);
   }
+  const DEFAULT_PC_MEDIAFIRE_URL = 'https://www.mediafire.com/file/qepgvmrnteb6cbs/Bahan_GTA_SAMP_PC_LAPTOP.rar/file';
+  const PLACEHOLDER_DL_RE = /^https?:\/\/(?:www\.)?(?:google\.com|mediafire\.com)\/?$/i;
   if (parsed.globalSettings && typeof parsed.globalSettings === 'object') {
     if (typeof parsed.globalSettings.heroVideoUrl === 'string') {
       parsed.globalSettings.heroVideoUrl = normalizeLocalAssetUrl(parsed.globalSettings.heroVideoUrl);
     }
     if (parsed.globalSettings.downloadLinks && typeof parsed.globalSettings.downloadLinks === 'object') {
-      const PLACEHOLDER_DL_RE = /^https?:\/\/(?:www\.)?(?:google\.com|mediafire\.com)\/?$/i;
-      for (const k of ['androidPlayStoreUrl', 'pcClientUrl']) {
-        if (PLACEHOLDER_DL_RE.test(String(parsed.globalSettings.downloadLinks[k] || '').trim())) {
-          parsed.globalSettings.downloadLinks[k] = '';
-        }
+      const gsDl = parsed.globalSettings.downloadLinks;
+      if (PLACEHOLDER_DL_RE.test(String(gsDl.androidPlayStoreUrl || '').trim())) {
+        gsDl.androidPlayStoreUrl = '';
+      }
+      if (gsDl.pcClientUrl === undefined || PLACEHOLDER_DL_RE.test(String(gsDl.pcClientUrl || '').trim())) {
+        gsDl.pcClientUrl = DEFAULT_PC_MEDIAFIRE_URL;
       }
     }
   }
   if (parsed.downloads && typeof parsed.downloads === 'object') {
-    const PLACEHOLDER_DL_RE = /^https?:\/\/(?:www\.)?(?:google\.com|mediafire\.com)\/?$/i;
-    for (const k of ['androidPlayStoreUrl', 'pcClientUrl']) {
-      if (PLACEHOLDER_DL_RE.test(String(parsed.downloads[k] || '').trim())) {
-        parsed.downloads[k] = '';
-      }
+    if (PLACEHOLDER_DL_RE.test(String(parsed.downloads.androidPlayStoreUrl || '').trim())) {
+      parsed.downloads.androidPlayStoreUrl = '';
+    }
+    if (parsed.downloads.pcClientUrl === undefined || PLACEHOLDER_DL_RE.test(String(parsed.downloads.pcClientUrl || '').trim())) {
+      parsed.downloads.pcClientUrl = DEFAULT_PC_MEDIAFIRE_URL;
     }
   }
   if (Array.isArray(parsed.gallery)) {

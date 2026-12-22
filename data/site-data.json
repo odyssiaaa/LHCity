@@ -14,7 +14,7 @@
       "iosOtaManifestUrl": "itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest",
       "iosIpaUrl": "https://resa-mp.com",
       "iosOfficialUrl": "https://resa-mp.com",
-      "pcClientUrl": "",
+      "pcClientUrl": "https://www.mediafire.com/file/qepgvmrnteb6cbs/Bahan_GTA_SAMP_PC_LAPTOP.rar/file",
       "androidLauncherUrl": "https://resa-mp.com"
     },
     "welcomeBanner": {
@@ -53,7 +53,7 @@
     "iosOtaManifestUrl": "itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest",
     "iosIpaUrl": "https://resa-mp.com",
     "iosOfficialUrl": "https://resa-mp.com",
-    "pcClientUrl": "",
+    "pcClientUrl": "https://www.mediafire.com/file/qepgvmrnteb6cbs/Bahan_GTA_SAMP_PC_LAPTOP.rar/file",
     "androidLauncherUrl": "https://resa-mp.com"
   },
   "joinSteps": [

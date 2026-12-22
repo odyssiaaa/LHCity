@@ -92,7 +92,7 @@
       iosOtaManifestUrl: 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest',
       iosIpaUrl: 'https://resa-mp.com',
       iosOfficialUrl: 'https://resa-mp.com',
-      pcClientUrl: '',
+      pcClientUrl: 'https://www.mediafire.com/file/qepgvmrnteb6cbs/Bahan_GTA_SAMP_PC_LAPTOP.rar/file',
       androidLauncherUrl: 'https://resa-mp.com',
     },
     gallery: [],
@@ -954,7 +954,8 @@
     if (document.getElementById('dl-ios-ota-url')) document.getElementById('dl-ios-ota-url').value = dlSrc.iosOtaManifestUrl || 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest';
     if (document.getElementById('dl-ios-ipa-url')) document.getElementById('dl-ios-ipa-url').value = dlSrc.iosIpaUrl || 'https://resa-mp.com';
     if (document.getElementById('dl-ios-official-url')) document.getElementById('dl-ios-official-url').value = dlSrc.iosOfficialUrl || 'https://resa-mp.com';
-    if (document.getElementById('dl-pc-url')) document.getElementById('dl-pc-url').value = isPlaceholderDl(dlSrc.pcClientUrl) ? '' : (dlSrc.pcClientUrl || '');
+    const DEFAULT_PC_MEDIAFIRE_URL = 'https://www.mediafire.com/file/qepgvmrnteb6cbs/Bahan_GTA_SAMP_PC_LAPTOP.rar/file';
+    if (document.getElementById('dl-pc-url')) document.getElementById('dl-pc-url').value = dlSrc.pcClientUrl === undefined || isPlaceholderDl(dlSrc.pcClientUrl) ? DEFAULT_PC_MEDIAFIRE_URL : (dlSrc.pcClientUrl || '');
     if (document.getElementById('gs-update-channel-id')) {
       document.getElementById('gs-update-channel-id').value = cmsData.globalSettings?.discordUpdateChannelId || '1575522888981946473';
     }

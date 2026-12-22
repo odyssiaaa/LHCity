@@ -23,6 +23,8 @@
 
   function applyDownloadLink(el, url, fallbackDiscordUrl, readyLabel, placeholderLabel, placeholderTitle) {
     if (!el) return;
+    el.setAttribute('target', '_blank');
+    el.setAttribute('rel', 'noopener noreferrer');
     if (isPlaceholderDownloadUrl(url)) {
       el.setAttribute('href', fallbackDiscordUrl);
       el.setAttribute('title', placeholderTitle);
@@ -106,6 +108,7 @@
     ['sabre', 'Sabre', 'Kendaraan Darat', 'Muscle car klasik 2-kursi bertenaga dengan desain retro Amerika yang gagah.', 30000, -1, 475],
   ];
 
+  const DEFAULT_PC_MEDIAFIRE_URL = 'https://www.mediafire.com/file/qepgvmrnteb6cbs/Bahan_GTA_SAMP_PC_LAPTOP.rar/file';
   const DEFAULT_GLOBAL_CFG = window.LHShared?.DEFAULT_GLOBAL_CONFIG || {};
   const DEFAULT_DISCORD_INVITE_URL = DEFAULT_GLOBAL_CFG.discordInviteUrl || 'https://discord.gg/XkyGGmVaH3';
 
@@ -124,7 +127,7 @@
         iosOtaManifestUrl: 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest',
         iosIpaUrl: 'https://resa-mp.com',
         iosOfficialUrl: 'https://resa-mp.com',
-        pcClientUrl: '',
+        pcClientUrl: DEFAULT_PC_MEDIAFIRE_URL,
         androidLauncherUrl: 'https://resa-mp.com',
       },
       welcomeBanner: {
@@ -205,7 +208,7 @@
       iosOtaManifestUrl: 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest',
       iosIpaUrl: 'https://resa-mp.com',
       iosOfficialUrl: 'https://resa-mp.com',
-      pcClientUrl: '',
+      pcClientUrl: DEFAULT_PC_MEDIAFIRE_URL,
       androidLauncherUrl: 'https://resa-mp.com',
     },
     joinSteps: [
@@ -1699,11 +1702,13 @@
     const dl = gs.downloadLinks || {};
     const safeIosInstallUrl = Shared.safeIosInstallUrl || ((u, fb = 'https://resa-mp.com') => (/^itms-services:\/\/\?action=download-manifest&url=/i.test(String(u || '').trim()) ? String(u).trim() : safeLinkUrl(u, fb)));
     if ($('dl-android-apk')) $('dl-android-apk').setAttribute('href', safeLinkUrl(dl.androidApkUrl || dl.androidLauncherUrl, 'https://resa-mp.com'));
+    const isMediaFireUrl = (u) => /mediafire\.com\/file\//i.test(String(u || '').trim()) || (/mediafire\.com\/.+/i.test(String(u || '').trim()) && !isPlaceholderDownloadUrl(u));
+    const androidPlayLabel = isMediaFireUrl(dl.androidPlayStoreUrl) ? 'Download Android via MediaFire' : 'Google Play Store';
     applyDownloadLink(
       $('dl-android-playstore'),
       dl.androidPlayStoreUrl,
       dUrl,
-      'Google Play Store',
+      androidPlayLabel,
       'Google Play (Segera Hadir • Via Discord)',
       'Segera hadir — cek panduan resmi di Discord'
     );
@@ -1711,11 +1716,13 @@
     if ($('dl-ios-ota')) $('dl-ios-ota').setAttribute('href', safeIosInstallUrl(dl.iosOtaManifestUrl, 'itms-services://?action=download-manifest&url=https%3A%2F%2Fresa-mp.com%2Fapi%2Fios%2Fmanifest'));
     if ($('dl-ios-ipa')) $('dl-ios-ipa').setAttribute('href', safeLinkUrl(dl.iosIpaUrl, 'https://resa-mp.com'));
     if ($('dl-ios-official')) $('dl-ios-official').setAttribute('href', safeLinkUrl(dl.iosOfficialUrl, 'https://resa-mp.com'));
+    const pcUrl = dl.pcClientUrl;
+    const pcLabel = isMediaFireUrl(pcUrl) ? 'Download via MediaFire — Paket GTA SA-MP PC' : 'Download Paket Bahan GTA SA-MP PC / Laptop';
     applyDownloadLink(
       $('dl-samp-pc'),
-      dl.pcClientUrl,
+      pcUrl,
       dUrl,
-      'Download Paket Bahan GTA SA-MP PC / Laptop',
+      pcLabel,
       'Panduan & Link PC via Discord (Segera Hadir)',
       'Segera hadir — unduh paket PC melalui channel panduan Discord'
     );
