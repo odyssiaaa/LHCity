@@ -21,6 +21,7 @@ import {
   getDefaultSiteData,
   getSiteDataFromDb,
   normalizeVehicleCatalog,
+  resolveVehicleMaxSlot,
   sanitizeSafeMediaUrl,
   stripPublicNewsFields,
 } from '../_db.js';
@@ -34,6 +35,9 @@ function stripInternalVehicleFlags(vehicles) {
       imageUrl,
       soldSlots,
       maxSlots,
+      limit,
+      stock,
+      isUnlimited,
       _priceOverridden,
       _maxSlotOverridden,
       _categoryOverridden,
@@ -43,6 +47,11 @@ function stripInternalVehicleFlags(vehicles) {
       _isCustom,
       ...rest
     } = v;
+    const resolvedMax = resolveVehicleMaxSlot(v);
+    rest.maxSlot = resolvedMax;
+    if (resolvedMax <= 0) {
+      rest.isUnlimited = true;
+    }
     if (rest.flashSalePrice === null || rest.flashSalePrice === undefined) {
       delete rest.flashSalePrice;
     }

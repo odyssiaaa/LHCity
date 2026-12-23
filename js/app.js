@@ -51,15 +51,13 @@
     (window.LHShared && typeof window.LHShared.renderFounderCrownSvg === 'function')
       ? window.LHShared.renderFounderCrownSvg(cls)
       : '';
-  const getVehicleMaxSlots = (vehicle) => vehicle?.maxSlots ?? vehicle?.maxSlot;
-  const isUnlimitedSlot = (vehicle) => {
-    const maxSlots = getVehicleMaxSlots(vehicle);
-    return Boolean(vehicle?.isUnlimited) ||
-      maxSlots === null ||
-      maxSlots === undefined ||
-      maxSlots === '' ||
-      Number(maxSlots) <= 0;
+  const getVehicleMaxSlots = (vehicle) => {
+    const raw = vehicle?.maxSlot ?? vehicle?.maxSlots ?? vehicle?.limit ?? vehicle?.stock;
+    if (raw === null || raw === undefined || raw === '') return -1;
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : -1;
   };
+  const isUnlimitedSlot = (vehicle) => getVehicleMaxSlots(vehicle) <= 0;
 
   const RAW_VEHICLES = [
     ['hotring-racer', 'Hotring Racer', 'Super Car', 'Mobil balap NASCAR eksklusif 2-kursi dengan akselerasi ekstrem dan bodi aerodinamis penuh.', 50000, 1, 494],
@@ -3230,12 +3228,17 @@
       if (fromD1 && Array.isArray(value)) {
         return incomingVehicles
           .filter((v) => v && typeof v === 'object')
-          .map((v) => ({
-            ...v,
-            sold: Math.max(0, Math.round(Number(v.sold ?? v.soldSlots) || 0)),
-            maxSlot: Number(v.maxSlot ?? v.maxSlots ?? -1),
-            image: v.image || v.imageUrl || '/assets/Logo%20LHC.png',
-          }));
+          .map((v) => {
+            const maxSlot = getVehicleMaxSlots(v);
+            const { isUnlimited: _iu, maxSlots: _ms, limit: _lim, stock: _stk, ...rest } = v;
+            return {
+              ...rest,
+              sold: Math.max(0, Math.round(Number(v.sold ?? v.soldSlots) || 0)),
+              maxSlot,
+              isUnlimited: maxSlot <= 0,
+              image: v.image || v.imageUrl || '/assets/Logo%20LHC.png',
+            };
+          });
       }
       const overridesByModelId = new Map();
       const customVehicles = [];
@@ -3257,11 +3260,13 @@
       const base = EMBEDDED_DATA.vehicles.map((vehicle) => {
         const cand = overridesByModelId.get(vehicle.modelId);
         if (!cand) return vehicle;
-        const max = cand._maxSlotOverridden ? Number(cand.maxSlot ?? cand.maxSlots) : Number(vehicle.maxSlot);
-        const unlimited = max <= 0 || Boolean(cand.isUnlimited && cand._maxSlotOverridden);
+        const candMax = getVehicleMaxSlots(cand);
+        const max = cand._maxSlotOverridden || candMax > 0 ? candMax : getVehicleMaxSlots(vehicle);
+        const unlimited = max <= 0;
         const sold = Math.max(0, Math.round(Number(cand.sold ?? cand.soldSlots) || 0));
+        const { isUnlimited: _origUnlim, ...baseVeh } = vehicle;
         return {
-          ...vehicle,
+          ...baseVeh,
           category: cand._categoryOverridden && cand.category ? cand.category : vehicle.category,
           description: cand._descriptionOverridden && cand.description ? cand.description : vehicle.description,
           image: cand._imageOverridden && (cand.image || cand.imageUrl) ? (cand.image || cand.imageUrl) : vehicle.image,
@@ -3748,7 +3753,8 @@
 
       for (const v of (siteData.vehicles || [])) {
         if (!v?.name) continue;
-        const slotTxt = isUnlimitedSlot(v) ? 'Unlimited' : `${v.sold || 0}/${v.maxSlot} Slot`;
+        const slotMax = getVehicleMaxSlots(v);
+        const slotTxt = slotMax <= 0 ? 'Unlimited' : `${v.sold || 0}/${slotMax} Slot`;
       const cmdkPricing = resolveVehPricing(v);
       const isCmdkProp = v.category === 'Rumah / Properti';
       const cmdkPromo = cmdkPricing.isDiscountActive && cmdkPricing.promoBadge ? ` • ${cmdkPricing.promoBadge}` : '';

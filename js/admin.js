@@ -844,8 +844,9 @@
     const vehicles = Array.isArray(cmsData.vehicles) ? cmsData.vehicles : [];
     const totalSold = vehicles.reduce((acc, v) => acc + Math.max(0, Number(v?.sold) || 0), 0);
     const totalLimitedRemaining = vehicles.reduce((acc, v) => {
-      if (!v || v.isUnlimited || Number(v.maxSlot) <= 0) return acc;
-      return acc + Math.max(0, Number(v.maxSlot) - Math.max(0, Number(v.sold) || 0));
+      const limit = getVehicleSlotLimit(v);
+      if (!v || limit <= 0) return acc;
+      return acc + Math.max(0, limit - Math.max(0, Number(v.sold) || 0));
     }, 0);
     const spenders = Array.isArray(cmsData.topSpenders) ? cmsData.topSpenders : [];
     const currentMonthKey = cmsData._currentMonthKey || getJakartaMonthKey();
@@ -1048,26 +1049,38 @@
   // =========================================================================
   // TAB 3: VEHICLES EDITOR (SEARCH + FILTER + QUICK -/+ SLOT)
   // =========================================================================
-  function getSlotBadgeHtml(sold, maxSlot, isUnlimited = false) {
-    if (isUnlimited || maxSlot === null || maxSlot === undefined || maxSlot === '' || Number(maxSlot) <= 0) {
+  function getVehicleSlotLimit(vehicle) {
+    const raw = vehicle?.maxSlot ?? vehicle?.maxSlots ?? vehicle?.limit ?? vehicle?.stock;
+    if (raw === null || raw === undefined || raw === '') return -1;
+    const n = Number(raw);
+    return Number.isFinite(n) && n > 0 ? Math.round(n) : -1;
+  }
+
+  function isVehicleSlotUnlimited(vehicle) {
+    return getVehicleSlotLimit(vehicle) <= 0;
+  }
+
+  function getSlotBadgeHtml(sold, maxSlot, _isUnlimited = false) {
+    const max = Number(maxSlot);
+    if (maxSlot === null || maxSlot === undefined || maxSlot === '' || !Number.isFinite(max) || max <= 0) {
       return '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">UNLIMITED SLOT</span>';
     }
-    const max = Number(maxSlot) || 1;
     const s = Number(sold) || 0;
-    return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/20 text-purple-200 border border-purple-500/35">${s}/${max} SLOT</span>`;
+    return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/20 text-purple-200 border border-purple-500/35">${s}/${Math.round(max)} SLOT</span>`;
   }
 
   function formatVehicleSlot(vehicle) {
-    const maxSlot = Number(vehicle.maxSlot);
-    if (vehicle.isUnlimited || vehicle.maxSlot === null || vehicle.maxSlot === undefined || maxSlot <= 0) {
+    const maxSlot = getVehicleSlotLimit(vehicle);
+    if (maxSlot <= 0) {
       return 'Unlimited Slot';
     }
     return `${Number(vehicle.sold) || 0}/${maxSlot} Slot`;
   }
 
-  function getOfficialVehiclePrice(category, maxSlot, isUnlimited = false) {
+  function getOfficialVehiclePrice(category, maxSlot, _isUnlimited = false) {
     if (category === 'Rumah / Properti') return 50000;
-    if (isUnlimited || maxSlot === null || maxSlot === undefined || maxSlot === '' || Number(maxSlot) <= 0) return 25000;
+    const parsedMax = Number(maxSlot);
+    if (maxSlot === null || maxSlot === undefined || maxSlot === '' || !Number.isFinite(parsedMax) || parsedMax <= 0) return 25000;
     const prices = {
       'Super Car': { 1: 50000, 2: 45000, 3: 40000 },
       'Air Vehicle': { 1: 50000, 2: 45000, 3: 40000 },
@@ -1075,11 +1088,12 @@
       'SUV & Offroad': { 2: 40000, 3: 35000, 4: 30000 },
       'Kendaraan Darat': { 2: 40000, 3: 35000, 4: 35000, 5: 30000 },
     };
-    return prices[category]?.[Number(maxSlot)] ?? null;
+    return prices[category]?.[Math.round(parsedMax)] ?? null;
   }
 
   function syncOfficialVehiclePrice(item, idx, container) {
-    const officialPrice = getOfficialVehiclePrice(item.category, item.maxSlot, item.isUnlimited);
+    const limit = getVehicleSlotLimit(item);
+    const officialPrice = getOfficialVehiclePrice(item.category, limit, limit <= 0);
     if (officialPrice === null) return;
     item.price = officialPrice;
     const priceInput = container.querySelector(`.v-input[data-v-idx="${idx}"][data-v-field="price"]`);
@@ -1228,7 +1242,7 @@
       : { originalPrice: Number(v.price) || 0, effectivePrice: Number(v.price) || 0, isDiscountActive: false, promoBadge: '' };
     const maxSlotVal = isCreate
       ? 3
-      : (v.isUnlimited || v.maxSlot === null || v.maxSlot === undefined || Number(v.maxSlot) <= 0 ? -1 : Number(v.maxSlot));
+      : getVehicleSlotLimit(v);
     const endLocalVal = (() => {
       if (!v.flash_sale_end_at) return '';
       const d = new Date(v.flash_sale_end_at);
@@ -1409,7 +1423,7 @@
     const nextCat = String(document.getElementById('v-edit-category')?.value || 'Super Car').trim().slice(0, 36);
     const nextPrice = Math.max(0, Math.round(Number(document.getElementById('v-edit-price')?.value) || 0));
     const rawMax = Number(document.getElementById('v-edit-maxslot')?.value);
-    const nextMaxSlot = Number.isNaN(rawMax) || rawMax <= 0 ? -1 : Math.min(99, Math.max(1, Math.round(rawMax)));
+    const nextMaxSlot = !Number.isFinite(rawMax) || rawMax <= 0 ? -1 : Math.min(999, Math.max(1, Math.round(rawMax)));
     const maxAllowed = nextMaxSlot > 0 ? nextMaxSlot : Number.POSITIVE_INFINITY;
     const nextSold = Math.min(maxAllowed, Math.max(0, Math.round(Number(document.getElementById('v-edit-sold')?.value) || 0)));
     const discType = document.getElementById('v-edit-discount-type')?.value === 'fixed' ? 'fixed' : 'percent';
@@ -1433,6 +1447,7 @@
         price: nextPrice,
         sold: nextSold,
         maxSlot: nextMaxSlot,
+        maxSlots: nextMaxSlot,
         isUnlimited: nextMaxSlot <= 0,
         description: nextDesc || `Kendaraan ${nextCat} eksklusif LogHorizon City.`,
         image: nextImg || (nextModelId >= 400 && nextModelId <= 611
@@ -1465,10 +1480,13 @@
         item._priceOverridden = true;
         if (item.original_price && nextPct > 0) item.original_price = nextPrice;
       }
-      const prevMax = item.isUnlimited || Number(item.maxSlot) <= 0 ? -1 : Number(item.maxSlot);
-      if (nextMaxSlot !== prevMax) {
-        item.maxSlot = nextMaxSlot;
-        item.isUnlimited = nextMaxSlot <= 0;
+      const prevMax = getVehicleSlotLimit(item);
+      item.maxSlot = nextMaxSlot;
+      item.maxSlots = nextMaxSlot;
+      item.isUnlimited = nextMaxSlot <= 0;
+      delete item.limit;
+      delete item.stock;
+      if (nextMaxSlot !== prevMax || item._maxSlotOverridden) {
         item._maxSlotOverridden = true;
       }
       item.sold = nextSold;
@@ -1698,7 +1716,7 @@
     container.innerHTML = filtered
       .map(({ v, idx }) => {
         const sold = Number(v.sold) || 0;
-        const maxSlotVal = v.isUnlimited || v.maxSlot === null || v.maxSlot === undefined || Number(v.maxSlot) <= 0 ? -1 : v.maxSlot;
+        const maxSlotVal = getVehicleSlotLimit(v);
         const pricing = (window.LHShared && typeof window.LHShared.resolveVehiclePricing === 'function')
           ? window.LHShared.resolveVehiclePricing(v)
           : { originalPrice: Number(v.price) || 0, effectivePrice: Number(v.price) || 0, discountPercent: Number(v.discount_percent) || 0, isDiscountActive: false, isFlashSaleActive: false };
@@ -1716,7 +1734,7 @@
           <div class="min-w-0 flex-1">
             <div class="flex items-center justify-between gap-1.5">
               <span class="text-[11px] font-semibold text-indigo-300 truncate">${escapeHtml(v.category)}</span>
-              <div data-v-badge="${idx}" class="shrink-0">${getSlotBadgeHtml(sold, maxSlotVal, v.isUnlimited)}</div>
+              <div data-v-badge="${idx}" class="shrink-0">${getSlotBadgeHtml(sold, maxSlotVal, maxSlotVal <= 0)}</div>
             </div>
             <h4 class="text-sm font-bold text-white truncate mt-0.5">${escapeHtml(v.name)}</h4>
             <div class="mt-1 flex flex-wrap items-center gap-1.5">
@@ -1838,11 +1856,12 @@
         const item = cmsData.vehicles[idx];
         if (!item) return;
         if (field === 'sold') {
-          const maxAllowed = Number(item.maxSlot) > 0 ? Number(item.maxSlot) : Number.POSITIVE_INFINITY;
+          const limit = getVehicleSlotLimit(item);
+          const maxAllowed = limit > 0 ? limit : Number.POSITIVE_INFINITY;
           item.sold = Math.min(maxAllowed, Math.max(0, Number(el.value) || 0));
           el.value = item.sold;
           const badgeEl = container.querySelector(`[data-v-badge="${idx}"]`);
-          if (badgeEl) badgeEl.innerHTML = getSlotBadgeHtml(item.sold, item.maxSlot, item.isUnlimited);
+          if (badgeEl) badgeEl.innerHTML = getSlotBadgeHtml(item.sold, limit, limit <= 0);
           setDirty(true);
         }
       });
@@ -1855,7 +1874,8 @@
         const item = cmsData.vehicles[idx];
         if (!item) return;
 
-        const maxAllowed = item.maxSlot !== null && item.maxSlot !== undefined && Number(item.maxSlot) > 0 ? Number(item.maxSlot) : 999;
+        const limit = getVehicleSlotLimit(item);
+        const maxAllowed = limit > 0 ? limit : 999;
         const nextSold = Math.max(0, Math.min(maxAllowed, (Number(item.sold) || 0) + delta));
         item.sold = nextSold;
 
@@ -1863,7 +1883,7 @@
         if (soldInput) soldInput.value = nextSold;
 
         const badgeEl = container.querySelector(`[data-v-badge="${idx}"]`);
-        if (badgeEl) badgeEl.innerHTML = getSlotBadgeHtml(nextSold, item.maxSlot, item.isUnlimited);
+        if (badgeEl) badgeEl.innerHTML = getSlotBadgeHtml(nextSold, limit, limit <= 0);
 
         setDirty(true);
       });
@@ -5249,12 +5269,16 @@
               const maxSlot = Number(op.maxSlot);
               u.maxSlot = op.maxSlot === null || op.maxSlot === '' || !Number.isFinite(maxSlot) || maxSlot <= 0
                 ? -1
-                : Math.max(1, maxSlot);
+                : Math.max(1, Math.round(maxSlot));
+              u.maxSlots = u.maxSlot;
               u.isUnlimited = u.maxSlot <= 0;
+              u._maxSlotOverridden = true;
             }
-            if (op.isUnlimited === true) {
+            if (op.isUnlimited === true && !(Number(op.maxSlot) > 0)) {
               u.isUnlimited = true;
               u.maxSlot = -1;
+              u.maxSlots = -1;
+              u._maxSlotOverridden = true;
             }
             if (op.category) u.category = String(op.category);
             u.price = getOfficialVehiclePrice(u.category, u.maxSlot, u.isUnlimited) ?? u.price;

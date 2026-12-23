@@ -383,10 +383,13 @@ function buildVehiclesSsrHtml(vehicles) {
   return vehicles
     .slice(0, 9)
     .map((v) => {
-      const maxSlot = Number(v.maxSlot ?? -1);
+      const rawMax = v.maxSlot ?? v.maxSlots ?? v.limit ?? v.stock;
+      const maxSlot = (rawMax !== null && rawMax !== undefined && rawMax !== '' && Number.isFinite(Number(rawMax)) && Number(rawMax) > 0)
+        ? Math.round(Number(rawMax))
+        : -1;
       const sold = Number(v.sold ?? 0);
       const isProperty = v.category === 'Rumah / Properti';
-      const slotText = maxSlot < 0 ? 'UNLIMITED SLOT' : `${sold}/${maxSlot} SLOT`;
+      const slotText = maxSlot <= 0 ? 'UNLIMITED SLOT' : `${sold}/${maxSlot} SLOT`;
       const imgUrl = sanitizeSafeMediaUrl(v.image, '/assets/Logo%20LHC.png');
       const pricing = resolveVehicleEffectivePricing(v);
       const priceHtml = pricing.isDiscountActive

@@ -223,14 +223,21 @@ export async function touchSiteConfigUpdatedAt(db) {
   return nowIso;
 }
 
-export function isUnlimitedVehicleSlot(vehicle) {
-  const maxSlot = vehicle?.maxSlot ?? vehicle?.maxSlots;
-  return Boolean(vehicle?.isUnlimited) || maxSlot === null || maxSlot === undefined || maxSlot === '' || Number(maxSlot) <= 0;
+export function resolveVehicleMaxSlot(vehicle) {
+  const raw = vehicle?.maxSlot ?? vehicle?.maxSlots ?? vehicle?.limit ?? vehicle?.stock;
+  if (raw === null || raw === undefined || raw === '') return -1;
+  const n = Number(raw);
+  return Number.isFinite(n) && n > 0 ? Math.round(n) : -1;
 }
 
-export function getOfficialVehiclePrice(category, maxSlot, isUnlimited = false) {
+export function isUnlimitedVehicleSlot(vehicle) {
+  return resolveVehicleMaxSlot(vehicle) <= 0;
+}
+
+export function getOfficialVehiclePrice(category, maxSlot, _isUnlimited = false) {
   if (category === 'Rumah / Properti') return 50000;
-  const unlimited = Boolean(isUnlimited) || maxSlot === null || maxSlot === undefined || maxSlot === '' || Number(maxSlot) <= 0;
+  const parsedMax = Number(maxSlot);
+  const unlimited = maxSlot === null || maxSlot === undefined || maxSlot === '' || !Number.isFinite(parsedMax) || parsedMax <= 0;
   if (unlimited) return 25000;
   const prices = {
     'Super Car': { 1: 50000, 2: 45000, 3: 40000 },
@@ -239,7 +246,7 @@ export function getOfficialVehiclePrice(category, maxSlot, isUnlimited = false) 
     'SUV & Offroad': { 2: 40000, 3: 35000, 4: 30000 },
     'Kendaraan Darat': { 2: 40000, 3: 35000, 4: 35000, 5: 30000 },
   };
-  return prices[category]?.[Number(maxSlot)] ?? null;
+  return prices[category]?.[Math.round(parsedMax)] ?? null;
 }
 
 const VEHICLE_CATEGORY_ORDER = ['Rumah / Properti', 'Super Car', 'Air Vehicle', 'Boats', 'SUV & Offroad', 'Kendaraan Darat'];
@@ -501,10 +508,12 @@ function normalizeSingleVehicleEntry(vehicle, official = null, fallbackIndex = 0
     const hasImageOverride = Boolean(vehicle._imageOverridden);
     const cleanCustomCat = String(vehicle.category || '').trim().slice(0, 40);
     const category = hasCategoryOverride && cleanCustomCat ? cleanCustomCat : official.category;
-    const rawMaxSlot = hasMaxSlotOverride || Number.isFinite(Number(vehicle.maxSlot ?? vehicle.maxSlots))
-      ? Number(vehicle.maxSlot ?? vehicle.maxSlots)
+    const rawCand = vehicle.maxSlot ?? vehicle.maxSlots ?? vehicle.limit ?? vehicle.stock;
+    const hasExplicitCand = rawCand !== null && rawCand !== undefined && rawCand !== '' && Number.isFinite(Number(rawCand));
+    const rawMaxSlot = hasMaxSlotOverride || hasExplicitCand
+      ? Number(rawCand)
       : Number(official.maxSlot);
-    const unlimited = rawMaxSlot <= 0 || (!hasMaxSlotOverride && vehicle.maxSlot === undefined && Boolean(official.isUnlimited));
+    const unlimited = !Number.isFinite(rawMaxSlot) || rawMaxSlot <= 0;
     const maxSlot = unlimited ? -1 : Math.max(1, Math.round(rawMaxSlot));
     const sold = Math.max(0, Math.round(Number(vehicle.sold ?? vehicle.soldSlots) || 0));
     const description = hasDescriptionOverride && String(vehicle.description || '').trim()
@@ -523,6 +532,9 @@ function normalizeSingleVehicleEntry(vehicle, official = null, fallbackIndex = 0
       imageUrl: _iu,
       soldSlots: _ss,
       maxSlots: _ms,
+      isUnlimited: _iuFlag,
+      limit: _lim,
+      stock: _stk,
       original_price: _op,
       discount_type: _dt,
       discount_amount: _da,
@@ -556,8 +568,9 @@ function normalizeSingleVehicleEntry(vehicle, official = null, fallbackIndex = 0
 
   const customName = String(vehicle.name || '').trim();
   const customModelId = Number(vehicle.modelId);
-  const maxSlotRaw = Number(vehicle.maxSlot ?? vehicle.maxSlots);
-  const unlimited = Boolean(vehicle.isUnlimited) || maxSlotRaw <= 0 || !Number.isFinite(maxSlotRaw);
+  const rawCand = vehicle.maxSlot ?? vehicle.maxSlots ?? vehicle.limit ?? vehicle.stock;
+  const maxSlotRaw = (rawCand === null || rawCand === undefined || rawCand === '') ? -1 : Number(rawCand);
+  const unlimited = !Number.isFinite(maxSlotRaw) || maxSlotRaw <= 0;
   const normMax = unlimited ? -1 : Math.max(1, Math.round(maxSlotRaw));
   const sold = Math.max(0, Math.round(Number(vehicle.sold ?? vehicle.soldSlots) || 0));
   const cleanCustomCat = String(vehicle.category || '').trim().slice(0, 40);
@@ -647,8 +660,9 @@ export function normalizeVehicleCatalog(vehicles, { preserveExactList = false } 
       nextOverride.price = Math.round(Number(vehicle.price));
       nextOverride._priceOverridden = true;
     }
-    if (vehicle._maxSlotOverridden === true && Number.isFinite(Number(vehicle.maxSlot ?? vehicle.maxSlots))) {
-      nextOverride.maxSlot = Math.round(Number(vehicle.maxSlot ?? vehicle.maxSlots));
+    const candMax = vehicle.maxSlot ?? vehicle.maxSlots ?? vehicle.limit ?? vehicle.stock;
+    if (vehicle._maxSlotOverridden === true && candMax !== null && candMax !== undefined && candMax !== '' && Number.isFinite(Number(candMax))) {
+      nextOverride.maxSlot = Math.round(Number(candMax));
       nextOverride._maxSlotOverridden = true;
     }
     if (vehicle._categoryOverridden === true && VEHICLE_CATEGORY_ORDER.includes(vehicle.category)) {
@@ -3395,6 +3409,19 @@ export async function getSiteDataFromDb(db, { includeAdminData = true } = {}) {
       const syncedMode = verMatch ? `N:RP V${verMatch[1]}` : (curMode || 'N:RP V0.1.6');
       if (parsed.server && typeof parsed.server === 'object') parsed.server.mode = syncedMode;
       if (parsed.globalSettings && typeof parsed.globalSettings === 'object') parsed.globalSettings.serverMode = syncedMode;
+    }
+
+    if (Array.isArray(parsed.vehicles)) {
+      parsed.vehicles = parsed.vehicles.map((v) => {
+        if (!v || typeof v !== 'object') return v;
+        const resolvedMax = resolveVehicleMaxSlot(v);
+        const { maxSlots: _ms, limit: _lim, stock: _stk, isUnlimited: _iu, ...rest } = v;
+        return {
+          ...rest,
+          maxSlot: resolvedMax,
+          ...(resolvedMax <= 0 ? { isUnlimited: true } : {}),
+        };
+      });
     }
 
     stripPublicDuplicatesFromSiteData(parsed);
