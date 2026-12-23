@@ -42,7 +42,7 @@
   const resolveVehPricing = (v) =>
     (window.LHShared && typeof window.LHShared.resolveVehiclePricing === 'function')
       ? window.LHShared.resolveVehiclePricing(v)
-      : { originalPrice: Number(v?.price) || 0, effectivePrice: Number(v?.price) || 0, discountPercent: 0, isDiscountActive: false, isFlashSaleActive: false, flashSaleEndAt: '', remainingMs: 0 };
+      : { originalPrice: Number(v?.price) || 0, effectivePrice: Number(v?.price) || 0, discountPercent: 0, isDiscountActive: false, isFlashSaleActive: false, flashSaleEndAt: '', promoBadge: '', remainingMs: 0 };
   const formatFlashCountdown = (ms) =>
     (window.LHShared && typeof window.LHShared.formatCountdown === 'function')
       ? window.LHShared.formatCountdown(ms)
@@ -62,50 +62,50 @@
   };
 
   const RAW_VEHICLES = [
-    ['hotring-racer', 'Hotring Racer', 'Super Car', 'Mobil balap NASCAR eksklusif 2-kursi dengan akselerasi ekstrem dan bodi aerodinamis penuh.', 150000, 1, 494],
-    ['infernus', 'Infernus', 'Super Car', 'Hypercar 2-kursi tercepat di jalanan kota dengan top speed tertinggi di kelasnya.', 125000, 2, 411],
-    ['bullet', 'Bullet', 'Super Car', 'Supercar GT 2-kursi dengan handling sangat stabil untuk kecepatan tinggi di jalan raya.', 125000, 2, 541],
-    ['turismo', 'Turismo', 'Super Car', 'Supercar eksotis 2-kursi bergaya Eropa dengan pengendalian tajam di setiap tikungan.', 125000, 2, 451],
-    ['nrg-500', 'NRG-500', 'Super Car', 'Motor balap MotoGP 2-kursi tercepat dengan kelincahan tinggi untuk membelah kemacetan kota.', 125000, 2, 522],
-    ['cheetah', 'Cheetah', 'Super Car', 'Supercar klasik 2-kursi dengan tampilan elegan dan performa mesin bertenaga.', 100000, 3, 415],
-    ['banshee', 'Banshee', 'Super Car', 'Sport convertible 2-kursi atap terbuka dengan tarikan mesin responsif.', 100000, 3, 429],
-    ['super-gt', 'Super GT', 'Super Car', 'Sport coupe 2-kursi berdesain modern dengan akselerasi cepat.', 100000, 3, 506],
-    ['zr-350', 'ZR-350', 'Super Car', 'Mobil sport JDM 2-kursi ikonik dengan lampu pop-up dan suara mesin khas.', 100000, 3, 477],
-    ['comet', 'Comet', 'Super Car', 'Sport targa 2-kursi berdesain timeless dengan keseimbangan kecepatan dan kontrol.', 100000, 3, 480],
-    ['shamal', 'Shamal', 'Air Vehicle', 'Pesawat jet pribadi mewah berkapasitas besar untuk perjalanan VIP lintas kota.', 150000, 1, 519],
-    ['maverick', 'Maverick', 'Air Vehicle', 'Helikopter sipil 4-kursi serbaguna yang nyaman untuk mobilitas udara tim maupun pribadi.', 125000, 2, 487],
-    ['seasparrow', 'Seasparrow', 'Air Vehicle', 'Helikopter amfibi 2-kursi yang mampu mendarat dengan aman di permukaan air maupun darat.', 125000, 2, 447],
-    ['stuntplane', 'Stuntplane', 'Air Vehicle', 'Pesawat akrobatik 1-kursi super lincah untuk manuver udara presisi tinggi.', 125000, 2, 513],
-    ['sparrow', 'Sparrow', 'Air Vehicle', 'Helikopter ringan 2-kursi yang gesit dan mudah diparkir di helipad perkotaan.', 100000, 3, 469],
-    ['dodo', 'Dodo', 'Air Vehicle', 'Pesawat baling-baling ringan 2-kursi yang mudah dikendalikan untuk penerbangan santai.', 100000, 3, 593],
-    ['tropic', 'Tropic', 'Boats', 'Kapal yacht mewah dengan dek luas untuk pesta privat dan bersantai di laut lepas.', 115000, 2, 454],
-    ['jetmax', 'Jetmax', 'Boats', 'Speedboat balap berkecepatan tinggi dengan desain aerodinamis untuk menjelajah perairan.', 85000, 3, 493],
-    ['squalo', 'Squalo', 'Boats', 'Speedboat sport mewah dengan akselerasi mulus dan tampilan modern.', 85000, 3, 446],
-    ['marquis', 'Marquis', 'Boats', 'Kapal layar klasik berkapasitas besar untuk pelayaran jarak jauh bersama kru.', 85000, 3, 484],
-    ['speeder', 'Speeder', 'Boats', 'Speedboat klasik lincah dengan perawatan mudah untuk transportasi laut harian.', 30000, -1, 452],
-    ['patriot', 'Patriot', 'SUV & Offroad', 'Kendaraan taktis Hummer 4-kursi berbodi kokoh dan tangguh di segala medan.', 105000, 2, 470],
-    ['vortex', 'Vortex', 'SUV & Offroad', 'Hovercraft amfibi 1-kursi unik yang dapat melaju mulus di daratan maupun permukaan air.', 105000, 2, 539],
-    ['sandking', 'Sandking', 'SUV & Offroad', 'Mobil rally offroad 2-kursi dengan suspensi tinggi untuk menaklukkan medan pegunungan.', 85000, 3, 495],
-    ['journey', 'Journey', 'SUV & Offroad', 'Motorhome RV besar bergaya rumah berjalan untuk touring jarak jauh lintas kota.', 85000, 3, 508],
-    ['mesa', 'Mesa', 'SUV & Offroad', 'Jeep offroad 2-kursi atap terbuka yang tangguh untuk petualangan alam bebas.', 60000, 4, 500],
-    ['bandito', 'Bandito', 'SUV & Offroad', 'Buggy offroad rangka pipa 1-kursi ringan dengan traksi tinggi di jalur tanah dan pasir.', 60000, 4, 568],
-    ['bf-injection', 'BF Injection', 'SUV & Offroad', 'Buggy pantai klasik 2-kursi dengan ban besar yang santai dikendarai di pesisir.', 30000, -1, 424],
-    ['camper', 'Camper', 'SUV & Offroad', 'Van retro klasik bergaya hippie yang unik untuk berkumpul bersama teman.', 30000, -1, 483],
-    ['quad', 'Quad', 'SUV & Offroad', 'Motor ATV 4-roda 2-kursi yang gesit untuk jalur pedesaan dan pantai.', 30000, -1, 471],
-    ['stretch', 'Stretch', 'Kendaraan Darat', 'Limousine panjang eksklusif 4-kursi khusus pejabat, pengusaha, dan tamu VIP.', 105000, 2, 409],
-    ['hotknife', 'Hotknife', 'Kendaraan Darat', 'Mobil klasik Hot Rod 2-kursi langka dengan mesin terbuka dan tampilan kolektor.', 105000, 2, 434],
-    ['buffalo', 'Buffalo', 'Kendaraan Darat', 'Mobil muscle sport 2-kursi bertenaga besar dengan akselerasi mantap di jalan lurus.', 80000, 3, 402],
-    ['phoenix', 'Phoenix', 'Kendaraan Darat', 'Muscle car klasik 2-kursi dengan desain kap mesin ikonik dan performa tinggi.', 80000, 3, 603],
-    ['sultan', 'Sultan', 'Kendaraan Darat', 'Sedan sport JDM 4-kursi penggerak AWD yang mendukung modifikasi penuh di bengkel tuner.', 70000, 4, 560],
-    ['elegy', 'Elegy', 'Kendaraan Darat', 'Coupe JDM 2-kursi legendaris spesialis drift dengan dukungan modifikasi bodi lengkap.', 70000, 4, 562],
-    ['jester', 'Jester', 'Kendaraan Darat', 'Coupe JDM 2-kursi bergaya street racing dengan handling presisi dan full modifikasi.', 70000, 4, 559],
-    ['slamvan', 'Slamvan', 'Kendaraan Darat', 'Pickup lowrider klasik 2-kursi bergaya kustom dengan suspensi hidrolik ikonik.', 70000, 4, 535],
-    ['flash', 'Flash', 'Kendaraan Darat', 'Hatchback JDM 2-kursi lincah dan kompak dengan dukungan modifikasi tuner lengkap.', 55000, 5, 565],
-    ['uranus', 'Uranus', 'Kendaraan Darat', 'Sport coupe JDM 2-kursi berdesain aerodinamis yang mudah dimodifikasi.', 55000, 5, 558],
-    ['stratum', 'Stratum', 'Kendaraan Darat', 'Station wagon sport JDM 4-kursi berkapasitas luas dengan dukungan modifikasi lengkap.', 55000, 5, 561],
-    ['windsor', 'Windsor', 'Kendaraan Darat', 'Roadster klasik Inggris 2-kursi atap terbuka dengan gaya vintage berkelas.', 30000, -1, 555],
-    ['sentinel', 'Sentinel', 'Kendaraan Darat', 'Sedan eksekutif 4-kursi bergaya Eropa yang nyaman dan elegan untuk aktivitas harian.', 30000, -1, 405],
-    ['sabre', 'Sabre', 'Kendaraan Darat', 'Muscle car klasik 2-kursi bertenaga dengan desain retro Amerika yang gagah.', 30000, -1, 475],
+    ['hotring-racer', 'Hotring Racer', 'Super Car', 'Mobil balap NASCAR eksklusif 2-kursi dengan akselerasi ekstrem dan bodi aerodinamis penuh.', 50000, 1, 494],
+    ['infernus', 'Infernus', 'Super Car', 'Hypercar 2-kursi tercepat di jalanan kota dengan top speed tertinggi di kelasnya.', 45000, 2, 411],
+    ['bullet', 'Bullet', 'Super Car', 'Supercar GT 2-kursi dengan handling sangat stabil untuk kecepatan tinggi di jalan raya.', 45000, 2, 541],
+    ['turismo', 'Turismo', 'Super Car', 'Supercar eksotis 2-kursi bergaya Eropa dengan pengendalian tajam di setiap tikungan.', 45000, 2, 451],
+    ['nrg-500', 'NRG-500', 'Super Car', 'Motor balap MotoGP 2-kursi tercepat dengan kelincahan tinggi untuk membelah kemacetan kota.', 45000, 2, 522],
+    ['cheetah', 'Cheetah', 'Super Car', 'Supercar klasik 2-kursi dengan tampilan elegan dan performa mesin bertenaga.', 40000, 3, 415],
+    ['banshee', 'Banshee', 'Super Car', 'Sport convertible 2-kursi atap terbuka dengan tarikan mesin responsif.', 40000, 3, 429],
+    ['super-gt', 'Super GT', 'Super Car', 'Sport coupe 2-kursi berdesain modern dengan akselerasi cepat.', 40000, 3, 506],
+    ['zr-350', 'ZR-350', 'Super Car', 'Mobil sport JDM 2-kursi ikonik dengan lampu pop-up dan suara mesin khas.', 40000, 3, 477],
+    ['comet', 'Comet', 'Super Car', 'Sport targa 2-kursi berdesain timeless dengan keseimbangan kecepatan dan kontrol.', 40000, 3, 480],
+    ['shamal', 'Shamal', 'Air Vehicle', 'Pesawat jet pribadi mewah berkapasitas besar untuk perjalanan VIP lintas kota.', 50000, 1, 519],
+    ['maverick', 'Maverick', 'Air Vehicle', 'Helikopter sipil 4-kursi serbaguna yang nyaman untuk mobilitas udara tim maupun pribadi.', 45000, 2, 487],
+    ['seasparrow', 'Seasparrow', 'Air Vehicle', 'Helikopter amfibi 2-kursi yang mampu mendarat dengan aman di permukaan air maupun darat.', 45000, 2, 447],
+    ['stuntplane', 'Stuntplane', 'Air Vehicle', 'Pesawat akrobatik 1-kursi super lincah untuk manuver udara presisi tinggi.', 45000, 2, 513],
+    ['sparrow', 'Sparrow', 'Air Vehicle', 'Helikopter ringan 2-kursi yang gesit dan mudah diparkir di helipad perkotaan.', 40000, 3, 469],
+    ['dodo', 'Dodo', 'Air Vehicle', 'Pesawat baling-baling ringan 2-kursi yang mudah dikendalikan untuk penerbangan santai.', 40000, 3, 593],
+    ['tropic', 'Tropic', 'Boats', 'Kapal yacht mewah dengan dek luas untuk pesta privat dan bersantai di laut lepas.', 40000, 2, 454],
+    ['jetmax', 'Jetmax', 'Boats', 'Speedboat balap berkecepatan tinggi dengan desain aerodinamis untuk menjelajah perairan.', 35000, 3, 493],
+    ['squalo', 'Squalo', 'Boats', 'Speedboat sport mewah dengan akselerasi mulus dan tampilan modern.', 35000, 3, 446],
+    ['marquis', 'Marquis', 'Boats', 'Kapal layar klasik berkapasitas besar untuk pelayaran jarak jauh bersama kru.', 35000, 3, 484],
+    ['speeder', 'Speeder', 'Boats', 'Speedboat klasik lincah dengan perawatan mudah untuk transportasi laut harian.', 25000, -1, 452],
+    ['patriot', 'Patriot', 'SUV & Offroad', 'Kendaraan taktis Hummer 4-kursi berbodi kokoh dan tangguh di segala medan.', 40000, 2, 470],
+    ['vortex', 'Vortex', 'SUV & Offroad', 'Hovercraft amfibi 1-kursi unik yang dapat melaju mulus di daratan maupun permukaan air.', 40000, 2, 539],
+    ['sandking', 'Sandking', 'SUV & Offroad', 'Mobil rally offroad 2-kursi dengan suspensi tinggi untuk menaklukkan medan pegunungan.', 35000, 3, 495],
+    ['journey', 'Journey', 'SUV & Offroad', 'Motorhome RV besar bergaya rumah berjalan untuk touring jarak jauh lintas kota.', 35000, 3, 508],
+    ['mesa', 'Mesa', 'SUV & Offroad', 'Jeep offroad 2-kursi atap terbuka yang tangguh untuk petualangan alam bebas.', 30000, 4, 500],
+    ['bandito', 'Bandito', 'SUV & Offroad', 'Buggy offroad rangka pipa 1-kursi ringan dengan traksi tinggi di jalur tanah dan pasir.', 30000, 4, 568],
+    ['bf-injection', 'BF Injection', 'SUV & Offroad', 'Buggy pantai klasik 2-kursi dengan ban besar yang santai dikendarai di pesisir.', 25000, -1, 424],
+    ['camper', 'Camper', 'SUV & Offroad', 'Van retro klasik bergaya hippie yang unik untuk berkumpul bersama teman.', 25000, -1, 483],
+    ['quad', 'Quad', 'SUV & Offroad', 'Motor ATV 4-roda 2-kursi yang gesit untuk jalur pedesaan dan pantai.', 25000, -1, 471],
+    ['stretch', 'Stretch', 'Kendaraan Darat', 'Limousine panjang eksklusif 4-kursi khusus pejabat, pengusaha, dan tamu VIP.', 40000, 2, 409],
+    ['hotknife', 'Hotknife', 'Kendaraan Darat', 'Mobil klasik Hot Rod 2-kursi langka dengan mesin terbuka dan tampilan kolektor.', 40000, 2, 434],
+    ['buffalo', 'Buffalo', 'Kendaraan Darat', 'Mobil muscle sport 2-kursi bertenaga besar dengan akselerasi mantap di jalan lurus.', 35000, 3, 402],
+    ['phoenix', 'Phoenix', 'Kendaraan Darat', 'Muscle car klasik 2-kursi dengan desain kap mesin ikonik dan performa tinggi.', 35000, 3, 603],
+    ['sultan', 'Sultan', 'Kendaraan Darat', 'Sedan sport JDM 4-kursi penggerak AWD yang mendukung modifikasi penuh di bengkel tuner.', 35000, 4, 560],
+    ['elegy', 'Elegy', 'Kendaraan Darat', 'Coupe JDM 2-kursi legendaris spesialis drift dengan dukungan modifikasi bodi lengkap.', 35000, 4, 562],
+    ['jester', 'Jester', 'Kendaraan Darat', 'Coupe JDM 2-kursi bergaya street racing dengan handling presisi dan full modifikasi.', 35000, 4, 559],
+    ['slamvan', 'Slamvan', 'Kendaraan Darat', 'Pickup lowrider klasik 2-kursi bergaya kustom dengan suspensi hidrolik ikonik.', 35000, 4, 535],
+    ['flash', 'Flash', 'Kendaraan Darat', 'Hatchback JDM 2-kursi lincah dan kompak dengan dukungan modifikasi tuner lengkap.', 30000, 5, 565],
+    ['uranus', 'Uranus', 'Kendaraan Darat', 'Sport coupe JDM 2-kursi berdesain aerodinamis yang mudah dimodifikasi.', 30000, 5, 558],
+    ['stratum', 'Stratum', 'Kendaraan Darat', 'Station wagon sport JDM 4-kursi berkapasitas luas dengan dukungan modifikasi lengkap.', 30000, 5, 561],
+    ['windsor', 'Windsor', 'Kendaraan Darat', 'Roadster klasik Inggris 2-kursi atap terbuka dengan gaya vintage berkelas.', 25000, -1, 555],
+    ['sentinel', 'Sentinel', 'Kendaraan Darat', 'Sedan eksekutif 4-kursi bergaya Eropa yang nyaman dan elegan untuk aktivitas harian.', 25000, -1, 405],
+    ['sabre', 'Sabre', 'Kendaraan Darat', 'Muscle car klasik 2-kursi bertenaga dengan desain retro Amerika yang gagah.', 25000, -1, 475],
   ];
 
   const DEFAULT_PC_MEDIAFIRE_URL = 'https://www.mediafire.com/file/qepgvmrnteb6cbs/Bahan_GTA_SAMP_PC_LAPTOP.rar/file';
@@ -217,10 +217,41 @@
       { step: '03', icon: 'connect', title: 'Masukkan IP 82.25.36.26:7035', description: 'Tambahkan server 82.25.36.26:7035 ke daftar Favorites launcher dan login dengan akun UCP-mu.' },
       { step: '04', icon: 'character', title: 'Mulai Roleplay', description: 'Buat karakter IC pertamamu (Nama_Belakang) dan klaim Starterpack Gratis di Bandara.' },
     ],
-    vehicles: RAW_VEHICLES.map(([id, name, category, description, price, maxSlot, modelId]) => ({
-      id, name, modelId, category, description, specs: description, price, sold: 0, maxSlot, ...(maxSlot <= 0 ? { isUnlimited: true } : {}),
-      image: `https://assets.open.mp/assets/images/vehiclePictures/Vehicle_${modelId}.jpg`,
-    })),
+    propertyInfo: {
+      active: true,
+      icHouseBadge: 'Tersedia In-Game • Uang IC',
+      icHouseTitle: 'Rumah Small & Medium (Beli Pakai Uang IC)',
+      icHouseDescription: 'Rumah kategori Small dan Medium tersedia secara bebas di dalam kota dan dapat dibeli langsung menggunakan Uang IC (In-Character) tanpa perlu donasi OOC.',
+      auctionBadge: 'Jadwal Resmi • 1 Bulan Sekali',
+      auctionTitle: 'Lelang Resmi Kota (Sebulan Sekali)',
+      auctionDescription: 'Setiap 1 bulan sekali diadakan Lelang Resmi Kota untuk memperebutkan Rumah Mappingan Eksklusif dan Kendaraan Limited Edition. Seluruh warga dapat ikut sesuai syarat lelang yang diumumkan.',
+    },
+    vehicleCategories: ['Rumah / Properti', 'Super Car', 'SUV & Offroad', 'Kendaraan Darat', 'Air Vehicle', 'Boats'],
+    vehicles: [
+      {
+        id: 'rumah-high-class',
+        name: 'Rumah Kategori High Class',
+        modelId: 9101,
+        category: 'Rumah / Properti',
+        description: 'Hunian mewah High Class dengan lokasi strategis, interior luas, dan halaman eksklusif untuk gaya hidup kelas atas di LogHorizon City.',
+        specs: 'Hunian mewah High Class dengan lokasi strategis, interior luas, dan halaman eksklusif untuk gaya hidup kelas atas di LogHorizon City.',
+        price: 50000,
+        original_price: 50000,
+        discount_type: 'fixed',
+        discount_amount: 20000,
+        discount_percent: 40,
+        discount_price: 30000,
+        promo_badge: 'PROMO AKHIR TAHUN',
+        sold: 0,
+        maxSlot: -1,
+        isUnlimited: true,
+        image: '/assets/gallery-las-venturas.jpg',
+      },
+      ...RAW_VEHICLES.map(([id, name, category, description, price, maxSlot, modelId]) => ({
+        id, name, modelId, category, description, specs: description, price, sold: 0, maxSlot, ...(maxSlot <= 0 ? { isUnlimited: true } : {}),
+        image: `https://assets.open.mp/assets/images/vehiclePictures/Vehicle_${modelId}.jpg`,
+      })),
+    ],
     rules: {
       cityRules: [
         { code: 'CR-01', title: 'Hormati Sesama Pemain & Staff', description: 'Dilarang berkata kasar/SARA atau melakukan pelecehan di jalur OOC.' },
@@ -1412,10 +1443,12 @@
 
     const badges = [];
     if (basePricing.isDiscountActive) {
-      const promoBadgeText = basePricing.discountType === 'fixed'
-        ? `⚡ HEMAT ${formatRp(basePricing.savedAmount)}`
-        : `${basePricing.isFlashSaleActive ? '⚡ FLASH SALE' : 'DISKON'} -${basePricing.discountPercent}%`;
-      badges.push(`<span class="px-1.5 py-0.5 rounded bg-violet-500/20 border border-violet-400/40 text-[10px] font-extrabold text-violet-300">${promoBadgeText}</span>`);
+      const promoBadgeText = basePricing.promoBadge
+        ? basePricing.promoBadge
+        : basePricing.discountType === 'fixed'
+          ? `⚡ HEMAT ${formatRp(basePricing.savedAmount)}`
+          : `${basePricing.isFlashSaleActive ? '⚡ FLASH SALE' : 'DISKON'} -${basePricing.discountPercent}%`;
+      badges.push(`<span class="px-1.5 py-0.5 rounded bg-violet-500/20 border border-violet-400/40 text-[10px] font-extrabold text-violet-300">${escapeHtml(promoBadgeText)}</span>`);
     }
     if (hasVoucher) {
       const bonusTxt = selectedVoucher.voucher?.bonus_item ? ` + ${selectedVoucher.voucher.bonus_item}` : '';
@@ -1425,10 +1458,25 @@
     el.innerHTML = `${totalSaved > 0 ? `<div class="flex flex-wrap items-center gap-1.5"><span class="text-sm line-through text-zinc-500 font-semibold tabular-nums">${formatRp(basePricing.originalPrice)}</span>${badges.join('')}</div>` : `<div class="flex flex-wrap items-center gap-1.5 mb-1">${badges.join('')}</div>`}<div class="text-xl font-bold text-violet-400 tabular-nums">${formatRp(finalTotal)}</div>${totalSaved > 0 ? `<div class="text-[11px] font-semibold text-emerald-300 tabular-nums">Total Hemat: ${formatRp(totalSaved)}</div>` : ''}`;
   }
 
+  function renderPropertyInfoBanner() {
+    const wrap = $('property-auction-info-banner');
+    if (!wrap) return;
+    const info = { ...EMBEDDED_DATA.propertyInfo, ...(siteData.propertyInfo || {}) };
+    const isActive = info.active !== false;
+    wrap.classList.toggle('hidden', !isActive);
+    if (!isActive) return;
+    if ($('prop-info-ic-badge')) $('prop-info-ic-badge').textContent = info.icHouseBadge || 'Tersedia In-Game • Uang IC';
+    if ($('prop-info-ic-title')) $('prop-info-ic-title').textContent = info.icHouseTitle || 'Rumah Small & Medium (Beli Pakai Uang IC)';
+    if ($('prop-info-ic-desc')) $('prop-info-ic-desc').textContent = info.icHouseDescription || '';
+    if ($('prop-info-auction-badge')) $('prop-info-auction-badge').textContent = info.auctionBadge || 'Jadwal Resmi • 1 Bulan Sekali';
+    if ($('prop-info-auction-title')) $('prop-info-auction-title').textContent = info.auctionTitle || 'Lelang Resmi Kota (Sebulan Sekali)';
+    if ($('prop-info-auction-desc')) $('prop-info-auction-desc').textContent = info.auctionDescription || '';
+  }
+
   function syncPublicVehicleCategoryTabs() {
     const tabsEl = $('vehicle-category-tabs');
     if (!tabsEl) return;
-    const defaultOrder = ['Super Car', 'SUV & Offroad', 'Kendaraan Darat', 'Air Vehicle', 'Boats'];
+    const defaultOrder = ['Rumah / Properti', 'Super Car', 'SUV & Offroad', 'Kendaraan Darat', 'Air Vehicle', 'Boats'];
     const cats = [];
     const seen = new Set();
     const push = (c) => {
@@ -1470,6 +1518,7 @@
   }
 
   function renderVehicles() {
+    renderPropertyInfoBanner();
     syncPublicVehicleCategoryTabs();
     const grid = $('donation-grid'), empty = $('catalog-empty'), toggleWrap = $('catalog-toggle-wrap'), toggleBtn = $('catalog-toggle-btn');
     if (!grid) return;
@@ -1515,21 +1564,24 @@
       const popularBadge = isPopular && !pricing.isFlashSaleActive
         ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-indigo-500/20 text-indigo-200 border border-indigo-400/40 shrink-0">Populer</span>'
         : '';
+      const isProperty = v.category === 'Rumah / Properti';
       const promoBadgeLabel = !pricing.isDiscountActive
         ? ''
-        : pricing.discountType === 'fixed'
-          ? `⚡ HEMAT ${formatRp(pricing.savedAmount)}`
-          : pricing.isFlashSaleActive
-            ? `⚡ FLASH SALE -${pricing.discountPercent}%`
-            : `DISKON ${pricing.discountPercent}%`;
+        : pricing.promoBadge
+          ? pricing.promoBadge
+          : pricing.discountType === 'fixed'
+            ? `⚡ HEMAT ${formatRp(pricing.savedAmount)}`
+            : pricing.isFlashSaleActive
+              ? `⚡ FLASH SALE -${pricing.discountPercent}%`
+              : `DISKON ${pricing.discountPercent}%`;
       const promoCornerBadge = pricing.isDiscountActive
-        ? `<span class="absolute bottom-2.5 left-3 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${pricing.isFlashSaleActive ? 'bg-violet-500' : 'bg-violet-400'} text-black shadow-lg">${promoBadgeLabel}</span>`
+        ? `<span class="absolute bottom-2.5 left-3 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider ${pricing.isFlashSaleActive ? 'bg-violet-500' : 'bg-violet-400'} text-black shadow-lg">${escapeHtml(promoBadgeLabel)}</span>`
         : '';
       const priceBlockHtml = pricing.isDiscountActive
         ? `<div class="mt-2.5 space-y-1">
              <div class="flex flex-wrap items-center gap-2">
                <span class="text-sm font-semibold line-through text-zinc-500 tabular-nums">${formatRp(pricing.originalPrice)}</span>
-               <span class="px-2 py-0.5 rounded-md bg-violet-500/15 border border-violet-400/35 text-[10px] font-extrabold text-violet-300">${promoBadgeLabel}</span>
+               <span class="px-2 py-0.5 rounded-md bg-violet-500/15 border border-violet-400/35 text-[10px] font-extrabold text-violet-300">${escapeHtml(promoBadgeLabel)}</span>
              </div>
              <div class="text-xl sm:text-2xl font-bold text-violet-400 tabular-nums">${formatRp(pricing.effectivePrice)}</div>
              ${pricing.isFlashSaleActive && pricing.flashSaleEndAt ? `<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-black/50 border border-violet-400/30 text-[10px] font-mono text-zinc-200"><span>⏳</span><span data-flash-countdown="${escapeHtml(pricing.flashSaleEndAt)}">${formatFlashCountdown(pricing.remainingMs)}</span></div>` : ''}
@@ -1540,9 +1592,9 @@
       <div class="pro-card h-full rounded-2xl overflow-hidden flex flex-col justify-between group ${cardHighlight} ${out ? 'opacity-75' : ''}">
         <div>
           <div class="relative aspect-video w-full overflow-hidden bg-[#0d0d10]">
-            <img src="${escapeHtml(safeMediaUrl(v.image))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(v.name)}" loading="lazy" decoding="async" class="w-full h-full object-contain p-4 transition-transform duration-300 group-hover:scale-105" />
+            <img src="${escapeHtml(safeMediaUrl(v.image))}" onerror="this.onerror=null;this.src='${FALLBACK_IMG}';" alt="${escapeHtml(v.name)}" loading="lazy" decoding="async" class="w-full h-full ${isProperty ? 'object-cover' : 'object-contain p-4'} transition-transform duration-300 group-hover:scale-105" />
             <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-black/70 text-indigo-300 border border-white/10">${escapeHtml(v.category)}</span>
-            <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-bold font-mono bg-black/70 text-zinc-200 border border-white/10">ID: ${escapeHtml(v.modelId)}</span>
+            <span class="absolute top-3 right-3 px-2.5 py-1 rounded-full text-[10px] font-bold font-mono bg-black/70 text-zinc-200 border border-white/10">${isProperty ? 'HIGH CLASS' : `ID: ${escapeHtml(v.modelId)}`}</span>
             ${promoCornerBadge}
           </div>
           <div class="p-5">
@@ -1556,7 +1608,7 @@
           </div>
         </div>
         <div class="px-5 pb-5">
-          <button type="button" ${out ? 'disabled' : ''} data-vid="${escapeHtml(v.id)}" class="order-veh-btn min-h-[46px] w-full py-2.5 rounded-xl font-bold text-sm transition-colors ${out ? 'bg-white/5 text-zinc-500 border border-white/10 cursor-not-allowed' : pricing.isFlashSaleActive ? 'lh-btn-primary font-extrabold cursor-pointer' : 'bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer'}">${out ? 'Slot Penuh' : pricing.isFlashSaleActive ? '⚡ Ambil Flash Sale via Discord' : 'Beli via Discord'}</button>
+          <button type="button" ${out ? 'disabled' : ''} data-vid="${escapeHtml(v.id)}" class="order-veh-btn min-h-[46px] w-full py-2.5 rounded-xl font-bold text-sm transition-colors ${out ? 'bg-white/5 text-zinc-500 border border-white/10 cursor-not-allowed' : pricing.isFlashSaleActive ? 'lh-btn-primary font-extrabold cursor-pointer' : 'bg-indigo-600 hover:bg-indigo-500 text-white cursor-pointer'}">${out ? 'Slot Penuh' : pricing.isFlashSaleActive ? '⚡ Ambil Flash Sale via Discord' : 'Order via Discord'}</button>
         </div>
       </div>`;
     }).join('');
@@ -1583,9 +1635,13 @@
     if ($('order-voucher-status')) { $('order-voucher-status').textContent = ''; $('order-voucher-status').classList.add('hidden'); }
     if ($('clear-voucher-btn')) $('clear-voucher-btn').classList.add('hidden');
     if ($('order-error')) $('order-error').classList.add('hidden');
+    const isPropItem = v.category === 'Rumah / Properti' || v.id === 'custom-property';
     if ($('modal-vehicle-name')) $('modal-vehicle-name').textContent = v.name;
-    if ($('modal-vehicle-model')) $('modal-vehicle-model').textContent = `ID: ${v.modelId}`;
-    if ($('modal-vehicle-image')) $('modal-vehicle-image').src = safeMediaUrl(v.image);
+    if ($('modal-vehicle-model')) $('modal-vehicle-model').textContent = isPropItem ? 'Kategori Properti' : `ID: ${v.modelId}`;
+    if ($('modal-vehicle-image')) {
+      $('modal-vehicle-image').src = safeMediaUrl(v.image);
+      $('modal-vehicle-image').className = isPropItem ? 'w-full h-full object-cover' : 'w-full h-full object-contain p-4';
+    }
     if ($('modal-vehicle-category')) $('modal-vehicle-category').textContent = v.category;
     if ($('modal-vehicle-description')) $('modal-vehicle-description').textContent = v.description || v.specs || '';
     refreshOrderModalPriceDisplay();
@@ -3026,7 +3082,7 @@
           ? `Hemat ${formatRp(orderPricing.savedAmount)}`
           : `Hemat ${orderPricing.discountPercent}%`;
         priceLines.push(`Harga Normal: ${formatRp(orderPricing.originalPrice)}`);
-        priceLines.push(`Harga ${orderPricing.isFlashSaleActive ? '⚡ FLASH SALE' : 'Promo'} (${promoTag}): ${formatRp(orderPricing.effectivePrice)}`);
+        priceLines.push(`Harga ${orderPricing.promoBadge || (orderPricing.isFlashSaleActive ? '⚡ FLASH SALE' : 'Promo')} (${promoTag}): ${formatRp(orderPricing.effectivePrice)}`);
       } else {
         priceLines.push(`Harga Katalog: ${formatRp(orderPricing.effectivePrice)}`);
       }
@@ -3041,8 +3097,13 @@
         priceLines.push(`Total Hemat: ${formatRp(totalSaved)}`);
       }
 
+      const isOrderProp = selectedVehicle.category === 'Rumah / Properti' || selectedVehicle.id === 'custom-property';
+      const itemLine = isOrderProp
+        ? `Properti: ${selectedVehicle.name} (${selectedVehicle.category})`
+        : `Kendaraan: ${selectedVehicle.name} (ID: ${selectedVehicle.modelId} • ${selectedVehicle.category})`;
+
       await copyText(
-        `=== ORDER DONASI LOGHORIZON CITY ===\nKendaraan: ${selectedVehicle.name} (ID: ${selectedVehicle.modelId} • ${selectedVehicle.category})\n${priceLines.join('\n')}\nUCP: ${ucp} | IC: ${ic}`,
+        `=== ORDER DONASI LOGHORIZON CITY ===\n${itemLine}\n${priceLines.join('\n')}\nUCP: ${ucp} | IC: ${ic}`,
         'Format order disalin! Membuka Discord...'
       );
       window.open(dUrl, '_blank', 'noopener,noreferrer');
@@ -3158,6 +3219,7 @@
           ...(cand.discount_amount ? { discount_amount: Number(cand.discount_amount) } : {}),
           ...(cand.discount_percent ? { discount_percent: Number(cand.discount_percent) } : {}),
           ...(cand.discount_price !== undefined && cand.discount_price !== null && cand.discount_price !== '' ? { discount_price: Number(cand.discount_price) } : {}),
+          ...(cand.promo_badge ? { promo_badge: String(cand.promo_badge) } : {}),
           ...(cand.is_flash_sale ? { is_flash_sale: true } : {}),
           ...(cand.flash_sale_end_at ? { flash_sale_end_at: String(cand.flash_sale_end_at) } : {}),
         };
@@ -3189,6 +3251,7 @@
       server: { ...EMBEDDED_DATA.server, ...(src.server || {}) },
       announcement: { ...EMBEDDED_DATA.announcement, ...(src.announcement || {}) },
       popupAnnouncement: { ...EMBEDDED_DATA.popupAnnouncement, ...(src.popupAnnouncement || {}) },
+      propertyInfo: { ...EMBEDDED_DATA.propertyInfo, ...(src.propertyInfo || {}) },
       downloads: { ...EMBEDDED_DATA.downloads, ...(src.downloads || {}) },
       badsideImport: {
         ...EMBEDDED_DATA.badsideImport,
@@ -3631,13 +3694,16 @@
       for (const v of (siteData.vehicles || [])) {
         if (!v?.name) continue;
         const slotTxt = isUnlimitedSlot(v) ? 'Unlimited' : `${v.sold || 0}/${v.maxSlot} Slot`;
+      const cmdkPricing = resolveVehPricing(v);
+      const isCmdkProp = v.category === 'Rumah / Properti';
+      const cmdkPromo = cmdkPricing.isDiscountActive && cmdkPricing.promoBadge ? ` • ${cmdkPricing.promoBadge}` : '';
         items.push({
           id: `veh-${v.id || v.modelId}`,
-          group: 'Katalog Kendaraan',
+          group: isCmdkProp ? 'Properti & Rumah' : 'Katalog Kendaraan',
           title: v.name,
-          subtitle: `${v.category} • ${formatRp(v.price)} • ${slotTxt}`,
-          badge: `ID ${v.modelId}`,
-          keywords: `${v.category || ''} ${v.description || ''} kendaraan mobil donasi`,
+          subtitle: `${v.category} • ${formatRp(cmdkPricing.effectivePrice)}${cmdkPromo} • ${slotTxt}`,
+          badge: isCmdkProp ? 'PROPERTI' : `ID ${v.modelId}`,
+          keywords: `${v.category || ''} ${v.description || ''} ${isCmdkProp ? 'rumah properti high class lelang promo' : 'kendaraan mobil'} donasi`,
           run: () => {
             const catInput = $('catalog-search');
             if (catInput) {

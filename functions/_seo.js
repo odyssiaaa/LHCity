@@ -11,6 +11,7 @@ import {
   getCityNewsFromDb,
   getSiteDataFromDb,
   resolveCanonicalStaffRole,
+  resolveVehicleEffectivePricing,
   sanitizeSafeMediaUrl,
 } from './_db.js';
 import { onRequestGet as fetchLiveServerStatus } from './api/status.js';
@@ -384,21 +385,33 @@ function buildVehiclesSsrHtml(vehicles) {
     .map((v) => {
       const maxSlot = Number(v.maxSlot ?? -1);
       const sold = Number(v.sold ?? 0);
+      const isProperty = v.category === 'Rumah / Properti';
       const slotText = maxSlot < 0 ? 'UNLIMITED SLOT' : `${sold}/${maxSlot} SLOT`;
       const imgUrl = sanitizeSafeMediaUrl(v.image, '/assets/vehicle-placeholder.svg');
+      const pricing = resolveVehicleEffectivePricing(v);
+      const priceHtml = pricing.isDiscountActive
+        ? `<div class="text-right shrink-0">
+             <div class="text-[10px] line-through text-zinc-500">${escapeHtml(formatRupiah(pricing.originalPrice))}</div>
+             <div class="text-xs font-extrabold text-violet-300">${escapeHtml(formatRupiah(pricing.effectivePrice))}</div>
+           </div>`
+        : `<span class="text-xs font-extrabold text-violet-300 shrink-0">${escapeHtml(formatRupiah(pricing.effectivePrice))}</span>`;
+      const promoPill = pricing.isDiscountActive && pricing.promoBadge
+        ? `<span class="absolute bottom-2.5 left-3 px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-violet-500 text-black">${escapeHtml(pricing.promoBadge)}</span>`
+        : '';
       return `
       <article class="pro-card rounded-2xl overflow-hidden flex flex-col justify-between">
         <div>
           <div class="relative aspect-video w-full bg-[#0d0d10]">
-            <img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(v.name || 'Kendaraan Donasi')}" loading="lazy" decoding="async" class="w-full h-full object-contain p-3" />
+            <img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(v.name || 'Kendaraan Donasi')}" loading="lazy" decoding="async" class="w-full h-full ${isProperty ? 'object-cover' : 'object-contain p-3'}" />
             <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-black/75 text-indigo-300 border border-white/10">${escapeHtml(v.category || 'Kendaraan')}</span>
+            ${promoPill}
           </div>
           <div class="p-5 space-y-2">
             <div class="flex items-start justify-between gap-2">
               <h3 class="font-display text-xl font-bold text-white leading-tight">${escapeHtml(v.name || '')}</h3>
-              <span class="text-xs font-extrabold text-violet-300 shrink-0">${escapeHtml(formatRupiah(v.price))}</span>
+              ${priceHtml}
             </div>
-            <div class="text-[11px] font-mono text-zinc-400">Model ID: ${escapeHtml(String(v.modelId ?? '-'))} &bull; ${escapeHtml(slotText)}</div>
+            <div class="text-[11px] font-mono text-zinc-400">${isProperty ? 'Kategori Properti' : `Model ID: ${escapeHtml(String(v.modelId ?? '-'))}`} &bull; ${escapeHtml(slotText)}</div>
             <p class="text-xs text-zinc-400 leading-relaxed">${escapeHtml(v.description || v.specs || '')}</p>
           </div>
         </div>

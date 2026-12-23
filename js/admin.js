@@ -6,7 +6,16 @@
   'use strict';
 
   const USER_SESSION_KEY = 'lh_user_session';
-  const CATEGORIES = ['Super Car', 'SUV & Offroad', 'Kendaraan Darat', 'Air Vehicle', 'Boats'];
+  const CATEGORIES = ['Rumah / Properti', 'Super Car', 'SUV & Offroad', 'Kendaraan Darat', 'Air Vehicle', 'Boats'];
+  const DEFAULT_PROPERTY_INFO = {
+    active: true,
+    icHouseBadge: 'Tersedia In-Game • Uang IC',
+    icHouseTitle: 'Rumah Small & Medium (Beli Pakai Uang IC)',
+    icHouseDescription: 'Rumah kategori Small dan Medium tersedia secara bebas di dalam kota dan dapat dibeli langsung menggunakan Uang IC (In-Character) tanpa perlu donasi OOC.',
+    auctionBadge: 'Jadwal Resmi • 1 Bulan Sekali',
+    auctionTitle: 'Lelang Resmi Kota (Sebulan Sekali)',
+    auctionDescription: 'Setiap 1 bulan sekali diadakan Lelang Resmi Kota untuk memperebutkan Rumah Mappingan Eksklusif dan Kendaraan Limited Edition. Seluruh warga dapat ikut sesuai syarat lelang yang diumumkan.',
+  };
   const STAFF_COLORS = ['purple', 'indigo', 'fuchsia', 'amber', 'emerald', 'sky', 'rose'];
   const STAFF_DIVISIONS = [
     { value: 'Founder', label: 'Founder & Owner' },
@@ -968,6 +977,14 @@
     if (document.getElementById('gs-webhook-promo')) {
       document.getElementById('gs-webhook-promo').value = cmsData.globalSettings?.webhookPromo || '';
     }
+    const propInfo = { ...DEFAULT_PROPERTY_INFO, ...(cmsData.propertyInfo || {}) };
+    if (document.getElementById('prop-info-active')) document.getElementById('prop-info-active').checked = propInfo.active !== false;
+    if (document.getElementById('prop-ic-badge')) document.getElementById('prop-ic-badge').value = propInfo.icHouseBadge || '';
+    if (document.getElementById('prop-ic-title')) document.getElementById('prop-ic-title').value = propInfo.icHouseTitle || '';
+    if (document.getElementById('prop-ic-desc')) document.getElementById('prop-ic-desc').value = propInfo.icHouseDescription || '';
+    if (document.getElementById('prop-auction-badge')) document.getElementById('prop-auction-badge').value = propInfo.auctionBadge || '';
+    if (document.getElementById('prop-auction-title')) document.getElementById('prop-auction-title').value = propInfo.auctionTitle || '';
+    if (document.getElementById('prop-auction-desc')) document.getElementById('prop-auction-desc').value = propInfo.auctionDescription || '';
 
     renderVehiclesEditor();
     renderRulesEditor('cityRules', true);
@@ -1014,6 +1031,13 @@
     'badside-status',
     'badside-title',
     'badside-desc',
+    'prop-info-active',
+    'prop-ic-badge',
+    'prop-ic-title',
+    'prop-ic-desc',
+    'prop-auction-badge',
+    'prop-auction-title',
+    'prop-auction-desc',
   ].forEach((id) => {
     const el = document.getElementById(id);
     if (!el) return;
@@ -1042,13 +1066,14 @@
   }
 
   function getOfficialVehiclePrice(category, maxSlot, isUnlimited = false) {
-    if (isUnlimited || maxSlot === null || maxSlot === undefined || maxSlot === '' || Number(maxSlot) <= 0) return 30000;
+    if (category === 'Rumah / Properti') return 50000;
+    if (isUnlimited || maxSlot === null || maxSlot === undefined || maxSlot === '' || Number(maxSlot) <= 0) return 25000;
     const prices = {
-      'Super Car': { 1: 150000, 2: 125000, 3: 100000 },
-      'Air Vehicle': { 1: 150000, 2: 125000, 3: 100000 },
-      Boats: { 2: 115000, 3: 85000 },
-      'SUV & Offroad': { 2: 105000, 3: 85000, 4: 60000 },
-      'Kendaraan Darat': { 2: 105000, 3: 80000, 4: 70000, 5: 55000 },
+      'Super Car': { 1: 50000, 2: 45000, 3: 40000 },
+      'Air Vehicle': { 1: 50000, 2: 45000, 3: 40000 },
+      Boats: { 2: 40000, 3: 35000 },
+      'SUV & Offroad': { 2: 40000, 3: 35000, 4: 30000 },
+      'Kendaraan Darat': { 2: 40000, 3: 35000, 4: 35000, 5: 30000 },
     };
     return prices[category]?.[Number(maxSlot)] ?? null;
   }
@@ -1186,6 +1211,8 @@
     const modelIdEl = document.getElementById('v-edit-modelid');
     const catEl = document.getElementById('v-edit-category');
     const priceEl = document.getElementById('v-edit-price');
+    const promoPriceEl = document.getElementById('v-edit-promo-price');
+    const promoBadgeEl = document.getElementById('v-edit-promo-badge');
     const soldEl = document.getElementById('v-edit-sold');
     const maxSlotEl = document.getElementById('v-edit-maxslot');
     const discountEl = document.getElementById('v-edit-discount');
@@ -1196,6 +1223,9 @@
     const descEl = document.getElementById('v-edit-desc');
     const imgEl = document.getElementById('v-edit-image');
 
+    const modalPricing = (window.LHShared && typeof window.LHShared.resolveVehiclePricing === 'function')
+      ? window.LHShared.resolveVehiclePricing(v)
+      : { originalPrice: Number(v.price) || 0, effectivePrice: Number(v.price) || 0, isDiscountActive: false, promoBadge: '' };
     const maxSlotVal = isCreate
       ? 3
       : (v.isUnlimited || v.maxSlot === null || v.maxSlot === undefined || Number(v.maxSlot) <= 0 ? -1 : Number(v.maxSlot));
@@ -1208,15 +1238,17 @@
 
     const allCats = getCatalogCategories();
     if (idxEl) idxEl.value = isCreate ? '-1' : String(idx);
-    if (headingEl) headingEl.textContent = isCreate ? 'Tambah Kendaraan Baru' : (v.name || 'Edit Kendaraan');
-    if (subEl) subEl.textContent = isCreate ? 'Tambahkan unit baru ke katalog donasi Cloudflare D1' : `Model ID: ${v.modelId || '-'} • ${v.category || '-'}`;
+    if (headingEl) headingEl.textContent = isCreate ? 'Tambah Kendaraan / Properti Baru' : (v.name || 'Edit Kendaraan');
+    if (subEl) subEl.textContent = isCreate ? 'Tambahkan unit baru ke katalog donasi Cloudflare D1' : (v.category === 'Rumah / Properti' ? 'Kategori Properti • Rumah / Properti' : `Model ID: ${v.modelId || '-'} • ${v.category || '-'}`);
     if (nameEl) nameEl.value = v.name || '';
     if (modelIdEl) modelIdEl.value = v.modelId ? String(v.modelId) : '';
     if (catEl) {
       catEl.innerHTML = allCats.map((c) => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
       catEl.value = v.category && allCats.includes(v.category) ? v.category : allCats[0];
     }
-    if (priceEl) priceEl.value = String(Number(v.price) || 0);
+    if (priceEl) priceEl.value = String(Number(modalPricing.originalPrice || v.price) || 0);
+    if (promoPriceEl) promoPriceEl.value = modalPricing.isDiscountActive ? String(modalPricing.effectivePrice) : '';
+    if (promoBadgeEl) promoBadgeEl.value = v.promo_badge || '';
     if (soldEl) soldEl.value = String(Number(v.sold) || 0);
     if (maxSlotEl) maxSlotEl.value = String(maxSlotVal);
     const isFixedPromo = String(v.discount_type || '').toLowerCase() === 'fixed' && Number(v.discount_amount) > 0;
@@ -1231,6 +1263,7 @@
     if (flashEndEl) flashEndEl.value = endLocalVal;
     if (descEl) descEl.value = v.description || v.specs || '';
     if (imgEl) imgEl.value = v.image || '';
+    syncVehicleModalPromoPreview('init');
 
     const vUpWrap = document.getElementById('v-edit-image-uploader');
     if (vUpWrap && window.LHShared?.mountImageUploader) {
@@ -1272,14 +1305,78 @@
     if (e.target && e.target.id === 'vehicle-edit-modal') closeVehicleEditModal();
   });
 
+  function syncVehicleModalPromoPreview(source = 'discount') {
+    const priceEl = document.getElementById('v-edit-price');
+    const promoPriceEl = document.getElementById('v-edit-promo-price');
+    const promoBadgeEl = document.getElementById('v-edit-promo-badge');
+    const discTypeEl = document.getElementById('v-edit-discount-type');
+    const discLabelEl = document.getElementById('v-edit-discount-label');
+    const discEl = document.getElementById('v-edit-discount');
+    const prevEl = document.getElementById('v-edit-promo-preview');
+    if (!priceEl || !prevEl) return;
+
+    const normalPrice = Math.max(0, Math.round(Number(priceEl.value) || 0));
+    const badgeTxt = String(promoBadgeEl?.value || '').trim();
+    let effectivePromo = 0;
+
+    if (source === 'promoPrice' && promoPriceEl) {
+      const rawPromo = promoPriceEl.value.trim() === '' ? 0 : Math.round(Number(promoPriceEl.value) || 0);
+      if (rawPromo > 0 && rawPromo < normalPrice) {
+        effectivePromo = rawPromo;
+        const cut = normalPrice - rawPromo;
+        if (discTypeEl) discTypeEl.value = 'fixed';
+        if (discLabelEl) discLabelEl.textContent = 'Potongan (Rp)';
+        if (discEl) {
+          discEl.max = '10000000';
+          discEl.step = '1000';
+          discEl.value = String(cut);
+        }
+      } else {
+        if (discEl) discEl.value = '0';
+      }
+    } else if (source === 'discount' || source === 'price') {
+      const dType = discTypeEl?.value === 'fixed' ? 'fixed' : 'percent';
+      const dVal = Math.max(0, Math.round(Number(discEl?.value) || 0));
+      if (dVal > 0 && normalPrice > 0) {
+        effectivePromo = computeDiscountedPrice(normalPrice, dVal, dType);
+        if (promoPriceEl) promoPriceEl.value = effectivePromo < normalPrice ? String(effectivePromo) : '';
+      } else if (promoPriceEl) {
+        promoPriceEl.value = '';
+      }
+    } else if (promoPriceEl) {
+      const rawPromo = promoPriceEl.value.trim() === '' ? 0 : Math.round(Number(promoPriceEl.value) || 0);
+      effectivePromo = rawPromo > 0 && rawPromo < normalPrice ? rawPromo : 0;
+    }
+
+    if (effectivePromo > 0 && effectivePromo < normalPrice) {
+      const saved = normalPrice - effectivePromo;
+      const pct = Math.min(99, Math.max(1, Math.round((saved / normalPrice) * 100)));
+      prevEl.innerHTML = `<span class="line-through text-zinc-500 mr-1.5">${formatRupiah(normalPrice)}</span> → <strong class="text-violet-300 ml-1">${formatRupiah(effectivePromo)}</strong> <span class="text-emerald-300 ml-1.5">(Hemat ${formatRupiah(saved)} / -${pct}%)</span>${badgeTxt ? ` <span class="ml-1.5 px-1.5 py-0.5 rounded bg-violet-500/20 border border-violet-400/40 text-[10px] font-bold text-violet-200">${escapeHtml(badgeTxt)}</span>` : ''}`;
+      prevEl.classList.remove('hidden');
+    } else {
+      prevEl.classList.add('hidden');
+      prevEl.innerHTML = '';
+    }
+  }
+
   document.getElementById('v-edit-clear-promo')?.addEventListener('click', () => {
     const dEl = document.getElementById('v-edit-discount');
     const fEl = document.getElementById('v-edit-isflash');
     const eEl = document.getElementById('v-edit-flashend');
+    const ppEl = document.getElementById('v-edit-promo-price');
+    const pbEl = document.getElementById('v-edit-promo-badge');
     if (dEl) dEl.value = '0';
+    if (ppEl) ppEl.value = '';
+    if (pbEl) pbEl.value = '';
     if (fEl) fEl.checked = false;
     if (eEl) eEl.value = '';
+    syncVehicleModalPromoPreview('init');
   });
+
+  document.getElementById('v-edit-promo-price')?.addEventListener('input', () => syncVehicleModalPromoPreview('promoPrice'));
+  document.getElementById('v-edit-promo-badge')?.addEventListener('input', () => syncVehicleModalPromoPreview('init'));
+  document.getElementById('v-edit-price')?.addEventListener('input', () => syncVehicleModalPromoPreview('price'));
+  document.getElementById('v-edit-discount')?.addEventListener('input', () => syncVehicleModalPromoPreview('discount'));
 
   document.getElementById('v-edit-discount-type')?.addEventListener('change', (e) => {
     const isFixed = e.target.value === 'fixed';
@@ -1290,9 +1387,10 @@
       dEl.max = isFixed ? '10000000' : '90';
       dEl.step = isFixed ? '1000' : '1';
       const cur = Number(dEl.value) || 0;
-      if (isFixed && cur > 0 && cur <= 90) dEl.value = '25000';
+      if (isFixed && cur > 0 && cur <= 90) dEl.value = '20000';
       else if (!isFixed && cur > 90) dEl.value = '25';
     }
+    syncVehicleModalPromoPreview('discount');
   });
 
   document.getElementById('vehicle-edit-form')?.addEventListener('submit', (e) => {
@@ -1317,6 +1415,9 @@
     const discType = document.getElementById('v-edit-discount-type')?.value === 'fixed' ? 'fixed' : 'percent';
     const rawDiscVal = Math.max(0, Math.round(Number(document.getElementById('v-edit-discount')?.value) || 0));
     const nextPct = discType === 'percent' ? Math.min(90, rawDiscVal) : rawDiscVal;
+    const rawPromoPriceInput = String(document.getElementById('v-edit-promo-price')?.value || '').trim();
+    const rawPromoPrice = rawPromoPriceInput === '' ? 0 : Math.max(0, Math.round(Number(rawPromoPriceInput) || 0));
+    const nextPromoBadge = String(document.getElementById('v-edit-promo-badge')?.value || '').trim().slice(0, 40);
     const nextFlash = Boolean(document.getElementById('v-edit-isflash')?.checked);
     const rawDt = String(document.getElementById('v-edit-flashend')?.value || '').trim();
     const nextDesc = String(document.getElementById('v-edit-desc')?.value || '').trim();
@@ -1381,12 +1482,26 @@
       }
     }
 
-    if (nextPct > 0) {
+    if (rawPromoPrice > 0 && rawPromoPrice < nextPrice) {
+      item.price = nextPrice;
+      item.original_price = nextPrice;
+      applyPromoToVehicleItem(item, {
+        type: 'fixed',
+        amount: nextPrice - rawPromoPrice,
+        hours: 0,
+        isFlash: nextFlash,
+        promoBadge: nextPromoBadge,
+        endIsoOverride: rawDt ? new Date(rawDt).toISOString() : '',
+      });
+    } else if (nextPct > 0) {
+      item.price = nextPrice;
+      item.original_price = nextPrice;
       applyPromoToVehicleItem(item, {
         type: discType,
         ...(discType === 'fixed' ? { amount: nextPct } : { pct: nextPct }),
         hours: 0,
         isFlash: nextFlash,
+        promoBadge: nextPromoBadge,
         endIsoOverride: rawDt ? new Date(rawDt).toISOString() : '',
       });
     } else if (nextFlash) {
@@ -1397,6 +1512,7 @@
       delete item.discount_amount;
       delete item.discount_percent;
       delete item.discount_price;
+      delete item.promo_badge;
     } else {
       clearPromoFromVehicleItem(item);
     }
@@ -1426,7 +1542,7 @@
       : Math.max(0, Math.round((base * (100 - cleanPct)) / 100));
   }
 
-  function applyPromoToVehicleItem(v, { type = 'percent', pct, amount, hours = 0, isFlash = false, endIsoOverride = '' } = {}) {
+  function applyPromoToVehicleItem(v, { type = 'percent', pct, amount, hours = 0, isFlash = false, promoBadge, endIsoOverride = '' } = {}) {
     if (!v) return;
     const base = Number(v.original_price || v.price) || 0;
     const mode = type === 'fixed' ? 'fixed' : 'percent';
@@ -1445,6 +1561,11 @@
       v.discount_percent = cleanPct;
       v.discount_price = computeDiscountedPrice(base, cleanPct, 'percent');
     }
+    if (promoBadge !== undefined) {
+      const cleanBadge = String(promoBadge || '').trim().slice(0, 40);
+      if (cleanBadge) v.promo_badge = cleanBadge;
+      else delete v.promo_badge;
+    }
     v.is_flash_sale = Boolean(isFlash);
     const cleanHours = Math.max(0, Math.min(720, Number(hours) || 0));
     const endIso = endIsoOverride || (v.is_flash_sale && cleanHours > 0 ? new Date(Date.now() + cleanHours * 3600 * 1000).toISOString() : '');
@@ -1459,6 +1580,7 @@
     delete v.discount_amount;
     delete v.discount_percent;
     delete v.discount_price;
+    delete v.promo_badge;
     delete v.is_flash_sale;
     delete v.flash_sale_end_at;
   }
@@ -1598,14 +1720,16 @@
             </div>
             <h4 class="text-sm font-bold text-white truncate mt-0.5">${escapeHtml(v.name)}</h4>
             <div class="mt-1 flex flex-wrap items-center gap-1.5">
-              <span class="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/10 text-[10px] font-mono text-zinc-400 tabular-nums">ID ${escapeHtml(v.modelId)}</span>
+              <span class="px-1.5 py-0.5 rounded bg-white/[0.04] border border-white/10 text-[10px] font-mono text-zinc-400 tabular-nums">${v.category === 'Rumah / Properti' ? 'PROPERTI' : `ID ${escapeHtml(v.modelId)}`}</span>
               ${
                 pricing.isDiscountActive
-                  ? pricing.discountType === 'fixed'
-                    ? `<span class="px-1.5 py-0.5 rounded ${pricing.isFlashSaleActive ? 'bg-violet-500/20 border-violet-400/40 text-zinc-200' : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'} border text-[10px] font-bold tabular-nums">${pricing.isFlashSaleActive ? '⚡ HEMAT' : 'HEMAT'} ${formatRupiah(pricing.savedAmount)}</span>`
-                    : pricing.isFlashSaleActive
-                      ? `<span class="px-1.5 py-0.5 rounded bg-violet-500/20 border border-violet-400/40 text-[10px] font-bold text-zinc-200 tabular-nums">⚡ FLASH -${pricing.discountPercent}%</span>`
-                      : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold text-emerald-200 tabular-nums">DISKON ${pricing.discountPercent}%</span>`
+                  ? pricing.promoBadge
+                    ? `<span class="px-1.5 py-0.5 rounded bg-violet-500/20 border border-violet-400/40 text-[10px] font-bold text-violet-200">${escapeHtml(pricing.promoBadge)}</span>`
+                    : pricing.discountType === 'fixed'
+                      ? `<span class="px-1.5 py-0.5 rounded ${pricing.isFlashSaleActive ? 'bg-violet-500/20 border-violet-400/40 text-zinc-200' : 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200'} border text-[10px] font-bold tabular-nums">${pricing.isFlashSaleActive ? '⚡ HEMAT' : 'HEMAT'} ${formatRupiah(pricing.savedAmount)}</span>`
+                      : pricing.isFlashSaleActive
+                        ? `<span class="px-1.5 py-0.5 rounded bg-violet-500/20 border border-violet-400/40 text-[10px] font-bold text-zinc-200 tabular-nums">⚡ FLASH -${pricing.discountPercent}%</span>`
+                        : `<span class="px-1.5 py-0.5 rounded bg-emerald-500/15 border border-emerald-400/35 text-[10px] font-bold text-emerald-200 tabular-nums">DISKON ${pricing.discountPercent}%</span>`
                   : ''
               }
             </div>
@@ -3753,9 +3877,14 @@
       } catch {}
     }
     sel.innerHTML =
-      '<option value="">-- Pilih Paket Kendaraan (Opsional) --</option>' +
+      '<option value="">-- Pilih Paket Kendaraan / Properti (Opsional) --</option>' +
       vehicles
-        .map((v) => `<option value="${escapeHtml(v.id || v.name)}" data-price="${Number(v.price) || 0}" data-name="${escapeHtml(v.name)}">${escapeHtml(v.name)} (${escapeHtml(v.category || 'Umum')}) — ${formatRupiah(v.price)}</option>`)
+        .map((v) => {
+          const eff = (window.LHShared && typeof window.LHShared.resolveVehiclePricing === 'function')
+            ? window.LHShared.resolveVehiclePricing(v).effectivePrice
+            : (Number(v.price) || 0);
+          return `<option value="${escapeHtml(v.id || v.name)}" data-price="${eff}" data-name="${escapeHtml(v.name)}">${escapeHtml(v.name)} (${escapeHtml(v.category || 'Umum')}) — ${formatRupiah(eff)}</option>`;
+        })
         .join('');
   }
 
@@ -4357,6 +4486,17 @@
         title: document.getElementById('badside-title').value.trim() || 'Open Import Family & Badside',
         description: document.getElementById('badside-desc').value.trim(),
       };
+      if (document.getElementById('prop-info-active')) {
+        cmsData.propertyInfo = {
+          active: Boolean(document.getElementById('prop-info-active').checked),
+          icHouseBadge: document.getElementById('prop-ic-badge')?.value.trim() || DEFAULT_PROPERTY_INFO.icHouseBadge,
+          icHouseTitle: document.getElementById('prop-ic-title')?.value.trim() || DEFAULT_PROPERTY_INFO.icHouseTitle,
+          icHouseDescription: document.getElementById('prop-ic-desc')?.value.trim() || DEFAULT_PROPERTY_INFO.icHouseDescription,
+          auctionBadge: document.getElementById('prop-auction-badge')?.value.trim() || DEFAULT_PROPERTY_INFO.auctionBadge,
+          auctionTitle: document.getElementById('prop-auction-title')?.value.trim() || DEFAULT_PROPERTY_INFO.auctionTitle,
+          auctionDescription: document.getElementById('prop-auction-desc')?.value.trim() || DEFAULT_PROPERTY_INFO.auctionDescription,
+        };
+      }
     }
 
     const originalHtml = publishBtn ? publishBtn.innerHTML : '';

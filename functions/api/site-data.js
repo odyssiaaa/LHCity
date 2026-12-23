@@ -13,6 +13,7 @@ import {
 } from '../_auth.js';
 import {
   getCachedSiteDataResponse,
+  purgeSiteDataCache,
   putCachedSiteDataResponse,
   SITE_DATA_CACHE_CONTROL,
 } from '../_cache.js';
@@ -216,6 +217,10 @@ export async function onRequestGet({ request, env, waitUntil }) {
     try {
       const dbData = await getSiteDataFromDb(env.DB, { includeAdminData: isAdmin });
       if (dbData && typeof dbData === 'object') {
+        if (dbData._migratedCatalog) {
+          delete dbData._migratedCatalog;
+          await purgeSiteDataCache(request, waitUntil);
+        }
         data = dbData;
         source = 'd1';
       } else {

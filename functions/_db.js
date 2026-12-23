@@ -229,19 +229,20 @@ export function isUnlimitedVehicleSlot(vehicle) {
 }
 
 export function getOfficialVehiclePrice(category, maxSlot, isUnlimited = false) {
+  if (category === 'Rumah / Properti') return 50000;
   const unlimited = Boolean(isUnlimited) || maxSlot === null || maxSlot === undefined || maxSlot === '' || Number(maxSlot) <= 0;
-  if (unlimited) return 30000;
+  if (unlimited) return 25000;
   const prices = {
-    'Super Car': { 1: 150000, 2: 125000, 3: 100000 },
-    'Air Vehicle': { 1: 150000, 2: 125000, 3: 100000 },
-    Boats: { 2: 115000, 3: 85000 },
-    'SUV & Offroad': { 2: 105000, 3: 85000, 4: 60000 },
-    'Kendaraan Darat': { 2: 105000, 3: 80000, 4: 70000, 5: 55000 },
+    'Super Car': { 1: 50000, 2: 45000, 3: 40000 },
+    'Air Vehicle': { 1: 50000, 2: 45000, 3: 40000 },
+    Boats: { 2: 40000, 3: 35000 },
+    'SUV & Offroad': { 2: 40000, 3: 35000, 4: 30000 },
+    'Kendaraan Darat': { 2: 40000, 3: 35000, 4: 35000, 5: 30000 },
   };
   return prices[category]?.[Number(maxSlot)] ?? null;
 }
 
-const VEHICLE_CATEGORY_ORDER = ['Super Car', 'Air Vehicle', 'Boats', 'SUV & Offroad', 'Kendaraan Darat'];
+const VEHICLE_CATEGORY_ORDER = ['Rumah / Properti', 'Super Car', 'Air Vehicle', 'Boats', 'SUV & Offroad', 'Kendaraan Darat'];
 
 export function getJakartaMonthKey(date = new Date()) {
   try {
@@ -401,6 +402,7 @@ export function resolveVehicleEffectivePricing(vehicle, nowMs = Date.now()) {
   const rawPrice = Math.max(0, Math.round(Number(vehicle?.price) || 0));
   const rawOriginal = Math.max(0, Math.round(Number(vehicle?.original_price ?? vehicle?.price) || 0));
   const basePrice = rawOriginal > 0 ? Math.max(rawOriginal, rawPrice) : rawPrice;
+  const rawPromoBadge = String(vehicle?.promo_badge || '').trim();
 
   const isFlashFlag = Boolean(vehicle?.is_flash_sale);
   const flashEndStr = String(vehicle?.flash_sale_end_at || '').trim();
@@ -418,6 +420,7 @@ export function resolveVehicleEffectivePricing(vehicle, nowMs = Date.now()) {
       isDiscountActive: false,
       isFlashSaleActive: false,
       flashSaleEndAt: '',
+      promoBadge: '',
       remainingMs: 0,
     };
   }
@@ -466,6 +469,7 @@ export function resolveVehicleEffectivePricing(vehicle, nowMs = Date.now()) {
     isDiscountActive,
     isFlashSaleActive,
     flashSaleEndAt: isFlashSaleActive ? flashEndStr : '',
+    promoBadge: isDiscountActive ? rawPromoBadge : '',
     remainingMs,
   };
 }
@@ -480,6 +484,7 @@ function extractVehiclePromoFields(vehicle) {
     ...(pricing.isDiscountActive && pricing.discountType === 'fixed' && pricing.savedAmount > 0 ? { discount_amount: pricing.savedAmount } : {}),
     ...(pricing.discountPercent > 0 ? { discount_percent: pricing.discountPercent } : {}),
     ...(pricing.isDiscountActive ? { discount_price: pricing.effectivePrice } : {}),
+    ...(pricing.promoBadge ? { promo_badge: pricing.promoBadge } : {}),
     ...(pricing.isFlashSaleActive ? { is_flash_sale: true } : {}),
     ...(pricing.flashSaleEndAt ? { flash_sale_end_at: pricing.flashSaleEndAt } : {}),
   };
@@ -513,7 +518,22 @@ function normalizeSingleVehicleEntry(vehicle, official = null, fallbackIndex = 0
       ? sanitizeSafeMediaUrl(vehicle.image || vehicle.imageUrl, '/assets/vehicle-placeholder.svg')
       : official.image;
     const finalSold = unlimited ? sold : Math.min(sold, maxSlot);
-    const { specs: _sp, imageUrl: _iu, soldSlots: _ss, maxSlots: _ms, ...cleanOfficial } = official;
+    const {
+      specs: _sp,
+      imageUrl: _iu,
+      soldSlots: _ss,
+      maxSlots: _ms,
+      original_price: _op,
+      discount_type: _dt,
+      discount_amount: _da,
+      discount_percent: _dp,
+      discount_price: _dpr,
+      promo_badge: _pb,
+      is_flash_sale: _ifs,
+      flash_sale_end_at: _fse,
+      flashSalePrice: _fsp,
+      ...cleanOfficial
+    } = official;
     return {
       ...cleanOfficial,
       category,
@@ -749,13 +769,175 @@ async function ensureVehicleTableSchema(db) {
     .run();
 }
 
-function buildVehicleCatalogKnowledge(vehicles) {
-  return `Katalog Donasi Kendaraan Eksklusif LogHorizon City — harga resmi berdasarkan kategori dan jumlah slot. Semua kendaraan Unlimited Slot berharga Rp30.000. Kendaraan Limited menampilkan kuota terjual/total, dan penuh jika kuota habis.\n${vehicles
-    .map((vehicle) => {
-      const slots = isUnlimitedVehicleSlot(vehicle) ? 'Unlimited Slot' : `${vehicle.maxSlot} Slot`;
-      return `- ${vehicle.name} (ID ${vehicle.modelId}), ${vehicle.category}, ${slots}: Rp${Number(vehicle.price).toLocaleString('id-ID')}; ${vehicle.description}.`;
-    })
-    .join('\n')}`;
+function buildVehicleCatalogKnowledge(vehicles, propertyInfo = null) {
+  const lines = vehicles.map((vehicle) => {
+    const slots = isUnlimitedVehicleSlot(vehicle) ? 'Unlimited Slot' : `${vehicle.maxSlot} Slot`;
+    const pricing = resolveVehicleEffectivePricing(vehicle);
+    const priceText = pricing.isDiscountActive
+      ? `Harga Normal Rp${pricing.originalPrice.toLocaleString('id-ID')} -> Promo${pricing.promoBadge ? ` (${pricing.promoBadge})` : ''} Rp${pricing.effectivePrice.toLocaleString('id-ID')}`
+      : `Rp${pricing.effectivePrice.toLocaleString('id-ID')}`;
+    return `- ${vehicle.name} (ID ${vehicle.modelId}), ${vehicle.category}, ${slots}: ${priceText}; ${vehicle.description}.`;
+  });
+  const propSummary = propertyInfo && typeof propertyInfo === 'object'
+    ? `\n\nInformasi Properti & Lelang Resmi:\n- ${propertyInfo.icHouseTitle || 'Rumah Small & Medium'}: ${propertyInfo.icHouseDescription || 'Tersedia bebas in-game dengan Uang IC tanpa donasi OOC.'}\n- ${propertyInfo.auctionTitle || 'Lelang Resmi Kota (Sebulan Sekali)'}: ${propertyInfo.auctionDescription || 'Setiap 1 bulan sekali diadakan lelang resmi untuk Rumah Mappingan Eksklusif dan Kendaraan Limited Edition.'}`
+    : '';
+  return `Katalog Donasi Kendaraan & Properti Eksklusif LogHorizon City — harga kendaraan berkisar Rp25.000 (Unlimited Slot / tier dasar) hingga maksimal Rp50.000 (tier tertinggi / Hypercar). Kendaraan Limited menampilkan kuota terjual/total, dan penuh jika kuota habis.\n${lines.join('\n')}${propSummary}`;
+}
+
+const CATALOG_PRICING_YEAREND_MIGRATION_KEY = 'catalog_pricing_v2026_yearend';
+
+function clearStalePromoFields(item) {
+  if (!item || typeof item !== 'object') return item;
+  const copy = { ...item };
+  delete copy.original_price;
+  delete copy.discount_type;
+  delete copy.discount_amount;
+  delete copy.discount_percent;
+  delete copy.discount_price;
+  delete copy.promo_badge;
+  delete copy.is_flash_sale;
+  delete copy.flash_sale_end_at;
+  delete copy.flashSalePrice;
+  return copy;
+}
+
+async function applyYearEndCatalogMigration(db, parsed) {
+  const defaults = getDefaultSiteData();
+  const defaultHouse = (defaults.vehicles || []).find((v) => v.id === 'rumah-high-class') || {
+    id: 'rumah-high-class',
+    name: 'Rumah Kategori High Class',
+    modelId: 9101,
+    category: 'Rumah / Properti',
+    description: 'Hunian mewah High Class dengan lokasi strategis, interior luas, dan halaman eksklusif untuk gaya hidup kelas atas di LogHorizon City.',
+    specs: 'Hunian mewah High Class dengan lokasi strategis, interior luas, dan halaman eksklusif untuk gaya hidup kelas atas di LogHorizon City.',
+    price: 50000,
+    original_price: 50000,
+    discount_type: 'fixed',
+    discount_amount: 20000,
+    discount_percent: 40,
+    discount_price: 30000,
+    promo_badge: 'PROMO AKHIR TAHUN',
+    sold: 0,
+    maxSlot: -1,
+    isUnlimited: true,
+    image: '/assets/gallery-las-venturas.jpg',
+  };
+
+  const incomingList = Array.isArray(parsed.vehicles) ? parsed.vehicles : [];
+  let hasHouse = false;
+  const migratedList = incomingList.map((raw) => {
+    if (!raw || typeof raw !== 'object') return raw;
+    const official =
+      OFFICIAL_VEHICLES_BY_MODEL_ID.get(Number(raw.modelId)) ||
+      OFFICIAL_VEHICLES_BY_NAME.get(normalizeVehicleKey(raw.name)) ||
+      OFFICIAL_VEHICLES_BY_ID.get(normalizeVehicleKey(raw.id));
+
+    if ((official && official.id === 'rumah-high-class') || String(raw.id || '').toLowerCase() === 'rumah-high-class') {
+      hasHouse = true;
+      return {
+        ...raw,
+        ...defaultHouse,
+        sold: Math.max(0, Math.round(Number(raw.sold ?? raw.soldSlots) || 0)),
+      };
+    }
+
+    if (official && !raw._isCustom) {
+      let next = { ...raw, price: official.price };
+      delete next._priceOverridden;
+      if (Number(next.original_price) > official.price) {
+        next = clearStalePromoFields(next);
+      }
+      return next;
+    }
+
+    if (String(raw.category || '') !== 'Rumah / Properti') {
+      const unlimited = isUnlimitedVehicleSlot(raw);
+      const oldPrice = Math.max(0, Math.round(Number(raw.price) || 0));
+      let nextPrice = oldPrice;
+      if (unlimited) {
+        nextPrice = 25000;
+      } else if (oldPrice > 50000) {
+        nextPrice = Math.min(50000, Math.max(30000, Math.round((oldPrice / 3) / 5000) * 5000));
+      } else if (oldPrice < 25000) {
+        nextPrice = 25000;
+      }
+      let next = { ...raw, price: nextPrice };
+      if (Number(next.original_price) > nextPrice) {
+        next = clearStalePromoFields(next);
+      }
+      return next;
+    }
+
+    return raw;
+  });
+
+  if (!hasHouse) {
+    migratedList.unshift({ ...defaultHouse });
+  }
+
+  parsed.vehicles = normalizeVehicleCatalog(migratedList, { preserveExactList: true });
+
+  if (!parsed.propertyInfo || typeof parsed.propertyInfo !== 'object') {
+    parsed.propertyInfo = JSON.parse(JSON.stringify(defaults.propertyInfo || {}));
+  }
+  if (!Array.isArray(parsed.vehicleCategories) || parsed.vehicleCategories.length === 0) {
+    parsed.vehicleCategories = JSON.parse(JSON.stringify(defaults.vehicleCategories || VEHICLE_CATEGORY_ORDER));
+  } else if (!parsed.vehicleCategories.includes('Rumah / Properti')) {
+    parsed.vehicleCategories.unshift('Rumah / Properti');
+  }
+
+  const nowIso = new Date().toISOString();
+  const configPayload = { ...parsed };
+  delete configPayload.discordUsers;
+  delete configPayload.registeredUsers;
+  delete configPayload.donationOrders;
+  delete configPayload.donationHistory;
+  delete configPayload.topSpenders;
+  delete configPayload.serverUpdates;
+  delete configPayload.updates;
+  delete configPayload.cityEvents;
+  delete configPayload.events;
+  delete configPayload.cityNews;
+  delete configPayload.news;
+  delete configPayload.promos;
+  delete configPayload.initialized;
+  delete configPayload._initialized;
+  delete configPayload._currentMonthKey;
+  delete configPayload._updatedAt;
+  delete configPayload._migratedCatalog;
+
+  await db
+    .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+    .bind('site_data', JSON.stringify(configPayload), nowIso)
+    .run();
+  await db
+    .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+    .bind(CATALOG_PRICING_YEAREND_MIGRATION_KEY, '1', nowIso)
+    .run();
+  await db
+    .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+    .bind('vehicle_catalog_v1', '2', nowIso)
+    .run();
+  await syncVehicleTable(db, parsed.vehicles);
+
+  const topic = 'Katalog Donasi Kendaraan Resmi';
+  const content = buildVehicleCatalogKnowledge(parsed.vehicles, parsed.propertyInfo);
+  const existingKnowledge = await db
+    .prepare('SELECT id, content FROM ai_knowledge_base WHERE topic = ? LIMIT 1')
+    .bind(topic)
+    .first();
+  if (!existingKnowledge) {
+    await db
+      .prepare('INSERT INTO ai_knowledge_base (category, topic, content, source) VALUES (?, ?, ?, ?)')
+      .bind('vehicles', topic, content, 'system')
+      .run();
+  } else if (existingKnowledge.content !== content) {
+    await db
+      .prepare("UPDATE ai_knowledge_base SET content = ?, source = 'system', updated_at = ? WHERE id = ?")
+      .bind(content, nowIso, existingKnowledge.id)
+      .run();
+  }
+  return nowIso;
 }
 
 async function syncOfficialVehicleCatalog(db, siteData, updatedAt, { preserveExactList = false } = {}) {
@@ -794,7 +976,7 @@ async function syncOfficialVehicleCatalog(db, siteData, updatedAt, { preserveExa
   await syncVehicleTable(db, vehicles);
 
   const topic = 'Katalog Donasi Kendaraan Resmi';
-  const content = buildVehicleCatalogKnowledge(vehicles);
+  const content = buildVehicleCatalogKnowledge(vehicles, siteData.propertyInfo || null);
   const existingKnowledge = await db
     .prepare('SELECT id, content FROM ai_knowledge_base WHERE topic = ? LIMIT 1')
     .bind(topic)
@@ -2510,7 +2692,7 @@ function healMissingSiteSections(parsed, defaults, { isInitialized = false } = {
     }
   }
 
-  for (const key of ['announcement', 'popupAnnouncement', 'downloads', 'badsideImport']) {
+  for (const key of ['announcement', 'popupAnnouncement', 'downloads', 'badsideImport', 'propertyInfo']) {
     if (!target[key] || typeof target[key] !== 'object') {
       target[key] = JSON.parse(JSON.stringify(defaults[key] || {}));
       healed = true;
@@ -2707,6 +2889,13 @@ export async function ensureSchemaAndSeed(db) {
           .bind('site_data', JSON.stringify(configPayload), updatedAt)
           .run();
       }
+      const pricingMigration = await db
+        .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
+        .bind(CATALOG_PRICING_YEAREND_MIGRATION_KEY)
+        .first();
+      if (pricingMigration?.value !== '1') {
+        updatedAt = await applyYearEndCatalogMigration(db, parsed);
+      }
       updatedAt = await syncOfficialVehicleCatalog(db, parsed, updatedAt, { preserveExactList: initializedFlag });
       await syncFactionCatalogKnowledge(db, parsed.factions);
       return { value: JSON.stringify(parsed), updatedAt };
@@ -2761,6 +2950,10 @@ export async function ensureSchemaAndSeed(db) {
   await db
     .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
     .bind('discord_invite_global_v1', '1', nowIso)
+    .run();
+  await db
+    .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+    .bind(CATALOG_PRICING_YEAREND_MIGRATION_KEY, '1', nowIso)
     .run();
   await db
     .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
@@ -2910,6 +3103,7 @@ async function runBatchedSiteDataRead(db, { includeAdminData = false } = {}) {
       db.prepare('SELECT id, title, category, start_at, end_at, location_ic, reward, description, image_url, is_featured, created_by, created_at, updated_at FROM city_events ORDER BY is_featured DESC, start_at ASC, id DESC LIMIT 50'),
       db.prepare("SELECT id, slug, title, summary, category, cover_image, author_discord_id, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at, updated_at FROM city_news WHERE status = 'published' ORDER BY is_breaking DESC, created_at DESC, id DESC LIMIT 6"),
       db.prepare('SELECT * FROM promo_vouchers ORDER BY is_active DESC, id DESC LIMIT 100'),
+      db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind(CATALOG_PRICING_YEAREND_MIGRATION_KEY),
     ];
     return await db.batch(stmts);
   }
@@ -2922,6 +3116,7 @@ async function runBatchedSiteDataRead(db, { includeAdminData = false } = {}) {
     db.prepare('SELECT id, title, category, start_at, end_at, location_ic, reward, description, image_url, is_featured FROM city_events ORDER BY is_featured DESC, start_at ASC, id DESC LIMIT 50'),
     db.prepare("SELECT id, slug, title, summary, category, cover_image, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at FROM city_news WHERE status = 'published' ORDER BY is_breaking DESC, created_at DESC, id DESC LIMIT 6"),
     db.prepare('SELECT code, promo_type, streamer_name, discount_type, discount_value, bonus_item, max_uses, used_count, is_active FROM promo_vouchers WHERE is_active = 1 ORDER BY id DESC LIMIT 50'),
+    db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind(CATALOG_PRICING_YEAREND_MIGRATION_KEY),
   ];
   return await db.batch(stmts);
 }
@@ -2950,6 +3145,15 @@ export async function getSiteDataFromDb(db, { includeAdminData = true } = {}) {
 
     const rawJson = String(configRow.value);
     const parsed = JSON.parse(rawJson);
+    const pricingMigrationFlag = batchResults?.[7]?.results?.[0]?.value || '';
+    if (pricingMigrationFlag !== '1') {
+      try {
+        configRow.updated_at = await applyYearEndCatalogMigration(db, parsed);
+        parsed._migratedCatalog = true;
+      } catch (migErr) {
+        console.warn('[D1 catalog_pricing_v2026_yearend migration warning]:', migErr?.message || migErr);
+      }
+    }
 
     const discordUsersRows = Array.isArray(batchResults?.[1]?.results) ? batchResults[1].results : [];
     const topSpendersRows = Array.isArray(batchResults?.[2]?.results) ? batchResults[2].results : [];
@@ -3152,6 +3356,8 @@ export async function saveCmsSectionToDb(db, section, value) {
     faq: '$.faq',
     joinSteps: '$.joinSteps',
     badsideImport: '$.badsideImport',
+    propertyInfo: '$.propertyInfo',
+    vehicleCategories: '$.vehicleCategories',
   };
   const jsonPath = jsonPaths[section];
   if (!jsonPath) throw new Error(`Unsupported CMS section: ${section}`);

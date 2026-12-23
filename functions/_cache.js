@@ -87,10 +87,18 @@ export async function purgeServerStatusCache(request, waitUntil) {
 export async function purgeSiteDataCache(request, waitUntil) {
   try {
     if (typeof caches === 'undefined' || !caches?.default) return false;
-    const delPromise = Promise.all([
-      caches.default.delete(getSiteDataCacheKey(request)).catch(() => false),
-      caches.default.delete(getServerStatusCacheKey(request)).catch(() => false),
-    ]).then(([siteDeleted]) => Boolean(siteDeleted));
+    const keys = [
+      getSiteDataCacheKey(request),
+      getServerStatusCacheKey(request),
+    ];
+    const prodSiteKey = getSiteDataCacheKey('https://logcity.web.id/api/site-data');
+    if (keys[0].url !== prodSiteKey.url) {
+      keys.push(prodSiteKey);
+      keys.push(getServerStatusCacheKey('https://logcity.web.id/api/server-status'));
+    }
+    const delPromise = Promise.all(
+      keys.map((k) => caches.default.delete(k).catch(() => false))
+    ).then((results) => Boolean(results[0]));
     if (typeof waitUntil === 'function') {
       waitUntil(delPromise);
     }

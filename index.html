@@ -92,9 +92,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./css/tailwind.css?v=20261222-v58" />
-  <link rel="stylesheet" href="./css/style.css?v=20261222-v58" />
-  <link rel="stylesheet" href="./css/motion.css?v=20261222-v58" />
+  <link rel="stylesheet" href="./css/tailwind.css?v=20261223-v59" />
+  <link rel="stylesheet" href="./css/style.css?v=20261223-v59" />
+  <link rel="stylesheet" href="./css/motion.css?v=20261223-v59" />
 </head>
 <body class="bg-lh-bg text-zinc-100 antialiased overflow-x-clip selection:bg-violet-600/40 selection:text-white">
 
@@ -930,13 +930,14 @@
       <div class="max-w-7xl mx-auto">
         <div class="text-center mb-10">
           <span class="text-xs font-bold tracking-[0.2em] text-indigo-400 uppercase">Showroom Eksklusif</span>
-          <h2 class="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold text-white mt-1.5">Katalog Donasi Kendaraan</h2>
-          <p class="text-zinc-400 mt-2 text-sm sm:text-base">Pilih kendaraan dengan kuota slot terbatas dan lakukan pemesanan melalui tiket Discord.</p>
+          <h2 class="font-display text-2xl sm:text-3xl md:text-4xl font-extrabold text-white mt-1.5">Katalog Donasi Kendaraan &amp; Properti</h2>
+          <p class="text-zinc-400 mt-2 text-sm sm:text-base">Pilih kendaraan atau hunian High Class dan lakukan pemesanan melalui tiket Discord.</p>
         </div>
 
         <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 mb-8 min-w-0">
           <div id="vehicle-category-tabs" class="mobile-scroll-tabs flex items-center lg:justify-start gap-2 pb-1">
             <button type="button" class="filter-btn active shrink-0 min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold cursor-pointer" data-filter="Semua">Semua</button>
+            <button type="button" class="filter-btn shrink-0 min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-filter="Rumah / Properti">Rumah / Properti</button>
             <button type="button" class="filter-btn shrink-0 min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-filter="Super Car">Super Car</button>
             <button type="button" class="filter-btn shrink-0 min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-filter="SUV & Offroad">SUV &amp; Offroad</button>
             <button type="button" class="filter-btn shrink-0 min-h-[44px] px-4 py-2 rounded-xl pro-card text-xs sm:text-sm font-semibold text-zinc-300 hover:text-white cursor-pointer" data-filter="Kendaraan Darat">Kendaraan Darat</button>
@@ -951,7 +952,7 @@
             autocorrect="off"
             autocapitalize="off"
             spellcheck="false"
-            placeholder="Cari nama kendaraan..."
+            placeholder="Cari kendaraan atau properti..."
             class="w-full lg:w-72 px-4 py-2.5 rounded-xl bg-[#111114] border border-white/10 focus:border-indigo-500 focus:outline-none text-sm text-white placeholder-zinc-500"
           />
         </div>
@@ -968,6 +969,24 @@
           <div class="flex items-center gap-2 shrink-0 self-start sm:self-auto px-3.5 py-2 rounded-xl bg-black/50 border border-violet-400/40">
             <span class="text-[10px] uppercase tracking-wider text-zinc-400 font-semibold">Berakhir dalam</span>
             <span id="flash-sale-countdown" class="font-mono text-sm font-extrabold text-violet-300 tracking-wider">00 : 00 : 00</span>
+          </div>
+        </div>
+
+        <!-- Banner Informasi Properti (Uang IC) & Jadwal Lelang Bulanan -->
+        <div id="property-auction-info-banner" class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-7">
+          <div class="pro-card rounded-2xl p-5 border-emerald-500/30 bg-emerald-500/[0.04] flex flex-col gap-2">
+            <div class="flex items-center gap-2">
+              <span id="prop-info-ic-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-emerald-500/15 border border-emerald-400/35 text-emerald-300">Tersedia In-Game • Uang IC</span>
+            </div>
+            <h3 id="prop-info-ic-title" class="font-display text-lg font-bold text-white leading-snug">Rumah Small &amp; Medium (Beli Pakai Uang IC)</h3>
+            <p id="prop-info-ic-desc" class="text-xs sm:text-sm text-zinc-300 leading-relaxed">Rumah kategori Small dan Medium tersedia secara bebas di dalam kota dan dapat dibeli langsung menggunakan Uang IC (In-Character) tanpa perlu donasi OOC.</p>
+          </div>
+          <div class="pro-card rounded-2xl p-5 border-violet-500/30 bg-violet-500/[0.04] flex flex-col gap-2">
+            <div class="flex items-center gap-2">
+              <span id="prop-info-auction-badge" class="inline-flex items-center px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-violet-500/15 border border-violet-400/35 text-violet-300">Jadwal Resmi • 1 Bulan Sekali</span>
+            </div>
+            <h3 id="prop-info-auction-title" class="font-display text-lg font-bold text-white leading-snug">Lelang Resmi Kota (Sebulan Sekali)</h3>
+            <p id="prop-info-auction-desc" class="text-xs sm:text-sm text-zinc-300 leading-relaxed">Setiap 1 bulan sekali diadakan Lelang Resmi Kota untuk memperebutkan Rumah Mappingan Eksklusif dan Kendaraan Limited Edition. Seluruh warga dapat ikut sesuai syarat lelang yang diumumkan.</p>
           </div>
         </div>
 
@@ -1697,8 +1716,8 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261222-v58"></script>
-  <script src="./js/motion.js?v=20261222-v58"></script>
-  <script src="./js/app.js?v=20261222-v58"></script>
+  <script src="./js/shared.js?v=20261223-v59"></script>
+  <script src="./js/motion.js?v=20261223-v59"></script>
+  <script src="./js/app.js?v=20261223-v59"></script>
 </body>
 </html>

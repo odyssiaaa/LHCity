@@ -105,7 +105,7 @@ export async function onRequestPost({ request, env }) {
       discord_username: payload.username,
       ucp_name: ucpName,
       ic_name: icName,
-      item_type: vehicle.id === 'custom-property' ? 'property' : 'vehicle',
+      item_type: vehicle.id === 'custom-property' || vehicle.category === 'Rumah / Properti' ? 'property' : 'vehicle',
       item_id: vehicle.id,
       item_name: vehicle.name,
       vehicle_id: vehicle.id,

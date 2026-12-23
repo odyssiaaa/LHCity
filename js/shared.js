@@ -519,6 +519,7 @@
     const rawPrice = Math.max(0, Math.round(Number(vehicle && vehicle.price) || 0));
     const rawOriginal = Math.max(0, Math.round(Number((vehicle && vehicle.original_price) ?? (vehicle && vehicle.price)) || 0));
     const basePrice = rawOriginal > 0 ? Math.max(rawOriginal, rawPrice) : rawPrice;
+    const rawPromoBadge = String((vehicle && vehicle.promo_badge) || '').trim();
     const isFlashFlag = Boolean(vehicle && vehicle.is_flash_sale);
     const flashEndStr = String((vehicle && vehicle.flash_sale_end_at) || '').trim();
     const flashEndMs = flashEndStr ? Date.parse(flashEndStr) : NaN;
@@ -535,6 +536,7 @@
         isDiscountActive: false,
         isFlashSaleActive: false,
         flashSaleEndAt: '',
+        promoBadge: '',
         remainingMs: 0,
       };
     }
@@ -583,6 +585,7 @@
       isDiscountActive,
       isFlashSaleActive,
       flashSaleEndAt: isFlashSaleActive ? flashEndStr : '',
+      promoBadge: isDiscountActive ? rawPromoBadge : '',
       remainingMs,
     };
   }
