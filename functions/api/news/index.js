@@ -6,6 +6,7 @@
 import {
   extractTokenFromRequest,
   isAllowedOriginRequest,
+  isCitizenSessionPayload,
   jsonResponse,
   sha256Hex,
   verifyTokenPayload,
@@ -25,8 +26,8 @@ async function resolveNewsActorKey(request, env) {
   const token = extractTokenFromRequest(request);
   if (token) {
     const payload = await verifyTokenPayload(token, env);
-    if (payload && payload.authType === 'discord' && payload.discordId) {
-      return { userKey: `discord:${payload.discordId}`, isAuthenticated: true };
+    if (isCitizenSessionPayload(payload)) {
+      return { userKey: `${payload.authType}:${payload.discordId}`, isAuthenticated: true };
     }
   }
   const ip = request.headers.get('CF-Connecting-IP') || request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';

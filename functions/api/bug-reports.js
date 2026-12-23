@@ -7,6 +7,7 @@ import {
   extractTokenFromRequest,
   getStaffProfileForDiscordId,
   isAllowedOriginRequest,
+  isCitizenSessionPayload,
   jsonResponse,
   verifyAdminRequestSession,
   verifyStaffRequestSession,
@@ -45,8 +46,8 @@ export async function onRequestGet({ request, env }) {
   try {
     const token = extractTokenFromRequest(request);
     const payload = await verifyTokenPayload(token, env);
-    if (!payload || payload.authType !== 'discord') {
-      return jsonResponse({ success: false, message: 'Silakan Login Discord terlebih dahulu untuk mengakses laporan bug.' }, 401);
+    if (!isCitizenSessionPayload(payload)) {
+      return jsonResponse({ success: false, message: 'Silakan login terlebih dahulu untuk mengakses laporan bug.' }, 401);
     }
     if (!env.DB) {
       return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
@@ -131,8 +132,8 @@ export async function onRequestPost({ request, env }) {
   try {
     const token = extractTokenFromRequest(request, body);
     const payload = await verifyTokenPayload(token, env);
-    if (!payload || payload.authType !== 'discord') {
-      return jsonResponse({ success: false, message: 'Silakan Login Discord terlebih dahulu.' }, 401);
+    if (!isCitizenSessionPayload(payload)) {
+      return jsonResponse({ success: false, message: 'Silakan login terlebih dahulu.' }, 401);
     }
     if (!env.DB) {
       return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);

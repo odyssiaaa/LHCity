@@ -1270,7 +1270,7 @@
     if (discountLabelEl) discountLabelEl.textContent = isFixedPromo ? 'Potongan (Rp)' : 'Diskon (%)';
     if (discountEl) {
       discountEl.max = isFixedPromo ? '10000000' : '90';
-      discountEl.step = isFixedPromo ? '1000' : '1';
+      discountEl.step = '1';
       discountEl.value = String(isFixedPromo ? (Number(v.discount_amount) || 0) : (Number(v.discount_percent) || 0));
     }
     if (flashEl) flashEl.checked = Boolean(v.is_flash_sale);
@@ -1342,7 +1342,7 @@
         if (discLabelEl) discLabelEl.textContent = 'Potongan (Rp)';
         if (discEl) {
           discEl.max = '10000000';
-          discEl.step = '1000';
+          discEl.step = '1';
           discEl.value = String(cut);
         }
       } else {

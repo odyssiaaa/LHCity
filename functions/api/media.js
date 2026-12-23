@@ -7,6 +7,7 @@
 import {
   extractTokenFromRequest,
   isAllowedOriginRequest,
+  isCitizenSessionPayload,
   jsonResponse,
   verifyTokenPayload,
 } from '../_auth.js';
@@ -83,8 +84,8 @@ export async function onRequestPost({ request, env }) {
 
   const token = extractTokenFromRequest(request, body);
   const payload = await verifyTokenPayload(token, env);
-  if (!payload || payload.authType !== 'discord') {
-    return jsonResponse({ success: false, message: 'Silakan Login Discord terlebih dahulu untuk mengunggah foto.' }, 401);
+  if (!isCitizenSessionPayload(payload)) {
+    return jsonResponse({ success: false, message: 'Silakan login terlebih dahulu untuk mengunggah foto.' }, 401);
   }
   if (!env.DB) {
     return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);

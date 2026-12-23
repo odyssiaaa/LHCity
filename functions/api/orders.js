@@ -6,6 +6,7 @@
 import {
   extractTokenFromRequest,
   isAllowedOriginRequest,
+  isCitizenSessionPayload,
   jsonResponse,
   verifyAdminRequestSession,
   verifyTokenPayload,
@@ -50,8 +51,8 @@ export async function onRequestPost({ request, env }) {
   try {
     const token = extractTokenFromRequest(request);
     const payload = await verifyTokenPayload(token, env);
-    if (!payload || payload.authType !== 'discord') {
-      return jsonResponse({ success: false, message: 'Silakan Login Discord terlebih dahulu untuk membuat order.' }, 401);
+    if (!isCitizenSessionPayload(payload)) {
+      return jsonResponse({ success: false, message: 'Silakan login terlebih dahulu untuk membuat order.' }, 401);
     }
     if (!env.DB) {
       return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);

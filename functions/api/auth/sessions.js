@@ -6,6 +6,7 @@ import {
   buildAdminCookieHeader,
   extractTokenFromRequest,
   isAllowedOriginRequest,
+  isCitizenSessionPayload,
   isDiscordAdmin,
   isFounderDiscordId,
   jsonResponse,
@@ -24,8 +25,8 @@ export async function onRequestGet({ request, env }) {
   try {
     const token = extractTokenFromRequest(request);
     const payload = await verifyTokenPayload(token, env);
-    if (!payload || payload.authType !== 'discord') {
-      return jsonResponse({ success: false, authenticated: false, message: 'Silakan Login Discord terlebih dahulu.' }, 401);
+    if (!isCitizenSessionPayload(payload)) {
+      return jsonResponse({ success: false, authenticated: false, message: 'Silakan login terlebih dahulu.' }, 401);
     }
     if (!env.DB) {
       return jsonResponse({ success: true, sessions: [] });
@@ -73,8 +74,8 @@ export async function onRequestPost({ request, env }) {
   try {
     const token = extractTokenFromRequest(request);
     const payload = await verifyTokenPayload(token, env);
-    if (!payload || payload.authType !== 'discord') {
-      return jsonResponse({ success: false, authenticated: false, message: 'Sesi Discord tidak valid atau sudah berakhir.' }, 401);
+    if (!isCitizenSessionPayload(payload)) {
+      return jsonResponse({ success: false, authenticated: false, message: 'Sesi tidak valid atau sudah berakhir.' }, 401);
     }
     if (!env.DB) {
       return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
@@ -106,15 +107,16 @@ export async function onRequestPost({ request, env }) {
     });
 
     const nextSv = await revokeOtherUserSessions(env.DB, payload.discordId, currentSid);
-    const isFounder = isFounderDiscordId(payload.discordId, env);
-    const isAdmin = isFounder || await isDiscordAdmin(payload.discordId, env);
+    const isDiscord = payload.authType === 'discord';
+    const isFounder = isDiscord && isFounderDiscordId(payload.discordId, env);
+    const isAdmin = isFounder || (isDiscord && await isDiscordAdmin(payload.discordId, env));
     const now = Date.now();
     const freshToken = await signToken({
       username: payload.username,
       discordId: payload.discordId,
       avatarUrl: payload.avatarUrl || '',
-      authType: 'discord',
-      role: isFounder ? 'founder' : isAdmin ? 'admin' : 'member',
+      authType: payload.authType,
+      role: isFounder ? 'founder' : isAdmin ? 'admin' : 'user',
       sid: currentSid,
       sv: nextSv,
       iat: now,

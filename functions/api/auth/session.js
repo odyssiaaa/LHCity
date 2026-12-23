@@ -6,20 +6,22 @@ import {
   getAdminDiscordIds,
   getStaffProfileForDiscordId,
   getUserFinancePermission,
+  isCitizenSessionPayload,
   isFounderDiscordId,
   jsonResponse,
   signToken,
   verifyTokenPayload,
 } from '../../_auth.js';
-import { getUserSessionVersion } from '../../_db.js';
+import { getRegisteredUserById, getUserSessionVersion } from '../../_db.js';
 
 export async function onRequestGet({ request, env, waitUntil }) {
   try {
     const token = extractTokenFromRequest(request);
     const payload = await verifyTokenPayload(token, env);
-    if (!payload || payload.authType !== 'discord') {
+    if (!isCitizenSessionPayload(payload)) {
       return jsonResponse({ authenticated: false, isAdmin: false, role: 'user', can_access_admin_panel: 0 }, 401);
     }
+    const isUcpAuth = payload.authType === 'ucp';
 
     let dbSv = 1;
     const sessionId = String(payload.sid || crypto.randomUUID());
@@ -43,8 +45,8 @@ export async function onRequestGet({ request, env, waitUntil }) {
       }
     }
 
-    const fallbackFounder = isFounderDiscordId(payload.discordId, env);
-    const fallbackAdmin = fallbackFounder || getAdminDiscordIds(env).includes(String(payload.discordId || ''));
+    const fallbackFounder = !isUcpAuth && isFounderDiscordId(payload.discordId, env);
+    const fallbackAdmin = !isUcpAuth && (fallbackFounder || getAdminDiscordIds(env).includes(String(payload.discordId || '')));
     let staffProfile = {
       role: fallbackFounder ? 'owner' : fallbackAdmin ? 'admin' : 'user',
       can_access_admin_panel: fallbackAdmin ? 1 : 0,
@@ -64,10 +66,18 @@ export async function onRequestGet({ request, env, waitUntil }) {
       staffDivision: fallbackFounder ? 'Founder' : fallbackAdmin ? 'Admin' : '',
       profile: null,
     };
-    try {
-      staffProfile = await getStaffProfileForDiscordId(payload.discordId, env);
-    } catch (err) {
-      console.warn('[Auth] Staff profile lookup degraded cleanly:', err?.message || err);
+    if (isUcpAuth) {
+      if (env.DB) {
+        try {
+          staffProfile.profile = await getRegisteredUserById(env.DB, payload.discordId);
+        } catch {}
+      }
+    } else {
+      try {
+        staffProfile = await getStaffProfileForDiscordId(payload.discordId, env);
+      } catch (err) {
+        console.warn('[Auth] Staff profile lookup degraded cleanly:', err?.message || err);
+      }
     }
 
     let financePerm = {
@@ -76,10 +86,12 @@ export async function onRequestGet({ request, env, waitUntil }) {
       isFinanceSubmitter: fallbackAdmin,
       roleLabel: fallbackFounder ? 'Founder' : fallbackAdmin ? 'Admin' : '',
     };
-    try {
-      financePerm = await getUserFinancePermission(payload.discordId, env);
-    } catch (err) {
-      console.warn('[Auth] Finance permission lookup degraded cleanly:', err?.message || err);
+    if (!isUcpAuth) {
+      try {
+        financePerm = await getUserFinancePermission(payload.discordId, env);
+      } catch (err) {
+        console.warn('[Auth] Finance permission lookup degraded cleanly:', err?.message || err);
+      }
     }
 
     const role = staffProfile.role || 'user';
@@ -105,7 +117,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
           username: payload.username,
           discordId: payload.discordId,
           avatarUrl: payload.avatarUrl || '',
-          authType: 'discord',
+          authType: payload.authType,
           role,
           sid: sessionId,
           sv: dbSv,
@@ -138,6 +150,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
     return jsonResponse(
       {
         authenticated: true,
+        authType: payload.authType,
         role,
         can_access_admin_panel: canAccessAdminPanel ? 1 : 0,
         is_lhnews: isLhNews ? 1 : 0,
@@ -178,6 +191,7 @@ export async function onRequestGet({ request, env, waitUntil }) {
           total_donation_month: Number(profileObj.total_donation_month || 0),
           total_donation_all: Number(profileObj.total_donation_all || 0),
           role,
+          authType: payload.authType,
           can_access_admin_panel: canAccessAdminPanel ? 1 : 0,
           is_lhnews: isLhNews ? 1 : 0,
         },

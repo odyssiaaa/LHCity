@@ -801,22 +801,46 @@ function buildVehicleCatalogKnowledge(vehicles, propertyInfo = null) {
 const CATALOG_PRICING_YEAREND_MIGRATION_KEY = 'catalog_pricing_v2026_yearend';
 const CITY_ASSETS_NEWS_MIGRATION_KEY = 'city_assets_news_v2026_12_23';
 const CITY_NEWS_35PLUS_MIGRATION_KEY = 'city_news_35plus_v2026_12_23';
+const CITY_ASSETS_GTASA_V64_KEY = 'city_assets_gtasa_v64';
+const GTASA_ASSET_VER = 'v=20261223-gtasa';
+
+function withGtasaAssetVersion(url) {
+  const s = String(url || '').trim();
+  const bare = s.split('?', 1)[0];
+  if (
+    bare === '/assets/news-night-crowd.jpg' ||
+    bare === '/assets/news-car-meet.jpg' ||
+    bare === '/assets/news-pd-patrol.jpg' ||
+    bare === '/assets/house-high-class.jpg' ||
+    bare === '/assets/gallery-vinewood.jpg' ||
+    bare === '/assets/gallery-san-fierro.jpg' ||
+    bare === '/assets/gallery-dock-harbor.jpg'
+  ) {
+    return `${bare}?${GTASA_ASSET_VER}`;
+  }
+  return s;
+}
+
+function isValidCitizenAccountId(id) {
+  const s = String(id || '').trim();
+  return /^\d{17,20}$/.test(s) || /^ucp:[a-z0-9_.-]{3,32}$/.test(s);
+}
 
 const EXTRA_GALLERY_ITEMS_V2026 = [
   {
     title: 'Bukit Vinewood & Skyline Los Santos',
     caption: 'Panorama senja dari perbukitan Vinewood menghadap gemerlap pencakar langit Downtown Los Santos.',
-    image: '/assets/gallery-vinewood.jpg',
+    image: `/assets/gallery-vinewood.jpg?${GTASA_ASSET_VER}`,
   },
   {
     title: 'Jembatan Gant Bridge San Fierro',
     caption: 'Ikon jembatan gantung merah San Fierro diselimuti kabut senja pesisir dan lampu kota.',
-    image: '/assets/gallery-san-fierro.jpg',
+    image: `/assets/gallery-san-fierro.jpg?${GTASA_ASSET_VER}`,
   },
   {
     title: 'Pelabuhan Kargo Ocean Docks',
     caption: 'Pusat logistik maritim, dermaga peti kemas, dan jalur distribusi kargo pekerja kota.',
-    image: '/assets/gallery-dock-harbor.jpg',
+    image: `/assets/gallery-dock-harbor.jpg?${GTASA_ASSET_VER}`,
   },
 ];
 
@@ -826,7 +850,7 @@ const BREAKING_NEWS_35PLUS = {
   category: 'Breaking News',
   author_ic_name: 'Redaksi LHNews',
   author_role_title: 'Pewarta Berita Kota LOGHORIZON CITY',
-  cover_image: '/assets/news-night-crowd.jpg',
+  cover_image: `/assets/news-night-crowd.jpg?${GTASA_ASSET_VER}`,
   summary:
     'Suasana malam di LogHorizon City mencatat pencapaian luar biasa setelah jumlah populasi aktif menembus angka lebih dari 35 warga secara bersamaan, menandai tingginya antusiasme komunitas dalam berbagai aktivitas roleplay di seluruh penjuru kota.',
   content:
@@ -878,6 +902,62 @@ async function ensureLatestCityNewsMigration(db) {
   return true;
 }
 
+async function applyGtasaAssetsV64Migration(db, parsed) {
+  const nowIso = new Date().toISOString();
+  if (Array.isArray(parsed.vehicles)) {
+    parsed.vehicles = parsed.vehicles.map((v) => {
+      if (!v || typeof v !== 'object') return v;
+      const nextImg = withGtasaAssetVersion(v.image);
+      if (nextImg !== v.image) return { ...v, image: nextImg };
+      return v;
+    });
+  }
+  if (Array.isArray(parsed.gallery)) {
+    parsed.gallery = parsed.gallery.map((g) => {
+      if (!g || typeof g !== 'object') return g;
+      const nextImg = withGtasaAssetVersion(g.image || g.imageUrl);
+      if (nextImg !== (g.image || g.imageUrl)) return { ...g, image: nextImg };
+      return g;
+    });
+  }
+  const configPayload = { ...parsed };
+  delete configPayload.discordUsers;
+  delete configPayload.registeredUsers;
+  delete configPayload.donationOrders;
+  delete configPayload.donationHistory;
+  delete configPayload.topSpenders;
+  delete configPayload.serverUpdates;
+  delete configPayload.events;
+  delete configPayload.cityEvents;
+  delete configPayload.cityNews;
+  delete configPayload.news;
+  delete configPayload.promos;
+  delete configPayload.initialized;
+  delete configPayload._initialized;
+  delete configPayload._currentMonthKey;
+  delete configPayload._updatedAt;
+  delete configPayload._migratedCatalog;
+
+  await db.batch([
+    db
+      .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+      .bind('site_data', JSON.stringify(configPayload), nowIso),
+    db
+      .prepare("UPDATE city_news SET cover_image = '/assets/news-night-crowd.jpg?v=20261223-gtasa', updated_at = ? WHERE slug = 'rekor-baru-warga-loghorizon-tembus-35-aktif-tadi-malam'")
+      .bind(nowIso),
+    db
+      .prepare("UPDATE city_news SET cover_image = '/assets/news-pd-patrol.jpg?v=20261223-gtasa', updated_at = ? WHERE slug = 'patroli-terpadu-kepolisian-daerah-pengawasan-jalur-logistik'")
+      .bind(nowIso),
+    db
+      .prepare("UPDATE city_news SET cover_image = '/assets/news-car-meet.jpg?v=20261223-gtasa', updated_at = ? WHERE slug = 'geliat-modifikasi-otomotif-bengkel-jaya-abadi-driftking'")
+      .bind(nowIso),
+    db
+      .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+      .bind(CITY_ASSETS_GTASA_V64_KEY, '1', nowIso),
+  ]);
+  return nowIso;
+}
+
 async function applyCityAssetsAndNewsMigration(db, parsed) {
   await ensureLatestCityNewsMigration(db);
   const defaults = getDefaultSiteData();
@@ -887,7 +967,7 @@ async function applyCityAssetsAndNewsMigration(db, parsed) {
     parsed.vehicles = parsed.vehicles.map((v) => {
       if (!v || typeof v !== 'object') return v;
       if (String(v.id || '').toLowerCase() === 'rumah-high-class') {
-        const next = { ...v, image: '/assets/house-high-class.jpg' };
+        const next = { ...v, image: `/assets/house-high-class.jpg?${GTASA_ASSET_VER}` };
         delete next.imageUrl;
         return next;
       }
@@ -1173,7 +1253,7 @@ async function _runEnsureTables(db) {
     ),
     db.prepare("CREATE TABLE IF NOT EXISTS discord_users (id TEXT PRIMARY KEY, username TEXT NOT NULL, avatar TEXT, role TEXT DEFAULT 'member', last_login TEXT DEFAULT (datetime('now')))"),
     db.prepare("CREATE TABLE IF NOT EXISTS top_spenders (id INTEGER PRIMARY KEY AUTOINCREMENT, nama_ic TEXT NOT NULL, discord_id TEXT DEFAULT '', discord_username TEXT DEFAULT '', total_donasi INTEGER NOT NULL DEFAULT 0, badge_title TEXT DEFAULT '🥉 Bronze Citizen', periode TEXT NOT NULL DEFAULT 'monthly', month_key TEXT DEFAULT '', is_anonymous INTEGER NOT NULL DEFAULT 0, avatar TEXT DEFAULT '', sort_order INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')))"),
-    db.prepare("CREATE TABLE IF NOT EXISTS registered_users (discord_id TEXT PRIMARY KEY, username TEXT NOT NULL, global_name TEXT DEFAULT '', avatar TEXT DEFAULT '', avatar_url TEXT DEFAULT '', custom_avatar_url TEXT DEFAULT '', banner_preset TEXT DEFAULT 'obsidian', avatar_frame TEXT DEFAULT 'default', ucp_name TEXT DEFAULT '', ic_name TEXT DEFAULT '', faction_name TEXT DEFAULT '', platform TEXT DEFAULT 'PC', device TEXT DEFAULT 'PC', bio TEXT DEFAULT '', is_anonymous_spender INTEGER NOT NULL DEFAULT 0, is_anonymous_sultan INTEGER NOT NULL DEFAULT 0, show_online_status INTEGER NOT NULL DEFAULT 1, notify_popup INTEGER NOT NULL DEFAULT 1, notify_sound INTEGER NOT NULL DEFAULT 1, compact_mobile_ui INTEGER NOT NULL DEFAULT 0, session_version INTEGER NOT NULL DEFAULT 1, role TEXT NOT NULL DEFAULT 'user', can_access_admin_panel INTEGER NOT NULL DEFAULT 0, is_lhnews INTEGER NOT NULL DEFAULT 0, permission_managed INTEGER NOT NULL DEFAULT 0, session_token TEXT DEFAULT '', session_expires_at TEXT DEFAULT '', total_donated INTEGER NOT NULL DEFAULT 0, total_donation_month INTEGER NOT NULL DEFAULT 0, total_donation_all INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')), last_login_at TEXT DEFAULT (datetime('now')))"),
+    db.prepare("CREATE TABLE IF NOT EXISTS registered_users (discord_id TEXT PRIMARY KEY, username TEXT NOT NULL, global_name TEXT DEFAULT '', avatar TEXT DEFAULT '', avatar_url TEXT DEFAULT '', custom_avatar_url TEXT DEFAULT '', banner_preset TEXT DEFAULT 'obsidian', avatar_frame TEXT DEFAULT 'default', ucp_name TEXT DEFAULT '', ic_name TEXT DEFAULT '', faction_name TEXT DEFAULT '', platform TEXT DEFAULT 'PC', device TEXT DEFAULT 'PC', bio TEXT DEFAULT '', is_anonymous_spender INTEGER NOT NULL DEFAULT 0, is_anonymous_sultan INTEGER NOT NULL DEFAULT 0, show_online_status INTEGER NOT NULL DEFAULT 1, notify_popup INTEGER NOT NULL DEFAULT 1, notify_sound INTEGER NOT NULL DEFAULT 1, compact_mobile_ui INTEGER NOT NULL DEFAULT 0, session_version INTEGER NOT NULL DEFAULT 1, role TEXT NOT NULL DEFAULT 'user', can_access_admin_panel INTEGER NOT NULL DEFAULT 0, is_lhnews INTEGER NOT NULL DEFAULT 0, permission_managed INTEGER NOT NULL DEFAULT 0, ucp_password_hash TEXT DEFAULT '', ucp_password_salt TEXT DEFAULT '', session_token TEXT DEFAULT '', session_expires_at TEXT DEFAULT '', total_donated INTEGER NOT NULL DEFAULT 0, total_donation_month INTEGER NOT NULL DEFAULT 0, total_donation_all INTEGER NOT NULL DEFAULT 0, created_at TEXT DEFAULT (datetime('now')), updated_at TEXT DEFAULT (datetime('now')), last_login_at TEXT DEFAULT (datetime('now')))"),
     db.prepare(
       `CREATE TABLE IF NOT EXISTS user_sessions (
         session_id TEXT PRIMARY KEY,
@@ -1480,6 +1560,8 @@ async function _runEnsureTables(db) {
     ['can_access_admin_panel', 'INTEGER NOT NULL DEFAULT 0'],
     ['is_lhnews', 'INTEGER NOT NULL DEFAULT 0'],
     ['permission_managed', 'INTEGER NOT NULL DEFAULT 0'],
+    ['ucp_password_hash', "TEXT DEFAULT ''"],
+    ['ucp_password_salt', "TEXT DEFAULT ''"],
     ['session_token', "TEXT DEFAULT ''"],
     ['session_expires_at', "TEXT DEFAULT ''"],
     ['created_at', "TEXT DEFAULT ''"],
@@ -2237,7 +2319,7 @@ export async function getRegisteredUsersFromDb(db) {
 
 export async function getRegisteredUserById(db, discordId) {
   const uid = String(discordId || '').trim();
-  if (!/^\d{17,20}$/.test(uid)) return null;
+  if (!isValidCitizenAccountId(uid)) return null;
   await ensureTables(db);
   const row = await db
     .prepare(
@@ -2282,7 +2364,7 @@ export async function getRegisteredUserById(db, discordId) {
 
 export async function updateRegisteredUserProfile(db, discordId, fields = {}) {
   const uid = String(discordId || '').trim();
-  if (!/^\d{17,20}$/.test(uid)) throw new Error('Discord ID tidak valid.');
+  if (!isValidCitizenAccountId(uid)) throw new Error('ID akun warga tidak valid.');
   await ensureTables(db);
 
   const existing = await getRegisteredUserById(db, uid);
@@ -2391,7 +2473,7 @@ export function maskIpHint(ip = '') {
 
 export async function getUserSessionVersion(db, discordId) {
   const uid = String(discordId || '').trim();
-  if (!/^\d{17,20}$/.test(uid) || !db) return 1;
+  if (!isValidCitizenAccountId(uid) || !db) return 1;
   try {
     const row = await db.prepare('SELECT session_version FROM registered_users WHERE discord_id = ? LIMIT 1').bind(uid).first();
     return Math.max(1, Number(row?.session_version) || 1);
@@ -2403,7 +2485,7 @@ export async function getUserSessionVersion(db, discordId) {
 export async function upsertUserSession(db, { sessionId, discordId, userAgent = '', ipHint = '' }) {
   const sid = String(sessionId || '').trim().slice(0, 80);
   const uid = String(discordId || '').trim();
-  if (!sid || !/^\d{17,20}$/.test(uid) || !db) return null;
+  if (!sid || !isValidCitizenAccountId(uid) || !db) return null;
   await ensureTables(db);
   const ua = String(userAgent || '').slice(0, 250);
   const { deviceLabel, browserLabel } = parseDeviceFromUserAgent(ua);
@@ -2442,7 +2524,7 @@ export async function upsertUserSession(db, { sessionId, discordId, userAgent = 
 
 export async function getUserSessionsFromDb(db, discordId) {
   const uid = String(discordId || '').trim();
-  if (!/^\d{17,20}$/.test(uid) || !db) return [];
+  if (!isValidCitizenAccountId(uid) || !db) return [];
   await ensureTables(db);
   const { results } = await db
     .prepare(
@@ -2465,7 +2547,7 @@ export async function deleteUserSessionById(db, sessionId) {
 
 export async function revokeOtherUserSessions(db, discordId, keepSessionId = '') {
   const uid = String(discordId || '').trim();
-  if (!/^\d{17,20}$/.test(uid) || !db) return 1;
+  if (!isValidCitizenAccountId(uid) || !db) return 1;
   await ensureTables(db);
 
   await db
@@ -2540,7 +2622,7 @@ export async function createDonationOrder(db, order = {}) {
     .run();
 
   // Auto-isi ucp_name / ic_name pada registered_users jika masih kosong
-  if (/^\d{17,20}$/.test(discordId)) {
+  if (isValidCitizenAccountId(discordId)) {
     try {
       await db
         .prepare(
@@ -3267,6 +3349,7 @@ async function runBatchedSiteDataRead(db, { includeAdminData = false } = {}) {
       db.prepare('SELECT * FROM promo_vouchers ORDER BY is_active DESC, id DESC LIMIT 100'),
       db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind(CATALOG_PRICING_YEAREND_MIGRATION_KEY),
       db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind(CITY_ASSETS_NEWS_MIGRATION_KEY),
+      db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind(CITY_ASSETS_GTASA_V64_KEY),
     ];
     return await db.batch(stmts);
   }
@@ -3281,6 +3364,7 @@ async function runBatchedSiteDataRead(db, { includeAdminData = false } = {}) {
     db.prepare('SELECT code, promo_type, streamer_name, discount_type, discount_value, bonus_item, max_uses, used_count, is_active FROM promo_vouchers WHERE is_active = 1 ORDER BY id DESC LIMIT 50'),
     db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind(CATALOG_PRICING_YEAREND_MIGRATION_KEY),
     db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind(CITY_ASSETS_NEWS_MIGRATION_KEY),
+    db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind(CITY_ASSETS_GTASA_V64_KEY),
   ];
   return await db.batch(stmts);
 }
@@ -3343,6 +3427,26 @@ export async function getSiteDataFromDb(db, { includeAdminData = true } = {}) {
         }
       } catch (migErr) {
         console.warn('[D1 city_assets_news_v2026_12_23 migration warning]:', migErr?.message || migErr);
+      }
+    }
+
+    const gtasaV64Flag = batchResults?.[9]?.results?.[0]?.value || '';
+    if (gtasaV64Flag !== '1') {
+      try {
+        configRow.updated_at = await applyGtasaAssetsV64Migration(db, parsed);
+        parsed._migratedCatalog = true;
+        const freshNewsRes = await db
+          .prepare(
+            includeAdminData
+              ? "SELECT id, slug, title, summary, category, cover_image, author_discord_id, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at, updated_at FROM city_news WHERE status = 'published' ORDER BY is_breaking DESC, created_at DESC, id DESC LIMIT 6"
+              : "SELECT id, slug, title, summary, category, cover_image, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at FROM city_news WHERE status = 'published' ORDER BY is_breaking DESC, created_at DESC, id DESC LIMIT 6"
+          )
+          .all();
+        if (Array.isArray(freshNewsRes?.results)) {
+          cityNewsRows = freshNewsRes.results;
+        }
+      } catch (migErr) {
+        console.warn('[D1 city_assets_gtasa_v64 migration warning]:', migErr?.message || migErr);
       }
     }
 

@@ -6,6 +6,7 @@
 import {
   extractTokenFromRequest,
   isAllowedOriginRequest,
+  isCitizenSessionPayload,
   isDiscordAdmin,
   isDiscordStaff,
   isFounderDiscordId,
@@ -39,14 +40,15 @@ function computeUnlockedFrames({ allTimeTotal = 0, isFounder = false, isStaff = 
 }
 
 async function resolveRoleAndSummary(db, payload, env, profile) {
+  const isDiscord = payload.authType === 'discord';
   const [allSpenders, orders, history, isStaff, isAdmin] = await Promise.all([
     getTopSpendersFromDb(db, null, { currentMonthOnly: true }),
     getDonationOrdersFromDb(db, { discordId: payload.discordId, limit: 30 }),
     getDonationHistoryFromDb(db, { discordId: payload.discordId, limit: 50 }),
-    isDiscordStaff(payload.discordId, env),
-    isDiscordAdmin(payload.discordId, env),
+    isDiscord ? isDiscordStaff(payload.discordId, env) : Promise.resolve(false),
+    isDiscord ? isDiscordAdmin(payload.discordId, env) : Promise.resolve(false),
   ]);
-  const isFounder = isFounderDiscordId(payload.discordId, env);
+  const isFounder = isDiscord && isFounderDiscordId(payload.discordId, env);
 
   const currentMonth = getJakartaMonthKey();
   const matchUser = (s) =>
@@ -100,8 +102,8 @@ export async function onRequestGet({ request, env }) {
   try {
     const token = extractTokenFromRequest(request);
     const payload = await verifyTokenPayload(token, env);
-    if (!payload || payload.authType !== 'discord') {
-      return jsonResponse({ success: false, authenticated: false, message: 'Silakan Login Discord terlebih dahulu.' }, 401);
+    if (!isCitizenSessionPayload(payload)) {
+      return jsonResponse({ success: false, authenticated: false, message: 'Silakan login terlebih dahulu.' }, 401);
     }
     if (!env.DB) {
       return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
@@ -166,8 +168,8 @@ export async function onRequestPut({ request, env }) {
   try {
     const token = extractTokenFromRequest(request);
     const payload = await verifyTokenPayload(token, env);
-    if (!payload || payload.authType !== 'discord') {
-      return jsonResponse({ success: false, message: 'Sesi Discord tidak valid atau sudah berakhir.' }, 401);
+    if (!isCitizenSessionPayload(payload)) {
+      return jsonResponse({ success: false, message: 'Sesi login tidak valid atau sudah berakhir.' }, 401);
     }
     if (!env.DB) {
       return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
@@ -269,8 +271,8 @@ export async function onRequestPost({ request, env }) {
   try {
     const token = extractTokenFromRequest(request);
     const payload = await verifyTokenPayload(token, env);
-    if (!payload || payload.authType !== 'discord') {
-      return jsonResponse({ success: false, message: 'Sesi Discord tidak valid atau sudah berakhir.' }, 401);
+    if (!isCitizenSessionPayload(payload)) {
+      return jsonResponse({ success: false, message: 'Sesi login tidak valid atau sudah berakhir.' }, 401);
     }
     if (!env.DB) {
       return jsonResponse({ success: false, message: 'Database D1 belum aktif.' }, 500);
@@ -292,21 +294,25 @@ export async function onRequestPost({ request, env }) {
       return jsonResponse({ success: false, message: 'Aksi tidak didukung.' }, 400);
     }
 
-    await upsertRegisteredUser(env.DB, {
-      discordId: payload.discordId,
-      username: payload.username,
-      globalName: payload.username,
-      avatarUrl: payload.avatarUrl || '',
-    });
+    if (payload.authType === 'discord') {
+      await upsertRegisteredUser(env.DB, {
+        discordId: payload.discordId,
+        username: payload.username,
+        globalName: payload.username,
+        avatarUrl: payload.avatarUrl || '',
+      });
+    }
     const profile = await getRegisteredUserById(env.DB, payload.discordId);
     const { roleInfo, unlockedFrames } = await resolveRoleAndSummary(env.DB, payload, env, profile);
 
-    await upsertDiscordUser(env.DB, {
-      id: payload.discordId,
-      username: payload.username,
-      avatar: payload.avatarUrl || '',
-      role: roleInfo.isFounder ? 'founder' : roleInfo.isAdmin ? 'admin' : 'member',
-    });
+    if (payload.authType === 'discord') {
+      await upsertDiscordUser(env.DB, {
+        id: payload.discordId,
+        username: payload.username,
+        avatar: payload.avatarUrl || '',
+        role: roleInfo.isFounder ? 'founder' : roleInfo.isAdmin ? 'admin' : 'member',
+      });
+    }
 
     return jsonResponse({
       success: true,

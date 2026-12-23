@@ -92,9 +92,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./css/tailwind.css?v=20261223-v63" />
-  <link rel="stylesheet" href="./css/style.css?v=20261223-v63" />
-  <link rel="stylesheet" href="./css/motion.css?v=20261223-v63" />
+  <link rel="stylesheet" href="./css/tailwind.css?v=20261223-v64" />
+  <link rel="stylesheet" href="./css/style.css?v=20261223-v64" />
+  <link rel="stylesheet" href="./css/motion.css?v=20261223-v64" />
 </head>
 <body class="bg-lh-bg text-zinc-100 antialiased overflow-x-clip selection:bg-violet-600/40 selection:text-white">
 
@@ -1324,11 +1324,48 @@
       </div>
 
       <!-- Guest Gate (Shared across Citizen Hub tabs when not logged in) -->
-      <div id="hub-guest-gate" class="hidden my-4 rounded-xl bg-[#0b0b10] border border-white/10 p-6 text-center space-y-3">
-        <p class="text-sm text-zinc-300">Masuk dengan akun Discord resmi untuk mengelola identitas UCP/IC, memantau order donasi, serta mengirim dan melacak tiket laporan bug secara real-time.</p>
-        <a href="/api/auth/discord" class="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold">
-          Login dengan Discord
+      <div id="hub-guest-gate" class="hidden my-3 rounded-2xl bg-[#0b0b10] border border-white/10 p-4 sm:p-5 space-y-4 overflow-y-auto">
+        <div class="text-center space-y-1.5">
+          <h4 class="font-display text-base sm:text-lg font-bold text-white">Masuk ke Portal Warga</h4>
+          <p class="text-xs text-zinc-400">Kelola identitas UCP/IC, pantau order donasi, dan kirim tiket laporan bug secara real-time.</p>
+        </div>
+
+        <a href="/api/auth/discord" class="w-full min-h-[44px] flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs sm:text-sm font-bold transition-colors">
+          <svg viewBox="0 0 127.14 96.36" class="w-4 h-4 fill-current shrink-0" aria-hidden="true"><path d="M107.7,8.07A105.15,105.15,0,0,0,81.47,0a72.06,72.06,0,0,0-3.36,6.83A97.68,97.68,0,0,0,49,6.83,72.37,72.37,0,0,0,45.64,0,105.89,105.89,0,0,0,19.39,8.09C2.79,32.65-1.71,56.6.54,80.21h0A105.73,105.73,0,0,0,32.71,96.36,77.7,77.7,0,0,0,39.6,85.25a68.42,68.42,0,0,1-10.85-5.18c.91-.66,1.8-1.34,2.66-2a75.57,75.57,0,0,0,64.32,0c.87.71,1.76,1.39,2.66,2a68.68,68.68,0,0,1-10.87,5.19,77,77,0,0,0,6.89,11.1A105.25,105.25,0,0,0,126.6,80.22h0C129.24,52.84,122.09,29.11,107.7,8.07ZM42.45,65.69C36.18,65.69,31,60,31,53s5-12.74,11.43-12.74S54,46,53.89,53,48.84,65.69,42.45,65.69Zm42.24,0C78.41,65.69,73.25,60,73.25,53s5-12.74,11.44-12.74S96.23,46,96.12,53,91.08,65.69,84.69,65.69Z"/></svg>
+          <span>Login via Discord</span>
         </a>
+        <p class="text-[10px] text-center text-zinc-500 -mt-2">Direkomendasikan untuk Warga &amp; Staff (akses cepat, hanya izin profil dasar).</p>
+
+        <div class="flex items-center gap-3 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
+          <span class="flex-1 h-px bg-white/10"></span>
+          <span>atau masuk cepat tanpa verifikasi Discord</span>
+          <span class="flex-1 h-px bg-white/10"></span>
+        </div>
+
+        <form id="ucp-auth-form" class="space-y-3 text-left">
+          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-white/[0.04] border border-white/10">
+            <button id="ucp-mode-login" type="button" data-ucp-mode="login" class="min-h-[36px] rounded-lg bg-violet-500/20 border border-violet-400/40 text-xs font-bold text-white cursor-pointer">Masuk UCP</button>
+            <button id="ucp-mode-register" type="button" data-ucp-mode="register" class="min-h-[36px] rounded-lg border border-transparent text-xs font-semibold text-zinc-400 hover:text-white cursor-pointer">Daftar Baru</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="ucp-auth-username" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300 mb-1">Username UCP</label>
+              <input id="ucp-auth-username" type="text" required minlength="3" maxlength="32" autocomplete="username" placeholder="Contoh: warga_baru" class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-violet-400 focus:outline-none text-sm text-white" />
+            </div>
+            <div>
+              <label for="ucp-auth-pin" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300 mb-1">PIN / Password</label>
+              <input id="ucp-auth-pin" type="password" required minlength="4" maxlength="64" autocomplete="current-password" placeholder="Min. 4 karakter" class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-violet-400 focus:outline-none text-sm text-white" />
+            </div>
+          </div>
+          <div id="ucp-auth-ic-wrap" class="hidden">
+            <label for="ucp-auth-ic" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-300 mb-1">Nama Karakter IC (Opsional)</label>
+            <input id="ucp-auth-ic" type="text" maxlength="40" placeholder="Format: Budi_Santoso" class="w-full px-3.5 py-2.5 rounded-xl bg-black/50 border border-white/15 focus:border-violet-400 focus:outline-none text-sm text-white" />
+          </div>
+          <p id="ucp-auth-error" class="hidden text-xs text-rose-300 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2"></p>
+          <button id="ucp-auth-submit" type="submit" class="w-full min-h-[44px] py-2.5 rounded-xl bg-white/[0.08] hover:bg-violet-500/25 border border-white/15 hover:border-violet-400/50 text-white text-xs sm:text-sm font-bold transition-colors cursor-pointer">
+            Masuk dengan Akun UCP
+          </button>
+        </form>
       </div>
 
       <div class="flex-1 min-h-0 overflow-y-auto overscroll-contain pr-1 pt-4">
@@ -1718,8 +1755,8 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261223-v63"></script>
-  <script src="./js/motion.js?v=20261223-v63"></script>
-  <script src="./js/app.js?v=20261223-v63"></script>
+  <script src="./js/shared.js?v=20261223-v64"></script>
+  <script src="./js/motion.js?v=20261223-v64"></script>
+  <script src="./js/app.js?v=20261223-v64"></script>
 </body>
 </html>

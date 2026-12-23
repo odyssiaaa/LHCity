@@ -243,7 +243,7 @@
         sold: 0,
         maxSlot: -1,
         isUnlimited: true,
-        image: '/assets/house-high-class.jpg',
+        image: '/assets/house-high-class.jpg?v=20261223-gtasa',
       },
       ...RAW_VEHICLES.map(([id, name, category, description, price, maxSlot, modelId]) => ({
         id, name, modelId, category, description, specs: description, price, sold: 0, maxSlot, ...(maxSlot <= 0 ? { isUnlimited: true } : {}),
@@ -285,9 +285,9 @@
       { title: 'Downtown Los Santos', caption: 'Pusat kota modern dan area aktivitas warga.', image: '/assets/gallery-los-santos.jpg' },
       { title: 'Santa Maria Beach', caption: 'Kawasan pantai dan tempat bersantai warga.', image: '/assets/gallery-santa-maria.jpg' },
       { title: 'Las Venturas Strip', caption: 'Distrik hiburan malam penuh lampu neon.', image: '/assets/gallery-las-venturas.jpg' },
-      { title: 'Bukit Vinewood & Skyline Los Santos', caption: 'Panorama senja dari perbukitan Vinewood menghadap gemerlap pencakar langit Downtown Los Santos.', image: '/assets/gallery-vinewood.jpg' },
-      { title: 'Jembatan Gant Bridge San Fierro', caption: 'Ikon jembatan gantung merah San Fierro diselimuti kabut senja pesisir dan lampu kota.', image: '/assets/gallery-san-fierro.jpg' },
-      { title: 'Pelabuhan Kargo Ocean Docks', caption: 'Pusat logistik maritim, dermaga peti kemas, dan jalur distribusi kargo pekerja kota.', image: '/assets/gallery-dock-harbor.jpg' },
+      { title: 'Bukit Vinewood & Skyline Los Santos', caption: 'Panorama senja dari perbukitan Vinewood menghadap gemerlap pencakar langit Downtown Los Santos.', image: '/assets/gallery-vinewood.jpg?v=20261223-gtasa' },
+      { title: 'Jembatan Gant Bridge San Fierro', caption: 'Ikon jembatan gantung merah San Fierro diselimuti kabut senja pesisir dan lampu kota.', image: '/assets/gallery-san-fierro.jpg?v=20261223-gtasa' },
+      { title: 'Pelabuhan Kargo Ocean Docks', caption: 'Pusat logistik maritim, dermaga peti kemas, dan jalur distribusi kargo pekerja kota.', image: '/assets/gallery-dock-harbor.jpg?v=20261223-gtasa' },
     ],
     faq: [
       { question: 'Apakah bisa bermain di HP Android dan PC?', answer: 'Ya! LogHorizon City mendukung Cross-Platform PC (SA-MP 0.3.DL) & Android (SA-MP Launcher).' },
@@ -313,10 +313,10 @@
       { id: 3, title: 'Sidang Raya Pemerintah & Operasi Gabungan', category: 'RP Besar', start_at: new Date(Date.now() + 6 * 86400000).toISOString(), end_at: new Date(Date.now() + 6 * 86400000 + 7200000).toISOString(), location_ic: 'Balai Kota Pershing Square', reward: 'Roleplay Politik & Penghargaan Warga', description: 'Rapat terbuka Pemerintah Kota bersama instansi SAPD, EMS, serta pimpinan 11 fraksi resmi.', is_featured: false },
     ],
     cityNews: [
-      { slug: 'rekor-baru-warga-loghorizon-tembus-35-aktif-tadi-malam', title: 'Rekor Baru! Aktivitas Kota LogHorizon Membludak Tadi Malam, Tembus Lebih dari 35 Warga Aktif', summary: 'Suasana malam di LogHorizon City mencatat pencapaian luar biasa setelah jumlah populasi aktif menembus angka lebih dari 35 warga secara bersamaan, menandai tingginya antusiasme komunitas dalam berbagai aktivitas roleplay di seluruh penjuru kota.', category: 'Breaking News', cover_image: '/assets/news-night-crowd.jpg', author_ic_name: 'Redaksi LHNews', is_breaking: true, views: 248, created_at: '2026-12-23T00:15:00.000Z' },
+      { slug: 'rekor-baru-warga-loghorizon-tembus-35-aktif-tadi-malam', title: 'Rekor Baru! Aktivitas Kota LogHorizon Membludak Tadi Malam, Tembus Lebih dari 35 Warga Aktif', summary: 'Suasana malam di LogHorizon City mencatat pencapaian luar biasa setelah jumlah populasi aktif menembus angka lebih dari 35 warga secara bersamaan, menandai tingginya antusiasme komunitas dalam berbagai aktivitas roleplay di seluruh penjuru kota.', category: 'Breaking News', cover_image: '/assets/news-night-crowd.jpg?v=20261223-gtasa', author_ic_name: 'Redaksi LHNews', is_breaking: true, views: 248, created_at: '2026-12-23T00:15:00.000Z' },
       { slug: 'grand-opening-pring-sewu-beach-club-santa-maria', title: 'Grand Opening Pring Sewu Beach Club Diserbu Ratusan Warga Pesisir Santa Maria', summary: 'Suasana malam pesisir Santa Maria Beach berubah meriah saat Pring Sewu resmi membuka panggung musik terbuka dan kuliner malam.', category: 'Hiburan & Gaya Hidup', cover_image: '/assets/gallery-santa-maria.jpg', author_ic_name: 'Aira_Nadine', is_breaking: true, views: 142, created_at: new Date(Date.now() - 7200000).toISOString() },
-      { slug: 'patroli-terpadu-kepolisian-daerah-pengawasan-jalur-logistik', title: 'Kepolisian Daerah Perketat Patroli Jalur Logistik & Kawasan Pusat Kota Malam Hari', summary: 'Unit patroli Kepolisian Daerah mengerahkan personel gabungan di jalur utama kota demi memastikan keamanan pekerja malam.', category: 'Kriminal & Kepolisian', cover_image: '/assets/news-pd-patrol.jpg', author_ic_name: 'Raka_Pratama', is_breaking: true, views: 198, created_at: new Date(Date.now() - 21600000).toISOString() },
-      { slug: 'geliat-modifikasi-otomotif-bengkel-jaya-abadi-driftking', title: 'Geliat Otomotif Kota: Bengkel Jaya Abadi & DriftKing Ramai Antrean Tuning Jelang Akhir Pekan', summary: 'Menjelang jadwal balap resmi kota, dua bengkel legendaris mencatat lonjakan kunjungan mekanik untuk penyetelan mesin.', category: 'Bisnis & Otomotif', cover_image: '/assets/news-car-meet.jpg', author_ic_name: 'Dimas_Kencana', is_breaking: false, views: 115, created_at: new Date(Date.now() - 50400000).toISOString() },
+      { slug: 'patroli-terpadu-kepolisian-daerah-pengawasan-jalur-logistik', title: 'Kepolisian Daerah Perketat Patroli Jalur Logistik & Kawasan Pusat Kota Malam Hari', summary: 'Unit patroli Kepolisian Daerah mengerahkan personel gabungan di jalur utama kota demi memastikan keamanan pekerja malam.', category: 'Kriminal & Kepolisian', cover_image: '/assets/news-pd-patrol.jpg?v=20261223-gtasa', author_ic_name: 'Raka_Pratama', is_breaking: true, views: 198, created_at: new Date(Date.now() - 21600000).toISOString() },
+      { slug: 'geliat-modifikasi-otomotif-bengkel-jaya-abadi-driftking', title: 'Geliat Otomotif Kota: Bengkel Jaya Abadi & DriftKing Ramai Antrean Tuning Jelang Akhir Pekan', summary: 'Menjelang jadwal balap resmi kota, dua bengkel legendaris mencatat lonjakan kunjungan mekanik untuk penyetelan mesin.', category: 'Bisnis & Otomotif', cover_image: '/assets/news-car-meet.jpg?v=20261223-gtasa', author_ic_name: 'Dimas_Kencana', is_breaking: false, views: 115, created_at: new Date(Date.now() - 50400000).toISOString() },
     ],
   };
 
@@ -612,7 +612,9 @@
             discordUser: {
               ...session.user,
               role,
+              authType: session.authType || session.user.authType || 'discord',
             },
+            authType: session.authType || session.user.authType || 'discord',
             role,
             can_access_admin_panel: canAdminPanel ? 1 : 0,
             is_lhnews: Boolean(session.canAccessNewsPanel || session.isLhNews || session.isOwner || role === 'owner') ? 1 : 0,
@@ -721,6 +723,14 @@
     };
     $('discord-logout-btn')?.addEventListener('click', doLogout);
     $('mobile-drawer-logout')?.addEventListener('click', doLogout);
+    $('discord-login-btn')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      openCitizenHub('identity');
+    });
+    $('mobile-discord-login')?.addEventListener('click', (e) => {
+      e.preventDefault();
+      openCitizenHub('identity');
+    });
     initCitizenHubModal();
   }
 
@@ -757,7 +767,12 @@
 
     if ($('prof-modal-avatar')) $('prof-modal-avatar').src = safeMediaUrl(p.avatar_url, '/assets/Logo%20LHC.png');
     if ($('prof-modal-display-name')) $('prof-modal-display-name').textContent = p.global_name || p.username || 'Warga LogHorizon';
-    if ($('prof-modal-discord-meta')) $('prof-modal-discord-meta').textContent = `@${p.username || '-'} • ID: ${p.discord_id || '-'}`;
+    if ($('prof-modal-discord-meta')) {
+      const isUcpAcc = String(p.discord_id || '').startsWith('ucp:');
+      $('prof-modal-discord-meta').textContent = isUcpAcc
+        ? `Akun UCP • @${p.username || '-'}`
+        : `@${p.username || '-'} • ID: ${p.discord_id || '-'}`;
+    }
 
     if ($('prof-ucp-name')) $('prof-ucp-name').value = p.ucp_name || '';
     if ($('prof-ic-name')) $('prof-ic-name').value = p.ic_name || '';
@@ -880,10 +895,19 @@
     }
     const u = userSession?.discordUser;
     if (u?.id) {
+      const isUcpUser = String(u.id || '').startsWith('ucp:') || userSession?.authType === 'ucp';
       if ($('prof-modal-avatar')) $('prof-modal-avatar').src = safeMediaUrl(u.avatarUrl, '/assets/Logo%20LHC.png');
       if ($('prof-modal-display-name')) $('prof-modal-display-name').textContent = u.displayName || u.username || 'Warga LogHorizon';
-      if ($('prof-modal-discord-meta')) $('prof-modal-discord-meta').textContent = `@${u.username || '-'} • ID: ${u.id}`;
-      if ($('bug-identity-bar')) $('bug-identity-bar').textContent = `Pelapor: ${u.displayName || u.username} (Discord ID: ${u.id})`;
+      if ($('prof-modal-discord-meta')) {
+        $('prof-modal-discord-meta').textContent = isUcpUser
+          ? `Akun UCP • @${u.username || '-'}`
+          : `@${u.username || '-'} • ID: ${u.id}`;
+      }
+      if ($('bug-identity-bar')) {
+        $('bug-identity-bar').textContent = isUcpUser
+          ? `Pelapor: ${u.displayName || u.username} (Akun UCP)`
+          : `Pelapor: ${u.displayName || u.username} (Discord ID: ${u.id})`;
+      }
       if (!userProfile) {
         loadUserProfile(true).then(() => {
           if ($('bug-ucp') && !$('bug-ucp').value && userProfile?.ucp_name) $('bug-ucp').value = userProfile.ucp_name;
@@ -895,7 +919,7 @@
       }
     } else {
       if ($('prof-modal-display-name')) $('prof-modal-display-name').textContent = 'Portal Warga LogHorizon';
-      if ($('prof-modal-discord-meta')) $('prof-modal-discord-meta').textContent = 'Login Discord untuk sinkronisasi UCP & Tiket';
+      if ($('prof-modal-discord-meta')) $('prof-modal-discord-meta').textContent = 'Masuk via Discord atau Akun UCP Instan';
     }
     $('prof-error')?.classList.add('hidden');
     $('bug-form-error')?.classList.add('hidden');
@@ -920,6 +944,76 @@
 
     $('discord-profile-settings-btn')?.addEventListener('click', () => openCitizenHub('identity'));
     $('mobile-profile-settings-btn')?.addEventListener('click', () => openCitizenHub('identity'));
+
+    // Instant UCP Login / Register Form
+    let ucpAuthMode = 'login';
+    const setUcpMode = (nextMode) => {
+      ucpAuthMode = nextMode === 'register' ? 'register' : 'login';
+      const isReg = ucpAuthMode === 'register';
+      const loginTab = $('ucp-mode-login');
+      const regTab = $('ucp-mode-register');
+      if (loginTab) {
+        loginTab.className = `min-h-[36px] rounded-lg text-xs cursor-pointer ${!isReg ? 'bg-violet-500/20 border border-violet-400/40 font-bold text-white' : 'border border-transparent font-semibold text-zinc-400 hover:text-white'}`;
+      }
+      if (regTab) {
+        regTab.className = `min-h-[36px] rounded-lg text-xs cursor-pointer ${isReg ? 'bg-violet-500/20 border border-violet-400/40 font-bold text-white' : 'border border-transparent font-semibold text-zinc-400 hover:text-white'}`;
+      }
+      $('ucp-auth-ic-wrap')?.classList.toggle('hidden', !isReg);
+      if ($('ucp-auth-submit')) {
+        $('ucp-auth-submit').textContent = isReg ? 'Daftar & Langsung Masuk' : 'Masuk dengan Akun UCP';
+      }
+      $('ucp-auth-error')?.classList.add('hidden');
+    };
+    $('ucp-mode-login')?.addEventListener('click', () => setUcpMode('login'));
+    $('ucp-mode-register')?.addEventListener('click', () => setUcpMode('register'));
+
+    $('ucp-auth-form')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const errEl = $('ucp-auth-error');
+      const submitBtn = $('ucp-auth-submit');
+      if (errEl) errEl.classList.add('hidden');
+      const payload = {
+        mode: ucpAuthMode,
+        ucp_username: $('ucp-auth-username')?.value.trim() || '',
+        password: $('ucp-auth-pin')?.value || '',
+        ic_name: ucpAuthMode === 'register' ? ($('ucp-auth-ic')?.value.trim() || '') : '',
+      };
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.textContent = ucpAuthMode === 'register' ? 'Mendaftarkan...' : 'Memverifikasi...';
+      }
+      try {
+        const res = await fetch('/api/auth/ucp-login', {
+          method: 'POST',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.success) throw new Error(data.message || 'Gagal masuk dengan akun UCP.');
+        clearCachedSession();
+        await syncAuthUI();
+        if ($('ucp-auth-pin')) $('ucp-auth-pin').value = '';
+        showToast(data.message || 'Berhasil masuk dengan akun UCP!');
+        const u = userSession?.discordUser;
+        if (u?.id) {
+          if ($('prof-modal-display-name')) $('prof-modal-display-name').textContent = u.displayName || u.username || 'Warga';
+          if ($('prof-modal-discord-meta')) $('prof-modal-discord-meta').textContent = `Akun UCP • @${u.username || '-'}`;
+          if ($('bug-identity-bar')) $('bug-identity-bar').textContent = `Pelapor: ${u.displayName || u.username} (Akun UCP)`;
+        }
+        switchCitizenHubTab('identity');
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = err.message;
+          errEl.classList.remove('hidden');
+        }
+      } finally {
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.textContent = ucpAuthMode === 'register' ? 'Daftar & Langsung Masuk' : 'Masuk dengan Akun UCP';
+        }
+      }
+    });
 
     $('user-profile-form')?.addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -2973,7 +3067,7 @@
         category: 'Properti Eksklusif',
         price: 0,
         unlimitedSlot: true,
-        image: '/assets/house-high-class.jpg',
+        image: '/assets/house-high-class.jpg?v=20261223-gtasa',
         description: 'Hunian pribadi atau basecamp eksklusif dengan lokasi, interior, dan garasi custom (harga sesuai paket & konsultasi tim).',
       });
     });

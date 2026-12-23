@@ -103,17 +103,17 @@
     {
       "title": "Bukit Vinewood & Skyline Los Santos",
       "caption": "Panorama senja dari perbukitan Vinewood menghadap gemerlap pencakar langit Downtown Los Santos.",
-      "image": "/assets/gallery-vinewood.jpg"
+      "image": "/assets/gallery-vinewood.jpg?v=20261223-gtasa"
     },
     {
       "title": "Jembatan Gant Bridge San Fierro",
       "caption": "Ikon jembatan gantung merah San Fierro diselimuti kabut senja pesisir dan lampu kota.",
-      "image": "/assets/gallery-san-fierro.jpg"
+      "image": "/assets/gallery-san-fierro.jpg?v=20261223-gtasa"
     },
     {
       "title": "Pelabuhan Kargo Ocean Docks",
       "caption": "Pusat logistik maritim, dermaga peti kemas, dan jalur distribusi kargo pekerja kota.",
-      "image": "/assets/gallery-dock-harbor.jpg"
+      "image": "/assets/gallery-dock-harbor.jpg?v=20261223-gtasa"
     }
   ],
   "propertyInfo": {
@@ -134,7 +134,7 @@
     "Boats"
   ],
   "vehicles": [
-    { "id": "rumah-high-class", "name": "Rumah Kategori High Class", "modelId": 9101, "category": "Rumah / Properti", "description": "Hunian mewah High Class dengan lokasi strategis, interior luas, dan halaman eksklusif untuk gaya hidup kelas atas di LogHorizon City.", "specs": "Hunian mewah High Class dengan lokasi strategis, interior luas, dan halaman eksklusif untuk gaya hidup kelas atas di LogHorizon City.", "price": 50000, "original_price": 50000, "discount_type": "fixed", "discount_amount": 20000, "discount_percent": 40, "discount_price": 30000, "promo_badge": "PROMO AKHIR TAHUN", "sold": 0, "maxSlot": -1, "isUnlimited": true, "image": "/assets/house-high-class.jpg" },
+    { "id": "rumah-high-class", "name": "Rumah Kategori High Class", "modelId": 9101, "category": "Rumah / Properti", "description": "Hunian mewah High Class dengan lokasi strategis, interior luas, dan halaman eksklusif untuk gaya hidup kelas atas di LogHorizon City.", "specs": "Hunian mewah High Class dengan lokasi strategis, interior luas, dan halaman eksklusif untuk gaya hidup kelas atas di LogHorizon City.", "price": 50000, "original_price": 50000, "discount_type": "fixed", "discount_amount": 20000, "discount_percent": 40, "discount_price": 30000, "promo_badge": "PROMO AKHIR TAHUN", "sold": 0, "maxSlot": -1, "isUnlimited": true, "image": "/assets/house-high-class.jpg?v=20261223-gtasa" },
     { "id": "hotring-racer", "name": "Hotring Racer", "modelId": 494, "category": "Super Car", "description": "Mobil balap NASCAR eksklusif 2-kursi dengan akselerasi ekstrem dan bodi aerodinamis penuh.", "specs": "Mobil balap NASCAR eksklusif 2-kursi dengan akselerasi ekstrem dan bodi aerodinamis penuh.", "price": 50000, "sold": 0, "maxSlot": 1, "image": "https://assets.open.mp/assets/images/vehiclePictures/Vehicle_494.jpg" },
     { "id": "infernus", "name": "Infernus", "modelId": 411, "category": "Super Car", "description": "Hypercar 2-kursi tercepat di jalanan kota dengan top speed tertinggi di kelasnya.", "specs": "Hypercar 2-kursi tercepat di jalanan kota dengan top speed tertinggi di kelasnya.", "price": 45000, "sold": 0, "maxSlot": 2, "image": "https://assets.open.mp/assets/images/vehiclePictures/Vehicle_411.jpg" },
     { "id": "bullet", "name": "Bullet", "modelId": 541, "category": "Super Car", "description": "Supercar GT 2-kursi dengan handling sangat stabil untuk kecepatan tinggi di jalan raya.", "specs": "Supercar GT 2-kursi dengan handling sangat stabil untuk kecepatan tinggi di jalan raya.", "price": 45000, "sold": 0, "maxSlot": 2, "image": "https://assets.open.mp/assets/images/vehiclePictures/Vehicle_541.jpg" },

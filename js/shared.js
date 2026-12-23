@@ -41,6 +41,12 @@
       !/\.html?$/i.test(localPath) &&
       /^[A-Za-z0-9._~!$&'()*+,;=:@%/?-]+$/.test(normalized)
     ) {
+      if (
+        !normalized.includes('?') &&
+        /^\/assets\/(?:news-night-crowd|news-car-meet|news-pd-patrol|house-high-class|gallery-vinewood|gallery-san-fierro|gallery-dock-harbor)\.jpg$/i.test(localPath)
+      ) {
+        return `${normalized}?v=20261223-gtasa`;
+      }
       return normalized;
     }
     try {

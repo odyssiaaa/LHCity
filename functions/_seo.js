@@ -512,17 +512,17 @@ const DEFAULT_GALLERY_SSR = [
   {
     title: 'Bukit Vinewood & Skyline Los Santos',
     caption: 'Panorama senja dari perbukitan Vinewood menghadap gemerlap pencakar langit Downtown Los Santos.',
-    image: '/assets/gallery-vinewood.jpg',
+    image: '/assets/gallery-vinewood.jpg?v=20261223-gtasa',
   },
   {
     title: 'Jembatan Gant Bridge San Fierro',
     caption: 'Ikon jembatan gantung merah San Fierro diselimuti kabut senja pesisir dan lampu kota.',
-    image: '/assets/gallery-san-fierro.jpg',
+    image: '/assets/gallery-san-fierro.jpg?v=20261223-gtasa',
   },
   {
     title: 'Pelabuhan Kargo Ocean Docks',
     caption: 'Pusat logistik maritim, dermaga peti kemas, dan jalur distribusi kargo pekerja kota.',
-    image: '/assets/gallery-dock-harbor.jpg',
+    image: '/assets/gallery-dock-harbor.jpg?v=20261223-gtasa',
   },
 ];
 

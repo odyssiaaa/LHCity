@@ -1,4 +1,4 @@
-const CACHE_NAME = 'lhrp-cache-v2026-12-23-gtasa-assets-v63';
+const CACHE_NAME = 'lhrp-cache-v2026-12-23-fullstack-audit-v64';
 const STATIC_CACHE = `${CACHE_NAME}-static`;
 const RUNTIME_CACHE = `${CACHE_NAME}-runtime`;
 const CORE_SHELL_ASSETS = [

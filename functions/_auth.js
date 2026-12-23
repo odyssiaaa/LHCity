@@ -219,6 +219,19 @@ export async function signToken(payload, env = {}) {
   const signature = await crypto.subtle.sign('HMAC', key, encoder.encode(body));
   return `${body}.${toBase64Url(signature)}`;
 }
+export function isValidCitizenId(id) {
+  const uid = String(id || '').trim();
+  return /^\d{17,20}$/.test(uid) || /^ucp:[a-z0-9_.-]{3,32}$/.test(uid);
+}
+
+export function isCitizenSessionPayload(payload) {
+  if (!payload || typeof payload !== 'object') return false;
+  const uid = String(payload.discordId || '').trim();
+  if (payload.authType === 'discord') return /^\d{17,20}$/.test(uid);
+  if (payload.authType === 'ucp') return /^ucp:[a-z0-9_.-]{3,32}$/.test(uid);
+  return false;
+}
+
 export async function verifyTokenPayload(token, env = {}) {
   if (!token || typeof token !== 'string' || token.length > 8192) return null;
   const [body, signature, extra] = token.split('.');
@@ -228,8 +241,7 @@ export async function verifyTokenPayload(token, env = {}) {
     if (!valid) return null;
     const payload = JSON.parse(decoder.decode(fromBase64Url(body)));
     if (!payload?.username || !Number.isFinite(payload.exp) || Date.now() >= payload.exp) return null;
-    if (payload.authType !== 'discord') return null;
-    return /^\d{17,20}$/.test(String(payload.discordId || '')) ? payload : null;
+    return isCitizenSessionPayload(payload) ? payload : null;
   } catch { return null; }
 }
 
