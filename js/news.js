@@ -64,7 +64,7 @@
         userPill.classList.add('inline-flex');
       }
       if ($('news-nav-username')) $('news-nav-username').textContent = data.user?.displayName || data.user?.username || 'Warga';
-      if ($('news-nav-avatar')) $('news-nav-avatar').src = safeMediaUrl(data.user?.avatarUrl, '/assets/logo-fallback.svg');
+      if ($('news-nav-avatar')) $('news-nav-avatar').src = safeMediaUrl(data.user?.avatarUrl, '/assets/Logo%20LHC.png');
       const rolePill = $('news-nav-role-badge');
       if (rolePill) {
         if (data.isOwner) {

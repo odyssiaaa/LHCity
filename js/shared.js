@@ -25,7 +25,7 @@
       .replace(/'/g, '&#39;');
   }
 
-  function safeMediaUrl(value, fallback = '/assets/logo-fallback.svg') {
+  function safeMediaUrl(value, fallback = '/assets/Logo%20LHC.png') {
     const url = String(value ?? '').trim();
     if (/^\/api\/media\?id=img_[A-Za-z0-9_-]{6,60}(?:&[A-Za-z0-9_=&.-]*)?$/.test(url)) {
       return url;

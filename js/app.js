@@ -498,7 +498,7 @@
       $('discord-profile-wrapper')?.classList.remove('hidden');
       $('mobile-drawer-profile')?.classList.remove('hidden');
       if ($('discord-nav-avatar')) {
-        $('discord-nav-avatar').src = safeMediaUrl(u.avatarUrl, '/assets/logo-fallback.svg');
+        $('discord-nav-avatar').src = safeMediaUrl(u.avatarUrl, '/assets/Logo%20LHC.png');
         $('discord-nav-avatar').classList.toggle('founder-avatar-ring', isFounder);
       }
       $('discord-nav-crown')?.classList.toggle('hidden', !isFounder);
@@ -531,7 +531,7 @@
         );
       }
       if ($('mobile-drawer-avatar')) {
-        $('mobile-drawer-avatar').src = safeMediaUrl(u.avatarUrl, '/assets/logo-fallback.svg');
+        $('mobile-drawer-avatar').src = safeMediaUrl(u.avatarUrl, '/assets/Logo%20LHC.png');
         $('mobile-drawer-avatar').classList.toggle('founder-avatar-ring', isFounder);
       }
       $('mobile-drawer-crown')?.classList.toggle('hidden', !isFounder);
@@ -753,7 +753,7 @@
     const summary = data?.summary || {};
     const orders = Array.isArray(data?.orders) ? data.orders : [];
 
-    if ($('prof-modal-avatar')) $('prof-modal-avatar').src = safeMediaUrl(p.avatar_url, '/assets/logo-fallback.svg');
+    if ($('prof-modal-avatar')) $('prof-modal-avatar').src = safeMediaUrl(p.avatar_url, '/assets/Logo%20LHC.png');
     if ($('prof-modal-display-name')) $('prof-modal-display-name').textContent = p.global_name || p.username || 'Warga LogHorizon';
     if ($('prof-modal-discord-meta')) $('prof-modal-discord-meta').textContent = `@${p.username || '-'} • ID: ${p.discord_id || '-'}`;
 
@@ -878,7 +878,7 @@
     }
     const u = userSession?.discordUser;
     if (u?.id) {
-      if ($('prof-modal-avatar')) $('prof-modal-avatar').src = safeMediaUrl(u.avatarUrl, '/assets/logo-fallback.svg');
+      if ($('prof-modal-avatar')) $('prof-modal-avatar').src = safeMediaUrl(u.avatarUrl, '/assets/Logo%20LHC.png');
       if ($('prof-modal-display-name')) $('prof-modal-display-name').textContent = u.displayName || u.username || 'Warga LogHorizon';
       if ($('prof-modal-discord-meta')) $('prof-modal-discord-meta').textContent = `@${u.username || '-'} • ID: ${u.id}`;
       if ($('bug-identity-bar')) $('bug-identity-bar').textContent = `Pelapor: ${u.displayName || u.username} (Discord ID: ${u.id})`;
@@ -1047,6 +1047,7 @@
       const btt = $('back-to-top-btn');
       if (btt) {
         const show = y >= 650;
+        btt.hidden = !show;
         btt.classList.toggle('hidden', !show);
         btt.classList.toggle('flex', show);
         btt.classList.toggle('opacity-0', !show);
@@ -1360,6 +1361,7 @@
 
     if (activeFlashVehicles.length === 0) {
       if (banner) {
+        banner.hidden = true;
         banner.classList.add('hidden');
         banner.setAttribute('aria-hidden', 'true');
       }
@@ -1367,6 +1369,7 @@
     }
 
     if (banner) {
+      banner.hidden = false;
       banner.classList.remove('hidden');
       banner.setAttribute('aria-hidden', 'false');
     }
@@ -1396,6 +1399,7 @@
 
       if (anyJustExpired || (anyTimed && nearestRemainingMs <= 0)) {
         if (banner) {
+          banner.hidden = true;
           banner.classList.add('hidden');
           banner.setAttribute('aria-hidden', 'true');
         }
@@ -1756,7 +1760,7 @@
     }
 
     const dl = gs.downloadLinks || {};
-    const safeIosInstallUrl = Shared.safeIosInstallUrl || ((u, fb = 'https://resa-mp.com') => (/^itms-services:\/\/\?action=download-manifest&url=/i.test(String(u || '').trim()) ? String(u).trim() : safeLinkUrl(u, fb)));
+    const safeIosInstallUrl = window.LHShared?.safeIosInstallUrl || ((u, fb = 'https://resa-mp.com') => (/^itms-services:\/\/\?action=download-manifest&url=/i.test(String(u || '').trim()) ? String(u).trim() : safeLinkUrl(u, fb)));
     if ($('dl-android-apk')) $('dl-android-apk').setAttribute('href', safeLinkUrl(dl.androidApkUrl || dl.androidLauncherUrl, 'https://resa-mp.com'));
     const isMediaFireUrl = (u) => /mediafire\.com\/file\//i.test(String(u || '').trim()) || (/mediafire\.com\/.+/i.test(String(u || '').trim()) && !isPlaceholderDownloadUrl(u));
     const androidPlayLabel = isMediaFireUrl(dl.androidPlayStoreUrl) ? 'Download Android via MediaFire' : 'Google Play Store';
@@ -2023,7 +2027,7 @@
       const resolveAvatarSrc = (m) => {
         const directAv = m?.avatar ? safeMediaUrl(m.avatar, '') : '';
         const fetchedAv = m?.discordId ? safeMediaUrl(discordAvatars[String(m.discordId).trim()], '') : '';
-        return directAv || fetchedAv || '/assets/logo-fallback.svg';
+        return directAv || fetchedAv || '/assets/Logo%20LHC.png';
       };
 
       const getHeadBadgeMeta = (division) => {
@@ -2077,7 +2081,7 @@
                       alt="${escapeHtml(m.name)}"
                       loading="lazy"
                       decoding="async"
-                      onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';"
+                      onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';"
                       class="w-full h-full object-cover"
                     />
                   </div>
@@ -2122,7 +2126,7 @@
                       alt="${escapeHtml(m.name)}"
                       loading="lazy"
                       decoding="async"
-                      onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';"
+                      onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';"
                       class="w-full h-full object-cover"
                     />
                   </div>
@@ -2188,7 +2192,7 @@
                         alt="${escapeHtml(m.name)}"
                         loading="lazy"
                         decoding="async"
-                        onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';"
+                        onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';"
                         class="w-full h-full object-cover"
                       />
                     </div>
@@ -2373,6 +2377,7 @@
     const gridEl = $('city-events-grid');
     const emptyEl = $('city-events-empty');
     const heroCard = $('next-big-event-card');
+    const filterBar = $('event-filter-bar');
     const rawEvents = Array.isArray(siteData.events)
       ? siteData.events
       : (Array.isArray(siteData.cityEvents) ? siteData.cityEvents : []);
@@ -2392,18 +2397,34 @@
 
     if (events.length === 0) {
       if (heroCard) {
+        heroCard.hidden = true;
         heroCard.classList.add('hidden');
         heroCard.setAttribute('aria-hidden', 'true');
       }
+      if (filterBar) {
+        filterBar.hidden = true;
+        filterBar.classList.add('hidden');
+        filterBar.setAttribute('aria-hidden', 'true');
+      }
       if (gridEl) {
         gridEl.innerHTML = '';
+        gridEl.hidden = true;
         gridEl.classList.add('hidden');
+        gridEl.setAttribute('aria-hidden', 'true');
       }
-      if (emptyEl && isInitialDataLoaded) {
+      if (emptyEl) {
         emptyEl.textContent = 'Belum ada jadwal event mendatang.';
+        emptyEl.hidden = false;
         emptyEl.classList.remove('hidden');
+        emptyEl.removeAttribute('aria-hidden');
       }
       return;
+    }
+
+    if (filterBar) {
+      filterBar.hidden = false;
+      filterBar.classList.remove('hidden');
+      filterBar.removeAttribute('aria-hidden');
     }
 
     const nowMs = Date.now();
@@ -2422,6 +2443,7 @@
       null;
 
     if (heroCard) {
+      heroCard.hidden = !primaryEvent;
       heroCard.classList.toggle('hidden', !primaryEvent);
       heroCard.setAttribute('aria-hidden', primaryEvent ? 'false' : 'true');
     }
@@ -2469,13 +2491,26 @@
 
     if (filtered.length === 0) {
       gridEl.innerHTML = '';
+      gridEl.hidden = true;
       gridEl.classList.add('hidden');
-      emptyEl?.classList.remove('hidden');
+      gridEl.setAttribute('aria-hidden', 'true');
+      if (emptyEl) {
+        emptyEl.textContent = 'Belum ada event pada kategori ini.';
+        emptyEl.hidden = false;
+        emptyEl.classList.remove('hidden');
+        emptyEl.removeAttribute('aria-hidden');
+      }
       return;
     }
 
+    gridEl.hidden = false;
     gridEl.classList.remove('hidden');
-    emptyEl?.classList.add('hidden');
+    gridEl.removeAttribute('aria-hidden');
+    if (emptyEl) {
+      emptyEl.hidden = true;
+      emptyEl.classList.add('hidden');
+      emptyEl.setAttribute('aria-hidden', 'true');
+    }
     gridEl.innerHTML = filtered.map((ev) => {
       const st = resolveEventStatus(ev, nowMs);
       const posterUrl = ev.image_url ? safeMediaUrl(ev.image_url, '') : '';
@@ -2572,14 +2607,20 @@
     if (filtered.length === 0) {
       if (!isInitialDataLoaded) return;
       timelineEl.innerHTML = '';
+      timelineEl.hidden = true;
       timelineEl.classList.add('hidden');
+      timelineEl.setAttribute('aria-hidden', 'true');
       if (emptyEl) {
+        emptyEl.hidden = false;
         emptyEl.classList.remove('hidden');
         emptyEl.removeAttribute('aria-hidden');
       }
     } else {
+      timelineEl.hidden = false;
       timelineEl.classList.remove('hidden');
+      timelineEl.removeAttribute('aria-hidden');
       if (emptyEl) {
+        emptyEl.hidden = true;
         emptyEl.classList.add('hidden');
         emptyEl.setAttribute('aria-hidden', 'true');
       }
@@ -2860,8 +2901,18 @@
         x.classList.toggle('font-semibold', !active);
         x.classList.toggle('text-zinc-300', !active);
       });
-      $('info-panel-events')?.classList.toggle('hidden', target !== 'events');
-      $('info-panel-updates')?.classList.toggle('hidden', target !== 'updates');
+      const evPanel = $('info-panel-events');
+      const updPanel = $('info-panel-updates');
+      if (evPanel) {
+        evPanel.hidden = target !== 'events';
+        evPanel.classList.toggle('hidden', target !== 'events');
+        evPanel.setAttribute('aria-hidden', target !== 'events' ? 'true' : 'false');
+      }
+      if (updPanel) {
+        updPanel.hidden = target !== 'updates';
+        updPanel.classList.toggle('hidden', target !== 'updates');
+        updPanel.setAttribute('aria-hidden', target !== 'updates' ? 'true' : 'false');
+      }
     }));
 
     document.querySelectorAll('.event-filter-btn').forEach((b) => b.addEventListener('click', () => {
@@ -4258,7 +4309,10 @@
       banner.classList.remove('show');
       banner.setAttribute('aria-hidden', 'true');
       setTimeout(() => {
-        if (!banner.classList.contains('show')) banner.classList.add('hidden');
+        if (!banner.classList.contains('show')) {
+          banner.hidden = true;
+          banner.classList.add('hidden');
+        }
       }, 280);
     }
     pendingPwaBanner = false;
@@ -4315,6 +4369,7 @@
     }
 
     pendingPwaBanner = false;
+    banner.hidden = false;
     banner.classList.remove('hidden');
     banner.setAttribute('aria-hidden', 'false');
     requestAnimationFrame(() => banner.classList.add('show'));
@@ -4395,25 +4450,69 @@
       sections.forEach((el) => el.classList.add('is-visible'));
       return;
     }
+    const pending = new Set();
+    const markVisible = (el) => {
+      el.classList.add('is-visible');
+      pending.delete(el);
+    };
+    const revealInView = () => {
+      const vh = window.innerHeight || document.documentElement.clientHeight || 800;
+      const docBottom = Math.ceil((window.scrollY || window.pageYOffset || 0) + vh);
+      const maxScroll = Math.max(document.documentElement.scrollHeight, document.body?.scrollHeight || 0);
+      const nearBottom = maxScroll > 0 && docBottom >= maxScroll - 160;
+      for (const el of Array.from(pending)) {
+        const rect = el.getBoundingClientRect();
+        if (nearBottom || (rect.top <= vh + 120 && rect.bottom >= -120)) {
+          markVisible(el);
+          observer.unobserve(el);
+        }
+      }
+      if (pending.size === 0) {
+        window.removeEventListener('scroll', onScrollReveal);
+      }
+    };
+    let scrollTicking = false;
+    const onScrollReveal = () => {
+      if (scrollTicking) return;
+      scrollTicking = true;
+      requestAnimationFrame(() => {
+        scrollTicking = false;
+        revealInView();
+      });
+    };
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           if (entry.isIntersecting) {
-            entry.target.classList.add('is-visible');
+            markVisible(entry.target);
             observer.unobserve(entry.target);
           }
         });
       },
-      { rootMargin: '0px 0px -40px 0px', threshold: 0.04 }
+      { rootMargin: '120px 0px 120px 0px', threshold: 0 }
     );
     sections.forEach((el, idx) => {
-      if (idx === 0) {
+      if (idx === 0 || el.getBoundingClientRect().top <= (window.innerHeight || 800) + 120) {
         el.classList.add('is-visible');
         return;
       }
       el.classList.add('lh-reveal');
+      pending.add(el);
       observer.observe(el);
     });
+    if (pending.size > 0) {
+      window.addEventListener('scroll', onScrollReveal, { passive: true });
+      setTimeout(() => {
+        revealInView();
+        // Safety fallback so tall sections never remain invisible
+        for (const el of Array.from(pending)) {
+          if (el.getBoundingClientRect().top <= (window.innerHeight || 800) + 240) {
+            markVisible(el);
+            observer.unobserve(el);
+          }
+        }
+      }, 1200);
+    }
   }
 
   function init() {

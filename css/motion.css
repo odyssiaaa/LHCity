@@ -97,13 +97,13 @@ html.light #lh-scroll-progress {
 
 /* 7. Cursor Radial Spotlight (GPU-only, desktop fine-pointer only) */
 @media (hover: hover) and (pointer: fine) {
-  .pro-card,
+  .pro-card:not(.fixed):not(.sticky):not(.absolute):not(.lh-btt-fab):not(.toast-container):not(.pwa-install-banner),
   .team-founder-card,
   .team-head-spotlight-card,
   .team-pengurus-row-card,
-  .cms-card,
-  .staff-card,
-  .np-card {
+  .cms-card:not(.fixed):not(.sticky):not(.absolute):not(.toast-container),
+  .staff-card:not(.fixed):not(.sticky):not(.absolute):not(.toast-container),
+  .np-card:not(.fixed):not(.sticky):not(.absolute):not(.toast-container) {
     position: relative;
   }
 

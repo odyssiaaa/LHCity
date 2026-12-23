@@ -3,7 +3,7 @@
 
   const Shared = window.LHShared || {};
   const escapeHtml = Shared.escapeHtml || ((s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
-  const safeMediaUrl = Shared.safeMediaUrl || ((v, f = '/assets/logo-fallback.svg') => v || f);
+  const safeMediaUrl = Shared.safeMediaUrl || ((v, f = '/assets/Logo%20LHC.png') => v || f);
   const safeLinkUrl = Shared.safeLinkUrl || ((v, f = '#') => v || f);
   const cmsSyncChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lhcity_cms_sync') : null;
   const broadcastStaffSync = () => {
@@ -179,7 +179,7 @@
       sessionUser = {
         id: data.user?.id || '',
         username: data.user?.displayName || data.user?.username || 'Staff',
-        avatar: data.user?.avatarUrl || '/assets/logo-fallback.svg',
+        avatar: data.user?.avatarUrl || '/assets/Logo%20LHC.png',
         role,
         isOwner: Boolean(data.isOwner || data.isFounder),
         canAccessAdminPanel,
@@ -1104,7 +1104,7 @@
       return `
         <div class="staff-card rounded-2xl p-4 space-y-2.5">
           <div class="flex items-center gap-3">
-            <img src="${escapeHtml(safeMediaUrl(c.avatar_url))}" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="${escapeHtml(c.username)}" class="w-11 h-11 rounded-full object-cover border border-white/15 shrink-0" />
+            <img src="${escapeHtml(safeMediaUrl(c.avatar_url))}" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="${escapeHtml(c.username)}" class="w-11 h-11 rounded-full object-cover border border-white/15 shrink-0" />
             <div class="min-w-0 flex-1">
               <div class="flex items-center justify-between gap-2">
                 <span class="text-xs sm:text-sm font-bold text-white truncate">${escapeHtml(c.global_name || c.username)}</span>

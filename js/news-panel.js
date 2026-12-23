@@ -80,11 +80,11 @@
       defaultRoleTitle = isOwner ? 'Pemimpin Redaksi / Founder' : 'Pewarta Berita Kota LOGHORIZON CITY';
 
       if ($('np-user-name')) $('np-user-name').textContent = data.user?.displayName || data.user?.username || 'Jurnalis';
-      if ($('np-user-avatar')) $('np-user-avatar').src = safeMediaUrl(data.user?.avatarUrl, '/assets/logo-fallback.svg');
+      if ($('np-user-avatar')) $('np-user-avatar').src = safeMediaUrl(data.user?.avatarUrl, '/assets/Logo%20LHC.png');
       if ($('np-role-pill')) $('np-role-pill').textContent = isOwner ? '👑 Founder' : '🎙️ LHNews';
       if ($('np-admin-link')) $('np-admin-link').classList.toggle('hidden', !Boolean(data.canAccessAdminPanel));
       if ($('np-drawer-user-name')) $('np-drawer-user-name').textContent = data.user?.displayName || data.user?.username || 'Jurnalis';
-      if ($('np-drawer-user-avatar')) $('np-drawer-user-avatar').src = safeMediaUrl(data.user?.avatarUrl, '/assets/logo-fallback.svg');
+      if ($('np-drawer-user-avatar')) $('np-drawer-user-avatar').src = safeMediaUrl(data.user?.avatarUrl, '/assets/Logo%20LHC.png');
       if ($('np-drawer-role-pill')) $('np-drawer-role-pill').textContent = isOwner ? '👑 Founder' : '🎙️ LHNews';
       if ($('np-drawer-admin-link')) $('np-drawer-admin-link').classList.toggle('hidden', !Boolean(data.canAccessAdminPanel));
       if ($('np-permission-hint')) {

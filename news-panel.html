@@ -17,11 +17,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,700;6..72,800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./css/tailwind.css?v=20261223-v59" />
-  <link rel="stylesheet" href="./css/style.css?v=20261223-v59" />
-  <link rel="stylesheet" href="./css/motion.css?v=20261223-v59" />
+  <link rel="stylesheet" href="./css/tailwind.css?v=20261223-v60" />
+  <link rel="stylesheet" href="./css/style.css?v=20261223-v60" />
+  <link rel="stylesheet" href="./css/motion.css?v=20261223-v60" />
 </head>
-<body class="bg-[#0b0c10] text-zinc-100 antialiased min-h-screen overflow-x-clip">
+<body class="bg-[#0b0c10] text-zinc-100 antialiased min-h-dvh flex flex-col overflow-x-clip">
   <!-- Auth Guard Overlay -->
   <div id="np-auth-gate" class="fixed inset-0 z-[70] bg-[#09090b] flex items-center justify-center p-4">
     <div class="w-full max-w-md np-card rounded-2xl p-6 text-center space-y-4 shadow-2xl">
@@ -55,7 +55,7 @@
       </div>
 
       <div class="flex items-center gap-2.5 p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
-        <img id="np-drawer-user-avatar" src="/assets/logo-fallback.svg" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="Avatar" class="w-9 h-9 rounded-full object-cover border border-violet-400/40 shrink-0" />
+        <img id="np-drawer-user-avatar" src="/assets/Logo%20LHC.png" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="Avatar" class="w-9 h-9 rounded-full object-cover border border-violet-400/40 shrink-0" />
         <div class="min-w-0">
           <div id="np-drawer-user-name" class="text-xs font-bold text-white truncate">Jurnalis</div>
           <div id="np-drawer-role-pill" class="text-[10px] font-semibold uppercase text-violet-300 truncate">Pers</div>
@@ -110,7 +110,7 @@
           <span data-theme-icon></span>
         </button>
         <div class="hidden md:flex items-center gap-2 px-2.5 py-1 rounded-xl bg-white/[0.04] border border-white/10 text-xs">
-          <img id="np-user-avatar" src="/assets/logo-fallback.svg" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="Avatar" class="w-6 h-6 rounded-full object-cover" />
+          <img id="np-user-avatar" src="/assets/Logo%20LHC.png" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="Avatar" class="w-6 h-6 rounded-full object-cover" />
           <span id="np-user-name" class="font-semibold text-white max-w-[120px] truncate">Jurnalis</span>
         </div>
         <a href="/news" target="_blank" rel="noopener noreferrer" class="hidden sm:inline-flex min-h-[36px] items-center px-3 py-1.5 rounded-xl bg-white/[0.05] hover:bg-white/[0.1] border border-white/10 text-xs font-semibold text-zinc-200">
@@ -131,7 +131,7 @@
     </div>
   </header>
 
-  <main class="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 space-y-6">
+  <main class="flex-1 w-full max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 py-6 space-y-6">
     <!-- KPI Redaksi -->
     <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
       <div class="np-card rounded-2xl p-4">
@@ -260,8 +260,8 @@
     <span id="toast-message" class="text-xs sm:text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261223-v59"></script>
-  <script src="./js/motion.js?v=20261223-v59"></script>
-  <script src="./js/news-panel.js?v=20261223-v59"></script>
+  <script src="./js/shared.js?v=20261223-v60"></script>
+  <script src="./js/motion.js?v=20261223-v60"></script>
+  <script src="./js/news-panel.js?v=20261223-v60"></script>
 </body>
 </html>

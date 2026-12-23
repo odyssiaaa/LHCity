@@ -92,9 +92,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet" />
 
-  <link rel="stylesheet" href="./css/tailwind.css?v=20261223-v59" />
-  <link rel="stylesheet" href="./css/style.css?v=20261223-v59" />
-  <link rel="stylesheet" href="./css/motion.css?v=20261223-v59" />
+  <link rel="stylesheet" href="./css/tailwind.css?v=20261223-v60" />
+  <link rel="stylesheet" href="./css/style.css?v=20261223-v60" />
+  <link rel="stylesheet" href="./css/motion.css?v=20261223-v60" />
 </head>
 <body class="bg-lh-bg text-zinc-100 antialiased overflow-x-clip selection:bg-violet-600/40 selection:text-white">
 
@@ -206,7 +206,7 @@
               class="inline-flex items-center gap-1.5 min-h-[40px] md:min-h-[36px] pl-1.5 pr-2 sm:pr-2.5 py-1 rounded-full bg-white/[0.06] hover:bg-white/[0.1] border border-white/15 text-xs font-semibold text-white cursor-pointer whitespace-nowrap"
             >
               <span class="relative inline-flex shrink-0">
-                <img id="discord-nav-avatar" src="/assets/logo-fallback.svg" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="Avatar Discord" class="w-7 h-7 sm:w-6 sm:h-6 rounded-full object-cover border border-indigo-400/50 shrink-0" />
+                <img id="discord-nav-avatar" src="/assets/Logo%20LHC.png" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="Avatar Discord" class="w-7 h-7 sm:w-6 sm:h-6 rounded-full object-cover border border-indigo-400/50 shrink-0" />
                 <span id="discord-nav-crown" class="hidden absolute -top-2 -right-1.5 w-3.5 h-3.5 rounded-full bg-[#09090b] border border-violet-400/70 flex items-center justify-center pointer-events-none" aria-hidden="true">
                   <svg viewBox="0 0 24 24" class="founder-crown-anim w-2.5 h-2.5" fill="currentColor"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm0 2h14v2a1 1 0 01-1 1H6a1 1 0 01-1-1v-2z"/></svg>
                 </span>
@@ -375,7 +375,7 @@
       <div id="mobile-drawer-profile" class="hidden p-3.5 rounded-xl pro-card space-y-2.5">
         <div class="flex items-center gap-3">
           <span class="relative inline-flex shrink-0">
-            <img id="mobile-drawer-avatar" src="/assets/logo-fallback.svg" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="PP Discord" class="w-9 h-9 rounded-full object-cover border border-indigo-400/50 shrink-0" />
+            <img id="mobile-drawer-avatar" src="/assets/Logo%20LHC.png" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="PP Discord" class="w-9 h-9 rounded-full object-cover border border-indigo-400/50 shrink-0" />
             <span id="mobile-drawer-crown" class="hidden absolute -top-2 -right-1.5 w-4 h-4 rounded-full bg-[#09090b] border border-violet-400/70 flex items-center justify-center pointer-events-none" aria-hidden="true">
               <svg viewBox="0 0 24 24" class="founder-crown-anim w-2.5 h-2.5" fill="currentColor"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm0 2h14v2a1 1 0 01-1 1H6a1 1 0 01-1-1v-2z"/></svg>
             </span>
@@ -575,7 +575,7 @@
         </div>
 
         <!-- Highlight Card: Event Utama (Next Big Event + Live Countdown) -->
-        <div id="next-big-event-card" aria-hidden="true" class="hidden rounded-2xl pro-card bg-gradient-to-br from-indigo-950/35 via-[#111116] to-[#0b0b10] border border-indigo-400/35 p-5 sm:p-6 shadow-xl">
+        <div id="next-big-event-card" hidden aria-hidden="true" class="hidden rounded-2xl pro-card bg-gradient-to-br from-indigo-950/35 via-[#111116] to-[#0b0b10] border border-indigo-400/35 p-5 sm:p-6 shadow-xl">
           <div id="next-event-banner-wrap" class="hidden relative aspect-video max-h-[260px] sm:max-h-[300px] w-full rounded-xl overflow-hidden mb-5 border border-white/10 bg-[#09090d] group cursor-zoom-in">
             <img id="next-event-banner-img" src="/assets/vehicle-placeholder.svg" onerror="this.onerror=null;this.src='/assets/vehicle-placeholder.svg';" alt="Poster Event Utama" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
             <div class="absolute inset-0 bg-gradient-to-t from-[#0b0b10]/90 via-black/25 to-transparent pointer-events-none"></div>
@@ -632,13 +632,13 @@
             <button type="button" class="event-filter-btn shrink-0 min-h-[38px] px-3.5 py-1 rounded-xl pro-card text-xs font-semibold text-zinc-300 hover:text-white cursor-pointer" data-event-filter="Maintenance">Maintenance</button>
           </div>
           <div id="city-events-grid" class="grid grid-cols-1 md:grid-cols-3 gap-4"></div>
-          <div id="city-events-empty" class="hidden text-center py-8 rounded-2xl bg-[#111114] border border-white/10 text-sm text-zinc-400">
-            Belum ada jadwal event untuk kategori ini.
+          <div id="city-events-empty" hidden aria-hidden="true" class="hidden text-center py-8 rounded-2xl bg-[#111114] border border-white/10 text-sm text-zinc-400">
+            Belum ada jadwal event mendatang.
           </div>
         </div>
 
         <!-- Tab 2: Catatan Pembaruan Kota -->
-        <div id="info-panel-updates" class="info-hub-panel hidden space-y-4">
+        <div id="info-panel-updates" hidden aria-hidden="true" class="info-hub-panel hidden space-y-4">
           <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 min-w-0">
             <input
               id="update-search-input"
@@ -662,7 +662,7 @@
             <div class="rounded-2xl pro-card p-5 space-y-3 skeleton-shimmer min-h-[120px]"></div>
           </div>
 
-          <div id="server-updates-empty" aria-hidden="true" class="hidden text-center py-10 rounded-2xl bg-[#111114] border border-white/10 text-sm text-zinc-400">
+          <div id="server-updates-empty" hidden aria-hidden="true" class="hidden text-center py-10 rounded-2xl bg-[#111114] border border-white/10 text-sm text-zinc-400">
             Belum ada catatan pembaruan yang cocok dengan filter ini.
           </div>
 
@@ -958,7 +958,7 @@
         </div>
 
         <!-- Flash Sale Banner (Muncul otomatis jika ada item flash sale aktif) -->
-        <div id="flash-sale-banner" aria-hidden="true" class="hidden mb-7 rounded-2xl flash-sale-banner p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div id="flash-sale-banner" hidden aria-hidden="true" class="hidden mb-7 rounded-2xl flash-sale-banner p-4 sm:px-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div class="flex items-center gap-3">
             <span class="px-2.5 py-1 rounded-full bg-violet-500/20 border border-violet-400/50 text-[11px] font-extrabold uppercase tracking-wider text-zinc-200 shrink-0">⚡ FLASH SALE</span>
             <div>
@@ -1304,7 +1304,7 @@
     <div class="modal-panel w-[95vw] sm:w-full max-w-2xl rounded-2xl pro-card bg-[#111116] border-indigo-500/35 p-4 sm:p-6 shadow-2xl relative max-h-[88dvh] sm:max-h-[90dvh] flex flex-col overflow-hidden">
       <div class="sticky top-0 z-10 bg-[#111116] flex items-center justify-between gap-3 pb-3.5 border-b border-white/10 shrink-0">
         <div class="flex items-center gap-3 min-w-0">
-          <img id="prof-modal-avatar" src="/assets/logo-fallback.svg" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="Avatar" class="w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover border-2 border-indigo-400/60 shrink-0" />
+          <img id="prof-modal-avatar" src="/assets/Logo%20LHC.png" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="Avatar" class="w-11 h-11 sm:w-12 sm:h-12 rounded-full object-cover border-2 border-indigo-400/60 shrink-0" />
           <div class="min-w-0">
             <div class="text-[10px] font-bold uppercase tracking-widest text-indigo-300 truncate">Pusat Warga Terpadu</div>
             <h3 id="prof-modal-display-name" class="font-display text-lg sm:text-xl font-bold text-white truncate">Warga LogHorizon</h3>
@@ -1512,6 +1512,7 @@
   <button
     id="back-to-top-btn"
     type="button"
+    hidden
     aria-label="Kembali ke atas"
     title="Kembali ke atas"
     class="hidden lh-btt-fab pro-card hover:border-violet-400/60 text-white shadow-lg items-center justify-center opacity-0 pointer-events-none translate-y-3 transition-all duration-200 cursor-pointer"
@@ -1665,6 +1666,7 @@
   <!-- Optional Non-Intrusive Smart PWA Install Card -->
   <aside
     id="pwa-install-banner"
+    hidden
     role="dialog"
     aria-label="Saran Instalasi Aplikasi LogHorizon City"
     aria-hidden="true"
@@ -1716,8 +1718,8 @@
     <span id="toast-message" class="text-sm font-medium text-white">Berhasil!</span>
   </div>
 
-  <script src="./js/shared.js?v=20261223-v59"></script>
-  <script src="./js/motion.js?v=20261223-v59"></script>
-  <script src="./js/app.js?v=20261223-v59"></script>
+  <script src="./js/shared.js?v=20261223-v60"></script>
+  <script src="./js/motion.js?v=20261223-v60"></script>
+  <script src="./js/app.js?v=20261223-v60"></script>
 </body>
 </html>

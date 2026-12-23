@@ -303,7 +303,7 @@
           isFinanceSubmitter: Boolean(session.isFinanceSubmitter),
           financeRoleLabel: session.financeRoleLabel || '',
           authType: 'discord',
-          avatar: session.user.avatarUrl || '/assets/logo-fallback.svg',
+          avatar: session.user.avatarUrl || '/assets/Logo%20LHC.png',
         };
         try {
           localStorage.setItem(USER_SESSION_KEY, JSON.stringify({
@@ -2844,7 +2844,7 @@
           : '';
         return `
           <div class="p-3.5 rounded-xl bg-black/35 border border-white/10 flex items-start gap-3">
-            <img src="${escapeHtml(safeMediaUrl(u.avatar_url))}" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="${escapeHtml(u.username)}" class="w-10 h-10 rounded-full object-cover border border-indigo-400/40 shrink-0" />
+            <img src="${escapeHtml(safeMediaUrl(u.avatar_url))}" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="${escapeHtml(u.username)}" class="w-10 h-10 rounded-full object-cover border border-indigo-400/40 shrink-0" />
             <div class="min-w-0 flex-1 space-y-1">
               <div class="flex items-center justify-between gap-2">
                 <div class="font-bold text-xs sm:text-sm text-white truncate">${escapeHtml(u.global_name || u.username)}</div>
@@ -3047,7 +3047,7 @@
 
       const identityHtml = `
         <div class="flex items-center gap-3 min-w-0">
-          <img src="${avatarSrc}" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="${safeName}" class="w-10 h-10 rounded-full object-cover border ${targetIsOwner ? 'border-violet-400/70' : 'border-white/15'} shrink-0" />
+          <img src="${avatarSrc}" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="${safeName}" class="w-10 h-10 rounded-full object-cover border ${targetIsOwner ? 'border-violet-400/70' : 'border-white/15'} shrink-0" />
           <div class="min-w-0 space-y-0.5">
             <div class="flex flex-wrap items-center gap-1.5 min-w-0">
               <span class="text-sm font-bold text-white truncate max-w-[190px]">${safeName}</span>
@@ -3406,7 +3406,7 @@
         <div class="flex items-center gap-3 min-w-0">
           <img
             src="${escapeHtml(safeMediaUrl(u.avatar))}"
-            onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';"
+            onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';"
             alt="${escapeHtml(u.username)}"
             class="w-11 h-11 rounded-full object-cover border border-purple-500/40 shrink-0"
           />
@@ -3724,7 +3724,7 @@
         return `
           <button type="button" class="spender-user-suggestion w-full text-left px-3.5 py-2.5 hover:bg-indigo-600/20 transition-colors cursor-pointer flex items-center justify-between gap-3" data-uid="${escapeHtml(u.discord_id)}">
             <div class="flex items-center gap-2.5 min-w-0">
-              <img src="${escapeHtml(safeMediaUrl(u.avatar_url))}" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="${escapeHtml(u.username)}" class="w-9 h-9 rounded-full object-cover border border-indigo-400/50 shrink-0" />
+              <img src="${escapeHtml(safeMediaUrl(u.avatar_url))}" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="${escapeHtml(u.username)}" class="w-9 h-9 rounded-full object-cover border border-indigo-400/50 shrink-0" />
               <div class="min-w-0">
                 <div class="text-xs font-bold text-white truncate">${escapeHtml(u.global_name || u.username)} <span class="font-mono font-normal text-indigo-300">@${escapeHtml(u.username)}</span></div>
                 <div class="text-[10px] font-mono text-gray-400 truncate">ID: ${escapeHtml(u.discord_id)}${u.ic_name ? ` • IC: ${escapeHtml(u.ic_name)}` : ''}${u.ucp_name ? ` • UCP: ${escapeHtml(u.ucp_name)}` : ''}</div>
@@ -3782,7 +3782,7 @@
       icInput.value = user.ic_name || user.global_name || user.username || '';
     }
     if (anonEl) anonEl.value = user.is_anonymous_spender ? '1' : '0';
-    if (avEl) avEl.src = safeMediaUrl(user.avatar_url, '/assets/logo-fallback.svg');
+    if (avEl) avEl.src = safeMediaUrl(user.avatar_url, '/assets/Logo%20LHC.png');
     if (nameEl) nameEl.textContent = `${user.global_name || user.username || 'Warga'}${user.ic_name ? ` (${user.ic_name})` : ''}`;
     if (metaEl) metaEl.textContent = `@${user.username} • UCP: ${user.ucp_name || '-'} • ID: ${user.discord_id}`;
     if (tierEl) tierEl.textContent = life > 0 ? calculateSpenderTier(life) : 'Warga Reguler';

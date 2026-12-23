@@ -669,7 +669,7 @@ html.light #hero-status-pill #status-gamemode {
 
 /* Bottom-Left Audio Button: Single Clean Circle 44x44px (No Double Shape) */
 .lh-audio-fab-wrap {
-  position: fixed;
+  position: fixed !important;
   left: 16px;
   bottom: calc(74px + env(safe-area-inset-bottom));
   z-index: 42;
@@ -690,6 +690,8 @@ html.light #hero-status-pill #status-gamemode {
   height: 44px;
   padding: 0;
   border-radius: 9999px;
+  overflow: hidden;
+  box-sizing: border-box;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -775,7 +777,7 @@ html.light .lh-audio-fab[data-muted="false"] {
 
 /* Bottom-Right Floating Stack: Tanya AI Kota + Scroll to Top Directly Above */
 #ai-widget-root {
-  position: fixed;
+  position: fixed !important;
   right: 16px;
   bottom: calc(74px + env(safe-area-inset-bottom));
   z-index: 43;
@@ -783,9 +785,9 @@ html.light .lh-audio-fab[data-muted="false"] {
 
 #back-to-top-btn,
 .lh-btt-fab {
-  position: fixed;
+  position: fixed !important;
   right: 16px;
-  bottom: calc(132px + env(safe-area-inset-bottom));
+  bottom: calc(134px + env(safe-area-inset-bottom));
   z-index: 42;
   width: 44px;
   height: 44px;
@@ -963,6 +965,7 @@ html.light .lh-switch {
 }
 
 .toast-container {
+  position: fixed !important;
   transform: translateY(16px);
   opacity: 0;
   pointer-events: none;
@@ -987,6 +990,7 @@ html.light .lh-switch {
 }
 
 .pwa-install-banner {
+  position: fixed !important;
   transform: translateY(20px);
   opacity: 0;
   pointer-events: none;
@@ -1086,11 +1090,38 @@ html.light .flash-sale-banner {
   border-color: rgba(180, 128, 86, 0.36) !important;
 }
 
+/* Enforce native hidden & .hidden precedence over responsive display utilities */
+[hidden],
+#flash-sale-banner.hidden,
+#next-big-event-card.hidden,
+#city-events-empty.hidden,
+#city-events-grid.hidden,
+#event-filter-bar.hidden,
+#server-updates-empty.hidden,
+#server-updates-timeline.hidden,
+#info-panel-events.hidden,
+#info-panel-updates.hidden,
+#back-to-top-btn.hidden,
+#pwa-install-banner.hidden,
+.toast-container.hidden,
+.team-roster-panel:empty,
+.team-tier-block:empty,
+.team-division-box:empty {
+  display: none !important;
+}
+
 /* ==========================================================================
    STRUKTUR MANAJEMEN (#tim) — GAYA IMEROLEPLAY.COM + 100% DATA D1
    ========================================================================== */
 #tim {
   overflow-x: clip;
+  padding-bottom: 64px;
+}
+
+@media (min-width: 768px) {
+  #tim {
+    padding-bottom: 80px;
+  }
 }
 
 .team-tier-block {

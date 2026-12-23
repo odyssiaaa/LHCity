@@ -228,7 +228,7 @@ function buildStaffSsrHtml(staffList) {
               (m) => `
             <article class="team-founder-card">
               <div class="team-founder-avatar">
-                <img src="${escapeHtml(m.avatar || '/assets/logo-fallback.svg')}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+                <img src="${escapeHtml(m.avatar || '/assets/Logo%20LHC.png')}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
               </div>
               <div class="min-w-0 w-full text-center">
                 <h4 class="team-founder-name truncate">${escapeHtml(m.name)}</h4>
@@ -265,7 +265,7 @@ function buildStaffSsrHtml(staffList) {
               return `
             <article class="team-pengurus-row-card${isLead ? ' team-pengurus-row-card--lead' : ''}">
               <div class="team-pengurus-avatar ${avatarMod}">
-                <img src="${escapeHtml(m.avatar || '/assets/logo-fallback.svg')}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+                <img src="${escapeHtml(m.avatar || '/assets/Logo%20LHC.png')}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
               </div>
               <div class="min-w-0 flex-1">
                 <h4 class="team-pengurus-name truncate">${escapeHtml(m.name)}</h4>
@@ -312,7 +312,7 @@ function buildStaffSsrHtml(staffList) {
               return `
             <div class="team-avatar-item">
               <div class="team-roster-avatar ${variant === 'staff' ? 'team-roster-avatar--staff' : 'team-roster-avatar--streamer'}">
-                <img src="${escapeHtml(m.avatar || '/assets/logo-fallback.svg')}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
+                <img src="${escapeHtml(m.avatar || '/assets/Logo%20LHC.png')}" alt="${escapeHtml(m.name)}" loading="lazy" decoding="async" class="w-full h-full object-cover" />
               </div>
               <div class="team-roster-name truncate" title="${escapeHtml(m.name)}">${escapeHtml(m.name)}</div>
               ${isStaffLead ? '<span class="team-roster-sub text-emerald-400">Head Staff</span>' : ''}
@@ -888,10 +888,30 @@ export async function hydrateHomePageHtml(response, env) {
           if (updatesList.length === 0) {
             const cls = String(el.getAttribute('class') || '').replace(/\bhidden\b/g, '').trim();
             el.setAttribute('class', cls);
+            el.removeAttribute('hidden');
             el.removeAttribute('aria-hidden');
           } else {
             const cls = String(el.getAttribute('class') || '');
             if (!/\bhidden\b/.test(cls)) el.setAttribute('class', `hidden ${cls}`.trim());
+            el.setAttribute('hidden', '');
+            el.setAttribute('aria-hidden', 'true');
+          }
+        },
+      })
+      .on('#flash-sale-banner', {
+        element(el) {
+          const hasActiveFlash = (Array.isArray(siteData?.vehicles) ? siteData.vehicles : []).some(
+            (v) => resolveVehicleEffectivePricing(v).isFlashSaleActive
+          );
+          if (hasActiveFlash) {
+            const cls = String(el.getAttribute('class') || '').replace(/\bhidden\b/g, '').trim();
+            el.setAttribute('class', cls);
+            el.removeAttribute('hidden');
+            el.setAttribute('aria-hidden', 'false');
+          } else {
+            const cls = String(el.getAttribute('class') || '');
+            if (!/\bhidden\b/.test(cls)) el.setAttribute('class', `hidden ${cls}`.trim());
+            el.setAttribute('hidden', '');
             el.setAttribute('aria-hidden', 'true');
           }
         },
@@ -903,13 +923,33 @@ export async function hydrateHomePageHtml(response, env) {
           element(el) {
             const cls = String(el.getAttribute('class') || '');
             if (!/\bhidden\b/.test(cls)) el.setAttribute('class', `hidden ${cls}`.trim());
+            el.setAttribute('hidden', '');
             el.setAttribute('aria-hidden', 'true');
+          },
+        })
+        .on('#event-filter-bar', {
+          element(el) {
+            const cls = String(el.getAttribute('class') || '');
+            if (!/\bhidden\b/.test(cls)) el.setAttribute('class', `hidden ${cls}`.trim());
+            el.setAttribute('hidden', '');
+            el.setAttribute('aria-hidden', 'true');
+          },
+        })
+        .on('#city-events-grid', {
+          element(el) {
+            const cls = String(el.getAttribute('class') || '');
+            if (!/\bhidden\b/.test(cls)) el.setAttribute('class', `hidden ${cls}`.trim());
+            el.setAttribute('hidden', '');
+            el.setAttribute('aria-hidden', 'true');
+            el.setInnerContent('', { html: true });
           },
         })
         .on('#city-events-empty', {
           element(el) {
             const cls = String(el.getAttribute('class') || '').replace(/\bhidden\b/g, '').trim();
             el.setAttribute('class', cls);
+            el.removeAttribute('hidden');
+            el.removeAttribute('aria-hidden');
             el.setInnerContent('Belum ada jadwal event mendatang.');
           },
         });
@@ -920,6 +960,24 @@ export async function hydrateHomePageHtml(response, env) {
           element(el) {
             const cls = String(el.getAttribute('class') || '').replace(/\bhidden\b/g, '').trim();
             el.setAttribute('class', cls);
+            el.removeAttribute('hidden');
+            el.setAttribute('aria-hidden', 'false');
+          },
+        })
+        .on('#event-filter-bar', {
+          element(el) {
+            const cls = String(el.getAttribute('class') || '').replace(/\bhidden\b/g, '').trim();
+            el.setAttribute('class', cls);
+            el.removeAttribute('hidden');
+            el.removeAttribute('aria-hidden');
+          },
+        })
+        .on('#city-events-empty', {
+          element(el) {
+            const cls = String(el.getAttribute('class') || '');
+            if (!/\bhidden\b/.test(cls)) el.setAttribute('class', `hidden ${cls}`.trim());
+            el.setAttribute('hidden', '');
+            el.setAttribute('aria-hidden', 'true');
           },
         })
         .on('#next-event-title', {
