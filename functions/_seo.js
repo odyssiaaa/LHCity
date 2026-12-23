@@ -355,11 +355,11 @@ function buildFactionsSsrHtml(factions, discordUrl) {
       const skinUrl =
         sanitizeSafeMediaUrl(f.skinImage, '') ||
         DEFAULT_FACTION_SKINS_SSR[String(f.id || '').toLowerCase().trim()] ||
-        '/assets/logo-fallback.svg';
+        '/assets/Logo%20LHC.png';
       const statusBadge = `<span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase border ${open ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/40' : 'bg-rose-500/20 text-rose-200 border-rose-400/40'}">${escapeHtml(f.status || 'Open Recruitment')}</span>`;
       const mediaHeader = customPhoto
-        ? `<div class="relative aspect-video w-full bg-[#09090d] overflow-hidden border-b border-white/10"><img src="${escapeHtml(customPhoto)}" alt="${escapeHtml(f.name || '')}" loading="lazy" decoding="async" class="w-full h-full object-cover" /><div class="absolute top-2.5 left-2.5">${statusBadge}</div></div>`
-        : `<div class="relative h-40 w-full bg-gradient-to-b from-zinc-900/90 via-[#111116] to-[#0d0d12] overflow-hidden border-b border-white/10 flex items-end justify-center pt-4"><div class="absolute top-2.5 left-2.5 z-10">${statusBadge}</div><img src="${escapeHtml(skinUrl)}" alt="Karakter ${escapeHtml(f.name || '')}" loading="lazy" decoding="async" class="h-32 w-auto object-contain" /></div>`;
+        ? `<div class="relative aspect-video w-full bg-[#09090d] overflow-hidden border-b border-white/10"><img src="${escapeHtml(customPhoto)}" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="${escapeHtml(f.name || '')}" loading="lazy" decoding="async" class="w-full h-full object-cover" /><div class="absolute top-2.5 left-2.5">${statusBadge}</div></div>`
+        : `<div class="relative h-40 w-full bg-gradient-to-b from-zinc-900/90 via-[#111116] to-[#0d0d12] overflow-hidden border-b border-white/10 flex items-end justify-center pt-4"><div class="absolute top-2.5 left-2.5 z-10">${statusBadge}</div><img src="${escapeHtml(skinUrl)}" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="Karakter ${escapeHtml(f.name || '')}" loading="lazy" decoding="async" class="h-32 w-auto object-contain" /></div>`;
       return `
       <article class="pro-card pro-card-interactive rounded-2xl overflow-hidden flex flex-col justify-between">
         <div>
@@ -387,7 +387,7 @@ function buildVehiclesSsrHtml(vehicles) {
       const sold = Number(v.sold ?? 0);
       const isProperty = v.category === 'Rumah / Properti';
       const slotText = maxSlot < 0 ? 'UNLIMITED SLOT' : `${sold}/${maxSlot} SLOT`;
-      const imgUrl = sanitizeSafeMediaUrl(v.image, '/assets/vehicle-placeholder.svg');
+      const imgUrl = sanitizeSafeMediaUrl(v.image, '/assets/Logo%20LHC.png');
       const pricing = resolveVehicleEffectivePricing(v);
       const priceHtml = pricing.isDiscountActive
         ? `<div class="text-right shrink-0">
@@ -402,7 +402,7 @@ function buildVehiclesSsrHtml(vehicles) {
       <article class="pro-card rounded-2xl overflow-hidden flex flex-col justify-between">
         <div>
           <div class="relative aspect-video w-full bg-[#0d0d10]">
-            <img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(v.name || 'Kendaraan Donasi')}" loading="lazy" decoding="async" class="w-full h-full ${isProperty ? 'object-cover' : 'object-contain p-3'}" />
+            <img src="${escapeHtml(imgUrl)}" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="${escapeHtml(v.name || 'Kendaraan Donasi')}" loading="lazy" decoding="async" class="w-full h-full ${isProperty ? 'object-cover' : 'object-contain p-3'}" />
             <span class="absolute top-3 left-3 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase bg-black/75 text-indigo-300 border border-white/10">${escapeHtml(v.category || 'Kendaraan')}</span>
             ${promoPill}
           </div>
@@ -493,18 +493,33 @@ function buildQuickStartSsrHtml(joinSteps) {
 const DEFAULT_GALLERY_SSR = [
   {
     title: 'Pusat Kota Los Santos',
-    caption: 'Suasana pusat kota LogHorizon City dengan sistem ekonomi aktif dan lalu lintas warga.',
+    caption: 'Distrik bisnis & balai kota dengan mapping modern dan pencahayaan malam.',
     image: '/assets/gallery-los-santos.jpg',
   },
   {
-    title: 'Patroli Kepolisian Daerah',
-    caption: 'Aksi roleplay penegakan hukum Kepolisian Daerah menjaga keamanan seluruh distrik.',
-    image: '/assets/gallery-police.jpg',
+    title: 'Dermaga Santa Maria Beach',
+    caption: 'Area dermaga, bianglala pantai, dan jalur aktivitas maritim warga.',
+    image: '/assets/gallery-santa-maria.jpg',
   },
   {
-    title: 'Komunitas Otomotif & Street Race',
-    caption: 'Kumpul komunitas kendaraan custom dan balap resmi di jalanan LogHorizon City.',
-    image: '/assets/gallery-meet.jpg',
+    title: 'Las Venturas Boulevard',
+    caption: 'Distrik hiburan malam, lampu neon kasino, dan lintasan cruise warga.',
+    image: '/assets/gallery-las-venturas.jpg',
+  },
+  {
+    title: 'Bukit Vinewood & Skyline Los Santos',
+    caption: 'Panorama senja dari perbukitan Vinewood menghadap gemerlap pencakar langit Downtown Los Santos.',
+    image: '/assets/gallery-vinewood.jpg',
+  },
+  {
+    title: 'Jembatan Gant Bridge San Fierro',
+    caption: 'Ikon jembatan gantung merah San Fierro diselimuti kabut senja pesisir dan lampu kota.',
+    image: '/assets/gallery-san-fierro.jpg',
+  },
+  {
+    title: 'Pelabuhan Kargo Ocean Docks',
+    caption: 'Pusat logistik maritim, dermaga peti kemas, dan jalur distribusi kargo pekerja kota.',
+    image: '/assets/gallery-dock-harbor.jpg',
   },
 ];
 
@@ -512,11 +527,11 @@ function buildGallerySsrHtml(galleryList) {
   const list = Array.isArray(galleryList) && galleryList.length ? galleryList : DEFAULT_GALLERY_SSR;
   return list
     .map((item) => {
-      const imgUrl = sanitizeSafeMediaUrl(item.image || item.imageUrl, '/assets/vehicle-placeholder.svg');
+      const imgUrl = sanitizeSafeMediaUrl(item.image || item.imageUrl, '/assets/Logo%20LHC.png');
       return `
       <figure class="pro-card pro-card-interactive rounded-2xl overflow-hidden group cursor-zoom-in">
         <div class="relative aspect-video w-full bg-[#09090d] overflow-hidden">
-          <img src="${escapeHtml(imgUrl)}" alt="${escapeHtml(item.title || 'Galeri LogHorizon City')}" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+          <img src="${escapeHtml(imgUrl)}" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="${escapeHtml(item.title || 'Galeri LogHorizon City')}" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
         </div>
         <figcaption class="p-4">
           <h3 class="font-display text-base font-bold text-white leading-snug">${escapeHtml(item.title || 'Suasana Kota')}</h3>

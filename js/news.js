@@ -3,7 +3,7 @@
 
   const Shared = window.LHShared || {};
   const escapeHtml = Shared.escapeHtml || ((s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
-  const safeMediaUrl = Shared.safeMediaUrl || ((u, fb = '/assets/vehicle-placeholder.svg') => u || fb);
+  const safeMediaUrl = Shared.safeMediaUrl || ((u, fb = '/assets/Logo%20LHC.png') => u || fb);
   const showToast = (msg, err = false) => Shared.showToast?.(msg, err);
 
   const $ = (id) => document.getElementById(id);
@@ -145,11 +145,11 @@
 
     const [hero, ...rest] = filtered;
     if (heroEl && hero) {
-      const safeImg = escapeHtml(safeMediaUrl(hero.cover_image, '/assets/vehicle-placeholder.svg'));
+      const safeImg = escapeHtml(safeMediaUrl(hero.cover_image, '/assets/Logo%20LHC.png'));
       heroEl.innerHTML = `
         <article class="rounded-3xl pro-card overflow-hidden grid grid-cols-1 lg:grid-cols-12 border-white/15 hover:border-violet-400/40 transition-colors group">
           <div class="lg:col-span-7 relative aspect-video lg:aspect-auto lg:min-h-[320px] bg-[#0c0c10] overflow-hidden">
-            <img src="${safeImg}" onerror="this.onerror=null;this.src='/assets/vehicle-placeholder.svg';" alt="${escapeHtml(hero.title)}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+            <img src="${safeImg}" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="${escapeHtml(hero.title)}" class="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
             <div class="absolute inset-0 bg-gradient-to-t from-black/75 via-transparent to-transparent"></div>
             <div class="absolute top-4 left-4 flex flex-wrap gap-1.5">
               ${hero.is_breaking ? '<span class="px-2.5 py-0.5 rounded-full bg-rose-600 text-white text-[10px] font-extrabold uppercase tracking-wider">BREAKING</span>' : ''}
@@ -178,12 +178,12 @@
     const cardsList = rest.length > 0 ? rest : [];
     if (gridEl) {
       gridEl.innerHTML = cardsList.map((a) => {
-        const safeImg = escapeHtml(safeMediaUrl(a.cover_image, '/assets/vehicle-placeholder.svg'));
+        const safeImg = escapeHtml(safeMediaUrl(a.cover_image, '/assets/Logo%20LHC.png'));
         return `
           <article class="rounded-2xl pro-card overflow-hidden flex flex-col justify-between hover:border-violet-400/35 transition-colors group">
             <div>
               <div class="relative aspect-video bg-[#0c0c10] overflow-hidden">
-                <img src="${safeImg}" onerror="this.onerror=null;this.src='/assets/vehicle-placeholder.svg';" alt="${escapeHtml(a.title)}" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+                <img src="${safeImg}" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="${escapeHtml(a.title)}" loading="lazy" decoding="async" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
                 <div class="absolute top-3 left-3 flex flex-wrap gap-1.5">
                   ${a.is_breaking ? '<span class="px-2 py-0.5 rounded-full bg-rose-600 text-white text-[9px] font-extrabold uppercase">BREAKING</span>' : ''}
                   <span class="px-2 py-0.5 rounded-full bg-black/75 border border-white/15 text-[10px] font-bold text-violet-300">${escapeHtml(a.category)}</span>
@@ -282,7 +282,7 @@
 
   function populateReaderModal(article) {
     currentArticle = article;
-    if ($('reader-cover')) $('reader-cover').src = safeMediaUrl(article.cover_image, '/assets/vehicle-placeholder.svg');
+    if ($('reader-cover')) $('reader-cover').src = safeMediaUrl(article.cover_image, '/assets/Logo%20LHC.png');
     if ($('reader-breaking-pill')) $('reader-breaking-pill').classList.toggle('hidden', !article.is_breaking);
     if ($('reader-category')) $('reader-category').textContent = article.category || 'Berita';
     if ($('reader-title')) $('reader-title').textContent = article.title || '';

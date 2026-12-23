@@ -719,7 +719,7 @@
       return `
         <div class="staff-card rounded-2xl p-4 flex flex-col justify-between gap-3">
           <div class="flex items-start gap-3">
-            <img data-sfac-thumb="${idx}" src="${escapeHtml(thumbUrl || '/assets/logo-fallback.svg')}" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" class="w-14 h-14 rounded-xl object-cover bg-zinc-900 border border-white/10 shrink-0 ${thumbUrl ? '' : 'p-2 opacity-60'}" />
+            <img data-sfac-thumb="${idx}" src="${escapeHtml(thumbUrl || '/assets/Logo%20LHC.png')}" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" class="w-14 h-14 rounded-xl object-cover bg-zinc-900 border border-white/10 shrink-0 ${thumbUrl ? '' : 'p-2 opacity-60'}" />
             <div class="min-w-0 flex-1">
               <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-300">${escapeHtml(f.category || 'Instansi')}</div>
               <h3 class="text-sm font-bold text-white leading-snug mt-0.5">${escapeHtml(f.icon || '')} ${escapeHtml(f.name)}</h3>
@@ -750,7 +750,7 @@
         const imgEl = grid.querySelector(`[data-sfac-thumb="${idx}"]`);
         if (!imgEl || !f) return;
         const safeSrc = safeMediaUrl(inp.value || f.skinImage, '');
-        imgEl.src = safeSrc || '/assets/logo-fallback.svg';
+        imgEl.src = safeSrc || '/assets/Logo%20LHC.png';
         imgEl.className = `w-14 h-14 rounded-xl object-cover bg-zinc-900 border border-white/10 shrink-0 ${safeSrc ? '' : 'p-2 opacity-60'}`;
       });
     });

@@ -13,7 +13,7 @@
       .replace(/38\.46\.204\.69/g, '82.25.36.26')
       .replace(/95\.135\.92\.147:5032/g, '82.25.36.26:7035')
       .replace(/95\.135\.92\.147/g, '82.25.36.26');
-  const FALLBACK_IMG = '/assets/vehicle-placeholder.svg';
+  const FALLBACK_IMG = '/assets/Logo%20LHC.png';
 
   function isPlaceholderDownloadUrl(url) {
     const val = String(url || '').trim();
@@ -245,7 +245,7 @@
         sold: 0,
         maxSlot: -1,
         isUnlimited: true,
-        image: '/assets/gallery-las-venturas.jpg',
+        image: '/assets/house-high-class.jpg',
       },
       ...RAW_VEHICLES.map(([id, name, category, description, price, maxSlot, modelId]) => ({
         id, name, modelId, category, description, specs: description, price, sold: 0, maxSlot, ...(maxSlot <= 0 ? { isUnlimited: true } : {}),
@@ -287,6 +287,9 @@
       { title: 'Downtown Los Santos', caption: 'Pusat kota modern dan area aktivitas warga.', image: '/assets/gallery-los-santos.jpg' },
       { title: 'Santa Maria Beach', caption: 'Kawasan pantai dan tempat bersantai warga.', image: '/assets/gallery-santa-maria.jpg' },
       { title: 'Las Venturas Strip', caption: 'Distrik hiburan malam penuh lampu neon.', image: '/assets/gallery-las-venturas.jpg' },
+      { title: 'Bukit Vinewood & Skyline Los Santos', caption: 'Panorama senja dari perbukitan Vinewood menghadap gemerlap pencakar langit Downtown Los Santos.', image: '/assets/gallery-vinewood.jpg' },
+      { title: 'Jembatan Gant Bridge San Fierro', caption: 'Ikon jembatan gantung merah San Fierro diselimuti kabut senja pesisir dan lampu kota.', image: '/assets/gallery-san-fierro.jpg' },
+      { title: 'Pelabuhan Kargo Ocean Docks', caption: 'Pusat logistik maritim, dermaga peti kemas, dan jalur distribusi kargo pekerja kota.', image: '/assets/gallery-dock-harbor.jpg' },
     ],
     faq: [
       { question: 'Apakah bisa bermain di HP Android dan PC?', answer: 'Ya! LogHorizon City mendukung Cross-Platform PC (SA-MP 0.3.DL) & Android (SA-MP Launcher).' },
@@ -312,9 +315,10 @@
       { id: 3, title: 'Sidang Raya Pemerintah & Operasi Gabungan', category: 'RP Besar', start_at: new Date(Date.now() + 6 * 86400000).toISOString(), end_at: new Date(Date.now() + 6 * 86400000 + 7200000).toISOString(), location_ic: 'Balai Kota Pershing Square', reward: 'Roleplay Politik & Penghargaan Warga', description: 'Rapat terbuka Pemerintah Kota bersama instansi SAPD, EMS, serta pimpinan 11 fraksi resmi.', is_featured: false },
     ],
     cityNews: [
+      { slug: 'rekor-baru-warga-loghorizon-tembus-35-aktif-tadi-malam', title: 'Rekor Baru! Aktivitas Kota LogHorizon Membludak Tadi Malam, Tembus Lebih dari 35 Warga Aktif', summary: 'Suasana malam di LogHorizon City mencatat pencapaian luar biasa setelah jumlah populasi aktif menembus angka lebih dari 35 warga secara bersamaan, menandai tingginya antusiasme komunitas dalam berbagai aktivitas roleplay di seluruh penjuru kota.', category: 'Breaking News', cover_image: '/assets/news-night-crowd.jpg', author_ic_name: 'Redaksi LHNews', is_breaking: true, views: 248, created_at: '2026-12-23T00:15:00.000Z' },
       { slug: 'grand-opening-pring-sewu-beach-club-santa-maria', title: 'Grand Opening Pring Sewu Beach Club Diserbu Ratusan Warga Pesisir Santa Maria', summary: 'Suasana malam pesisir Santa Maria Beach berubah meriah saat Pring Sewu resmi membuka panggung musik terbuka dan kuliner malam.', category: 'Hiburan & Gaya Hidup', cover_image: '/assets/gallery-santa-maria.jpg', author_ic_name: 'Aira_Nadine', is_breaking: true, views: 142, created_at: new Date(Date.now() - 7200000).toISOString() },
-      { slug: 'patroli-terpadu-kepolisian-daerah-pengawasan-jalur-logistik', title: 'Kepolisian Daerah Perketat Patroli Jalur Logistik & Kawasan Pusat Kota Malam Hari', summary: 'Unit patroli Kepolisian Daerah mengerahkan personel gabungan di jalur utama kota demi memastikan keamanan pekerja malam.', category: 'Kriminal & Kepolisian', cover_image: '/assets/gallery-los-santos.jpg', author_ic_name: 'Raka_Pratama', is_breaking: true, views: 198, created_at: new Date(Date.now() - 21600000).toISOString() },
-      { slug: 'geliat-modifikasi-otomotif-bengkel-jaya-abadi-driftking', title: 'Geliat Otomotif Kota: Bengkel Jaya Abadi & DriftKing Ramai Antrean Tuning Jelang Akhir Pekan', summary: 'Menjelang jadwal balap resmi kota, dua bengkel legendaris mencatat lonjakan kunjungan mekanik untuk penyetelan mesin.', category: 'Bisnis & Otomotif', cover_image: '/assets/gallery-las-venturas.jpg', author_ic_name: 'Dimas_Kencana', is_breaking: false, views: 115, created_at: new Date(Date.now() - 50400000).toISOString() },
+      { slug: 'patroli-terpadu-kepolisian-daerah-pengawasan-jalur-logistik', title: 'Kepolisian Daerah Perketat Patroli Jalur Logistik & Kawasan Pusat Kota Malam Hari', summary: 'Unit patroli Kepolisian Daerah mengerahkan personel gabungan di jalur utama kota demi memastikan keamanan pekerja malam.', category: 'Kriminal & Kepolisian', cover_image: '/assets/news-pd-patrol.jpg', author_ic_name: 'Raka_Pratama', is_breaking: true, views: 198, created_at: new Date(Date.now() - 21600000).toISOString() },
+      { slug: 'geliat-modifikasi-otomotif-bengkel-jaya-abadi-driftking', title: 'Geliat Otomotif Kota: Bengkel Jaya Abadi & DriftKing Ramai Antrean Tuning Jelang Akhir Pekan', summary: 'Menjelang jadwal balap resmi kota, dua bengkel legendaris mencatat lonjakan kunjungan mekanik untuk penyetelan mesin.', category: 'Bisnis & Otomotif', cover_image: '/assets/news-car-meet.jpg', author_ic_name: 'Dimas_Kencana', is_breaking: false, views: 115, created_at: new Date(Date.now() - 50400000).toISOString() },
     ],
   };
 
@@ -1688,7 +1692,7 @@
     const direct = f?.skinImage ? safeMediaUrl(f.skinImage, '') : '';
     if (direct) return direct;
     const key = String(f?.id || '').toLowerCase().trim();
-    return DEFAULT_FACTION_SKINS[key] || '/assets/logo-fallback.svg';
+    return DEFAULT_FACTION_SKINS[key] || '/assets/Logo%20LHC.png';
   }
 
   function renderFactions() {
@@ -1713,14 +1717,14 @@
         <div>
           ${customPhoto ? `
             <div data-lightbox-src="${escapeHtml(customPhoto)}" data-lightbox-title="${escapeHtml(f.name)}" data-lightbox-caption="${escapeHtml(f.category || 'Instansi & Bisnis Kota')}" class="relative aspect-video w-full bg-[#09090d] overflow-hidden border-b border-white/10 group cursor-zoom-in">
-              <img src="${escapeHtml(customPhoto)}" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
+              <img src="${escapeHtml(customPhoto)}" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105" />
               <div class="absolute inset-0 bg-gradient-to-t from-[#111116]/90 via-black/20 to-transparent pointer-events-none"></div>
               <div class="absolute top-2.5 left-2.5">${statusBadge}</div>
               <span class="absolute bottom-2 right-2 px-2 py-0.5 rounded-md bg-black/70 border border-white/15 text-[10px] font-semibold text-zinc-200 pointer-events-none">🔍</span>
             </div>` : `
             <div class="relative h-40 w-full bg-gradient-to-b from-zinc-900/90 via-[#111116] to-[#0d0d12] overflow-hidden border-b border-white/10 flex items-end justify-center pt-4">
               <div class="absolute top-2.5 left-2.5 z-10">${statusBadge}</div>
-              <img src="${escapeHtml(skinUrl)}" alt="Karakter ${escapeHtml(f.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" class="h-32 w-auto object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.65)] transition-transform duration-300 hover:scale-105" />
+              <img src="${escapeHtml(skinUrl)}" alt="Karakter ${escapeHtml(f.name)}" loading="lazy" decoding="async" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" class="h-32 w-auto object-contain drop-shadow-[0_8px_16px_rgba(0,0,0,0.65)] transition-transform duration-300 hover:scale-105" />
             </div>`}
           <div class="p-5 pb-3">
             <div class="mb-2 flex items-center justify-between gap-2">${catBadge}</div>
@@ -2971,7 +2975,7 @@
         category: 'Properti Eksklusif',
         price: 0,
         unlimitedSlot: true,
-        image: '/assets/gallery-las-venturas.jpg',
+        image: '/assets/house-high-class.jpg',
         description: 'Hunian pribadi atau basecamp eksklusif dengan lokasi, interior, dan garasi custom (harga sesuai paket & konsultasi tim).',
       });
     });
@@ -3230,7 +3234,7 @@
             ...v,
             sold: Math.max(0, Math.round(Number(v.sold ?? v.soldSlots) || 0)),
             maxSlot: Number(v.maxSlot ?? v.maxSlots ?? -1),
-            image: v.image || v.imageUrl || '/assets/vehicle-placeholder.svg',
+            image: v.image || v.imageUrl || '/assets/Logo%20LHC.png',
           }));
       }
       const overridesByModelId = new Map();

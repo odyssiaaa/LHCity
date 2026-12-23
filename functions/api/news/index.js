@@ -61,7 +61,7 @@ export async function onRequestGet({ request, env }) {
           userReaction,
         },
         userReaction,
-      });
+      }, 200, { 'Cache-Control': 'no-store, no-cache, must-revalidate' });
     }
 
     const category = String(url.searchParams.get('category') || '').trim();
@@ -80,7 +80,7 @@ export async function onRequestGet({ request, env }) {
       success: true,
       articles,
       breaking: articles.filter((a) => a.is_breaking),
-    });
+    }, 200, { 'Cache-Control': 'no-store, no-cache, must-revalidate' });
   } catch (err) {
     return jsonResponse({ success: false, message: err?.message || 'Gagal memuat berita LHNews.' }, 500);
   }

@@ -785,6 +785,142 @@ function buildVehicleCatalogKnowledge(vehicles, propertyInfo = null) {
 }
 
 const CATALOG_PRICING_YEAREND_MIGRATION_KEY = 'catalog_pricing_v2026_yearend';
+const CITY_ASSETS_NEWS_MIGRATION_KEY = 'city_assets_news_v2026_12_23';
+const CITY_NEWS_35PLUS_MIGRATION_KEY = 'city_news_35plus_v2026_12_23';
+
+const EXTRA_GALLERY_ITEMS_V2026 = [
+  {
+    title: 'Bukit Vinewood & Skyline Los Santos',
+    caption: 'Panorama senja dari perbukitan Vinewood menghadap gemerlap pencakar langit Downtown Los Santos.',
+    image: '/assets/gallery-vinewood.jpg',
+  },
+  {
+    title: 'Jembatan Gant Bridge San Fierro',
+    caption: 'Ikon jembatan gantung merah San Fierro diselimuti kabut senja pesisir dan lampu kota.',
+    image: '/assets/gallery-san-fierro.jpg',
+  },
+  {
+    title: 'Pelabuhan Kargo Ocean Docks',
+    caption: 'Pusat logistik maritim, dermaga peti kemas, dan jalur distribusi kargo pekerja kota.',
+    image: '/assets/gallery-dock-harbor.jpg',
+  },
+];
+
+const BREAKING_NEWS_35PLUS = {
+  slug: 'rekor-baru-warga-loghorizon-tembus-35-aktif-tadi-malam',
+  title: 'Rekor Baru! Aktivitas Kota LogHorizon Membludak Tadi Malam, Tembus Lebih dari 35 Warga Aktif',
+  category: 'Breaking News',
+  author_ic_name: 'Redaksi LHNews',
+  author_role_title: 'Pewarta Berita Kota LOGHORIZON CITY',
+  cover_image: '/assets/news-night-crowd.jpg',
+  summary:
+    'Suasana malam di LogHorizon City mencatat pencapaian luar biasa setelah jumlah populasi aktif menembus angka lebih dari 35 warga secara bersamaan, menandai tingginya antusiasme komunitas dalam berbagai aktivitas roleplay di seluruh penjuru kota.',
+  content:
+    'LOGHORIZON CITY, LHNews — Suasana malam di penjuru LogHorizon City tampak jauh lebih hidup dan semarak dari biasanya. Berdasarkan pantauan langsung tim redaksi di lapangan pada Selasa malam (22/12), jumlah warga yang beraktivitas secara bersamaan di dalam kota sukses menembus rekor baru, yakni mencapai lebih dari 35 warga aktif.\n\nSejak memasuki jam sibuk malam hari, titik-titik keramaian utama seperti area pusat kota, bengkel mekanik, rumah sakit, hingga kawasan hiburan dipadati oleh para penduduk yang menjalankan rutinitas harian mereka. Arus lalu lintas kendaraan roda dua maupun roda empat terlihat ramai namun tetap kondusif di bawah pengawasan jajaran kepolisian yang berpatroli.\n\nLonjakan populasi ini turut menggerakkan roda perekonomian lokal. Sejumlah pelaku usaha kuliner, pekerja logistik, hingga penyedia jasa bengkel mengaku kewalahan melayani tingginya permintaan warga yang memesan kebutuhan konsumsi maupun perawatan kendaraan sepanjang malam.\n\nSelain aktivitas pekerjaan harian, interaksi sosial antarwarga dan komunitas juga berlangsung hangat. Banyak pendatang baru yang terlihat berbaur dengan warga senior untuk mengenal lingkungan kota, mencari pekerjaan, hingga membangun relasi bisnis maupun keluarga.\n\nPihak pengelola kota mengapresiasi tingginya antusiasme serta kedisiplinan seluruh warga yang tetap menjaga kualitas interaksi dan ketertiban selama jam sibuk berlangsung. Dengan tren pertumbuhan warga yang terus meningkat menjelang akhir tahun ini, LogHorizon City diproyeksikan akan semakin ramai dengan hadirnya berbagai agenda kota dan pembaruan fasilitas dalam waktu dekat.',
+  created_at: '2026-12-23T00:15:00.000Z',
+};
+
+async function ensureLatestCityNewsMigration(db) {
+  const flag = await db
+    .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
+    .bind(CITY_NEWS_35PLUS_MIGRATION_KEY)
+    .first();
+  if (flag?.value === '1') return false;
+  const nowIso = new Date().toISOString();
+  const reactionsJson = '{"like":46,"shock":19,"laugh":4}';
+  await db.batch([
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO city_news (slug, title, summary, content, category, cover_image, author_discord_id, author_ic_name, author_role_title, is_breaking, status, views, reactions, reactions_json, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, 1, 'published', 248, ?, ?, ?, ?)`
+      )
+      .bind(
+        BREAKING_NEWS_35PLUS.slug,
+        BREAKING_NEWS_35PLUS.title,
+        BREAKING_NEWS_35PLUS.summary,
+        BREAKING_NEWS_35PLUS.content,
+        BREAKING_NEWS_35PLUS.category,
+        BREAKING_NEWS_35PLUS.cover_image,
+        BREAKING_NEWS_35PLUS.author_ic_name,
+        BREAKING_NEWS_35PLUS.author_role_title,
+        reactionsJson,
+        reactionsJson,
+        BREAKING_NEWS_35PLUS.created_at,
+        nowIso
+      ),
+    db
+      .prepare("UPDATE city_news SET cover_image = '/assets/news-pd-patrol.jpg', updated_at = ? WHERE slug = 'patroli-terpadu-kepolisian-daerah-pengawasan-jalur-logistik'")
+      .bind(nowIso),
+    db
+      .prepare("UPDATE city_news SET cover_image = '/assets/news-car-meet.jpg', updated_at = ? WHERE slug = 'geliat-modifikasi-otomotif-bengkel-jaya-abadi-driftking'")
+      .bind(nowIso),
+    db
+      .prepare("UPDATE city_news SET cover_image = '/assets/gallery-santa-maria.jpg', updated_at = ? WHERE slug = 'grand-opening-pring-sewu-beach-club-santa-maria'")
+      .bind(nowIso),
+    db
+      .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+      .bind(CITY_NEWS_35PLUS_MIGRATION_KEY, '1', nowIso),
+  ]);
+  return true;
+}
+
+async function applyCityAssetsAndNewsMigration(db, parsed) {
+  await ensureLatestCityNewsMigration(db);
+  const defaults = getDefaultSiteData();
+  const nowIso = new Date().toISOString();
+
+  if (Array.isArray(parsed.vehicles)) {
+    parsed.vehicles = parsed.vehicles.map((v) => {
+      if (!v || typeof v !== 'object') return v;
+      if (String(v.id || '').toLowerCase() === 'rumah-high-class') {
+        const next = { ...v, image: '/assets/house-high-class.jpg' };
+        delete next.imageUrl;
+        return next;
+      }
+      return v;
+    });
+  }
+
+  const baseGallery = Array.isArray(parsed.gallery) && parsed.gallery.length > 0
+    ? [...parsed.gallery]
+    : (Array.isArray(defaults.gallery) ? [...defaults.gallery] : []);
+  const existingImages = new Set(baseGallery.map((g) => String(g?.image || g?.imageUrl || '').trim()));
+  for (const extra of EXTRA_GALLERY_ITEMS_V2026) {
+    if (!existingImages.has(extra.image)) {
+      baseGallery.push({ ...extra });
+      existingImages.add(extra.image);
+    }
+  }
+  parsed.gallery = baseGallery;
+
+  const configPayload = { ...parsed };
+  delete configPayload.discordUsers;
+  delete configPayload.registeredUsers;
+  delete configPayload.donationOrders;
+  delete configPayload.donationHistory;
+  delete configPayload.topSpenders;
+  delete configPayload.serverUpdates;
+  delete configPayload.events;
+  delete configPayload.cityEvents;
+  delete configPayload.cityNews;
+  delete configPayload.news;
+  delete configPayload.promos;
+  delete configPayload.initialized;
+  delete configPayload._initialized;
+  delete configPayload._currentMonthKey;
+  delete configPayload._updatedAt;
+  delete configPayload._migratedCatalog;
+
+  await db.batch([
+    db
+      .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+      .bind('site_data', JSON.stringify(configPayload), nowIso),
+    db
+      .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+      .bind(CITY_ASSETS_NEWS_MIGRATION_KEY, '1', nowIso),
+  ]);
+  return nowIso;
+}
 
 function clearStalePromoFields(item) {
   if (!item || typeof item !== 'object') return item;
@@ -820,7 +956,7 @@ async function applyYearEndCatalogMigration(db, parsed) {
     sold: 0,
     maxSlot: -1,
     isUnlimited: true,
-    image: '/assets/gallery-las-venturas.jpg',
+    image: '/assets/house-high-class.jpg',
   };
 
   const incomingList = Array.isArray(parsed.vehicles) ? parsed.vehicles : [];
@@ -2896,6 +3032,13 @@ export async function ensureSchemaAndSeed(db) {
       if (pricingMigration?.value !== '1') {
         updatedAt = await applyYearEndCatalogMigration(db, parsed);
       }
+      const assetsNewsMigration = await db
+        .prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1')
+        .bind(CITY_ASSETS_NEWS_MIGRATION_KEY)
+        .first();
+      if (assetsNewsMigration?.value !== '1') {
+        updatedAt = await applyCityAssetsAndNewsMigration(db, parsed);
+      }
       updatedAt = await syncOfficialVehicleCatalog(db, parsed, updatedAt, { preserveExactList: initializedFlag });
       await syncFactionCatalogKnowledge(db, parsed.factions);
       return { value: JSON.stringify(parsed), updatedAt };
@@ -2954,6 +3097,11 @@ export async function ensureSchemaAndSeed(db) {
   await db
     .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
     .bind(CATALOG_PRICING_YEAREND_MIGRATION_KEY, '1', nowIso)
+    .run();
+  await ensureLatestCityNewsMigration(db);
+  await db
+    .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
+    .bind(CITY_ASSETS_NEWS_MIGRATION_KEY, '1', nowIso)
     .run();
   await db
     .prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)')
@@ -3104,6 +3252,7 @@ async function runBatchedSiteDataRead(db, { includeAdminData = false } = {}) {
       db.prepare("SELECT id, slug, title, summary, category, cover_image, author_discord_id, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at, updated_at FROM city_news WHERE status = 'published' ORDER BY is_breaking DESC, created_at DESC, id DESC LIMIT 6"),
       db.prepare('SELECT * FROM promo_vouchers ORDER BY is_active DESC, id DESC LIMIT 100'),
       db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind(CATALOG_PRICING_YEAREND_MIGRATION_KEY),
+      db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind(CITY_ASSETS_NEWS_MIGRATION_KEY),
     ];
     return await db.batch(stmts);
   }
@@ -3117,6 +3266,7 @@ async function runBatchedSiteDataRead(db, { includeAdminData = false } = {}) {
     db.prepare("SELECT id, slug, title, summary, category, cover_image, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at FROM city_news WHERE status = 'published' ORDER BY is_breaking DESC, created_at DESC, id DESC LIMIT 6"),
     db.prepare('SELECT code, promo_type, streamer_name, discount_type, discount_value, bonus_item, max_uses, used_count, is_active FROM promo_vouchers WHERE is_active = 1 ORDER BY id DESC LIMIT 50'),
     db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind(CATALOG_PRICING_YEAREND_MIGRATION_KEY),
+    db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind(CITY_ASSETS_NEWS_MIGRATION_KEY),
   ];
   return await db.batch(stmts);
 }
@@ -3159,8 +3309,28 @@ export async function getSiteDataFromDb(db, { includeAdminData = true } = {}) {
     const topSpendersRows = Array.isArray(batchResults?.[2]?.results) ? batchResults[2].results : [];
     const serverUpdatesRows = Array.isArray(batchResults?.[3]?.results) ? batchResults[3].results : [];
     const cityEventsRows = Array.isArray(batchResults?.[4]?.results) ? batchResults[4].results : [];
-    const cityNewsRows = Array.isArray(batchResults?.[5]?.results) ? batchResults[5].results : [];
+    let cityNewsRows = Array.isArray(batchResults?.[5]?.results) ? batchResults[5].results : [];
     const promoRows = Array.isArray(batchResults?.[6]?.results) ? batchResults[6].results : [];
+
+    const assetsNewsFlag = batchResults?.[8]?.results?.[0]?.value || '';
+    if (assetsNewsFlag !== '1') {
+      try {
+        configRow.updated_at = await applyCityAssetsAndNewsMigration(db, parsed);
+        parsed._migratedCatalog = true;
+        const freshNewsRes = await db
+          .prepare(
+            includeAdminData
+              ? "SELECT id, slug, title, summary, category, cover_image, author_discord_id, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at, updated_at FROM city_news WHERE status = 'published' ORDER BY is_breaking DESC, created_at DESC, id DESC LIMIT 6"
+              : "SELECT id, slug, title, summary, category, cover_image, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at FROM city_news WHERE status = 'published' ORDER BY is_breaking DESC, created_at DESC, id DESC LIMIT 6"
+          )
+          .all();
+        if (Array.isArray(freshNewsRes?.results)) {
+          cityNewsRows = freshNewsRes.results;
+        }
+      } catch (migErr) {
+        console.warn('[D1 city_assets_news_v2026_12_23 migration warning]:', migErr?.message || migErr);
+      }
+    }
 
     parsed.discordUsers = discordUsersRows;
     if (includeAdminData) {
@@ -5027,65 +5197,67 @@ export function stripPublicNewsFields(article) {
 export async function ensureCityNewsSeeded(db) {
   await ensureTables(db);
   const flag = await db.prepare('SELECT value FROM site_config WHERE key = ? LIMIT 1').bind('city_news_seeded').first();
-  if (flag?.value === '1') return;
-  const countRow = await db.prepare('SELECT COUNT(*) AS total FROM city_news').first();
-  if (Number(countRow?.total || 0) === 0 && !(await isDatabaseInitialized(db))) {
-    const now = Date.now();
-    const t1 = new Date(now - 2 * 3600 * 1000).toISOString();
-    const t2 = new Date(now - 6 * 3600 * 1000).toISOString();
-    const t3 = new Date(now - 14 * 3600 * 1000).toISOString();
-    await db.batch([
-      db.prepare(
-        `INSERT OR IGNORE INTO city_news (slug, title, summary, content, category, cover_image, author_discord_id, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'published', 142, '{"like":24,"shock":6,"laugh":3}', ?, ?)`
-      ).bind(
-        'grand-opening-pring-sewu-beach-club-santa-maria',
-        'Grand Opening Pring Sewu Beach Club Diserbu Ratusan Warga Pesisir Santa Maria',
-        'Suasana malam pesisir Santa Maria Beach berubah meriah saat Pring Sewu resmi membuka panggung musik terbuka dan kuliner malam untuk seluruh warga kota.',
-        'SANTA MARIA BEACH — Ratusan warga LogHorizon City memadati kawasan pesisir Santa Maria sejak pukul 19.30 WIB untuk menghadiri peresmian Pring Sewu Beach Club.\n\nAcara dibuka dengan iring-iringan kendaraan klasik dan modern di sepanjang promenade pantai, diikuti sajian musik DJ serta menu hidangan khas yang disiapkan pengelola bisnis resmi kota.\n\nPengelola mengajak warga menjaga ketertiban lalu lintas di area parkir agar suasana hiburan malam kota tetap aman, nyaman, dan ramah bagi warga baru maupun veteran.',
-        'Hiburan & Gaya Hidup',
-        '/assets/gallery-santa-maria.jpg',
-        '',
-        'Aira_Nadine',
-        'Pewarta Berita Kota LOGHORIZON CITY',
-        t1,
-        t1
-      ),
-      db.prepare(
-        `INSERT OR IGNORE INTO city_news (slug, title, summary, content, category, cover_image, author_discord_id, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'published', 198, '{"like":31,"shock":14,"laugh":2}', ?, ?)`
-      ).bind(
-        'patroli-terpadu-kepolisian-daerah-pengawasan-jalur-logistik',
-        'Kepolisian Daerah Perketat Patroli Jalur Logistik & Kawasan Pusat Kota Malam Hari',
-        'Unit patroli Kepolisian Daerah mengerahkan personel gabungan di jalur utama kota demi menekan aksi kejahatan jalanan dan memastikan keamanan pekerja malam.',
-        'DOWNTOWN LOS SANTOS — Aparat Kepolisian Daerah LogHorizon City resmi meningkatkan intensitas patroli terpadu di persimpangan utama, kawasan bank, dan jalur angkutan trucker pada jam rawan malam.\n\nKepala Regu Patroli menyampaikan bahwa pemeriksaan surat kendaraan serta kesiapan medis bersama tim Paramedis berjalan tertib dengan respons cepat melalui layanan darurat kota.\n\nWarga diimbau segera melapor apabila menemukan aktivitas mencurigakan serta selalu mematuhi batas kecepatan di area padat.',
-        'Kriminal & Kepolisian',
-        '/assets/gallery-los-santos.jpg',
-        '',
-        'Raka_Pratama',
-        'Koresponden Kriminal LHNews',
-        t2,
-        t2
-      ),
-      db.prepare(
-        `INSERT OR IGNORE INTO city_news (slug, title, summary, content, category, cover_image, author_discord_id, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'published', 115, '{"like":19,"shock":3,"laugh":7}', ?, ?)`
-      ).bind(
-        'geliat-modifikasi-otomotif-bengkel-jaya-abadi-driftking',
-        'Geliat Otomotif Kota: Bengkel Jaya Abadi & DriftKing Ramai Antrean Tuning Jelang Akhir Pekan',
-        'Menjelang jadwal balap resmi kota, dua bengkel legendaris mencatat lonjakan kunjungan mekanik untuk servis mesin dan penyetelan kaki-kaki.',
-        'LAS VENTURAS STRIP — Deru mesin sport terdengar bersahutan sejak sore di bengkel resmi kota seiring persiapan para pembalap menghadapi agenda balap akhir pekan.\n\nPara mekanik Bengkel Jaya Abadi dan DriftKing Workshop mengaku sibuk menangani pengecekan mesin, perbaikan bodi, hingga konsultasi setelan suspensi agar kendaraan siap tampil prima.\n\nPengunjung juga memanfaatkan layanan katering setempat sambil berdiskusi mengenai teknik berkendara aman di jalan raya.',
-        'Bisnis & Otomotif',
-        '/assets/gallery-las-venturas.jpg',
-        '',
-        'Dimas_Kencana',
-        'Jurnalis Otomotif LHNews',
-        t3,
-        t3
-      ),
-    ]);
+  if (flag?.value !== '1') {
+    const countRow = await db.prepare('SELECT COUNT(*) AS total FROM city_news').first();
+    if (Number(countRow?.total || 0) === 0 && !(await isDatabaseInitialized(db))) {
+      const now = Date.now();
+      const t1 = new Date(now - 2 * 3600 * 1000).toISOString();
+      const t2 = new Date(now - 6 * 3600 * 1000).toISOString();
+      const t3 = new Date(now - 14 * 3600 * 1000).toISOString();
+      await db.batch([
+        db.prepare(
+          `INSERT OR IGNORE INTO city_news (slug, title, summary, content, category, cover_image, author_discord_id, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'published', 142, '{"like":24,"shock":6,"laugh":3}', ?, ?)`
+        ).bind(
+          'grand-opening-pring-sewu-beach-club-santa-maria',
+          'Grand Opening Pring Sewu Beach Club Diserbu Ratusan Warga Pesisir Santa Maria',
+          'Suasana malam pesisir Santa Maria Beach berubah meriah saat Pring Sewu resmi membuka panggung musik terbuka dan kuliner malam untuk seluruh warga kota.',
+          'SANTA MARIA BEACH — Ratusan warga LogHorizon City memadati kawasan pesisir Santa Maria sejak pukul 19.30 WIB untuk menghadiri peresmian Pring Sewu Beach Club.\n\nAcara dibuka dengan iring-iringan kendaraan klasik dan modern di sepanjang promenade pantai, diikuti sajian musik DJ serta menu hidangan khas yang disiapkan pengelola bisnis resmi kota.\n\nPengelola mengajak warga menjaga ketertiban lalu lintas di area parkir agar suasana hiburan malam kota tetap aman, nyaman, dan ramah bagi warga baru maupun veteran.',
+          'Hiburan & Gaya Hidup',
+          '/assets/gallery-santa-maria.jpg',
+          '',
+          'Aira_Nadine',
+          'Pewarta Berita Kota LOGHORIZON CITY',
+          t1,
+          t1
+        ),
+        db.prepare(
+          `INSERT OR IGNORE INTO city_news (slug, title, summary, content, category, cover_image, author_discord_id, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 'published', 198, '{"like":31,"shock":14,"laugh":2}', ?, ?)`
+        ).bind(
+          'patroli-terpadu-kepolisian-daerah-pengawasan-jalur-logistik',
+          'Kepolisian Daerah Perketat Patroli Jalur Logistik & Kawasan Pusat Kota Malam Hari',
+          'Unit patroli Kepolisian Daerah mengerahkan personel gabungan di jalur utama kota demi menekan aksi kejahatan jalanan dan memastikan keamanan pekerja malam.',
+          'DOWNTOWN LOS SANTOS — Aparat Kepolisian Daerah LogHorizon City resmi meningkatkan intensitas patroli terpadu di persimpangan utama, kawasan bank, dan jalur angkutan trucker pada jam rawan malam.\n\nKepala Regu Patroli menyampaikan bahwa pemeriksaan surat kendaraan serta kesiapan medis bersama tim Paramedis berjalan tertib dengan respons cepat melalui layanan darurat kota.\n\nWarga diimbau segera melapor apabila menemukan aktivitas mencurigakan serta selalu mematuhi batas kecepatan di area padat.',
+          'Kriminal & Kepolisian',
+          '/assets/news-pd-patrol.jpg',
+          '',
+          'Raka_Pratama',
+          'Koresponden Kriminal LHNews',
+          t2,
+          t2
+        ),
+        db.prepare(
+          `INSERT OR IGNORE INTO city_news (slug, title, summary, content, category, cover_image, author_discord_id, author_ic_name, author_role_title, is_breaking, status, views, reactions, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'published', 115, '{"like":19,"shock":3,"laugh":7}', ?, ?)`
+        ).bind(
+          'geliat-modifikasi-otomotif-bengkel-jaya-abadi-driftking',
+          'Geliat Otomotif Kota: Bengkel Jaya Abadi & DriftKing Ramai Antrean Tuning Jelang Akhir Pekan',
+          'Menjelang jadwal balap resmi kota, dua bengkel legendaris mencatat lonjakan kunjungan mekanik untuk servis mesin dan penyetelan kaki-kaki.',
+          'LAS VENTURAS STRIP — Deru mesin sport terdengar bersahutan sejak sore di bengkel resmi kota seiring persiapan para pembalap menghadapi agenda balap akhir pekan.\n\nPara mekanik Bengkel Jaya Abadi dan DriftKing Workshop mengaku sibuk menangani pengecekan mesin, perbaikan bodi, hingga konsultasi setelan suspensi agar kendaraan siap tampil prima.\n\nPengunjung juga memanfaatkan layanan katering setempat sambil berdiskusi mengenai teknik berkendara aman di jalan raya.',
+          'Bisnis & Otomotif',
+          '/assets/news-car-meet.jpg',
+          '',
+          'Dimas_Kencana',
+          'Jurnalis Otomotif LHNews',
+          t3,
+          t3
+        ),
+      ]);
+    }
+    await db.prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)').bind('city_news_seeded', '1', new Date().toISOString()).run();
   }
-  await db.prepare('INSERT OR REPLACE INTO site_config (key, value, updated_at) VALUES (?, ?, ?)').bind('city_news_seeded', '1', new Date().toISOString()).run();
+  await ensureLatestCityNewsMigration(db);
 }
 
 export async function getCityNewsFromDb(db, { onlyPublished = true, category = '', query = '', limit = 50 } = {}) {

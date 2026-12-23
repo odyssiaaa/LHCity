@@ -8,6 +8,7 @@ import {
   jsonResponse,
   verifyNewsroomRequestSession,
 } from '../../_auth.js';
+import { purgeSiteDataCache } from '../../_cache.js';
 import {
   deleteCityNews,
   getCityNewsFromDb,
@@ -53,7 +54,7 @@ export async function onRequestGet({ request, env }) {
   }
 }
 
-async function handleUpsertNews(request, env, isUpdate = false) {
+async function handleUpsertNews(request, env, waitUntil, isUpdate = false) {
   if (!isAllowedOriginRequest(request)) {
     return jsonResponse({ success: false, message: 'Origin request tidak diizinkan.' }, 403);
   }
@@ -79,6 +80,7 @@ async function handleUpsertNews(request, env, isUpdate = false) {
       isOwner: Boolean(auth.staffProfile?.isOwner),
     };
     const article = await upsertCityNews(env.DB, body, actor);
+    await purgeSiteDataCache(request, waitUntil);
     const articles = await getCityNewsFromDb(env.DB, { onlyPublished: false, limit: 100 });
     await recordAdminAuditLog(env.DB, {
       actorDiscordId: actor.discordId,
@@ -101,15 +103,15 @@ async function handleUpsertNews(request, env, isUpdate = false) {
   }
 }
 
-export async function onRequestPost({ request, env }) {
-  return handleUpsertNews(request, env, false);
+export async function onRequestPost({ request, env, waitUntil }) {
+  return handleUpsertNews(request, env, waitUntil, false);
 }
 
-export async function onRequestPut({ request, env }) {
-  return handleUpsertNews(request, env, true);
+export async function onRequestPut({ request, env, waitUntil }) {
+  return handleUpsertNews(request, env, waitUntil, true);
 }
 
-export async function onRequestDelete({ request, env }) {
+export async function onRequestDelete({ request, env, waitUntil }) {
   if (!isAllowedOriginRequest(request)) {
     return jsonResponse({ success: false, message: 'Origin request tidak diizinkan.' }, 403);
   }
@@ -134,6 +136,7 @@ export async function onRequestDelete({ request, env }) {
       discordId: auth.payload.discordId,
       isOwner: Boolean(auth.staffProfile?.isOwner),
     });
+    await purgeSiteDataCache(request, waitUntil);
     const articles = await getCityNewsFromDb(env.DB, { onlyPublished: false, limit: 100 });
     await recordAdminAuditLog(env.DB, {
       actorDiscordId: auth.payload.discordId,

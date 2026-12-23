@@ -1709,7 +1709,7 @@
         <div class="flex items-start gap-3">
           <img
             src="${escapeHtml(safeMediaUrl(v.image))}"
-            onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';"
+            onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';"
             alt="${escapeHtml(v.name)}"
             class="w-20 h-14 rounded-lg object-cover border border-white/10 bg-black/40 shrink-0"
           />
@@ -2166,7 +2166,7 @@
             <svg class="w-4 h-4 text-zinc-400 shrink-0 transition-transform ${isOpen ? 'rotate-90 text-indigo-300' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
             <img
               src="${escapeHtml(safeMediaUrl(g.image))}"
-              onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';"
+              onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';"
               alt="${escapeHtml(g.title)}"
               class="w-12 h-9 rounded-lg object-cover border border-white/10 shrink-0"
             />
@@ -2287,7 +2287,7 @@
           <button type="button" data-fac-acc="${idx}" aria-expanded="${isExpanded}" class="fac-acc-toggle flex-1 min-w-0 flex items-center gap-2.5 text-left cursor-pointer min-h-[38px]">
             <svg class="w-4 h-4 text-zinc-400 shrink-0 transition-transform ${isExpanded ? 'rotate-90 text-indigo-300' : ''}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
             ${mediaPreview
-              ? `<img src="${escapeHtml(mediaPreview)}" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-cover border border-white/10 bg-[#09090d] shrink-0" />`
+              ? `<img src="${escapeHtml(mediaPreview)}" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="${escapeHtml(f.name)}" loading="lazy" decoding="async" class="w-8 h-8 rounded-lg object-cover border border-white/10 bg-[#09090d] shrink-0" />`
               : (f.icon ? `<span class="text-base shrink-0">${escapeHtml(f.icon)}</span>` : '')}
             <div class="min-w-0">
               <div class="text-sm font-bold text-white truncate">${escapeHtml(f.name)}</div>
@@ -2327,7 +2327,7 @@
               <input type="text" data-fac-idx="${idx}" data-fac-field="image_url" value="${escapeHtml(f.image_url || '')}" placeholder="https://... atau /assets/gallery-los-santos.jpg" class="fac-input w-full px-3 py-2 rounded-lg cms-input text-xs font-mono text-white" />
             </div>
             <div class="rounded-xl border border-white/10 bg-[#09090d] aspect-video overflow-hidden flex items-center justify-center">
-              <img data-fac-preview="${idx}" src="${escapeHtml(mediaPreview || '/assets/logo-fallback.svg')}" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="Preview ${escapeHtml(f.name)}" loading="lazy" decoding="async" class="${mediaPreview ? 'w-full h-full object-cover' : 'w-8 h-8 object-contain opacity-50'}" />
+              <img data-fac-preview="${idx}" src="${escapeHtml(mediaPreview || '/assets/Logo%20LHC.png')}" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="Preview ${escapeHtml(f.name)}" loading="lazy" decoding="async" class="${mediaPreview ? 'w-full h-full object-cover' : 'w-8 h-8 object-contain opacity-50'}" />
             </div>
           </div>
         </div>
@@ -2355,7 +2355,7 @@
             const prevImg = container.querySelector(`[data-fac-preview="${idx}"]`);
             if (prevImg) {
               const safeSrc = safeMediaUrl(el.value || cmsData.factions[idx].skinImage, '');
-              prevImg.src = safeSrc || '/assets/logo-fallback.svg';
+              prevImg.src = safeSrc || '/assets/Logo%20LHC.png';
               prevImg.className = safeSrc ? 'w-full h-full object-cover' : 'w-8 h-8 object-contain opacity-50';
             }
           }
@@ -5941,7 +5941,7 @@
             const amtClass = isIncome ? 'text-emerald-300' : 'text-rose-300';
             const prefix = isIncome ? '+' : '-';
             const proofThumb = tx.proof_image
-              ? `<button type="button" data-fin-proof="${escapeHtml(tx.proof_image)}" data-fin-caption="${escapeHtml(tx.title)}" class="fin-proof-trigger shrink-0 w-12 h-12 rounded-lg overflow-hidden border border-white/15 bg-black/40 cursor-pointer"><img src="${escapeHtml(tx.proof_image)}" onerror="this.onerror=null;this.src='/assets/logo-fallback.svg';" alt="Bukti" class="w-full h-full object-cover" /></button>`
+              ? `<button type="button" data-fin-proof="${escapeHtml(tx.proof_image)}" data-fin-caption="${escapeHtml(tx.title)}" class="fin-proof-trigger shrink-0 w-12 h-12 rounded-lg overflow-hidden border border-white/15 bg-black/40 cursor-pointer"><img src="${escapeHtml(tx.proof_image)}" onerror="this.onerror=null;this.src='/assets/Logo%20LHC.png';" alt="Bukti" class="w-full h-full object-cover" /></button>`
               : `<div class="shrink-0 w-12 h-12 rounded-lg border border-white/10 bg-white/[0.02] flex items-center justify-center text-[10px] text-gray-500">No Foto</div>`;
             return `
               <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-[#0e0e15] border border-violet-500/25">
